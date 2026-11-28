@@ -354,6 +354,7 @@ up to 40% between runs.
 | 31, 32 | master with only the parts list preloaded against `ssr-loaders`, then swapped (§13)        | part cold 332 → 109 ms, delivery note 339 → 87, sell order 420 → 366; the other pages unchanged |
 | 33     | at most 1,000 rows from Postgres per browser subset (§13), not swapped                     | production orders 3.2 → 1.8 s cold, sell orders +0.9 s, invoicing +1.6 s; rejected              |
 | 34, 35 | the production orders table waits for PowerSync (§13), then swapped                        | production orders 2.89 → 1.88 s cold, 4.15 → 2.44 s warm; the other pages unchanged             |
+| 36, 37 | the treatment queries wait for PowerSync (§13), then swapped                               | treatment 1.84 → 1.66 s cold, 2.33 → 1.98 s warm; the other pages unchanged                     |
 
 PowerSync with SQLite was left out of the runs after 6: ~17 s on every first load while it fills SQLite.
 
@@ -413,6 +414,11 @@ table, and from then on every subset is answered from memory.
   34 and 35 (§12): 2.89 → 1.88 s cold and 4.15 → 2.44 s warm, navigation and the other pages unchanged (the parts list
   came out 30 ms slower in both runs, unexplained, as it does not read that query). The hook starts the sync of the
   tables in `PRODUCTION_ORDER_TABLE_COLLECTIONS` itself, so they arrive in one sync request.
+- **The treatment page does the same** for its pending production orders and its unfiltered batches
+  (`TREATMENT_COLLECTIONS`, `src/queries/treatment.ts`); the history, filtered by a part or a day, still loads from
+  Postgres. Both read every production order of a coated part or every shipment, then looked up 266–680 keys, which
+  Postgres refused. Runs 36 and 37 (§12): 1.84 → 1.66 s cold and 2.33 → 1.98 s warm, the other pages unchanged (the
+  parts list again about 16 ms slower cold in both runs).
 - **Rejected: a cap on the rows of every browser subset** (run 33, at most 1,000). It sped production orders up the
   same way, but counts and lists of more rows (sell orders, invoicing, delivery notes) then waited for PowerSync and
   showed up to 1.6 s later: for those, Postgres answering the whole table is faster than PowerSync. No row count
@@ -491,7 +497,7 @@ slow list pages (delivery notes, create delivery note, production orders, treatm
 ### Not verified
 
 - The full e2e suite on this change ran in CI only, where it found the failures fixed in `96d4c43` and `f4bfbe0`.
-- The treatment (+22%) cold-load regression of the PoC (§12, runs 13, 25–26) is not fixed. The production orders one
-  is (runs 34 and 35, above).
+- The production orders (+27%) and treatment (+22%) cold-load regressions of the PoC (§12, runs 13, 25–26) are fixed
+  by waiting for PowerSync (runs 34 to 37, above).
 - Pages other than the parts list and the part page were not measured with the server rendering, and no CPU or network
   throttling was used.

@@ -14,6 +14,7 @@ import sellOrderLineCollection from "@/collections/sell-order-line";
 import treatmentReceptionCollection from "@/collections/treatment-reception";
 import treatmentShipmentCollection from "@/collections/treatment-shipment";
 import { endOfAppDay, startOfAppDay } from "@/lib/dates";
+import { usePowerSynced } from "@/lib/use-power-synced";
 import type { TProductionOrder } from "@/schemas/production-order";
 
 function treatmentPart(q: InitialQueryBuilder, owner: Ref<{ partId: number }>) {
@@ -87,40 +88,29 @@ function productionOrderSellOrderLine(q: InitialQueryBuilder, productionOrder: R
   };
 }
 
+// The tables the pending and the unfiltered batch queries read, synced together so they arrive in one request
+const TREATMENT_COLLECTIONS = [
+  blueprintCollection,
+  clientCollection,
+  coatingCollection,
+  partCollection,
+  partProductionCollection,
+  partReferenceCollection,
+  productionOrderCollection,
+  sellOrderCollection,
+  sellOrderLineCollection,
+  treatmentReceptionCollection,
+  treatmentShipmentCollection,
+];
+
 export function useQueryTreatmentPendingProductionOrders() {
-  const { data, ...rest } = useLiveQuery((q) =>
-    q
-      .from({ productionOrder: productionOrderCollection })
-      .innerJoin({ pendingPart: partCollection }, ({ productionOrder, pendingPart }) =>
-        eq(productionOrder.partId, pendingPart.id),
-      )
-      .where(({ productionOrder }) => isNull(productionOrder.deletedAt))
-      .where(({ pendingPart }) => not(isNull(pendingPart.coatingId)))
-      .orderBy(({ productionOrder }) => productionOrder.id)
-      .select(({ productionOrder }) => ({
-        ...productionOrder,
-        part: treatmentPart(q, productionOrder),
-        ...productionOrderSellOrderLine(q, productionOrder),
-        producedQuantity: materialize(
-          q
-            .from({ partProduction: partProductionCollection })
-            .where(({ partProduction }) => eq(partProduction.productionOrderId, productionOrder.id))
-            .select(({ partProduction }) => ({ producedQuantity: sum(partProduction.quantity) }))
-            .findOne(),
-        ),
-        sentQuantity: materialize(
-          q
-            .from({ treatmentShipment: treatmentShipmentCollection })
-            .where(({ treatmentShipment }) => eq(treatmentShipment.productionOrderId, productionOrder.id))
-            .select(({ treatmentShipment }) => ({ sentQuantity: sum(treatmentShipment.quantity) }))
-            .findOne(),
-        ),
-      })),
-  );
+  // Every Production Order of a coated part, which Postgres cannot look up by so many keys
+  const isPowerSynced = usePowerSynced(TREATMENT_COLLECTIONS);
+  const { data, ...rest } = useLiveQuery((q) => (isPowerSynced ? pendingProductionOrdersQuery(q) : undefined));
 
   const pendingProductionOrders = useMemo(
     () =>
-      data
+      (data ?? [])
         .filter(
           (productionOrder) =>
             productionOrder.sellOrderLine?.deletedAt == null &&
@@ -139,7 +129,37 @@ export function useQueryTreatmentPendingProductionOrders() {
         .filter((productionOrder) => productionOrder.unsentQuantity > 0),
     [data],
   );
-  return { ...rest, data: pendingProductionOrders };
+  return { ...rest, data: pendingProductionOrders, isLoading: rest.isLoading || !isPowerSynced };
+}
+
+function pendingProductionOrdersQuery(q: InitialQueryBuilder) {
+  return q
+    .from({ productionOrder: productionOrderCollection })
+    .innerJoin({ pendingPart: partCollection }, ({ productionOrder, pendingPart }) =>
+      eq(productionOrder.partId, pendingPart.id),
+    )
+    .where(({ productionOrder }) => isNull(productionOrder.deletedAt))
+    .where(({ pendingPart }) => not(isNull(pendingPart.coatingId)))
+    .orderBy(({ productionOrder }) => productionOrder.id)
+    .select(({ productionOrder }) => ({
+      ...productionOrder,
+      part: treatmentPart(q, productionOrder),
+      ...productionOrderSellOrderLine(q, productionOrder),
+      producedQuantity: materialize(
+        q
+          .from({ partProduction: partProductionCollection })
+          .where(({ partProduction }) => eq(partProduction.productionOrderId, productionOrder.id))
+          .select(({ partProduction }) => ({ producedQuantity: sum(partProduction.quantity) }))
+          .findOne(),
+      ),
+      sentQuantity: materialize(
+        q
+          .from({ treatmentShipment: treatmentShipmentCollection })
+          .where(({ treatmentShipment }) => eq(treatmentShipment.productionOrderId, productionOrder.id))
+          .select(({ treatmentShipment }) => ({ sentQuantity: sum(treatmentShipment.quantity) }))
+          .findOne(),
+      ),
+    }));
 }
 export type TTreatmentPendingProductionOrder = ReturnType<
   typeof useQueryTreatmentPendingProductionOrders
@@ -175,11 +195,15 @@ export function useQueryTreatmentBatches({
     [receptionsOfDate],
   );
 
+  // Without filters it reads every shipment, which Postgres cannot look up the Production Orders of by so many keys
+  const isPowerSynced = usePowerSynced(TREATMENT_COLLECTIONS);
+  const canQuery = isPowerSynced || partId != null || date != null;
+
   // shortcut: without filters it loads every shipment ever sent to find the pending ones, store a received flag once it grows too large
   const { data, ...rest } = useLiveQuery({
-    queryKey: ["treatment-batches", partId, date?.getTime(), receivedShipmentIds, enabled],
+    queryKey: ["treatment-batches", partId, date?.getTime(), receivedShipmentIds, enabled, canQuery],
     query: (q) => {
-      if (!enabled) return undefined;
+      if (!enabled || !canQuery) return undefined;
       let query = q.from({ treatmentShipment: treatmentShipmentCollection });
       if (partId != null) {
         query = query.where(({ treatmentShipment }) => eq(treatmentShipment.partId, partId));
@@ -244,7 +268,7 @@ export function useQueryTreatmentBatches({
       }))
       .sort((a, b) => b.sentAt.getTime() - a.sentAt.getTime());
   }, [data]);
-  return { ...rest, data: batches };
+  return { ...rest, data: batches, isLoading: rest.isLoading || (enabled && !canQuery) };
 }
 export type TTreatmentBatch = ReturnType<typeof useQueryTreatmentBatches>["data"][number];
 export type TTreatmentBatchShipment = TTreatmentBatch["treatmentShipments"][number];

@@ -156,6 +156,7 @@ swapped pair.
 | `31-loaders-ssr.txt`, `32-…-swapped.txt`             | 11-27 | all ten pages: master `4144c11` (only the parts list preloaded) against `ssr-loaders` (also the part, delivery note and sell order pages and the machine of the user mode), then swapped, on the dump patched as in Traps | part cold 332 → 109 ms, warm 368 → 82; delivery note cold 339 → 87, warm 348 → 75; sell order cold 420 → 366, warm 478 → 430; the other pages and the navigation unchanged |
 | `33-browser-subset-cap.txt`                          | 11-28 | master `1fc660a` against `cap`: at most 1,000 rows from Postgres per browser subset, not swapped. The dump was patched as in Traps | production orders cold 3217 → 1793 ms, sell orders 664 → 1606, invoicing 514 → 2092; rejected |
 | `34-production-orders-powersync.txt`, `35-…-swapped.txt` | 11-28 | master `1fc660a` against `op`: the production orders table waits for PowerSync (`docs/powersync-migration.md` §13), then swapped, on the dump patched as in Traps | production orders cold 2890 → 1878 ms, warm 4146 → 2438; the other pages unchanged |
+| `36-treatment-powersync.txt`, `37-…-swapped.txt` | 11-28 | master `d74e4d4` against `treat`: the treatment queries wait for PowerSync (`docs/powersync-migration.md` §13), then swapped, on the dump patched as in Traps | treatment cold 1835 → 1662 ms, warm 2332 → 1980; the other pages unchanged |
 
 PowerSync with SQLite (`powersync`) was left out after run 6: ~17 s on every first load while it fills SQLite.
 
