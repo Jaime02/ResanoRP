@@ -352,6 +352,8 @@ up to 40% between runs.
 | 27     | vendored client against `@powersync/standalone-client`                                     | no difference                                                                                   |
 | 29, 30 | `progressive-collections` with and without full SSR of the parts list, then swapped (§13)  | parts list cold 556 → 255 ms; part page, which has no loader, 305 → 333 ms                      |
 | 31, 32 | master with only the parts list preloaded against `ssr-loaders`, then swapped (§13)        | part cold 332 → 109 ms, delivery note 339 → 87, sell order 420 → 366; the other pages unchanged |
+| 33     | at most 1,000 rows from Postgres per browser subset (§13), not swapped                     | production orders 3.2 → 1.8 s cold, sell orders +0.9 s, invoicing +1.6 s; rejected              |
+| 34, 35 | the production orders table waits for PowerSync (§13), then swapped                        | production orders 2.89 → 1.88 s cold, 4.15 → 2.44 s warm; the other pages unchanged             |
 
 PowerSync with SQLite was left out of the runs after 6: ~17 s on every first load while it fills SQLite.
 
@@ -404,6 +406,17 @@ table, and from then on every subset is answered from memory.
 - `loadTableSubset` answers `null` for a filter Postgres would not keep exactly the same rows for (numerics, text order,
   functions it does not translate, `in` with more than `MAX_LOOKUP_KEYS` keys) or for more than `MAX_SUBSET_ROWS` rows.
   The query then waits for PowerSync. An extra row is as wrong as a missing one, since a `not` turns one into the other.
+- **The production orders table waits for PowerSync** (`usePowerSynced`, `src/lib/use-power-synced.ts`), unless a
+  `partId` or `quantity` filter narrows the production orders first. Its joins read every production order, so from
+  Postgres it loaded the whole `production_order` and `part` tables (1.9 MB) and then waited for PowerSync anyway, as
+  the next joins look up more than `MAX_LOOKUP_KEYS` keys. That download only slowed PowerSync's down. Measured in runs
+  34 and 35 (§12): 2.89 → 1.88 s cold and 4.15 → 2.44 s warm, navigation and the other pages unchanged (the parts list
+  came out 30 ms slower in both runs, unexplained, as it does not read that query). The hook starts the sync of the
+  tables in `PRODUCTION_ORDER_TABLE_COLLECTIONS` itself, so they arrive in one sync request.
+- **Rejected: a cap on the rows of every browser subset** (run 33, at most 1,000). It sped production orders up the
+  same way, but counts and lists of more rows (sell orders, invoicing, delivery notes) then waited for PowerSync and
+  showed up to 1.6 s later: for those, Postgres answering the whole table is faster than PowerSync. No row count
+  separates the two cases, so the choice is made by the query.
 - **Access rules.** The server function is reachable by any browser, so it keeps back what the sync config does:
   `audit_log` returns no rows to a request without an admin session, and `printer` only returns
   `PUBLIC_PRINTER_COLUMNS` (`src/db/schema.ts`, shared with the printer router). A filter or sort can only read those
@@ -478,7 +491,7 @@ slow list pages (delivery notes, create delivery note, production orders, treatm
 ### Not verified
 
 - The full e2e suite on this change ran in CI only, where it found the failures fixed in `96d4c43` and `f4bfbe0`.
-- The production orders (+27%) and treatment (+22%) cold-load regressions of the PoC (§12, runs 13, 25–26) are not
-  fixed.
+- The treatment (+22%) cold-load regression of the PoC (§12, runs 13, 25–26) is not fixed. The production orders one
+  is (runs 34 and 35, above).
 - Pages other than the parts list and the part page were not measured with the server rendering, and no CPU or network
   throttling was used.

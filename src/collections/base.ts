@@ -67,6 +67,10 @@ function logSyncError(error: unknown) {
   void log(LoggerLevels.error, LogMessages.powerSyncSyncFailed, formatClientError(error));
 }
 
+type TPowerSyncState = { isSynced: () => boolean; untilSynced: Promise<unknown> };
+// By collection id, while its sync runs in this tab
+const powerSyncStates = new Map<string, TPowerSyncState>();
+
 type TPendingCommit = { commit: () => void; fail: (error: unknown) => void };
 const pendingCommits: Array<TPendingCommit> = [];
 
@@ -151,6 +155,7 @@ export function powerSyncCollectionOptions<TSchema extends z.ZodType<object>, TK
           controller.abort();
           lease.release();
           unlisten();
+          if (powerSyncStates.get(config.id) === powerSyncState) powerSyncStates.delete(config.id);
         };
 
         // A row that fails to convert keeps its last synced value, instead of dropping every other row it came with
@@ -261,6 +266,8 @@ export function powerSyncCollectionOptions<TSchema extends z.ZodType<object>, TK
             () => undefined,
           )
           .catch(logSyncError);
+        const powerSyncState: TPowerSyncState = { isSynced: () => synced, untilSynced };
+        powerSyncStates.set(config.id, powerSyncState);
 
         const loadFromPostgres = async (request: TSubsetRequest) => {
           const rows = await loadTableSubsetFn({ data: request }).catch((error: unknown) => {
@@ -313,6 +320,20 @@ export function powerSyncCollection<TConfig extends CollectionConfig<any, any, a
 ) {
   const baseOptions = baseCollectionOptions(table, variant);
   return collectionOptions(baseOptions.id, (dbClient) => createConfig(baseOptions, dbClient));
+}
+
+type TSyncingCollection = { id: string; startSyncImmediate: () => void };
+
+export const isPowerSynced = (collections: ReadonlyArray<TSyncingCollection>) =>
+  collections.every(({ id }) => powerSyncStates.get(id)?.isSynced() === true);
+
+/**
+ * Starts the browser collections' sync, and resolves once PowerSync has brought their whole tables, or a sync stopped
+ * without them. Their queries load nothing from Postgres meanwhile
+ */
+export async function untilPowerSynced(collections: ReadonlyArray<TSyncingCollection>) {
+  for (const collection of collections) collection.startSyncImmediate();
+  await Promise.all(collections.map(async ({ id }) => powerSyncStates.get(id)?.untilSynced));
 }
 
 /**

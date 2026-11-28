@@ -41,6 +41,7 @@ import treatmentReceptionCollection from "@/collections/treatment-reception";
 import treatmentShipmentCollection from "@/collections/treatment-shipment";
 import { computeProductionOrderStatus } from "@/lib/production-order";
 import type { TProductionOrderStatusInput } from "@/lib/production-order";
+import { usePowerSynced } from "@/lib/use-power-synced";
 import { getAccentInsensitiveLikePattern, includesIgnoringAccents } from "@/lib/utils";
 import type { TSort } from "@/schemas";
 import type { TProductionOrder, TProductionOrderFilters, TTableProductionOrderState } from "@/schemas/production-order";
@@ -684,15 +685,38 @@ function buildFilteredProductionOrders(q: InitialQueryBuilder, filters?: TProduc
   return joinedQuery;
 }
 
+// The tables the table's joins read whatever its filters
+const PRODUCTION_ORDER_TABLE_COLLECTIONS = [
+  blueprintCollection,
+  clientCollection,
+  machineCollection,
+  machineProductionOrderQueueCollection,
+  partCollection,
+  partProductionCollection,
+  partReferenceCollection,
+  productionOrderCollection,
+  sellOrderCollection,
+  sellOrderLineCollection,
+  shapeCollection,
+  treatmentReceptionCollection,
+  treatmentShipmentCollection,
+];
+
 export function useQueryProductionOrderTable({
   filters,
   pagination = DEFAULT_PAGINATION,
   sorts = DEFAULT_PRODUCTION_ORDER_SORTING,
 }: TTableProductionOrderState = {}) {
+  const isPowerSynced = usePowerSynced(PRODUCTION_ORDER_TABLE_COLLECTIONS);
+  // Without these, the joins read every Production Order
+  const isNarrowed = getFilterValue(filters, "partId") != null || getFilterValue(filters, "quantity") != null;
+  const canQuery = isPowerSynced || isNarrowed;
+
   // The functional width filters make the query unhashable, so its identity can only come from a queryKey
   const { data: countData, isReady: isCountReady } = useLiveQuery({
-    queryKey: ["productionOrderTableCount", filters],
+    queryKey: ["productionOrderTableCount", filters, canQuery],
     query: (q) => {
+      if (!canQuery) return undefined;
       const filtered = buildFilteredProductionOrders(q, filters)
         .select(({ productionOrder }) => ({ id: productionOrder.id }))
         .distinct();
@@ -703,8 +727,9 @@ export function useQueryProductionOrderTable({
   const limit = pagination?.pageSize ?? 10;
   const offset = (pagination?.pageIndex ?? 0) * limit;
   const { data, ...rest } = useLiveQuery({
-    queryKey: ["productionOrderTable", filters, sorts, pagination],
+    queryKey: ["productionOrderTable", filters, sorts, pagination, canQuery],
     query: (q) => {
+      if (!canQuery) return undefined;
       let query = buildFilteredProductionOrders(q, filters)
         .innerJoin({ sortPart: partCollection }, ({ productionOrder, sortPart }) =>
           eq(productionOrder.partId, sortPart.id),
@@ -868,7 +893,13 @@ export function useQueryProductionOrderTable({
     },
   });
 
-  return { ...rest, data, rowCount: isCountReady ? (countData[0]?.count ?? 0) : null };
+  const rows = useMemo(() => data ?? [], [data]);
+  return {
+    ...rest,
+    data: rows,
+    isLoading: rest.isLoading || !canQuery,
+    rowCount: canQuery && isCountReady ? (countData?.[0]?.count ?? 0) : null,
+  };
 }
 
 export type TProductionOrderTableRow = NonNullable<ReturnType<typeof useQueryProductionOrderTable>["data"][number]>;
