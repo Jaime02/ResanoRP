@@ -3,7 +3,9 @@ import { z } from "zod";
 
 import TableSellOrder from "@/components/table/sell-order";
 import { UserMode } from "@/contexts/app-context";
+import { preloadLiveQueries } from "@/lib/preload-live-queries";
 import { SELL_ORDERS_LABEL } from "@/messages/sell-order";
+import { sellOrderTableQueries } from "@/queries/sell-order";
 import { tableSellOrderStateSchema } from "@/schemas/sell-order";
 
 const routeSearchSchema = z.object({
@@ -14,6 +16,11 @@ export const Route = createFileRoute("/sell-order/")({
   beforeLoad: () => ({
     title: SELL_ORDERS_LABEL,
   }),
+  loaderDeps: ({ search }) => ({ tableSellOrderState: search["table-sell-order"] }),
+  loader: async ({ context, deps }) => {
+    const { count, sellOrders } = sellOrderTableQueries(deps.tableSellOrderState);
+    await preloadLiveQueries(context.dbClient, [count, sellOrders]);
+  },
   component: RouteComponent,
   staticData: { userModes: [UserMode.Admin] },
   validateSearch: routeSearchSchema,

@@ -36,63 +36,73 @@ function buildFilteredInvoices(q: InitialQueryBuilder, filters?: TInvoiceFilters
   return query;
 }
 
-export function useQueryInvoiceTable({
+export function invoiceTableQueries({
   filters,
   pagination = DEFAULT_PAGINATION,
   sorts = DEFAULT_INVOICE_SORTING,
 }: TTableInvoiceState = {}) {
-  const { data: countData, isReady: isCountReady } = useLiveQuery({
-    query: (q) => buildFilteredInvoices(q, filters).select(({ invoice }) => ({ count: count(invoice.id) })),
-  });
-
-  const { data, ...rest } = useLiveQuery({
-    query: (q) => {
-      let query = buildFilteredInvoices(q, filters);
-
-      for (const sort of sorts) {
-        query = query.orderBy(({ invoice }) => invoice[sort.id as keyof typeof invoice], sort.desc ? "desc" : "asc");
-      }
-
-      if (pagination !== null) {
-        query = query
-          .limit(pagination.pageSize ?? 10)
-          .offset((pagination.pageIndex ?? 0) * (pagination.pageSize ?? 10));
-      }
-
-      return query.select(({ invoice }) => ({
-        ...invoice,
-        client: materialize(
-          q
-            .from({ client: clientCollection })
-            .where(({ client }) => eq(client.id, invoice.clientId))
-            .findOne(),
-        ),
-        deliveryNotes: materialize(
-          q
-            .from({ deliveryNote: deliveryNoteCollection })
-            .where(({ deliveryNote }) => eq(deliveryNote.invoiceId, invoice.id))
-            .orderBy(({ deliveryNote }) => deliveryNote.id, "asc")
-            .select(({ deliveryNote }) => ({
-              ...deliveryNote,
-              deliveryNoteLines: materialize(
-                q
-                  .from({ deliveryNoteLine: deliveryNoteLineCollection })
-                  .where(({ deliveryNoteLine }) => eq(deliveryNoteLine.deliveryNoteId, deliveryNote.id))
-                  .select(({ deliveryNoteLine }) => ({
-                    ...deliveryNoteLine,
-                    sellOrderLine: materialize(
-                      q
-                        .from({ sellOrderLine: sellOrderLineCollection })
-                        .where(({ sellOrderLine }) => eq(sellOrderLine.id, deliveryNoteLine.sellOrderLineId))
-                        .findOne(),
-                    ),
-                  })),
-              ),
-            })),
-        ),
-      }));
+  return {
+    count: {
+      queryKey: ["invoiceTableCount", filters],
+      query: (q: InitialQueryBuilder) =>
+        buildFilteredInvoices(q, filters).select(({ invoice }) => ({ count: count(invoice.id) })),
     },
-  });
+    invoices: {
+      queryKey: ["invoiceTable", filters, pagination, sorts],
+      query: (q: InitialQueryBuilder) => {
+        let query = buildFilteredInvoices(q, filters);
+
+        for (const sort of sorts) {
+          query = query.orderBy(({ invoice }) => invoice[sort.id as keyof typeof invoice], sort.desc ? "desc" : "asc");
+        }
+
+        if (pagination !== null) {
+          query = query
+            .limit(pagination.pageSize ?? 10)
+            .offset((pagination.pageIndex ?? 0) * (pagination.pageSize ?? 10));
+        }
+
+        return query.select(({ invoice }) => ({
+          ...invoice,
+          client: materialize(
+            q
+              .from({ client: clientCollection })
+              .where(({ client }) => eq(client.id, invoice.clientId))
+              .findOne(),
+          ),
+          deliveryNotes: materialize(
+            q
+              .from({ deliveryNote: deliveryNoteCollection })
+              .where(({ deliveryNote }) => eq(deliveryNote.invoiceId, invoice.id))
+              .orderBy(({ deliveryNote }) => deliveryNote.id, "asc")
+              .select(({ deliveryNote }) => ({
+                ...deliveryNote,
+                deliveryNoteLines: materialize(
+                  q
+                    .from({ deliveryNoteLine: deliveryNoteLineCollection })
+                    .where(({ deliveryNoteLine }) => eq(deliveryNoteLine.deliveryNoteId, deliveryNote.id))
+                    .select(({ deliveryNoteLine }) => ({
+                      ...deliveryNoteLine,
+                      sellOrderLine: materialize(
+                        q
+                          .from({ sellOrderLine: sellOrderLineCollection })
+                          .where(({ sellOrderLine }) => eq(sellOrderLine.id, deliveryNoteLine.sellOrderLineId))
+                          .findOne(),
+                      ),
+                    })),
+                ),
+              })),
+          ),
+        }));
+      },
+    },
+  };
+}
+
+export function useQueryInvoiceTable(state: TTableInvoiceState = {}) {
+  const queries = invoiceTableQueries(state);
+  const { data: countData, isReady: isCountReady } = useLiveQuery(queries.count);
+  const { data, ...rest } = useLiveQuery(queries.invoices);
 
   const invoices = useMemo(
     () =>

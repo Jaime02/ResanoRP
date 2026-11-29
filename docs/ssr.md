@@ -6,10 +6,10 @@ PowerSync. The measurements and the reasoning behind this are in `docs/powersync
 
 ## What arrives with rows
 
-The parts and delivery notes lists, the delivery notes table of the create delivery note page, the part, delivery note
-and sell order pages, and the machine of the user mode (the root loader reads its id from the user mode cookie). Each
+The parts, sell orders and delivery notes lists, invoicing, the delivery notes table of the create delivery note page,
+the part, delivery note and sell order pages, and the machine of the user mode (the root loader reads its id from the user mode cookie). Each
 loader calls `preloadLiveQueries` with a builder that the hook of the component builds its query from too:
-`partTableQueries`, `deliveryNoteTableQueries`, `partFormQuery`, `deliveryNoteByIdQuery`, `sellOrderByIdQuery` and
+`partTableQueries`, `sellOrderTableQueries`, `deliveryNoteTableQueries`, `invoiceTableQueries`, `partFormQuery`, `deliveryNoteByIdQuery`, `sellOrderByIdQuery` and
 `machineByIdQuery` (`src/queries/`). The sell order page does not preload the production statuses of its lines.
 
 ## How a preload works

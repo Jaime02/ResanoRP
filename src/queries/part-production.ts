@@ -1,5 +1,6 @@
 import type { InitialQueryBuilder } from "@tanstack/react-db";
-import { count, eq, gte, lte, materialize, useLiveQuery } from "@tanstack/react-db";
+import { count, eq, gte, inArray, lte, materialize, useLiveQuery } from "@tanstack/react-db";
+import { useMemo } from "react";
 
 import blueprintCollection from "@/collections/blueprint";
 import clientCollection from "@/collections/client";
@@ -18,16 +19,16 @@ import { DEFAULT_PAGINATION, type TBaseQueryProps } from "@/types";
 
 const DEFAULT_SORTING: Array<TSort> = [{ id: "date", desc: true }];
 
-function buildFilteredPartProductions(query: InitialQueryBuilder, filters?: TPartProductionFilters) {
+// The ones of the partId filter, from useQueryPartProductionHistory
+function buildFilteredPartProductions(
+  query: InitialQueryBuilder,
+  filters?: TPartProductionFilters,
+  partProductionOrderIds?: Array<number>,
+) {
   let q = query.from({ partProduction: partProductionCollection });
 
-  const partId = getFilterValue(filters, "partId");
-  if (partId != null) {
-    q = q
-      .innerJoin({ productionOrder: productionOrderCollection }, ({ partProduction, productionOrder }) =>
-        eq(partProduction.productionOrderId, productionOrder.id),
-      )
-      .where(({ productionOrder }) => eq(productionOrder.partId, partId));
+  if (partProductionOrderIds !== undefined) {
+    q = q.where(({ partProduction }) => inArray(partProduction.productionOrderId, partProductionOrderIds));
   }
   if (getFilterValue(filters, "machineId") != null) {
     q = q.where(({ partProduction }) => eq(partProduction.machineId, getFilterValue(filters, "machineId")));
@@ -47,12 +48,14 @@ function buildFilteredPartProductions(query: InitialQueryBuilder, filters?: TPar
 function partProductionSelectProjection({
   query,
   filters,
+  partProductionOrderIds,
   pagination = DEFAULT_PAGINATION,
   sorts,
 }: {
   query: InitialQueryBuilder;
+  partProductionOrderIds?: Array<number>;
 } & TBaseQueryProps<TPartProductionFilters>) {
-  let q = buildFilteredPartProductions(query, filters);
+  let q = buildFilteredPartProductions(query, filters, partProductionOrderIds);
 
   for (const sort of sorts ?? DEFAULT_SORTING) {
     q = q.orderBy(
@@ -153,19 +156,39 @@ export function useQueryPartProductionHistory({
 }: {
   skip?: boolean;
 } & TBaseQueryProps<TPartProductionFilters> = {}) {
+  // Its Órdenes de producción first: filtered through a join, every Producción was read before the filter kept its
+  // own, and their Órdenes de producción looked up by too many keys to load them from Postgres
+  const partId = getFilterValue(filters, "partId");
+  const { data: partProductionOrders, isReady: arePartProductionOrdersReady } = useLiveQuery((q) => {
+    if (skip || partId == null) return undefined;
+    return q
+      .from({ productionOrder: productionOrderCollection })
+      .where(({ productionOrder }) => eq(productionOrder.partId, partId))
+      .select(({ productionOrder }) => ({ id: productionOrder.id }));
+  });
+  const partProductionOrderIds = useMemo(
+    () => (partId == null ? undefined : (partProductionOrders ?? []).map(({ id }) => id)),
+    [partId, partProductionOrders],
+  );
+  const waitsForPartProductionOrders = partId != null && !arePartProductionOrdersReady;
+
   const { data: countData, isReady: isCountReady } = useLiveQuery((q) => {
-    if (skip) return undefined;
-    return buildFilteredPartProductions(q, filters).select(({ partProduction }) => ({
+    if (skip || waitsForPartProductionOrders) return undefined;
+    return buildFilteredPartProductions(q, filters, partProductionOrderIds).select(({ partProduction }) => ({
       count: count(partProduction.id),
     }));
   });
 
   const result = useLiveQuery((query) => {
-    if (skip) return undefined;
-    return partProductionSelectProjection({ query, filters, pagination, sorts });
+    if (skip || waitsForPartProductionOrders) return undefined;
+    return partProductionSelectProjection({ query, filters, partProductionOrderIds, pagination, sorts });
   });
 
-  return { ...result, rowCount: isCountReady ? (countData?.at(0)?.count ?? 0) : null };
+  return {
+    ...result,
+    isLoading: result.isLoading || (!skip && waitsForPartProductionOrders),
+    rowCount: isCountReady ? (countData?.at(0)?.count ?? 0) : null,
+  };
 }
 
 export type TPartProductionHistory = NonNullable<ReturnType<typeof useQueryPartProductionHistory>["data"]>[number];

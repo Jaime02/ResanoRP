@@ -219,25 +219,34 @@ export function useQuerySellOrder({ editSellOrderId, skip = false }: { editSellO
   );
 }
 
-export function useQuerySellOrders({
+export const DEFAULT_SELL_ORDER_TABLE_SORTING: Array<TSort> = [{ desc: true, id: "id" }];
+
+export function sellOrderTableQueries({
   filters,
-  sorts,
+  sorts = DEFAULT_SELL_ORDER_TABLE_SORTING,
   pagination = DEFAULT_PAGINATION,
 }: TBaseQueryProps<TSellOrderFilters> = {}) {
-  const { data: countData, isReady: isCountReady } = useLiveQuery({
-    queryKey: ["sellOrderTableCount", filters],
-    query: (q) =>
-      q
-        .from({
-          filteredSellOrder: buildFilteredSellOrders(q, filters).select(({ sellOrder }) => ({ id: sellOrder.id })),
-        })
-        .select(({ filteredSellOrder }) => ({ count: count(filteredSellOrder.id) })),
-  });
+  return {
+    count: {
+      queryKey: ["sellOrderTableCount", filters],
+      query: (q: InitialQueryBuilder) =>
+        q
+          .from({
+            filteredSellOrder: buildFilteredSellOrders(q, filters).select(({ sellOrder }) => ({ id: sellOrder.id })),
+          })
+          .select(({ filteredSellOrder }) => ({ count: count(filteredSellOrder.id) })),
+    },
+    sellOrders: {
+      queryKey: ["sellOrderTable", filters, sorts, pagination],
+      query: (q: InitialQueryBuilder) => sellOrderSelectProjection(q, { filters, sorts, pagination }),
+    },
+  };
+}
 
-  const result = useLiveQuery({
-    queryKey: ["sellOrderTable", filters, sorts, pagination],
-    query: (q) => sellOrderSelectProjection(q, { filters, sorts, pagination }),
-  });
+export function useQuerySellOrders(state: TBaseQueryProps<TSellOrderFilters> = {}) {
+  const queries = sellOrderTableQueries(state);
+  const { data: countData, isReady: isCountReady } = useLiveQuery(queries.count);
+  const result = useLiveQuery(queries.sellOrders);
 
   return { ...result, rowCount: isCountReady ? (countData[0]?.count ?? 0) : null };
 }

@@ -31,14 +31,14 @@ import {
   SELL_ORDER_CREATE_TITLE,
   SELL_ORDER_RESTORED_MESSAGE,
 } from "@/messages/sell-order";
-import { useQuerySellOrders } from "@/queries/sell-order";
+import { DEFAULT_SELL_ORDER_TABLE_SORTING, useQuerySellOrders } from "@/queries/sell-order";
 import type { TTableSellOrderState } from "@/schemas/sell-order";
 import trpc from "@/trpc/trpc-client";
 import { CellDataType, FormMode } from "@/types";
 
 type TableSellOrderProps = PublicBaseTableProps<TSellOrderForm, TTableSellOrderState>;
 
-const DEFAULT_STATE: TTableSellOrderState = { sorts: [{ desc: true, id: "id" }] };
+const DEFAULT_STATE: TTableSellOrderState = { sorts: DEFAULT_SELL_ORDER_TABLE_SORTING };
 
 const columnHelper = createTableColumnHelper<TSellOrderForm>();
 

@@ -30,7 +30,7 @@ applied it", whatever tables changed.
   keeps optimistic rows from flickering without the queue.
 - **Integer ids kept**: the app's own adapter (`src/collections/base.ts`) keys rows with each collection's `getKey`.
 - **Full SSR since 2026-11-27** (data-only SSR until then): the server renders every route. A route with a loader that
-  preloads its live queries (the parts and delivery notes lists, the create delivery note page, and the part, delivery
+  preloads its live queries (the parts, sell orders and delivery notes lists, invoicing, the create delivery note page, and the part, delivery
   note and sell order pages) arrives with its rows,
   loaded from Postgres. See §13.
 - **Collections are on-demand** since 2026-11-27 (eager until then), one Sync Stream per table: until PowerSync has
@@ -131,19 +131,19 @@ mutation ──► optimistic row ──► tRPC ──► Drizzle tx ──► 
 
 ## 5. Trade-offs and edge cases
 
-| Issue                                                                                                                                                                                                                                                     | Status                                                            |
-| --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------- |
-| Only the parts and delivery notes lists, the create delivery note page, and the part, delivery note and sell order pages are server-rendered with their rows (§13). Every other page is rendered by the server without data and shows it after hydration. | Accepted.                                                         |
-| Every page load downloads its tables in full, per tab. Each row is held about three times in memory (oplog JSON, parsed row, app row).                                                                                                                    | Not measured against production data.                             |
-| The stream restarts whenever the leased tables change (a collection mounts, or one is collected after `gcTime`). It resumes from the buckets it holds, but a released table is downloaded again. Lite has no subscription TTL.                            | Watch navigation-heavy flows.                                     |
-| A pending checkpoint holds **every** incoming change of the tab, not only the written rows, until the service confirms it.                                                                                                                                | Inherent to checkpoints.                                          |
-| After a timeout the UI shows the old rows until the synced ones arrive.                                                                                                                                                                                   | By design: no retry, nothing saved twice.                         |
-| Storage reset while tabs are open (`start.cmd` import): a tab that saved before waits for a checkpoint the new storage never sends, and would never apply another change.                                                                                 | Fixed: a reconnect after an error requests a new checkpoint (§6). |
-| Service unreachable on a first load: collections stay loading, the error is logged after 5 s.                                                                                                                                                             | By design.                                                        |
-| Alpha client (0.1.x) on an internal `shared-internals` API.                                                                                                                                                                                               | Pinned.                                                           |
-| Needs HTTPS (`crypto.randomUUID`) and a recent browser (`Map.prototype.getOrInsertComputed`, iterator helpers, `URL.parse`, `Map.groupBy`, `Promise.withResolvers`).                                                                                      | Add polyfills if workshop PCs run old browsers.                   |
-| A dropped table is invisible to PowerSync.                                                                                                                                                                                                                | `reset-env.ts` cleans first.                                      |
-| Shared credentials: anyone reaching the app can sync every table.                                                                                                                                                                                         | Unchanged from Electric.                                          |
+| Issue                                                                                                                                                                                                                                                                             | Status                                                            |
+| --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------- |
+| Only the parts, sell orders and delivery notes lists, invoicing, the create delivery note page, and the part, delivery note and sell order pages are server-rendered with their rows (§13). Every other page is rendered by the server without data and shows it after hydration. | Accepted.                                                         |
+| Every page load downloads its tables in full, per tab. Each row is held about three times in memory (oplog JSON, parsed row, app row).                                                                                                                                            | Not measured against production data.                             |
+| The stream restarts whenever the leased tables change (a collection mounts, or one is collected after `gcTime`). It resumes from the buckets it holds, but a released table is downloaded again. Lite has no subscription TTL.                                                    | Watch navigation-heavy flows.                                     |
+| A pending checkpoint holds **every** incoming change of the tab, not only the written rows, until the service confirms it.                                                                                                                                                        | Inherent to checkpoints.                                          |
+| After a timeout the UI shows the old rows until the synced ones arrive.                                                                                                                                                                                                           | By design: no retry, nothing saved twice.                         |
+| Storage reset while tabs are open (`start.cmd` import): a tab that saved before waits for a checkpoint the new storage never sends, and would never apply another change.                                                                                                         | Fixed: a reconnect after an error requests a new checkpoint (§6). |
+| Service unreachable on a first load: collections stay loading, the error is logged after 5 s.                                                                                                                                                                                     | By design.                                                        |
+| Alpha client (0.1.x) on an internal `shared-internals` API.                                                                                                                                                                                                                       | Pinned.                                                           |
+| Needs HTTPS (`crypto.randomUUID`) and a recent browser (`Map.prototype.getOrInsertComputed`, iterator helpers, `URL.parse`, `Map.groupBy`, `Promise.withResolvers`).                                                                                                              | Add polyfills if workshop PCs run old browsers.                   |
+| A dropped table is invisible to PowerSync.                                                                                                                                                                                                                                        | `reset-env.ts` cleans first.                                      |
+| Shared credentials: anyone reaching the app can sync every table.                                                                                                                                                                                                                 | Unchanged from Electric.                                          |
 
 ## 6. Verification (2026-11-12)
 
@@ -357,6 +357,7 @@ up to 40% between runs.
 | 34, 35 | the production orders table waits for PowerSync (§13), then swapped                        | production orders 2.89 → 1.88 s cold, 4.15 → 2.44 s warm; the other pages unchanged              |
 | 36, 37 | the treatment queries wait for PowerSync (§13), then swapped                               | treatment 1.84 → 1.66 s cold, 2.33 → 1.98 s warm; the other pages unchanged                      |
 | 38, 39 | loaders for the delivery notes list and create delivery note (§13), then swapped           | delivery notes 2.24 → 0.29 s cold, create delivery note 2.43 → 0.28 s; the other pages unchanged |
+| 40, 41 | loaders for sell orders and invoicing, the production history by part (§13), then swapped  | sell orders 0.74 → 0.32 s cold, invoicing 0.52 → 0.17 s; production orders +62 ms cold           |
 
 PowerSync with SQLite was left out of the runs after 6: ~17 s on every first load while it fills SQLite.
 
@@ -446,12 +447,13 @@ query shows rows the browser does not have yet when it hydrates. A preload that 
 
 - On the server a collection never creates the PowerSync client, which needs `window`: it is ready at once and answers
   every subset from Postgres. A subset Postgres cannot answer exactly fails the preload instead of rendering wrong rows.
-- Seven loaders preload: the parts list (`src/routes/part/index.tsx`), the delivery notes list
-  (`src/routes/delivery-note/index.tsx`), the last delivery notes of `src/routes/create-delivery-note.tsx`, the part,
-  delivery note and sell order pages (`$id.tsx` of each), and the root, for the machine of the user mode in the cookie.
-  Each shares its query builder with the hook of the component (`partTableQueries`, `deliveryNoteTableQueries`,
-  `partFormQuery`, `deliveryNoteByIdQuery`, `sellOrderByIdQuery`, `machineByIdQuery`), because a component only picks a
-  preloaded result up when it builds the same query. The sell order page does not preload the production statuses of
+- Nine loaders preload: the parts, sell orders and delivery notes lists (`index.tsx` of each), invoicing
+  (`src/routes/invoicing.tsx`), the last delivery notes of `src/routes/create-delivery-note.tsx`, the part, delivery
+  note and sell order pages (`$id.tsx` of each), and the root, for the machine of the user mode in the cookie. Each
+  shares its query builder with the hook of the component (`partTableQueries`, `sellOrderTableQueries`,
+  `deliveryNoteTableQueries`, `invoiceTableQueries`, `partFormQuery`, `deliveryNoteByIdQuery`, `sellOrderByIdQuery`,
+  `machineByIdQuery`), because a component only picks a preloaded result up when it builds the same query, and a
+  builder applies the table's default sort itself so both build the same one. The sell order page does not preload the production statuses of
   its lines, which the browser loads after it appears.
 - The delivery notes table joins the client only to sort by it. Joined always, it looked up the client of every
   delivery note before the limit, more keys than `MAX_LOOKUP_KEYS`, which failed the preload.
@@ -459,6 +461,23 @@ query shows rows the browser does not have yet when it hydrates. A preload that 
   warm (navigation 634 → 433 ms), create delivery note 2,429 → 276 ms cold and 2,902 → 253 ms warm, the other pages
   unchanged. The document arrives about 400 ms later (the server counts the whole `delivery_note` table) and hydrates
   about 220 ms later, but it already shows the rows.
+- The sell orders and invoicing loaders, runs 40 and 41 (§12): sell orders 742 → 320 ms cold and 1,002 → 302 ms warm,
+  invoicing 520 → 166 ms cold and 682 → 154 ms warm. Production orders (+62 ms cold) and treatment (+35 ms) came out
+  slightly slower in both runs, though neither changed; the other pages were unchanged.
+- The production history of a part (`useQueryPartProductionHistory`, on the part and production order pages) first
+  queries the ids of the part's production orders and filters the productions by them. Filtered through a join with
+  `production_order`, every production was loaded and its production order looked up by key, which Postgres refused,
+  so the production order page waited for PowerSync. Joining from the production orders or through a subquery of their
+  ids loaded the whole table too. The page, 5 cold loads on the benchmark stacks: 2,078 → 496 ms (medians; the
+  benchmark does not include it).
+- Not done: after a server render the browser still loads every row a count reads (the whole `delivery_note` table on
+  the delivery notes pages, about 2.2 MB), as a collection cannot tell which query a subset is for. It costs bandwidth
+  and CPU after the rows show, not time until they show.
+- A reload is 300–500 ms slower than a first load on the pages that wait for PowerSync (production orders, treatment)
+  only when it happens in the same tab: a new tab in the same profile is as fast as a first load. The sync request
+  starts and gets its headers at the same time either way; the difference is in applying it. Forcing a GC, waiting 3 s
+  on `about:blank` or clearing `sessionStorage` did not remove it (2026-11-29, single loads, noisy). The benchmark's
+  warm loads are reloads in the same tab, so they include it.
 - A page without a loader is rendered by the server with its loading states, which costs 30–50 ms over data-only SSR
   (below). Giving such a page `ssr: "data-only"` would avoid that. The Backoffice has it, as its audit log note reads
   the clock, which differs between the server and the browser.
