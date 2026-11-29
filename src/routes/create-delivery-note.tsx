@@ -25,6 +25,7 @@ import { UserMode, useAppContext } from "@/contexts/app-context";
 import { FormContextProvider } from "@/form";
 import { StageSellOrderLinesFormMode, useStageSellOrderLinesForm } from "@/form/hooks/use-stage-sell-order-lines";
 import { resetForm } from "@/form/utils";
+import { preloadLiveQueries } from "@/lib/preload-live-queries";
 import {
   ADD_LINES_LABEL,
   ADD_LINES_TO_DELIVERY_NOTE_INVOICED_MESSAGE,
@@ -43,6 +44,7 @@ import {
 import { DISCARD_SERVED_LINES_LABEL } from "@/messages/delivery-note";
 import { SERVE_PARTS_LABEL } from "@/messages/home";
 import { PENDING_SELL_ORDERS_TITLE } from "@/messages/sell-order";
+import { deliveryNoteTableQueries } from "@/queries/delivery-note";
 import { optionalIdSchema } from "@/schemas";
 import type { TTableState } from "@/schemas";
 import { tableDeliveryNoteStateSchema } from "@/schemas/delivery-note";
@@ -56,10 +58,18 @@ const routeSearchSchema = z.object({
   printTagSellOrderLineId: optionalIdSchema.catch(undefined),
 });
 
+const LAST_DELIVERY_NOTES_TABLE_STATE: TTableState = { pagination: { pageSize: 6 } };
+
 export const Route = createFileRoute("/create-delivery-note")({
   beforeLoad: () => ({
     title: SERVE_PARTS_LABEL,
   }),
+  loader: async ({ context }) => {
+    const { count, deliveryNotes } = deliveryNoteTableQueries(
+      tableDeliveryNoteStateSchema.safeParse(LAST_DELIVERY_NOTES_TABLE_STATE).data,
+    );
+    await preloadLiveQueries(context.dbClient, [count, deliveryNotes]);
+  },
   component: RouteComponent,
   staticData: { userModes: [UserMode.Admin, UserMode.User] },
   validateSearch: routeSearchSchema,
@@ -69,7 +79,7 @@ function RouteComponent() {
   const { clientId, editDeliveryNoteId, printTagDeliveryNoteLineId, printTagSellOrderLineId } = Route.useSearch();
   const navigate = useNavigate();
 
-  const [tableState, setTableState] = useState<TTableState | undefined>({ pagination: { pageSize: 6 } });
+  const [tableState, setTableState] = useState<TTableState | undefined>(LAST_DELIVERY_NOTES_TABLE_STATE);
   const tableDeliveryNoteState = useMemo(() => tableDeliveryNoteStateSchema.safeParse(tableState).data, [tableState]);
 
   const [isOpenDialogConfirmationCancelDeliveryNote, setIsOpenDialogConfirmationCancelDeliveryNote] = useState(false);

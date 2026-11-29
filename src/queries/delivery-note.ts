@@ -74,14 +74,16 @@ function deliveryNoteSelectProjection({
 }: {
   query: InitialQueryBuilder;
 } & TBaseQueryProps<TDeliveryNoteFilters>) {
-  let q = buildFilteredDeliveryNotes(query, filters).leftJoin(
-    { sortClient: clientCollection },
-    ({ deliveryNote, sortClient }) => eq(deliveryNote.clientId, sortClient.id),
-  );
+  let q = buildFilteredDeliveryNotes(query, filters);
 
   for (const sort of sorts ?? DEFAULT_SORTING) {
+    // Only for this sort: the join looks up the Cliente of every Albarán, too many keys to load them from Postgres
     if (sort.id === "client") {
-      q = q.orderBy(({ sortClient }) => sortClient.name, { direction: sort.desc ? "desc" : "asc", nulls: "last" });
+      q = q
+        .leftJoin({ sortClient: clientCollection }, ({ deliveryNote, sortClient }) =>
+          eq(deliveryNote.clientId, sortClient.id),
+        )
+        .orderBy(({ sortClient }) => sortClient.name, { direction: sort.desc ? "desc" : "asc", nulls: "last" });
       continue;
     }
     q = q.orderBy(({ deliveryNote }) => deliveryNote[sort.id as keyof typeof deliveryNote], sort.desc ? "desc" : "asc");
@@ -145,21 +147,30 @@ function deliveryNoteSelectProjection({
   return getFilterValue(filters, "partId") != null ? projected.distinct() : projected;
 }
 
-export function useQueryDeliveryNotes({ filters, pagination, sorts }: TBaseQueryProps<TDeliveryNoteFilters> = {}) {
-  const { data: countData, isReady: isCountReady } = useLiveQuery({
-    query: (q) => {
-      const filtered = buildFilteredDeliveryNotes(q, filters)
-        .select(({ deliveryNote }) => ({ id: deliveryNote.id }))
-        .distinct();
-      return q
-        .from({ filteredDeliveryNote: filtered })
-        .select(({ filteredDeliveryNote }) => ({ count: count(filteredDeliveryNote.id) }));
+export function deliveryNoteTableQueries({ filters, pagination, sorts }: TBaseQueryProps<TDeliveryNoteFilters> = {}) {
+  return {
+    count: {
+      queryKey: ["deliveryNoteTableCount", filters],
+      query: (q: InitialQueryBuilder) => {
+        const filtered = buildFilteredDeliveryNotes(q, filters)
+          .select(({ deliveryNote }) => ({ id: deliveryNote.id }))
+          .distinct();
+        return q
+          .from({ filteredDeliveryNote: filtered })
+          .select(({ filteredDeliveryNote }) => ({ count: count(filteredDeliveryNote.id) }));
+      },
     },
-  });
+    deliveryNotes: {
+      queryKey: ["deliveryNoteTable", filters, pagination, sorts],
+      query: (query: InitialQueryBuilder) => deliveryNoteSelectProjection({ query, filters, pagination, sorts }),
+    },
+  };
+}
 
-  const result = useLiveQuery({
-    query: (query) => deliveryNoteSelectProjection({ query, filters, pagination, sorts }),
-  });
+export function useQueryDeliveryNotes(state: TBaseQueryProps<TDeliveryNoteFilters> = {}) {
+  const queries = deliveryNoteTableQueries(state);
+  const { data: countData, isReady: isCountReady } = useLiveQuery(queries.count);
+  const result = useLiveQuery(queries.deliveryNotes);
 
   return { ...result, rowCount: isCountReady ? (countData[0]?.count ?? 0) : null };
 }

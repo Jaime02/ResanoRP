@@ -5,7 +5,9 @@ import { z } from "zod";
 
 import TableDeliveryNote from "@/components/table/delivery-note";
 import { UserMode, useAppContext } from "@/contexts/app-context";
+import { preloadLiveQueries } from "@/lib/preload-live-queries";
 import { DELIVERY_NOTES_LABEL } from "@/messages/delivery-note";
+import { deliveryNoteTableQueries } from "@/queries/delivery-note";
 import { optionalIdSchema } from "@/schemas";
 import { tableDeliveryNoteStateSchema } from "@/schemas/delivery-note";
 import { TableMode } from "@/types";
@@ -22,6 +24,11 @@ export const Route = createFileRoute("/delivery-note/")({
   beforeLoad: () => ({
     title: DELIVERY_NOTES_LABEL,
   }),
+  loaderDeps: ({ search }) => ({ tableDeliveryNoteState: search["table-delivery-note"] }),
+  loader: async ({ context, deps }) => {
+    const { count, deliveryNotes } = deliveryNoteTableQueries(deps.tableDeliveryNoteState);
+    await preloadLiveQueries(context.dbClient, [count, deliveryNotes]);
+  },
   component: RouteComponent,
   validateSearch: routeSearchSchema,
 });

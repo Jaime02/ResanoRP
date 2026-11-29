@@ -1,0 +1,79 @@
+sell orders: done
+delivery notes: done
+parts: done
+production orders: done
+invoicing: done
+treatment: done
+create delivery note: done
+sell order: done
+delivery note: done
+part: done
+navigation run 1: done
+navigation run 2: done
+navigation run 3: done
+navigation run 4: done
+navigation run 5: done
+┌────┬──────────────────────┬────────────┬─────────┬─────────┬───────────┬─────────────┬─────────┬──────────────┬────────────┐
+│    │ page                 │ mode       │ target  │ data ms │ min-max   │ hydrated ms │ sent KB │ page heap MB │ row counts │
+├────┼──────────────────────┼────────────┼─────────┼─────────┼───────────┼─────────────┼─────────┼──────────────┼────────────┤
+│  0 │ sell orders          │ cold       │ base    │ 664     │ 640-787   │ 209         │ 8659    │ 77           │ 13022      │
+│  1 │ sell orders          │ cold       │ loaders │ 676     │ 633-694   │ 229         │ 8658    │ 77           │ 13022      │
+│  2 │ sell orders          │ warm       │ base    │ 979     │ 919-1574  │ 225         │ 6569    │ 77           │ 13022      │
+│  3 │ sell orders          │ warm       │ loaders │ 1357    │ 939-1622  │ 219         │ 6570    │ 77           │ 13022      │
+│  4 │ sell orders          │ navigation │ base    │ 569     │ 542-605   │ -           │ 6596    │ 77           │ 13022      │
+│  5 │ sell orders          │ navigation │ loaders │ 568     │ 550-617   │ -           │ 6595    │ 77           │ 13022      │
+│  6 │ delivery notes       │ cold       │ base    │ 2254    │ 2066-2263 │ 218         │ 9035    │ 126          │ 8342       │
+│  7 │ delivery notes       │ cold       │ loaders │ 279     │ 268-292   │ 441         │ 9136    │ 126          │ 8342       │
+│  8 │ delivery notes       │ warm       │ base    │ 2521    │ 2473-2715 │ 230         │ 6974    │ 127          │ 8342       │
+│  9 │ delivery notes       │ warm       │ loaders │ 248     │ 235-329   │ 412         │ 7072    │ 127          │ 8342       │
+│ 10 │ delivery notes       │ navigation │ base    │ 616     │ 569-680   │ -           │ 4355    │ 123          │ 8342       │
+│ 11 │ delivery notes       │ navigation │ loaders │ 434     │ 406-550   │ -           │ 4354    │ 123          │ 8342       │
+│ 12 │ parts                │ cold       │ base    │ 262     │ 208-278   │ 413         │ 8470    │ 144          │ 3647       │
+│ 13 │ parts                │ cold       │ loaders │ 204     │ 200-278   │ 402         │ 8464    │ 144          │ 3647       │
+│ 14 │ parts                │ warm       │ base    │ 218     │ 198-271   │ 405         │ 6400    │ 145          │ 3647       │
+│ 15 │ parts                │ warm       │ loaders │ 202     │ 197-280   │ 395         │ 6399    │ 144          │ 3647       │
+│ 16 │ parts                │ navigation │ base    │ 314     │ 303-346   │ -           │ 746     │ 130          │ 3647       │
+│ 17 │ parts                │ navigation │ loaders │ 307     │ 295-339   │ -           │ 746     │ 130          │ 3647       │
+│ 18 │ production orders    │ cold       │ base    │ 1840    │ 1765-2039 │ 211         │ 4997    │ 93           │ 48         │
+│ 19 │ production orders    │ cold       │ loaders │ 1935    │ 1779-2149 │ 217         │ 4998    │ 93           │ 48         │
+│ 20 │ production orders    │ warm       │ base    │ 2321    │ 2255-2628 │ 225         │ 2869    │ 93           │ 48         │
+│ 21 │ production orders    │ warm       │ loaders │ 2460    │ 2361-2536 │ 217         │ 2868    │ 93           │ 48         │
+│ 22 │ production orders    │ navigation │ base    │ 1050    │ 966-1131  │ -           │ 167     │ 144          │ 48         │
+│ 23 │ production orders    │ navigation │ loaders │ 1100    │ 1035-1166 │ -           │ 168     │ 144          │ 48         │
+│ 24 │ invoicing            │ cold       │ base    │ 489     │ 466-514   │ 221         │ 8028    │ 132          │ 4698       │
+│ 25 │ invoicing            │ cold       │ loaders │ 508     │ 469-519   │ 226         │ 8028    │ 132          │ 4698       │
+│ 26 │ invoicing            │ warm       │ base    │ 625     │ 606-736   │ 236         │ 6007    │ 132          │ 4698       │
+│ 27 │ invoicing            │ warm       │ loaders │ 641     │ 589-701   │ 223         │ 6007    │ 132          │ 4698       │
+│ 28 │ invoicing            │ navigation │ base    │ 382     │ 370-405   │ -           │ 1581    │ 141          │ 4698       │
+│ 29 │ invoicing            │ navigation │ loaders │ 389     │ 314-395   │ -           │ 1581    │ 142          │ 4698       │
+│ 30 │ treatment            │ cold       │ base    │ 1550    │ 1519-1703 │ 197         │ 4862    │ 102          │ 0,3        │
+│ 31 │ treatment            │ cold       │ loaders │ 1571    │ 1531-1584 │ 204         │ 4861    │ 102          │ 0,3        │
+│ 32 │ treatment            │ warm       │ base    │ 1999    │ 1872-2128 │ 206         │ 2844    │ 102          │ 0,3        │
+│ 33 │ treatment            │ warm       │ loaders │ 1971    │ 1864-2009 │ 208         │ 2843    │ 102          │ 0,3        │
+│ 34 │ treatment            │ navigation │ base    │ 408     │ 396-430   │ -           │ 23      │ 154          │ 0,3        │
+│ 35 │ treatment            │ navigation │ loaders │ 415     │ 401-421   │ -           │ 24      │ 154          │ 0,3        │
+│ 36 │ create delivery note │ cold       │ base    │ 2414    │ 2275-2472 │ 267         │ 9385    │ 136          │ 0,0,8342   │
+│ 37 │ create delivery note │ cold       │ loaders │ 272     │ 246-465   │ 476         │ 9397    │ 137          │ 0,0,8342   │
+│ 38 │ create delivery note │ warm       │ base    │ 2913    │ 2705-2931 │ 286         │ 7257    │ 136          │ 0,0,8342   │
+│ 39 │ create delivery note │ warm       │ loaders │ 252     │ 230-324   │ 462         │ 7291    │ 138          │ 0,0,8342   │
+│ 40 │ create delivery note │ navigation │ base    │ 211     │ 203-219   │ -           │ 42      │ 142          │ 0,0,8342   │
+│ 41 │ create delivery note │ navigation │ loaders │ 192     │ 182-201   │ -           │ 42      │ 143          │ 0,0,8342   │
+│ 42 │ sell order           │ cold       │ base    │ 372     │ 349-464   │ 289         │ 5282    │ 138          │ 1          │
+│ 43 │ sell order           │ cold       │ loaders │ 380     │ 353-395   │ 279         │ 5285    │ 138          │ 1          │
+│ 44 │ sell order           │ warm       │ base    │ 452     │ 397-607   │ 282         │ 3202    │ 138          │ 1          │
+│ 45 │ sell order           │ warm       │ loaders │ 420     │ 393-608   │ 283         │ 3198    │ 138          │ 1          │
+│ 46 │ sell order           │ navigation │ base    │ 165     │ 155-173   │ -           │ 4       │ 140          │ 1          │
+│ 47 │ sell order           │ navigation │ loaders │ 162     │ 151-173   │ -           │ 4       │ 141          │ 1          │
+│ 48 │ delivery note        │ cold       │ base    │ 83      │ 70-103    │ 241         │ 6650    │ 117          │ 1          │
+│ 49 │ delivery note        │ cold       │ loaders │ 81      │ 71-108    │ 234         │ 6650    │ 117          │ 1          │
+│ 50 │ delivery note        │ warm       │ base    │ 75      │ 72-120    │ 257         │ 4600    │ 117          │ 1          │
+│ 51 │ delivery note        │ warm       │ loaders │ 68      │ 62-138    │ 239         │ 4599    │ 117          │ 1          │
+│ 52 │ delivery note        │ navigation │ base    │ 66      │ 64-72     │ -           │ 14      │ 139          │ 1          │
+│ 53 │ delivery note        │ navigation │ loaders │ 67      │ 65-69     │ -           │ 12      │ 140          │ 1          │
+│ 54 │ part                 │ cold       │ base    │ 109     │ 100-121   │ 251         │ 7259    │ 138          │ 1          │
+│ 55 │ part                 │ cold       │ loaders │ 104     │ 99-117    │ 246         │ 7261    │ 137          │ 1          │
+│ 56 │ part                 │ warm       │ base    │ 76      │ 74-146    │ 244         │ 5188    │ 138          │ 1          │
+│ 57 │ part                 │ warm       │ loaders │ 76      │ 70-158    │ 243         │ 5189    │ 136          │ 1          │
+│ 58 │ part                 │ navigation │ base    │ 68      │ 67-73     │ -           │ 3       │ 139          │ 1          │
+│ 59 │ part                 │ navigation │ loaders │ 68      │ 65-82     │ -           │ 3       │ 140          │ 1          │
+└────┴──────────────────────┴────────────┴─────────┴─────────┴───────────┴─────────────┴─────────┴──────────────┴────────────┘

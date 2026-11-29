@@ -183,6 +183,9 @@ export default function BaseTable<TRow extends TBaseModel, TState extends TTable
       rowCount: rowCount ?? undefined,
       getRowId: (row) => String(row.id),
       getRowCanExpand: () => Boolean(renderSubRows),
+      // Rows keep their id when their data changes, as when a server-rendered result gives way to the browser's query
+      // or PowerSync replaces the rows from Postgres, so an expanded row stays expanded
+      autoResetExpanded: false,
       manualFiltering: true,
       manualSorting: true,
       manualPagination: rowCount !== undefined,
