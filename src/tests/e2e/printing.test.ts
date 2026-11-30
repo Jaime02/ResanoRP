@@ -89,11 +89,6 @@ const TAG_RENDER_TIMEOUT_MS = 30_000;
 const toDots = (millimeters: number) => Math.round((millimeters / MILLIMETERS_PER_INCH) * LABEL_DPI);
 const PAGE_SIZE_TOLERANCE_IN_POINTS = 2;
 
-enum Orientation {
-  Portrait = "portrait",
-  Landscape = "landscape",
-}
-
 const deliveryNote = mockDeliveryNotes[0];
 const invoice = mockInvoices[0];
 const sellOrderWithFile = mockSellOrders.find(
@@ -127,10 +122,10 @@ async function workflowOpenPrintDeliveryNote(
 }
 
 // Waits for the job the printer saved after the given number of jobs, and checks it is the raster the shop's
-// printers accept. The documents the app generates are A4, while an uploaded file keeps its own size
+// printers accept. Every page is rasterized onto their A4 portrait paper, a landscape one turned to fit it
 async function expectPrintJob(
   previousJobsCount: number,
-  { host, orientation, pagesCount }: { host: string; orientation?: Orientation; pagesCount?: number },
+  { host, pagesCount }: { host: string; pagesCount?: number },
 ): Promise<TPrintJob> {
   await expect.poll(() => readPrintJobs().length).toBe(previousJobsCount + 1);
   const job = readPrintJobs().at(-1)!;
@@ -151,12 +146,8 @@ async function expectPrintJob(
     expect(page.resolution).toEqual([RASTER_DPI, RASTER_DPI]);
     expect(Math.abs(page.width - (page.pageSize[0] * RASTER_DPI) / POINTS_PER_INCH)).toBeLessThan(PIXELS_PER_POINT);
     expect(Math.abs(page.height - (page.pageSize[1] * RASTER_DPI) / POINTS_PER_INCH)).toBeLessThan(PIXELS_PER_POINT);
-    if (orientation !== undefined) {
-      const [width, height] =
-        orientation === Orientation.Portrait ? A4_SIZE_IN_POINTS : [A4_SIZE_IN_POINTS[1], A4_SIZE_IN_POINTS[0]];
-      expect(Math.abs(page.pageSize[0] - width)).toBeLessThanOrEqual(PAGE_SIZE_TOLERANCE_IN_POINTS);
-      expect(Math.abs(page.pageSize[1] - height)).toBeLessThanOrEqual(PAGE_SIZE_TOLERANCE_IN_POINTS);
-    }
+    expect(Math.abs(page.pageSize[0] - A4_SIZE_IN_POINTS[0])).toBeLessThanOrEqual(PAGE_SIZE_TOLERANCE_IN_POINTS);
+    expect(Math.abs(page.pageSize[1] - A4_SIZE_IN_POINTS[1])).toBeLessThanOrEqual(PAGE_SIZE_TOLERANCE_IN_POINTS);
   }
   return job;
 }
@@ -212,15 +203,11 @@ test("print the documents on the Impresoras of the server or with the browser", 
     });
     await expectSingleSuccessToast(page, SENT_TO_PRINTER_MESSAGE(PRINTERS.accepting.name));
     await expect(buttonOnce).toBeEnabled();
-    const jobOnce = await expectPrintJob(previousJobsCount, {
-      host: PRINTERS.accepting.address,
-      orientation: Orientation.Portrait,
-    });
+    const jobOnce = await expectPrintJob(previousJobsCount, { host: PRINTERS.accepting.address });
 
     previousJobsCount = await printOnPrinter(page, buttonTwice, PRINTERS.accepting.name);
     await expectPrintJob(previousJobsCount, {
       host: PRINTERS.accepting.address,
-      orientation: Orientation.Portrait,
       pagesCount: jobOnce.pages.length * 2,
     });
   });
@@ -363,10 +350,10 @@ test("print the documents on the Impresoras of the server or with the browser", 
       dialog.getByTestId("button-print-invoice-once"),
       PRINTERS.accepting.name,
     );
-    await expectPrintJob(previousJobsCount, { host: PRINTERS.accepting.address, orientation: Orientation.Portrait });
+    await expectPrintJob(previousJobsCount, { host: PRINTERS.accepting.address });
   });
 
-  await test.step("the pending sell orders are sent to the Impresora in landscape", async () => {
+  await test.step("the pending sell orders, a landscape document, are sent to the Impresora on A4 portrait", async () => {
     const activeClients = mockClients.filter((client) => client.deletedAt === null);
     const pendingLinesByClient = await Promise.all(
       activeClients.map(async (client) => getMockPendingSellOrderLines(client.id)),
@@ -384,7 +371,7 @@ test("print the documents on the Impresoras of the server or with the browser", 
       dialog.getByTestId("button-print-pending-sell-orders-once"),
       PRINTERS.accepting.name,
     );
-    await expectPrintJob(previousJobsCount, { host: PRINTERS.accepting.address, orientation: Orientation.Landscape });
+    await expectPrintJob(previousJobsCount, { host: PRINTERS.accepting.address });
   });
 
   await test.step("the file of a Pedido de venta is sent to the Impresora", async () => {
@@ -510,6 +497,6 @@ test("an Albarán with prices is a file apart, which only the Administrador open
       userDialog.getByTestId("button-print-delivery-note-once"),
       PRINTERS.accepting.name,
     );
-    await expectPrintJob(previousJobsCount, { host: PRINTERS.accepting.address, orientation: Orientation.Portrait });
+    await expectPrintJob(previousJobsCount, { host: PRINTERS.accepting.address });
   });
 });
