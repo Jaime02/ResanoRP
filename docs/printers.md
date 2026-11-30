@@ -5,6 +5,8 @@ Documents (Albarán, Factura, pending sell orders, sell order file) are rendered
 - **Otra** (id 0) opens the browser print dialog (`printPdfUrl` in `src/lib/print.ts`). Always present, and the only option when no printer is stored.
 - **Each server printer** (maintenance > Impresoras) sends the PDF from the server with the `printer.print` tRPC mutation. Any user can print, only admins manage printers.
 
+The Planos (blueprint cards, `LayoutBlueprintViewer`) print their file the same way, each card with its own selector.
+
 The selection is kept by printer id and falls back to the first option if that printer is renamed or deleted in another tab.
 
 The selector itself is `usePrintControls` (`src/components/print/use-print-controls.ts`) with `ComboboxPrinter`; `PrintControls` wraps both for the document dialogs.
@@ -113,7 +115,7 @@ A desktop thermal-transfer label printer, 203 dpi, 108 mm maximum print width, w
 
 The app sends it the PCL dialect of the open-source `brlaser` driver, which lists this model. `brlaser` is a CUPS filter and the Windows server has no CUPS, so `pbmPagesToBrotherLaser` in `src/files/printer.ts` writes the same job from each page rasterized by Ghostscript (`pbmraw`, 1 bit, 600 dpi): 128 NUL bytes, a PJL header (`@PJL SET PAPER = A4`, portrait), then per page every line as the edits from the line above it, in blocks, starting again from a whole line every 64 lines.
 
-It is a port of `job.cc`, `line.cc` and `block.h` of Owl-Maintain/brlaser 6.2.7 (GPL), checked byte for byte against its `rastertobrlaser` on every PDF of `src/tests/mock-data` fed the same bitmap. `printer-lib.test.ts` keeps that check with the hash of the job `rastertobrlaser` wrote for `createBrotherTestPbm`. The paper size is always A4, as `brlaser` did for the raster Ghostscript gave it.
+It is a port of `job.cc`, `line.cc` and `block.h` of Owl-Maintain/brlaser 6.2.7 (GPL), checked byte for byte against its `rastertobrlaser` on every PDF of `src/tests/mock-data` fed the same bitmap. `printer-lib.test.ts` keeps that check with the hash of the job `rastertobrlaser` wrote for `createBrotherTestPbm`. The paper size is always A4, as `brlaser` did for the raster Ghostscript gave it. The pages of the Brother and IPP printers are rasterized onto A4 (`GHOSTSCRIPT_A4_ARGUMENTS`: `-sPAPERSIZE=a4 -dFIXEDMEDIA -dPDFFitPage`), so a landscape page, or a portrait one with `/Rotate 90` like many Planos, is turned and scaled to fit instead of coming out at its own size.
 
 The printer starts every line about 5 mm in from the left edge of the paper, and `brlaser` leaves that to the application: an albarán with 1 cm margins printed with 16 mm on the left and 6 mm on the right. So 5 mm of dots (`BROTHER_LEFT_OFFSET_MM`, cut in whole bytes) are cut from the left of every line. The top printed at about 15 mm, which may be the same offset downwards; it is not corrected.
 

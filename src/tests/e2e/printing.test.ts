@@ -22,7 +22,14 @@ import { PartTagSource } from "@/lib/part-tag";
 import { LoggerLevels, LogMessages } from "@/logging/types";
 import { PRICE_LABEL } from "@/messages/common";
 import { BROWSER_PRINTER_LABEL, PRINTER_UNREACHABLE_MESSAGE, SENT_TO_PRINTER_MESSAGE } from "@/messages/printer";
-import { mockClients, mockDeliveryNotes, mockInvoices, mockSellOrders } from "@/tests/mock-data";
+import {
+  mockBlueprints,
+  mockClients,
+  mockDeliveryNotes,
+  mockInvoices,
+  mockParts,
+  mockSellOrders,
+} from "@/tests/mock-data";
 import { assertComboboxOptionsCount, openCombobox } from "@/tests/utils/components/combobox";
 import { getTableRowByTestId } from "@/tests/utils/components/table";
 import { expectSingleSuccessToast, expectSingleToast } from "@/tests/utils/components/toast";
@@ -394,6 +401,24 @@ test("print the documents on the Impresoras of the server or with the browser", 
       PRINTERS.accepting.name,
     );
     await expectPrintJob(previousJobsCount, { host: PRINTERS.accepting.address });
+  });
+
+  await test.step("a Plano is sent to the Impresora or printed with the browser", async () => {
+    const blueprint = mockBlueprints.find((mockBlueprint) =>
+      mockParts.some((part) => part.id === mockBlueprint.partId && part.deletedAt === null),
+    )!;
+    await page.goto(`/part/${blueprint.partId}?tab=blueprints`);
+    const cardBlueprint = page.getByTestId("form-part").getByTestId(`card-blueprint-${blueprint.id}`);
+    await assertSelectedPrinter(cardBlueprint, PRINTERS.accepting.name);
+    const previousJobsCount = await printOnPrinter(
+      page,
+      cardBlueprint.getByTestId("button-print-blueprint"),
+      PRINTERS.accepting.name,
+    );
+    await expectPrintJob(previousJobsCount, { host: PRINTERS.accepting.address });
+
+    await workflowSelectPrinter(page, cardBlueprint, BROWSER_PRINTER_LABEL);
+    await expectPrintedByBrowser(page, cardBlueprint.getByTestId("button-print-blueprint"));
   });
 
   await test.step("an Impresora for tags only prints tags, rendered at the size of its labels", async () => {

@@ -66,18 +66,42 @@ export function PDFViewerClient({ url, scale, rotation, landscape, setLoading, s
         }
       >
         {Array.from(new Array(pagesCount), (_, index) => (
-          <Page
+          <RotatedPage
             key={index}
             pageNumber={index + 1}
             scale={scale}
-            rotate={rotation}
-            renderAnnotationLayer
-            renderTextLayer
+            rotation={rotation}
             loading={<PDFPagePlaceholder scale={scale} landscape={landscape} />}
-            className="shadow-xl outline outline-border"
           />
         ))}
       </Document>
     </div>
+  );
+}
+
+interface RotatedPageProps {
+  pageNumber: number;
+  scale: number;
+  rotation: number;
+  loading: React.ReactNode;
+}
+
+// A rotate given to the Page replaces the /Rotate of the file (many Planos are portrait pages turned 90 degrees), so
+// the viewer's rotation is added to it. pdf.js reduces the sum modulo 360
+function RotatedPage({ pageNumber, scale, rotation, loading }: RotatedPageProps) {
+  const [fileRotation, setFileRotation] = useState<number>();
+  return (
+    <Page
+      pageNumber={pageNumber}
+      scale={scale}
+      rotate={fileRotation === undefined ? undefined : fileRotation + rotation}
+      onLoadSuccess={(page) => {
+        setFileRotation(page.rotate);
+      }}
+      renderAnnotationLayer
+      renderTextLayer
+      loading={loading}
+      className="shadow-xl outline outline-border"
+    />
   );
 }

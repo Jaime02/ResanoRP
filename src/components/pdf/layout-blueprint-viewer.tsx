@@ -6,6 +6,7 @@ import blueprintCollection from "@/collections/blueprint";
 import DialogEditBlueprint from "@/components/dialog/edit-blueprint";
 import LayoutPDFViewer from "@/components/pdf/layout-pdf-viewer";
 import PDFViewer from "@/components/pdf/pdf-viewer";
+import PrintControls from "@/components/print/print-controls";
 import { Button } from "@/components/ui/button";
 import { Card, CardAction, CardHeader, CardTitle } from "@/components/ui/card";
 import { ModelActions } from "@/components/ui/model-actions";
@@ -74,17 +75,18 @@ export default function LayoutBlueprintViewer({
                     }
                   : {})}
                 extraComponentsStart={
-                  <Button
-                    testId="button-print-blueprint"
-                    size="icon"
-                    disabled={disabled}
-                    onClick={() => {
-                      // TODO
-                      console.log("Print blueprint");
-                    }}
-                  >
-                    <PrinterIcon />
-                  </Button>
+                  <PrintControls>
+                    {(printPdf, isPrinting) => (
+                      <Button
+                        testId="button-print-blueprint"
+                        size="icon"
+                        disabled={disabled || isPrinting}
+                        onClick={async () => printPdf(blueprint.fileUrl)}
+                      >
+                        <PrinterIcon />
+                      </Button>
+                    )}
+                  </PrintControls>
                 }
               />
             </CardAction>

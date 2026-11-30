@@ -25,6 +25,9 @@ export interface TPrinterConnection {
 const IS_WINDOWS = process.platform === "win32";
 const GHOSTSCRIPT_COMMAND = IS_WINDOWS ? "gswin64c" : "gs";
 const GHOSTSCRIPT_ARGUMENTS = ["-q", "-dBATCH", "-dNOPAUSE", "-dSAFER"];
+// The paper is A4 portrait, so a page that is wider than tall (a landscape one, or a portrait one with /Rotate 90) is
+// turned to fit it instead of being rasterized at its own size
+const GHOSTSCRIPT_A4_ARGUMENTS = ["-sPAPERSIZE=a4", "-dFIXEDMEDIA", "-dPDFFitPage"];
 
 // The network printers only accept raster, and only 8-bit gray ("sgray_8" is CUPS_CSPACE_SW, 18) at 600 dpi
 export const RASTER_DPI = 600;
@@ -144,6 +147,7 @@ async function pdfToPwgRaster(pdf: Buffer) {
     GHOSTSCRIPT_COMMAND,
     [
       ...GHOSTSCRIPT_ARGUMENTS,
+      ...GHOSTSCRIPT_A4_ARGUMENTS,
       "-sDEVICE=pwgraster",
       `-r${RASTER_DPI}`,
       `-dcupsColorSpace=${CUPS_GRAY_COLOR_SPACE}`,
@@ -356,7 +360,7 @@ export function pbmPagesToBrotherLaser(pbmPages: Array<Buffer>, leftOffsetBytes 
 
 async function pdfToBrotherLaser(pdf: Buffer) {
   return pbmPagesToBrotherLaser(
-    await pdfToPageImages(pdf, ["-sDEVICE=pbmraw", `-r${BROTHER_DPI}`]),
+    await pdfToPageImages(pdf, [...GHOSTSCRIPT_A4_ARGUMENTS, "-sDEVICE=pbmraw", `-r${BROTHER_DPI}`]),
     BROTHER_LEFT_OFFSET_BYTES,
   );
 }
