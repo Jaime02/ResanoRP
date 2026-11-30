@@ -292,8 +292,7 @@ export default function BaseTable<TRow extends TBaseModel, TState extends TTable
         } else if (entry.target === tableElement) {
           tableWidth = entry.borderBoxSize[0]?.inlineSize ?? 0;
         } else {
-          const scrollbarHeight = scroller.offsetHeight - scroller.clientHeight;
-          scroller.style.setProperty("--viewport-height", `${height - scrollbarHeight}px`);
+          scroller.style.setProperty("--viewport-height", `${entry.contentBoxSize[0]?.blockSize ?? 0}px`);
           scrollerWidth = entry.contentBoxSize[0]?.inlineSize ?? Infinity;
         }
       }

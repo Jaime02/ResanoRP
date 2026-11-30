@@ -1,0 +1,30 @@
+Copied from the console, one run of `tools/edit-visibility.ts` per build (3 runs each, 2 with PowerSync stopped).
+The builds: base = cab8c1c, v1 = the first version (waits for PowerSync only), fix = the final version.
+
+== base
+run 1: note 8344, hydrated at 1139 ms, row gone after 2394 ms
+run 2: note 8343, hydrated at 748 ms, row gone after 1819 ms
+run 3: note 8342, hydrated at 472 ms, row gone after 2212 ms
+== v1
+run 1: note 8344, hydrated at 853 ms, row gone after 2552 ms
+run 2: note 8343, hydrated at 571 ms, row gone after 2023 ms
+run 3: note 8342, hydrated at 519 ms, row gone after 2285 ms
+== fix
+run 1: note 8344, hydrated at 749 ms, row gone after 483 ms
+run 2: note 8343, hydrated at 1159 ms, row gone after 522 ms
+run 3: note 8342, hydrated at 620 ms, row gone after 631 ms
+
+PowerSync stopped (docker stop of each stack's powersync container):
+== base, PowerSync stopped
+run 1: note 8341, hydrated at 650 ms, row gone after still shown after 30000 ms
+run 2: note 8340, hydrated at 535 ms, row gone after still shown after 30000 ms
+== v1, PowerSync stopped
+run 1: note 8341, hydrated at 587 ms, row gone after still shown after 30000 ms
+run 2: note 8340, hydrated at 531 ms, row gone after still shown after 30000 ms
+== fix, PowerSync stopped
+run 1: note 8341, hydrated at 577 ms, row gone after still shown after 30000 ms
+run 2: note 8340, hydrated at 529 ms, row gone after still shown after 30000 ms
+
+Postgres subsets of /delivery-note with PowerSync stopped (tools/subset-requests.ts):
+v1: 88 KB in 3 requests
+fix: 2399 KB in 12 requests

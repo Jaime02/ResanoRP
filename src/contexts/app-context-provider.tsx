@@ -65,9 +65,6 @@ export function AppContextProvider({ children }: { children: ReactNode }) {
   );
 
   const isDocumentHydrated = useHydrated();
-  useEffect(() => {
-    document.body.setAttribute("data-hydrated", "");
-  }, []);
 
   useEffect(() => {
     // Close all existing toasts on route change. A navigation to the current href is not one, and closing

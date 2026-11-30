@@ -1,0 +1,79 @@
+sell orders: done
+delivery notes: done
+parts: done
+production orders: done
+invoicing: done
+treatment: done
+create delivery note: done
+sell order: done
+delivery note: done
+part: done
+navigation run 1: done
+navigation run 2: done
+navigation run 3: done
+navigation run 4: done
+navigation run 5: done
+┌────┬──────────────────────┬────────────┬────────┬─────────┬───────────┬─────────────┬─────────┬──────────────┬────────────┐
+│    │ page                 │ mode       │ target │ data ms │ min-max   │ hydrated ms │ sent KB │ page heap MB │ row counts │
+├────┼──────────────────────┼────────────┼────────┼─────────┼───────────┼─────────────┼─────────┼──────────────┼────────────┤
+│  0 │ sell orders          │ cold       │ base   │ 387     │ 342-580   │ 639         │ 4697    │ 77           │ 13022      │
+│  1 │ sell orders          │ cold       │ skip   │ 383     │ 324-459   │ 544         │ 8727    │ 77           │ 13022      │
+│  2 │ sell orders          │ warm       │ base   │ 378     │ 317-492   │ 511         │ 2606    │ 77           │ 13022      │
+│  3 │ sell orders          │ warm       │ skip   │ 345     │ 289-472   │ 475         │ 6636    │ 77           │ 13022      │
+│  4 │ sell orders          │ navigation │ base   │ 624     │ 602-657   │ -           │ 6595    │ 77           │ 13022      │
+│  5 │ sell orders          │ navigation │ skip   │ 647     │ 576-695   │ -           │ 6596    │ 77           │ 13022      │
+│  6 │ delivery notes       │ cold       │ base   │ 359     │ 255-374   │ 547         │ 6761    │ 125          │ 8342       │
+│  7 │ delivery notes       │ cold       │ skip   │ 289     │ 275-316   │ 496         │ 9043    │ 128          │ 8342       │
+│  8 │ delivery notes       │ warm       │ base   │ 293     │ 275-441   │ 462         │ 4695    │ 127          │ 8342       │
+│  9 │ delivery notes       │ warm       │ skip   │ 295     │ 260-387   │ 442         │ 7076    │ 126          │ 8342       │
+│ 10 │ delivery notes       │ navigation │ base   │ 446     │ 397-473   │ -           │ 4355    │ 123          │ 8342       │
+│ 11 │ delivery notes       │ navigation │ skip   │ 504     │ 396-576   │ -           │ 4355    │ 122          │ 8342       │
+│ 12 │ parts                │ cold       │ base   │ 301     │ 291-353   │ 580         │ 6586    │ 66           │ 3647       │
+│ 13 │ parts                │ cold       │ skip   │ 269     │ 239-348   │ 481         │ 7535    │ 77           │ 3647       │
+│ 14 │ parts                │ warm       │ base   │ 231     │ 191-295   │ 373         │ 4954    │ 78           │ 3647       │
+│ 15 │ parts                │ warm       │ skip   │ 204     │ 190-277   │ 342         │ 5472    │ 77           │ 3647       │
+│ 16 │ parts                │ navigation │ base   │ 275     │ 227-280   │ -           │ 746     │ 130          │ 3647       │
+│ 17 │ parts                │ navigation │ skip   │ 265     │ 236-282   │ -           │ 747     │ 130          │ 3647       │
+│ 18 │ production orders    │ cold       │ base   │ 2240    │ 2081-2446 │ 280         │ 5005    │ 93           │ 48         │
+│ 19 │ production orders    │ cold       │ skip   │ 2200    │ 2173-2239 │ 263         │ 5003    │ 93           │ 48         │
+│ 20 │ production orders    │ warm       │ base   │ 2210    │ 2154-2369 │ 198         │ 2868    │ 93           │ 48         │
+│ 21 │ production orders    │ warm       │ skip   │ 2283    │ 2147-2394 │ 205         │ 2868    │ 93           │ 48         │
+│ 22 │ production orders    │ navigation │ base   │ 930     │ 821-1048  │ -           │ 167     │ 144          │ 48         │
+│ 23 │ production orders    │ navigation │ skip   │ 898     │ 760-1005  │ -           │ 168     │ 143          │ 48         │
+│ 24 │ invoicing            │ cold       │ base   │ 174     │ 138-230   │ 386         │ 6698    │ 132          │ 4698       │
+│ 25 │ invoicing            │ cold       │ skip   │ 198     │ 166-256   │ 426         │ 8093    │ 131          │ 4698       │
+│ 26 │ invoicing            │ warm       │ base   │ 142     │ 132-250   │ 265         │ 4675    │ 131          │ 4698       │
+│ 27 │ invoicing            │ warm       │ skip   │ 172     │ 145-228   │ 303         │ 6073    │ 131          │ 4698       │
+│ 28 │ invoicing            │ navigation │ base   │ 303     │ 287-359   │ -           │ 1578    │ 141          │ 4698       │
+│ 29 │ invoicing            │ navigation │ skip   │ 338     │ 299-358   │ -           │ 1578    │ 141          │ 4698       │
+│ 30 │ treatment            │ cold       │ base   │ 1876    │ 1747-1965 │ 206         │ 4866    │ 102          │ 0,3        │
+│ 31 │ treatment            │ cold       │ skip   │ 1753    │ 1614-1955 │ 235         │ 4866    │ 102          │ 0,3        │
+│ 32 │ treatment            │ warm       │ base   │ 1848    │ 1816-1989 │ 182         │ 2843    │ 103          │ 0,3        │
+│ 33 │ treatment            │ warm       │ skip   │ 1943    │ 1823-1954 │ 181         │ 2843    │ 102          │ 0,3        │
+│ 34 │ treatment            │ navigation │ base   │ 338     │ 310-357   │ -           │ 23      │ 154          │ 0,3        │
+│ 35 │ treatment            │ navigation │ skip   │ 314     │ 309-400   │ -           │ 23      │ 153          │ 0,3        │
+│ 36 │ create delivery note │ cold       │ base   │ 277     │ 238-357   │ 478         │ 7089    │ 136          │ 0,0,8342   │
+│ 37 │ create delivery note │ cold       │ skip   │ 275     │ 242-286   │ 460         │ 9421    │ 138          │ 0,0,8342   │
+│ 38 │ create delivery note │ warm       │ base   │ 270     │ 223-322   │ 421         │ 4959    │ 137          │ 0,0,8342   │
+│ 39 │ create delivery note │ warm       │ skip   │ 274     │ 227-335   │ 431         │ 7304    │ 137          │ 0,0,8342   │
+│ 40 │ create delivery note │ navigation │ base   │ 165     │ 161-190   │ -           │ 42      │ 143          │ 0,0,8342   │
+│ 41 │ create delivery note │ navigation │ skip   │ 165     │ 144-177   │ -           │ 42      │ 142          │ 0,0,8342   │
+│ 42 │ sell order           │ cold       │ base   │ 408     │ 375-487   │ 310         │ 5271    │ 138          │ 1          │
+│ 43 │ sell order           │ cold       │ skip   │ 439     │ 362-535   │ 333         │ 5289    │ 138          │ 1          │
+│ 44 │ sell order           │ warm       │ base   │ 352     │ 296-411   │ 256         │ 3181    │ 138          │ 1          │
+│ 45 │ sell order           │ warm       │ skip   │ 385     │ 315-450   │ 274         │ 3199    │ 137          │ 1          │
+│ 46 │ sell order           │ navigation │ base   │ 145     │ 136-171   │ -           │ 4       │ 141          │ 1          │
+│ 47 │ sell order           │ navigation │ skip   │ 130     │ 121-138   │ -           │ 4       │ 140          │ 1          │
+│ 48 │ delivery note        │ cold       │ base   │ 97      │ 80-108    │ 293         │ 6636    │ 117          │ 1          │
+│ 49 │ delivery note        │ cold       │ skip   │ 91      │ 84-104    │ 298         │ 6654    │ 117          │ 1          │
+│ 50 │ delivery note        │ warm       │ base   │ 70      │ 59-114    │ 199         │ 4581    │ 117          │ 1          │
+│ 51 │ delivery note        │ warm       │ skip   │ 81      │ 78-143    │ 265         │ 4597    │ 117          │ 1          │
+│ 52 │ delivery note        │ navigation │ base   │ 63      │ 54-74     │ -           │ 12      │ 140          │ 1          │
+│ 53 │ delivery note        │ navigation │ skip   │ 60      │ 50-67     │ -           │ 12      │ 139          │ 1          │
+│ 54 │ part                 │ cold       │ base   │ 129     │ 100-166   │ 319         │ 6846    │ 73           │ 1          │
+│ 55 │ part                 │ cold       │ skip   │ 117     │ 92-141    │ 297         │ 6479    │ 70           │ 1          │
+│ 56 │ part                 │ warm       │ base   │ 89      │ 66-143    │ 226         │ 4850    │ 76           │ 1          │
+│ 57 │ part                 │ warm       │ skip   │ 85      │ 71-138    │ 236         │ 5188    │ 138          │ 1          │
+│ 58 │ part                 │ navigation │ base   │ 63      │ 55-70     │ -           │ 3       │ 140          │ 1          │
+│ 59 │ part                 │ navigation │ skip   │ 63      │ 61-68     │ -           │ 3       │ 139          │ 1          │
+└────┴──────────────────────┴────────────┴────────┴─────────┴───────────┴─────────────┴─────────┴──────────────┴────────────┘

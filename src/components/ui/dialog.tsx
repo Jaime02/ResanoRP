@@ -57,7 +57,7 @@ function DialogContent({
           {children}
           {isLoading && (
             // A dialog closed by its own submission fades out while the submission ends
-            <div className="contents [[data-closed]_&]:hidden">
+            <div className="contents in-data-closed:hidden">
               <LoadingOverlay />
             </div>
           )}

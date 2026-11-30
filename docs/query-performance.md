@@ -8,7 +8,7 @@ loads built on them. Dates are 2026-11-13 to 2026-11-14.
 
 A page load on the PowerSync branches has three costs, in this order of size for the slowest pages:
 
-1. **Live query graphs.** TanStack DB (1.0.0-rc.1.5) compiles each live query into an incremental dataflow (D2). Every
+1. **Live query graphs.** TanStack DB (1.0.0-rc.1.6) compiles each live query into an incremental dataflow (D2). Every
    `join` hashes **all the rows of both sides**, and every `groupBy` aggregates all the rows of its input, whatever the
    `where`, `orderBy` and `limit` that come after keep. The cost of a query is the number of rows that enter its joins,
    not the number that come out. It is paid on the first run, and again each time a table changes.

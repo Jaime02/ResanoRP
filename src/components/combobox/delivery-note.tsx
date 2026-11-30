@@ -63,7 +63,8 @@ export default function ComboboxDeliveryNote({
   return (
     <Combobox
       items={deliveryNotes}
-      loading={isLoading || loading}
+      loading={loading}
+      itemsLoading={isLoading}
       filter={filter}
       onFilterChange={setFilter}
       formatItem={formatDeliveryNote}

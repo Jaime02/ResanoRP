@@ -63,7 +63,8 @@ export default function ComboboxMachine({
   return (
     <Combobox
       items={machines}
-      loading={isLoadingMachines || loading}
+      loading={loading}
+      itemsLoading={isLoadingMachines}
       filter={filter}
       onFilterChange={setFilter}
       formatItem={(machine) => machine?.name ?? ""}

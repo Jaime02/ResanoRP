@@ -1,10 +1,18 @@
 import type { DbClient } from "@tanstack/react-db";
-import { HeadContent, Outlet, Scripts, createRootRouteWithContext, redirect } from "@tanstack/react-router";
+import {
+  HeadContent,
+  Outlet,
+  Scripts,
+  createRootRouteWithContext,
+  redirect,
+  useHydrated,
+} from "@tanstack/react-router";
 import { createIsomorphicFn } from "@tanstack/react-start";
 import { getCookie, setCookie } from "@tanstack/react-start/server";
 import type { ReactNode } from "react";
 
 import Login from "@/components/home/Login";
+import LoadingSpinner from "@/components/ui/loading-spinner";
 import Navbar from "@/components/ui/navbar";
 import { ToastList } from "@/components/ui/toast";
 import { AppContextProvider } from "@/contexts/app-context-provider";
@@ -109,13 +117,23 @@ function RootComponent() {
 }
 
 function RootDocument({ children }: Readonly<{ children: ReactNode }>) {
+  const isHydrated = useHydrated();
+
   return (
     <html>
       <head>
         <HeadContent />
       </head>
-      <body className="h-screen bg-background text-foreground">
-        <div className="isolate flex h-dvh flex-col">{children}</div>
+      <body className="h-screen bg-background text-foreground" data-hydrated={isHydrated ? "" : undefined}>
+        <div className="isolate flex h-dvh flex-col" inert={!isHydrated} aria-busy={!isHydrated}>
+          {children}
+        </div>
+        {!isHydrated && (
+          // Fades in late, so a quick hydration never flashes it
+          <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/30 transition-opacity delay-300 duration-200 starting:opacity-0">
+            <LoadingSpinner />
+          </div>
+        )}
         <Scripts />
       </body>
     </html>

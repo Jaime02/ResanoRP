@@ -8,7 +8,7 @@ import type { TClientFilters } from "@/schemas/client";
 import { getFilterValue } from "@/schemas/utils";
 import type { TBaseQueryProps } from "@/types";
 
-const DEFAULT_SORTING: Array<TSort> = [{ id: "id", desc: false }];
+const DEFAULT_SORTING: Array<TSort> = [{ id: "name", desc: false }];
 
 export function useQueryClients({ filters, sorts }: TBaseQueryProps<TClientFilters> = {}) {
   return useLiveQuery({

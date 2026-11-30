@@ -1,0 +1,150 @@
+##### base
+
+=== /delivery-note
+ 1171 ms      0 KB  user                       where   
+ 1171 ms      3 KB  delivery_note                    limit 10  
+ 1173 ms     88 KB  client                     where   
+ 1189 ms      0 KB  client_invoice_email       where   [3 KB request]
+ 1199 ms      6 KB  client                     where   
+ 1213 ms      0 KB  delivery_note              where   
+ 1220 ms     17 KB  delivery_note_line         where   
+ 1418 ms   2249 KB  delivery_note                      
+ 1421 ms     11 KB  part_reference             where   
+ 1421 ms     18 KB  sell_order_line            where   
+ 1452 ms     10 KB  sell_order                 where   
+ 1452 ms     13 KB  part                       where   
+
+=== /create-delivery-note
+  712 ms      2 KB  delivery_note                    limit 6  
+  731 ms      0 KB  production_order           where   
+  731 ms      0 KB  user                       where   
+  933 ms   2249 KB  delivery_note                      
+  978 ms      0 KB  delivery_note              where   
+  978 ms      4 KB  client                     where   
+  978 ms      8 KB  delivery_note_line         where   
+ 1013 ms     88 KB  client                     where   
+ 1014 ms      0 KB  printer                    where   
+ 1034 ms      0 KB  client_invoice_email       where   
+ 1035 ms      0 KB  client_invoice_email       where   [3 KB request]
+ 1035 ms      5 KB  part_reference             where   
+ 1035 ms      8 KB  sell_order_line            where   
+ 1056 ms      5 KB  part                       where   
+ 1056 ms      5 KB  sell_order                 where   
+ 2606 ms      0 KB  treatment_reception        where   [10 KB request]
+
+=== /part
+  767 ms      3 KB  part                       where limit 10  
+  768 ms      2 KB  coating                    where   
+  783 ms      0 KB  user                       where   
+  947 ms    957 KB  part                       where   
+  979 ms      0 KB  blueprint                  where   
+  979 ms      0 KB  part                       where   
+  979 ms      0 KB  part_component             where   
+  979 ms      0 KB  part_material              where   
+  979 ms      0 KB  part_stock                 where   
+  979 ms      2 KB  part_feature               where   
+  979 ms      2 KB  part_price                 where   
+  979 ms      2 KB  production_order           where   
+  979 ms      3 KB  part_reference             where   
+ 1001 ms      7 KB  client                     where   
+ 1002 ms      0 KB  material                   where   
+ 1002 ms      1 KB  part_production            where   
+ 1002 ms     16 KB  delivery_note_line         where   
+ 1020 ms      0 KB  raw_material               where   
+ 1020 ms      2 KB  production_order           where   
+ 1020 ms     14 KB  delivery_note              where   
+ 1065 ms      0 KB  shape                      where   
+ 1065 ms     18 KB  sell_order_line            where   
+ 1099 ms     15 KB  sell_order                 where   
+
+=== /sell-order
+  612 ms      0 KB  user                       where   
+  612 ms      3 KB  sell_order                       limit 10  
+  671 ms      5 KB  sell_order_line            where   
+  672 ms      1 KB  payment_method             where   
+  672 ms      4 KB  client                     where   
+  673 ms      0 KB  sell_order                 where   
+ 1005 ms      3 KB  part_reference             where   
+ 1005 ms   3939 KB  sell_order                         
+ 1006 ms      4 KB  part                       where   
+ 1023 ms      2 KB  blueprint                  where   
+
+=== /invoicing
+  520 ms      0 KB  user                       where   
+  520 ms      3 KB  invoice                          limit 10  
+  664 ms     13 KB  delivery_note              where   
+  684 ms   1323 KB  invoice                            
+  708 ms      0 KB  invoice                    where   
+  708 ms      4 KB  delivery_note              where   
+  708 ms      5 KB  client                     where   
+  718 ms     19 KB  client                     where   
+  733 ms     50 KB  delivery_note_line         where   
+  748 ms     16 KB  delivery_note_line         where   
+  779 ms      0 KB  part_reference             where   [3 KB request]
+  779 ms      0 KB  sell_order_line            where   [3 KB request]
+  779 ms     12 KB  sell_order_line            where   
+  787 ms      1 KB  sell_order                 where   
+ 2611 ms     26 KB  sell_order                 where   [2 KB request]
+
+##### skip
+
+=== /delivery-note
+ 1178 ms      0 KB  user                       where   
+ 1178 ms     88 KB  client                     where   
+ 1200 ms      0 KB  client_invoice_email       where   [3 KB request]
+
+=== /create-delivery-note
+  766 ms      0 KB  user                       where   
+  767 ms      0 KB  production_order           where   
+  809 ms      0 KB  printer                    where   
+  809 ms     88 KB  client                     where   
+  826 ms      0 KB  client_invoice_email       where   [3 KB request]
+ 3135 ms      0 KB  treatment_reception        where   [10 KB request]
+
+=== /part
+  674 ms      0 KB  user                       where   
+  674 ms      2 KB  coating                    where   
+
+=== /sell-order
+  651 ms      0 KB  user                       where   
+
+=== /invoicing
+  378 ms      0 KB  user                       where   
+  378 ms     13 KB  delivery_note              where   
+  430 ms     19 KB  client                     where   
+  451 ms     50 KB  delivery_note_line         where   
+  465 ms      0 KB  part_reference             where   [3 KB request]
+  465 ms      0 KB  sell_order_line            where   [3 KB request]
+ 2504 ms     27 KB  sell_order                 where   [2 KB request]
+
+##### fix
+
+=== /delivery-note
+  674 ms      0 KB  user                       where   
+  676 ms     88 KB  client                     where   
+  687 ms      0 KB  client_invoice_email       where   [3 KB request]
+
+=== /create-delivery-note
+  628 ms      0 KB  production_order           where   
+  628 ms      0 KB  user                       where   
+  630 ms      0 KB  printer                    where   
+  630 ms     88 KB  client                     where   
+  645 ms      0 KB  client_invoice_email       where   [3 KB request]
+ 2677 ms      0 KB  treatment_reception        where   [10 KB request]
+
+=== /part
+  481 ms      0 KB  user                       where   
+  481 ms      2 KB  coating                    where   
+
+=== /sell-order
+  503 ms      0 KB  user                       where   
+
+=== /invoicing
+  383 ms      0 KB  user                       where   
+  383 ms     12 KB  delivery_note              where   
+  426 ms     17 KB  client                     where   
+  442 ms     44 KB  delivery_note_line         where   
+  457 ms      0 KB  part_reference             where   [2 KB request]
+  457 ms      0 KB  sell_order_line            where   [3 KB request]
+ 2435 ms     23 KB  sell_order                 where   
+

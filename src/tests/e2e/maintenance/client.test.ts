@@ -53,6 +53,7 @@ import {
 } from "@/tests/mock-data";
 import { closeDialog, openAndConfirmAlertDialog } from "@/tests/utils/components/alert-dialog";
 import {
+  assertComboboxOptionTexts,
   assertComboboxOptionsCount,
   assertComboboxValue,
   clickInComboboxOption,
@@ -186,7 +187,8 @@ test("manage the clients", { annotation: TestAnnotations.ResetSellOrders }, asyn
     address: "Test Address",
     city: "Test City",
     legalName: "New Test Client - Full legal name",
-    name: "New Test Client",
+    // Sorts before the mock clients, which come first by id, so the name order of the client combobox shows
+    name: "Another Test Client",
     phone: "555123456",
     postalCode: "31000",
     taxId: "X12345678",
@@ -467,6 +469,17 @@ test("manage the clients", { annotation: TestAnnotations.ResetSellOrders }, asyn
     const newClientRow = await findTableRowByText(tableMaintenanceClient, newClient.name);
     await expect(newClientRow.getByText(newClient.city, { exact: true })).toBeVisible();
     await expect(newClientRow.getByText(newClient.phone, { exact: true })).toBeVisible();
+  });
+
+  await test.step("list the clients by name in the client combobox", async () => {
+    const clients = await db.query.dbTableClient.findMany({ where: { deletedAt: { isNull: true } } });
+
+    await page.goto("/create-delivery-note");
+    await openCombobox(page.getByTestId("combobox-client"));
+    await assertComboboxOptionTexts(
+      page,
+      clients.map((client) => client.name).sort((a, b) => a.localeCompare(b)),
+    );
   });
 });
 

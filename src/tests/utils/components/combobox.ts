@@ -13,6 +13,10 @@ export async function assertComboboxOptionsCount(page: Page, expectedCount: numb
   await expect(page.getByTestId("combobox-list").locator("[role='option']")).toHaveCount(expectedCount);
 }
 
+export async function assertComboboxOptionTexts(page: Page, expectedTexts: Array<string>) {
+  await expect(page.getByTestId("combobox-list").locator("[role='option']")).toHaveText(expectedTexts);
+}
+
 export async function clickInComboboxOption(page: Page, optionText: string) {
   await page.getByTestId("combobox-list").locator("[role='option']", { hasText: optionText }).click();
 }

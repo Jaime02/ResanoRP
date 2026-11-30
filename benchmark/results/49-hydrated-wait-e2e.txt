@@ -1,0 +1,35 @@
+e2e suite (188 tests, 1 worker) with the wait for PowerSync of server-rendered queries enabled, then the failed tests again with only the wait disabled.
+Extracted from the Playwright output; the full logs were not kept.
+
+== full suite, wait enabled: 164 passed, 24 failed
+  1) [chromium] › src/tests/e2e/invoicing.test.ts:737:1 › changing the price of a sell order line marks the invoices that take it to be accounted and sent again 
+  2) [chromium] › src/tests/e2e/part.test.ts:768:1 › keep a material when its delete dialog is dismissed, and list every material of a part at once › dismissing the delete dialog of a material keeps it in the part 
+  3) [chromium] › src/tests/e2e/part.test.ts:1046:1 › the range of a feature that has quality checks cannot change but its name can 
+  4) [chromium] › src/tests/e2e/part.test.ts:1281:1 › delete every part when confirmed and restore it 
+  5) [chromium] › src/tests/e2e/part.test.ts:1352:3 › the deleted part 1 keeps its production orders and its history 
+  6) [chromium] › src/tests/e2e/part.test.ts:1352:3 › the deleted part 2 keeps its production orders and its history 
+  7) [chromium] › src/tests/e2e/part.test.ts:1352:3 › the deleted part 4 keeps its production orders and its history 
+  8) [chromium] › src/tests/e2e/part.test.ts:1352:3 › the deleted part 6 keeps its production orders and its history 
+  9) [chromium] › src/tests/e2e/part.test.ts:1469:3 › the deleted part reference 1 is not suggested, its sell order lines keep it and it can be restored 
+  10) [chromium] › src/tests/e2e/part.test.ts:1469:3 › the deleted part reference 2 is not suggested, its sell order lines keep it and it can be restored 
+  11) [chromium] › src/tests/e2e/part.test.ts:1469:3 › the deleted part reference 4 is not suggested, its sell order lines keep it and it can be restored 
+  12) [chromium] › src/tests/e2e/part.test.ts:1469:3 › the deleted part reference 5 is not suggested, its sell order lines keep it and it can be restored 
+  13) [chromium] › src/tests/e2e/part.test.ts:1469:3 › the deleted part reference 7 is not suggested, its sell order lines keep it and it can be restored 
+  14) [chromium] › src/tests/e2e/part.test.ts:1469:3 › the deleted part reference 8 is not suggested, its sell order lines keep it and it can be restored 
+  15) [chromium] › src/tests/e2e/part.test.ts:1469:3 › the deleted part reference 10 is not suggested, its sell order lines keep it and it can be restored 
+  16) [chromium] › src/tests/e2e/part.test.ts:2172:1 › manage multi-level part sets
+  17) [chromium] › src/tests/e2e/part.test.ts:2478:1 › a component cannot be added to a Conjunto or with an Artículo that another tab deletes meanwhile 
+  18) [chromium] › src/tests/e2e/quality-control-machine.test.ts:266:3 › the machine cannot save a check when its production order is left without a feature meanwhile 
+  19) [chromium] › src/tests/e2e/quality-control-remote.test.ts:196:1 › a machine follows the features an administrator adds and removes while it checks 
+  20) [chromium] › src/tests/e2e/quality-control-remote.test.ts:215:1 › an administrator cannot remove a feature that has checks, and the machine keeps seeing it 
+  21) [chromium] › src/tests/e2e/sell-order.test.ts:155:1 › manage the sell orders
+  22) [chromium] › src/tests/e2e/sell-order.test.ts:920:1 › deleting a sell order stops the Máquina working on one of its production orders 
+  23) [chromium] › src/tests/e2e/sell-order.test.ts:982:1 › manage the sell order lines without part 
+  24) [chromium] › src/tests/e2e/treatment.test.ts:873:1 › the status of a sell order line follows the status of its production orders › produced with parts out in the treatment, it is in treatment 
+
+errors.log not empty (expected empty): 20 tests; 10 entries of this error:
+  The key "N" was passed to update but an object for this key was not found in the collection
+
+== failed tests of the full suite again, wait disabled (stack rebuilt)
+first batch (9 tests): 8 passed, 1 failed: sell-order.test.ts:155 (delete a sell order line: dialog-delete-model-content not visible); failed again alone
+second batch (21 tests: part.test.ts:768, 1352 x4, 1469 x7, 2478, quality-control-machine:266, quality-control-remote:215): 20 passed, 1 failed: part.test.ts:2478 (error toast in workflowDeletePart, HTTP request failed)

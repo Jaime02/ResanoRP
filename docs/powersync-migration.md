@@ -472,15 +472,74 @@ query shows rows the browser does not have yet when it hydrates. A preload that 
   benchmark does not include it).
 - Not done: after a server render the browser still loads every row a count reads (the whole `delivery_note` table on
   the delivery notes pages, about 2.2 MB), as a collection cannot tell which query a subset is for. It costs bandwidth
-  and CPU after the rows show, not time until they show.
-- A reload is 300–500 ms slower than a first load on the pages that wait for PowerSync (production orders, treatment)
-  only when it happens in the same tab: a new tab in the same profile is as fast as a first load. The sync request
-  starts and gets its headers at the same time either way; the difference is in applying it. Forcing a GC, waiting 3 s
-  on `about:blank` or clearing `sessionStorage` did not remove it (2026-11-29, single loads, noisy). The benchmark's
-  warm loads are reloads in the same tab, so they include it.
+  and CPU after the rows show, not time until they show. Making those queries wait for PowerSync was tried and rejected
+  (below).
+- Runs 31 to 41 measured the warm loads of the pages that wait for PowerSync 300–600 ms slower than their cold loads
+  (production orders +390 to +625 ms, treatment +310 to +575). The benchmark's warm loads are reloads in the same tab.
+  On 2026-11-29 the gap did not come back on two stacks of `cab8c1c`, the code run 40 measured an hour earlier, with
+  the same Chromium build. It stayed at 0–260 ms (mostly about +100) in every setup: one stack, two stacks, and all
+  ten pages on two stacks as in run 40 (run 42, and a rerun). Its cause was not found:
+  - `benchmark/tools/reload-gap.ts` (production orders, three runs of 5–9 rounds) showed the data within 41–173 ms of
+    each other in every run, after a first load, a reload in the same tab (`goto` as the benchmark does, and F5), a hop
+    through another site (a new renderer process) and a new tab in the same profile. No mode was slower in all three.
+  - The service's own time to the first checkpoint, from its logs, was the same in every mode (about 800–1,000 ms).
+    The page received each chunk of the stream within 1 ms of the network. While the stream downloads, the main thread
+    is 15–45% busy, so the client waits on the service. Every load ends with about 0.5 s of applying and rendering.
+  - Neither of these changed the time: closing the previous browser context just before a load, and waiting 6 s
+    between loads. Every load used HTTP/2: the benchmark's Chromium never switched to the HTTP/3 that Caddy offers.
+  - Neither the code nor the browser changed between runs 31–41 and these, so it was probably the machine's state
+    during those runs, which was not recorded. The warm numbers of these pages in runs 31 to 41 include it.
 - A page without a loader is rendered by the server with its loading states, which costs 30–50 ms over data-only SSR
   (below). Giving such a page `ssr: "data-only"` would avoid that. The Backoffice has it, as its audit log note reads
   the clock, which differs between the server and the browser.
+
+### Rejected: a server-rendered query waits for PowerSync
+
+After hydration the browser's own live queries still call `loadSubset`, so a count that reads the whole table downloads
+every row from Postgres (`loadTableSubsetFn`) while PowerSync downloads the same rows: 2.4 MB on the delivery notes
+pages, 1 MB on the parts list. The server-rendered result stays on screen until the browser's query is ready, so this
+costs bandwidth and CPU after the rows show, not time until they show. Making those queries wait for PowerSync instead
+saved the bandwidth and **broke editing, so it was reverted.**
+
+- **The idea.** `LoadSubsetOptions` has no query identity, but at runtime `options.subscription.owner.collection` is the
+  live query collection that asks, and its observer holds the hydration seed of the query
+  (`LiveQueryObserverClient.seed`). A patch of `@tanstack/db` exported `isHydratingCollection(collection)` (true while the
+  query shows a seed that its source collections have not replaced), and `loadSubset` of `base.ts` returned a promise
+  for such a query instead of loading from Postgres, so the seed stayed on screen until PowerSync had the table. Returning
+  `true` at once would hand over to an empty collection and the rows would vanish. Disabling the query in the browser is no
+  alternative: a disabled query does not show the hydrated snapshot, and the first render must match the server.
+- **What it saved** (production builds on the benchmark data, original code against the change, runs 43 to 47):
+
+  | KB from Postgres, first load | Before | After |
+  | ---------------------------- | ------ | ----- |
+  | delivery notes               | 2,415  | 88    |
+  | create delivery note         | 2,374  | 88    |
+  | parts list                   | 1,044  | 2     |
+  | sell orders                  | 3,961  | 0     |
+  | invoicing                    | 1,472  | 96    |
+
+  A cold load sent 2.4 MB less on the delivery notes pages and 4 MB less on sell orders. **Time to data did not change**:
+  delivery notes 282 → 267 ms cold, create delivery note 276 → 267, swapped pair of 8 loads. The +10–17% cold times of a
+  first 5-load pair did not come back.
+
+- **Why it was rejected.** While a query shows its seed it reads only the seed, not the collection, and the browser's
+  collection does not hold the rows on screen. An edit on such a page calls `collection.update(key)` (or `delete`), which
+  throws `The key "N" was passed to update but an object for this key was not found in the collection` before any
+  mutation handler runs. The full e2e suite (run 49) had 24 failures of 188 tests: editing sell order lines, parts,
+  delivery note lines and the like, plus a non-empty errors log in 20 tests. With only the wait disabled (stack
+  rebuilt), 28 of the 30 tests rerun passed. The two that failed anyway (`sell-order.test.ts:155`, `part.test.ts:2478`)
+  did not depend on the wait; they were not isolated, and the tree held uncommitted UI changes.
+- **What the first version got wrong, and a fix that did not help.** A write was invisible until PowerSync had synced
+  (about 2 s cold), or for good with PowerSync down, and its Postgres fallback could never write (a sync only stops
+  through `cleanup`, which clears `active`). The next version ended the wait on any write (the collection's mutation
+  handlers and `awaitSynced`, which every tRPC write reaches) or when the client reported `retrying`. A delete right after
+  hydration (`benchmark/tools/edit-visibility.ts`, run 48) then left the table after 0.5 s against 2 s on the original
+  code, and with PowerSync stopped no build showed a deleted row within 30 s, the original included. But an update of a
+  row the collection lacks fails before the handler, so the e2e run still failed. The benchmark never edits and the delete
+  check does not need the row in the collection, so neither saw it.
+- **What a working version needs.** The row of every edit in the collection before `update`/`delete` runs: loading it by
+  key before each call from the components, or a patch that loads a missing key. Releasing on a click or a key press races
+  the edit and fails the same way, only less often. Each needs the full e2e suite to pass, not only the benchmark.
 
 ### Measured
 

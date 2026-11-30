@@ -5,6 +5,7 @@ import { useRef } from "react";
 import TooltipDeleted from "@/components/tooltip/deleted";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import LoadingSpinner from "@/components/ui/loading-spinner";
 import { getNextFocusableElement } from "@/form/utils";
 import { cn } from "@/lib/utils";
 import { SELECT_OPTION_PLACEHOLDER } from "@/messages/combobox";
@@ -22,6 +23,7 @@ export interface ComboboxProps<TItem extends TBaseModel> {
   renderItem?: (item: TItem) => React.ReactNode;
   onValueChange?: (value: TItem | null) => void;
   loading?: boolean;
+  itemsLoading?: boolean;
   readOnly?: boolean;
   filter?: string;
   onFilterChange?: (value: string | undefined) => void;
@@ -46,6 +48,7 @@ export function Combobox<TItem extends TBaseModel>({
   renderItem,
   onValueChange,
   loading = false,
+  itemsLoading = false,
   readOnly = false,
   filter,
   onFilterChange,
@@ -84,7 +87,7 @@ export function Combobox<TItem extends TBaseModel>({
         ref={rootRef}
         data-testid={testId}
         data-value={activeItem?.id}
-        data-loading={loading || undefined}
+        data-loading={loading || itemsLoading || undefined}
         data-input-type="combobox"
         className={cn("flex w-base-input max-w-full flex-row items-center gap-1", className)}
       >
@@ -163,9 +166,13 @@ export function Combobox<TItem extends TBaseModel>({
                 }
               />
             )}
-            <BaseCombobox.Empty className="px-4 py-3 text-center leading-4 text-red-500 empty:m-0 empty:p-0">
-              {items.length === 0 ? noItemsMessage : noResultsMessage}
-            </BaseCombobox.Empty>
+            {itemsLoading ? (
+              <LoadingSpinner className="mx-auto my-2 size-8" />
+            ) : (
+              <BaseCombobox.Empty className="px-4 py-3 text-center leading-4 text-red-500 empty:m-0 empty:p-0">
+                {items.length === 0 ? noItemsMessage : noResultsMessage}
+              </BaseCombobox.Empty>
+            )}
             <BaseCombobox.List
               data-testid="combobox-list"
               className="list-scroll flex min-h-0 scroll-py-2 flex-col overscroll-contain outline-0 data-empty:p-0"

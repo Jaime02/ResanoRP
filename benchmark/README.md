@@ -159,6 +159,12 @@ swapped pair.
 | `36-treatment-powersync.txt`, `37-…-swapped.txt` | 11-28 | master `d74e4d4` against `treat`: the treatment queries wait for PowerSync (`docs/powersync-migration.md` §13), then swapped, on the dump patched as in Traps | treatment cold 1835 → 1662 ms, warm 2332 → 1980; the other pages unchanged |
 | `38-delivery-note-loaders.txt`, `39-…-swapped.txt` | 11-29 | master `85db5df` against `loaders`: loaders for the delivery notes list and create delivery note (`docs/powersync-migration.md` §13), then swapped, on the dump patched as in Traps | delivery notes cold 2243 → 288 ms, warm 2592 → 260; create delivery note cold 2429 → 276, warm 2902 → 253; the other pages unchanged |
 | `40-list-loaders.txt`, `41-…-swapped.txt` | 11-29 | master `29229b8` against `loaders`: loaders for sell orders and invoicing, and the production history by part (`docs/powersync-migration.md` §13), then swapped, on the dump patched as in Traps | sell orders cold 742 → 320 ms, warm 1002 → 302; invoicing cold 520 → 166, warm 682 → 154; production orders +62 ms cold |
+| `42-reload-gap-same-build.txt` | 11-29 | the same build (`cab8c1c`) on two stacks, all ten pages, on the dump patched as in Traps: does the warm penalty of runs 31–41 on the pages that wait for PowerSync come back (`docs/powersync-migration.md` §13) | production orders warm +45/+100 ms over cold, treatment +99/+61; runs 31–41 had +300 to +600 |
+| `43-hydrated-wait-first-version.txt`, `44-…-stacks-swapped.txt` | 11-29 | `cab8c1c` (`base`) against the first version of making server-rendered queries wait for PowerSync (`skip`; rejected, it breaks editing: `docs/powersync-migration.md` §13), all ten pages, then swapped (in 44 `base` runs the changed build), on the dump patched as in Traps | sent KB −1.4 to −4 MB on the pages with a loader, time to data within noise; cold delivery notes, sell orders and create delivery note +10–17%, not reproduced in 45–46 |
+| `45-hydrated-wait-final.txt`, `46-…-stacks-swapped.txt` | 11-29 | `cab8c1c` (`base`) against the final version of that change (`fix`: a write or an unreachable PowerSync ends the wait; also rejected), the three delivery note pages, 8 loads, then swapped (in 46 `base` runs the changed build) | delivery notes cold 282 → 267 ms, warm 278 → 271; create delivery note 276 → 267, 253 → 261; cold sent KB −2.4 MB |
+| `47-hydrated-wait-subsets.txt` | 11-29 | `tools/subset-requests.ts` of five pages on `base`, `skip` and `fix` | delivery notes 2,415 → 88 KB from Postgres, create delivery note 2,374 → 88, parts 1,044 → 2, sell orders 3,961 → 0, invoicing 1,472 → 96 |
+| `48-hydrated-wait-edit-visibility.txt` | 11-29 | `tools/edit-visibility.ts` on `base`, `skip` and `fix`, and with PowerSync stopped. Copied from the console | row gone after 1.8–2.4 s on `base`, 2.0–2.6 s on the first version, 0.5–0.6 s on the final one; PowerSync stopped: no build shows it within 30 s |
+| `49-hydrated-wait-e2e.txt` | 11-29 | the e2e suite with that change: 24 of 188 tests failed (an edit throws because the row is not in the collection); with only the wait disabled 28 of the 30 rerun tests passed. Not a benchmark | why the change was rejected |
 
 PowerSync with SQLite (`powersync`) was left out after run 6: ~17 s on every first load while it fills SQLite.
 
@@ -241,6 +247,10 @@ Page loads:
 - `tools/write-check.ts`: saves on a first load and on a reload, with the time to the toast and the client ids.
 - `tools/profile-one.ts`: CPU profile of a page load, top functions by self time.
 - `tools/profile-nav.ts`: CPU profile of an in-app navigation to a page whose data is already in memory.
+- `tools/edit-visibility.ts`: deletes the first delivery note right after the page hydrates and times how long its row stays.
+  It deletes data: run it on a benchmark stack. It does not edit a row, which is what broke the rejected change of runs 43–49.
+- `tools/reload-gap.ts`: a first load against reloads in the same tab, a hop through another site and a new tab, with
+  when the sync stream's chunks reached the network and the page, its protocol, and the service's timing from its logs.
 
 Rendering:
 

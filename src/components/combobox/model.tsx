@@ -48,7 +48,8 @@ export default function ComboboxModel<TItem extends TBaseModel & { name: string 
   return (
     <Combobox
       items={items}
-      loading={isLoading || loading}
+      loading={loading}
+      itemsLoading={isLoading}
       filter={filter}
       onFilterChange={setFilter}
       formatItem={(item) => item?.name ?? ""}

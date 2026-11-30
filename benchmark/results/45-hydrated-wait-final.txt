@@ -1,0 +1,33 @@
+delivery notes: done
+create delivery note: done
+delivery note: done
+navigation run 1: done
+navigation run 2: done
+navigation run 3: done
+navigation run 4: done
+navigation run 5: done
+navigation run 6: done
+navigation run 7: done
+navigation run 8: done
+┌────┬──────────────────────┬────────────┬────────┬─────────┬──────────┬─────────────┬─────────┬──────────────┬────────────┐
+│    │ page                 │ mode       │ target │ data ms │ min-max  │ hydrated ms │ sent KB │ page heap MB │ row counts │
+├────┼──────────────────────┼────────────┼────────┼─────────┼──────────┼─────────────┼─────────┼──────────────┼────────────┤
+│  0 │ delivery notes       │ cold       │ base   │ 283     │ 245-329  │ 448         │ 9106    │ 126          │ 8337       │
+│  1 │ delivery notes       │ cold       │ fix    │ 266     │ 232-1067 │ 421         │ 6750    │ 125          │ 8337       │
+│  2 │ delivery notes       │ warm       │ base   │ 271     │ 223-459  │ 394         │ 7040    │ 127          │ 8337       │
+│  3 │ delivery notes       │ warm       │ fix    │ 274     │ 222-373  │ 392         │ 4684    │ 125          │ 8337       │
+│  4 │ delivery notes       │ navigation │ base   │ 532     │ 480-562  │ -           │ 6955    │ 127          │ 8337       │
+│  5 │ delivery notes       │ navigation │ fix    │ 524     │ 490-580  │ -           │ 6955    │ 127          │ 8337       │
+│  6 │ create delivery note │ cold       │ base   │ 294     │ 242-339  │ 487         │ 9390    │ 137          │ 0,0,8337   │
+│  7 │ create delivery note │ cold       │ fix    │ 264     │ 235-363  │ 507         │ 7107    │ 137          │ 0,0,8337   │
+│  8 │ create delivery note │ warm       │ base   │ 257     │ 227-411  │ 443         │ 7311    │ 138          │ 0,0,8337   │
+│  9 │ create delivery note │ warm       │ fix    │ 253     │ 225-364  │ 425         │ 4982    │ 137          │ 0,0,8337   │
+│ 10 │ create delivery note │ navigation │ base   │ 137     │ 133-172  │ -           │ 403     │ 122          │ 0,0,8337   │
+│ 11 │ create delivery note │ navigation │ fix    │ 130     │ 125-201  │ -           │ 404     │ 121          │ 0,0,8337   │
+│ 12 │ delivery note        │ cold       │ base   │ 95      │ 72-108   │ 264         │ 6650    │ 117          │ 1          │
+│ 13 │ delivery note        │ cold       │ fix    │ 86      │ 74-107   │ 258         │ 6635    │ 117          │ 1          │
+│ 14 │ delivery note        │ warm       │ base   │ 62      │ 56-94    │ 186         │ 4594    │ 117          │ 1          │
+│ 15 │ delivery note        │ warm       │ fix    │ 62      │ 54-101   │ 185         │ 4581    │ 117          │ 1          │
+│ 16 │ delivery note        │ navigation │ base   │ 61      │ 56-70    │ -           │ 13      │ 116          │ 1          │
+│ 17 │ delivery note        │ navigation │ fix    │ 62      │ 60-65    │ -           │ 13      │ 116          │ 1          │
+└────┴──────────────────────┴────────────┴────────┴─────────┴──────────┴─────────────┴─────────┴──────────────┴────────────┘

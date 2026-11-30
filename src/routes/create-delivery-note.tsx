@@ -58,7 +58,7 @@ const routeSearchSchema = z.object({
   printTagSellOrderLineId: optionalIdSchema.catch(undefined),
 });
 
-const LAST_DELIVERY_NOTES_TABLE_STATE: TTableState = { pagination: { pageSize: 6 } };
+const LATEST_DELIVERY_NOTES_TABLE_STATE: TTableState = { pagination: { pageSize: 6 } };
 
 export const Route = createFileRoute("/create-delivery-note")({
   beforeLoad: () => ({
@@ -66,7 +66,7 @@ export const Route = createFileRoute("/create-delivery-note")({
   }),
   loader: async ({ context }) => {
     const { count, deliveryNotes } = deliveryNoteTableQueries(
-      tableDeliveryNoteStateSchema.safeParse(LAST_DELIVERY_NOTES_TABLE_STATE).data,
+      tableDeliveryNoteStateSchema.safeParse(LATEST_DELIVERY_NOTES_TABLE_STATE).data,
     );
     await preloadLiveQueries(context.dbClient, [count, deliveryNotes]);
   },
@@ -79,7 +79,7 @@ function RouteComponent() {
   const { clientId, editDeliveryNoteId, printTagDeliveryNoteLineId, printTagSellOrderLineId } = Route.useSearch();
   const navigate = useNavigate();
 
-  const [tableState, setTableState] = useState<TTableState | undefined>(LAST_DELIVERY_NOTES_TABLE_STATE);
+  const [tableState, setTableState] = useState<TTableState | undefined>(LATEST_DELIVERY_NOTES_TABLE_STATE);
   const tableDeliveryNoteState = useMemo(() => tableDeliveryNoteStateSchema.safeParse(tableState).data, [tableState]);
 
   const [isOpenDialogConfirmationCancelDeliveryNote, setIsOpenDialogConfirmationCancelDeliveryNote] = useState(false);

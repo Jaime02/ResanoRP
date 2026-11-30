@@ -183,6 +183,11 @@
     pointer-events: none;
   }
 
+  /* The header height also comes from script, so until then the max height would leave the header out and cut off the last row of the server-rendered table */
+  &:not([style*="--viewport-height"]) {
+    max-height: none;
+  }
+
   /* The overlay above only gets its height from script, so until then it covers the whole server-rendered table */
   &:not([style*="--viewport-height"])::before {
     position: absolute;
