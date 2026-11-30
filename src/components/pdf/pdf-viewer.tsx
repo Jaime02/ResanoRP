@@ -41,7 +41,8 @@ export default function PDFViewer({
 }: PDFViewerProps) {
   const [scale, setScale] = useState(initialScale);
   const [internalFullscreen, setInternalFullscreen] = useState(false);
-  const [loading, setLoading] = useState(true);
+  // The test build renders no PDFViewerClient, the only one that ends the loading
+  const [loading, setLoading] = useState(import.meta.env.VITE_ENV_NAME !== "test");
   const [error, setError] = useState<string | null>(null);
   const containerRef = useRef<HTMLDivElement>(null);
   const [rotation, setRotation] = useState(0);
