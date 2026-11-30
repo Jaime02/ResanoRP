@@ -19,7 +19,7 @@ export const WRITE_TRACE_SCHEMA = "write_trace";
 const REDACTED_KEY_PATTERN = /password/i;
 
 export const ADMIN_SESSION_AUDIT_PATHS = { login: "adminSession.login", logout: "adminSession.logout" };
-export const ADMIN_LOGIN_ERROR_CODES = { locked: "TOO_MANY_REQUESTS", wrongPassword: "UNAUTHORIZED" };
+export const ADMIN_LOGIN_ERROR_CODES = { wrongPassword: "UNAUTHORIZED" };
 
 export interface AuditEntry {
   path: string;

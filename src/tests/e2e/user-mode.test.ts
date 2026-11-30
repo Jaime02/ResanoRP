@@ -471,8 +471,10 @@ test(
       await expect(page.getByTestId("span-current-user-mode")).toHaveText(UserMode.Admin);
 
       // The page script cannot read the session, so it cannot be copied to another browser by a script
-      expect((await getAdminSessionCookie())?.httpOnly).toBe(true);
+      const sessionCookie = await getAdminSessionCookie();
+      expect(sessionCookie?.httpOnly).toBe(true);
       await page.goto("/invoicing");
+      expect((await getAdminSessionCookie())?.expires).toBeGreaterThan(sessionCookie!.expires);
       await workflowUnaccountInvoice(page, accountedInvoice.id);
       expect((await getInvoiceById(accountedInvoice.id))?.accounted).toBe(false);
     });

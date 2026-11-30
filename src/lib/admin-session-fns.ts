@@ -1,10 +1,10 @@
 import { createServerFn } from "@tanstack/react-start";
-import { deleteCookie, getCookie, getRequestIP, setCookie } from "@tanstack/react-start/server";
+import { deleteCookie, getCookie, getRequestIP } from "@tanstack/react-start/server";
 import { z } from "zod";
 
-import { AppContextStorage } from "@/contexts/app-context-storage";
 import { AdminLoginResult, createAdminLoginThrottle } from "@/lib/admin-login";
 import { ADMIN_SESSION_COOKIE_NAME, getAdminSessionToken, isAdminSession } from "@/lib/admin-session";
+import { setAdminSessionCookie } from "@/lib/admin-session-cookie";
 import { ADMIN_LOGIN_ERROR_CODES, ADMIN_SESSION_AUDIT_PATHS, writeAuditEntry } from "@/logging/audit";
 
 const throttleAdminLogin = createAdminLoginThrottle();
@@ -18,22 +18,18 @@ export const loginAdminFn = createServerFn({
     const token = getAdminSessionToken(data);
     const result = throttleAdminLogin(ip, Date.now(), token !== undefined);
     if (token === undefined || result !== AdminLoginResult.Ok) {
-      await writeAuditEntry({
-        path: ADMIN_SESSION_AUDIT_PATHS.login,
-        ok: false,
-        ip,
-        errorCode:
-          result === AdminLoginResult.Locked ? ADMIN_LOGIN_ERROR_CODES.locked : ADMIN_LOGIN_ERROR_CODES.wrongPassword,
-      });
+      // The attempt that reached the limit already recorded the lock, so a flood of attempts must not grow the log
+      if (result !== AdminLoginResult.Locked) {
+        await writeAuditEntry({
+          path: ADMIN_SESSION_AUDIT_PATHS.login,
+          ok: false,
+          ip,
+          errorCode: ADMIN_LOGIN_ERROR_CODES.wrongPassword,
+        });
+      }
       return result;
     }
-    setCookie(ADMIN_SESSION_COOKIE_NAME, token, {
-      httpOnly: true,
-      maxAge: AppContextStorage.COOKIE_MAX_AGE_SECONDS,
-      path: "/",
-      sameSite: "lax",
-      secure: true,
-    });
+    setAdminSessionCookie(token);
     await writeAuditEntry({ path: ADMIN_SESSION_AUDIT_PATHS.login, ok: true, ip });
     return result;
   });

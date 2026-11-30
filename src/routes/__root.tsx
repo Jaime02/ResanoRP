@@ -17,7 +17,8 @@ import Navbar from "@/components/ui/navbar";
 import { ToastList } from "@/components/ui/toast";
 import { AppContextProvider } from "@/contexts/app-context-provider";
 import { AppContextStorage, UserMode } from "@/contexts/app-context-storage";
-import { ADMIN_SESSION_COOKIE_NAME, isAdminSession } from "@/lib/admin-session";
+import { ADMIN_SESSION_COOKIE_NAME, getAdminSessionToken, isAdminSession } from "@/lib/admin-session";
+import { setAdminSessionCookie } from "@/lib/admin-session-cookie";
 import { preloadLiveQueries } from "@/lib/preload-live-queries";
 import { getRequestIpFn } from "@/lib/request-ip-fns";
 import { machineByIdQuery } from "@/queries/machine";
@@ -34,8 +35,13 @@ const getUserStateCookie = createIsomorphicFn()
     let userStateCookie = getCookie(AppContextStorage.COOKIE_NAME);
     // The user mode cookie is written by the browser, so only the admin session cookie proves the password was given
     const userState = AppContextStorage.parse(userStateCookie);
-    if (userState.userMode === UserMode.Admin && !isAdminSession(getCookie(ADMIN_SESSION_COOKIE_NAME))) {
+    const adminSession = isAdminSession(getCookie(ADMIN_SESSION_COOKIE_NAME));
+    if (userState.userMode === UserMode.Admin && !adminSession) {
       userStateCookie = new AppContextStorage(undefined, userState.userModeMachineId).toJSON();
+    }
+    // Renewed on every page load, so the session only ends after a whole ADMIN_SESSION_MAX_AGE_SECONDS without use
+    if (adminSession) {
+      setAdminSessionCookie(getAdminSessionToken(process.env.ADMIN_PASSWORD!)!);
     }
     if (userStateCookie !== undefined) {
       // Renewed on every page load, so a Máquina that never changes its user mode does not lose it when it expires
