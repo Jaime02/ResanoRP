@@ -8,10 +8,12 @@ import CreateDeliveryNoteLineDialog from "@/components/dialog/create-delivery-no
 import DialogPartTag from "@/components/dialog/delivery-note-line-tag";
 import BaseTable from "@/components/table/base-table";
 import { createTableColumnHelper } from "@/components/table/column-helper";
+import EditablePartPriceCell from "@/components/table/editable-part-price-cell";
 import { Button } from "@/components/ui/button";
 import ButtonLink from "@/components/ui/button-link";
 import { ModelActions } from "@/components/ui/model-actions";
 import { useAppContext } from "@/contexts/app-context";
+import { sortDeliveryNoteLinesBySellOrder } from "@/lib/delivery-note-line";
 import { formatPrice } from "@/lib/formatters";
 import { formatCents, getDeliveryNoteLineUnitPrice, getLineTotalInCents, getLinesTotalInCents } from "@/lib/prices";
 import { serializeDeliveryNoteLine } from "@/lib/serializers";
@@ -67,6 +69,11 @@ export default function TableDeliveryNoteLine({
   const navigate = useNavigate();
   const dbClient = useDbClient();
 
+  const sortedDeliveryNoteLines = useMemo(
+    () => deliveryNoteLines && sortDeliveryNoteLinesBySellOrder(deliveryNoteLines),
+    [deliveryNoteLines],
+  );
+
   const printTagPartQuantity = deliveryNoteLines?.find(
     (deliveryNoteLine) => deliveryNoteLine.id === printTagDeliveryNoteLineId,
   )?.quantity;
@@ -106,11 +113,24 @@ export default function TableDeliveryNoteLine({
               header: PRICE_LABEL,
               id: "unitPrice",
               meta: {
-                dataType: CellDataType.Price,
-                min: -Infinity,
+                dataType: CellDataType.Picker,
+                cellClassName: "text-right tabular-nums",
                 // The input keeps the value it starts with, so a Línea from a Pedido de venta waits for the price of
                 // the Pedido de venta to load
                 editable: (line) => line.sellOrderLineId === null || line.sellOrderLine !== undefined,
+                renderEditableCell: ({ cell, onRowEdit, value, setValue, onBlur }) => (
+                  <EditablePartPriceCell
+                    price={getDeliveryNoteLineUnitPrice(cell.row.original)}
+                    value={value as string | null}
+                    setValue={setValue}
+                    onBlur={onBlur}
+                    onPick={(price) => void onRowEdit?.(cell, price)}
+                    partId={cell.row.original.partReference?.part?.id}
+                    partReferenceId={cell.row.original.partReferenceId}
+                    currentClientId={currentClientId}
+                    clearable={false}
+                  />
+                ),
               },
             }),
             columnHelper.accessor(
@@ -179,7 +199,7 @@ export default function TableDeliveryNoteLine({
         id: "actions",
       }),
     ],
-    [tableMode, isAdmin, navigate, showToastOnTRPCMutation],
+    [tableMode, isAdmin, navigate, showToastOnTRPCMutation, currentClientId],
   );
 
   return (
@@ -188,7 +208,7 @@ export default function TableDeliveryNoteLine({
         testId="table-delivery-note-line"
         title={PARTS_LABEL}
         tableMode={tableMode}
-        rows={deliveryNoteLines}
+        rows={sortedDeliveryNoteLines}
         columns={columns}
         className={className}
         skeletonRowsCount={3}

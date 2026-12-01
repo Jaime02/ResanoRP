@@ -102,15 +102,6 @@ export default function FormClient({
             />
           )}
         />
-        <form.AppField
-          name="splitSellOrdersInDeliveryNotes"
-          children={(field) => (
-            <field.Checkbox
-              id={CLIENT_SPLIT_SELL_ORDERS_CHECKBOX_ID}
-              label={CLIENT_FIELD_LABELS.splitSellOrdersInDeliveryNotes}
-            />
-          )}
-        />
         {formMode !== FormMode.Create && (
           <form.AppField
             name="prismaAccountingAccountId"
@@ -122,6 +113,19 @@ export default function FormClient({
             )}
           />
         )}
+        <form.AppField
+          name="notes"
+          children={(field) => <field.TextareaInput id="form-client-notes" label={CLIENT_FIELD_LABELS.notes} />}
+        />
+        <form.AppField
+          name="splitSellOrdersInDeliveryNotes"
+          children={(field) => (
+            <field.Checkbox
+              id={CLIENT_SPLIT_SELL_ORDERS_CHECKBOX_ID}
+              label={CLIENT_FIELD_LABELS.splitSellOrdersInDeliveryNotes}
+            />
+          )}
+        />
       </div>
       {formMode !== FormMode.Create && (
         <FormContextProvider
@@ -135,7 +139,7 @@ export default function FormClient({
               <CardTitle>{CLIENT_INVOICE_EMAILS_TITLE}</CardTitle>
             </CardHeader>
             {!isReadOnly && (
-              <div className="flex gap-2">
+              <div className="flex items-start gap-2">
                 <clientInvoiceEmailForm.AppField
                   name="email"
                   children={(field) => (

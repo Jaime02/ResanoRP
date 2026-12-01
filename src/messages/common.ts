@@ -13,6 +13,7 @@ export const NOT_SPECIFIED_MESSAGE = "No especificada";
 export const SEARCH_PLACEHOLDER = "Buscar";
 export const FILTER_PLACEHOLDER = "Escribe para filtrar...";
 export const CLOSE_LABEL = "Cerrar";
+export const CANCEL_LABEL = "Cancelar";
 export const CLEAR_SELECTION_LABEL = "Borrar selección";
 export const CLEAR_FILTERS_LABEL = "Borrar filtros";
 export const CREATE_LABEL = "Crear";

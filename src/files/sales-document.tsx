@@ -8,7 +8,7 @@ import { formatPrice } from "@/lib/formatters";
 import { formatCents, getDeliveryNoteLineUnitPrice, getLineTotalInCents } from "@/lib/prices";
 import { cn } from "@/lib/utils";
 import { DESCRIPTION_LABEL, PART_LABEL, PRICE_LABEL, QUANTITY_LABEL, TOTAL_LABEL } from "@/messages/common";
-import { SELL_ORDER_LABEL } from "@/messages/sell-order";
+import { SELL_ORDER_LABEL, SELL_ORDER_NOTES_LABEL, SELL_ORDER_REFERENCE_NOTES_LABEL } from "@/messages/sell-order";
 
 export interface TSalesDocumentCompany {
   legalName: string;
@@ -40,6 +40,12 @@ export interface TSalesDocumentLine {
   sellOrderReference: string | null;
   quantity: number;
   unitPrice: string | null;
+  notes?: string | null;
+}
+
+export interface TSalesDocumentSellOrderNotes {
+  reference: string;
+  notes: string;
 }
 
 interface TDeliveryNoteLineWithRelations {
@@ -47,7 +53,11 @@ interface TDeliveryNoteLineWithRelations {
   description: string;
   quantity: number;
   partReference: { reference: string } | null;
-  sellOrderLine: { partPrice: string | null; sellOrder: { clientReference: string | null } | null } | null;
+  sellOrderLine: {
+    notes: string | null;
+    partPrice: string | null;
+    sellOrder: { id: number; clientReference: string | null; notes: string | null } | null;
+  } | null;
   unitPrice: string | null;
 }
 
@@ -60,6 +70,26 @@ export function getSalesDocumentLine(deliveryNoteLine: TDeliveryNoteLineWithRela
     sellOrderReference: deliveryNoteLine.sellOrderLine?.sellOrder?.clientReference ?? null,
     unitPrice: getDeliveryNoteLineUnitPrice(deliveryNoteLine),
   };
+}
+
+export function getSalesDocumentLineWithNotes(deliveryNoteLine: TDeliveryNoteLineWithRelations): TSalesDocumentLine {
+  return { ...getSalesDocumentLine(deliveryNoteLine), notes: deliveryNoteLine.sellOrderLine?.notes ?? null };
+}
+
+export function getSalesDocumentSellOrderNotes(
+  deliveryNoteLines: Array<TDeliveryNoteLineWithRelations>,
+): Array<TSalesDocumentSellOrderNotes> {
+  const notesBySellOrderId = new Map<number, TSalesDocumentSellOrderNotes>();
+  for (const { sellOrderLine } of deliveryNoteLines) {
+    const sellOrder = sellOrderLine?.sellOrder;
+    if (sellOrder?.notes != null && sellOrder.notes !== "") {
+      notesBySellOrderId.set(sellOrder.id, {
+        notes: sellOrder.notes,
+        reference: sellOrder.clientReference ?? String(sellOrder.id),
+      });
+    }
+  }
+  return [...notesBySellOrderId.values()];
 }
 
 function LogoLabelContainer({ children }: { children: React.ReactNode }) {
@@ -128,11 +158,12 @@ export function SalesDocumentHeader({ title, fields, company, client }: SalesDoc
       <div className="flex flex-row items-center justify-between gap-4">
         <ResanoLogo className="h-12" />
         <img alt="Applus" className="w-10" src={getPublicImageDataUri("Applus.webp")} />
-        <span className="flex-1 text-center text-4xl font-bold tracking-wider uppercase">{title}</span>
+        <span className="flex-1 text-center text-4xl font-bold tracking-wide uppercase">{title}</span>
         <FieldBox fields={fields} />
       </div>
       <div className="flex flex-row gap-3">
         <div className="flex flex-1 shrink-0 flex-col text-sm whitespace-nowrap">
+          <span className="font-bold">{company.legalName}</span>
           {company.address !== null && <span>{company.address}</span>}
           <span>
             {[company.postalCode, [company.city, company.province].filter(Boolean).join(", ")]
@@ -159,8 +190,8 @@ export function SalesDocumentHeader({ title, fields, company, client }: SalesDoc
           )}
         </div>
         <div className="flex flex-col justify-center gap-1 overflow-hidden rounded-md border border-black p-2">
-          <span className="text-xl font-bold">{client.legalName}</span>
-          <div className="flex flex-col">
+          <span className="font-bold">{client.legalName}</span>
+          <div className="flex flex-col gap-1 text-sm">
             {client.address !== null && <span>{client.address}</span>}
             <span>
               {[client.postalCode, [client.city, client.province].filter(Boolean).join(", "), client.country]
@@ -178,9 +209,14 @@ export function SalesDocumentHeader({ title, fields, company, client }: SalesDoc
 interface SalesDocumentLinesTableProps {
   lines: Array<TSalesDocumentLine>;
   withPrices: boolean;
+  sellOrderNotes?: Array<TSalesDocumentSellOrderNotes>;
 }
 
-export function SalesDocumentLinesTable({ lines, withPrices }: SalesDocumentLinesTableProps) {
+const BASE_COLUMNS_COUNT = 5;
+const PRICE_COLUMNS_COUNT = 2;
+
+export function SalesDocumentLinesTable({ lines, withPrices, sellOrderNotes = [] }: SalesDocumentLinesTableProps) {
+  const columnsCount = BASE_COLUMNS_COUNT + (withPrices ? PRICE_COLUMNS_COUNT : 0);
   return (
     <Table
       className="overflow-visible rounded-none border-0 text-sm"
@@ -202,23 +238,49 @@ export function SalesDocumentLinesTable({ lines, withPrices }: SalesDocumentLine
         </TableRow>
       </TableHead>
       <TableBody>
-        {lines.map((line, index) => (
-          <TableRow key={line.id} compact variant="plain" style={{ breakInside: "avoid" }}>
-            <TableCell className="w-px text-right">{index + 1}</TableCell>
-            <TableCell className="font-bold">{line.reference ?? ""}</TableCell>
-            <TableCell className={WRAPPING_CELL_CLASS_NAME}>{line.description}</TableCell>
-            <TableCell>{line.sellOrderReference ?? ""}</TableCell>
-            <TableCell className="text-right">{line.quantity}</TableCell>
-            {withPrices && (
-              <>
-                <TableCell className="text-right">
-                  {line.unitPrice !== null ? formatPrice(line.unitPrice) : ""}
-                </TableCell>
-                <TableCell className="text-right">{formatCents(getLineTotalInCents(line))}</TableCell>
-              </>
-            )}
+        {sellOrderNotes.map(({ reference, notes }) => (
+          <TableRow key={reference} compact rowType="subrow" variant="plain" style={{ breakInside: "avoid" }}>
+            <TableCell colSpan={columnsCount} className={WRAPPING_CELL_CLASS_NAME}>
+              <span className="font-semibold">
+                {SELL_ORDER_REFERENCE_NOTES_LABEL} {reference}:
+              </span>{" "}
+              {notes}
+            </TableCell>
           </TableRow>
         ))}
+        {lines.map((line, index) => {
+          const hasNotes = line.notes != null && line.notes !== "";
+          return (
+            <Fragment key={line.id}>
+              <TableRow
+                compact
+                variant="plain"
+                style={{ breakAfter: hasNotes ? "avoid" : undefined, breakInside: "avoid" }}
+              >
+                <TableCell className="w-px text-right">{index + 1}</TableCell>
+                <TableCell className="font-bold">{line.reference ?? ""}</TableCell>
+                <TableCell className={WRAPPING_CELL_CLASS_NAME}>{line.description}</TableCell>
+                <TableCell>{line.sellOrderReference ?? ""}</TableCell>
+                <TableCell className="text-right">{line.quantity}</TableCell>
+                {withPrices && (
+                  <>
+                    <TableCell className="text-right">
+                      {line.unitPrice !== null ? formatPrice(line.unitPrice) : ""}
+                    </TableCell>
+                    <TableCell className="text-right">{formatCents(getLineTotalInCents(line))}</TableCell>
+                  </>
+                )}
+              </TableRow>
+              {hasNotes && (
+                <TableRow compact rowType="subrow" variant="plain" style={{ breakInside: "avoid" }}>
+                  <TableCell colSpan={columnsCount} className={WRAPPING_CELL_CLASS_NAME}>
+                    <span className="font-semibold">{SELL_ORDER_NOTES_LABEL}</span> {line.notes}
+                  </TableCell>
+                </TableRow>
+              )}
+            </Fragment>
+          );
+        })}
       </TableBody>
     </Table>
   );

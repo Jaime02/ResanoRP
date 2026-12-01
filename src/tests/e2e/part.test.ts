@@ -155,6 +155,7 @@ import {
 } from "@/tests/utils/errors-log";
 import { TestAnnotations, inAnotherTab, setUserMode, test } from "@/tests/utils/fixtures";
 import {
+  getMockClientById,
   getMockClientParts,
   getMockActivePartSetsOfPart,
   getMockDeliveryNoteById,
@@ -1999,6 +2000,16 @@ for (const userMode of [UserMode.Admin, UserMode.User]) {
       await assertFormLoaded(formPart);
       await assertTableRowCount(tablePartReferences, formPartReferences.length);
       await expect(tablePartReferences.getByTestId("tooltip-deleted")).toHaveCount(deletedPartReferencesCount);
+      for (const { id, clientId } of formPartReferences) {
+        const client = clientId === null ? undefined : getMockClientById(clientId);
+        const linkClient = getTableRowByTestId(tablePartReferences, id).getByRole("link", {
+          name: client?.name ?? "",
+        });
+        await expect(linkClient).toHaveCount(isAdmin && client !== undefined ? 1 : 0);
+        if (isAdmin && client !== undefined) {
+          await expect(linkClient).toHaveAttribute("href", `/client/${client.id}`);
+        }
+      }
       await (isAdmin
         ? expect(getFormInputByLabel(formPart, DESCRIPTION_LABEL)).toBeEditable()
         : expect(getFormInputByLabel(formPart, DESCRIPTION_LABEL)).not.toBeEditable());

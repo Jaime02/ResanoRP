@@ -23,6 +23,7 @@ const defaultClientFormData = {
   iban: null,
   legalName: null,
   name: null,
+  notes: null,
   phone: null,
   postalCode: null,
   prismaAccountingAccountId: null,
@@ -69,6 +70,7 @@ export default function useClientForm({ requestedFormMode, editClientId, onSubmi
     iban: formMode === FormMode.Create ? defaultClientFormData.iban : (client?.iban ?? null),
     legalName: formMode === FormMode.Create ? defaultClientFormData.legalName : (client?.legalName ?? null),
     name: formMode === FormMode.Create ? defaultClientFormData.name : (client?.name ?? null),
+    notes: formMode === FormMode.Create ? defaultClientFormData.notes : (client?.notes ?? null),
     phone: formMode === FormMode.Create ? defaultClientFormData.phone : (client?.phone ?? null),
     postalCode: formMode === FormMode.Create ? defaultClientFormData.postalCode : (client?.postalCode ?? null),
     prismaAccountingAccountId:

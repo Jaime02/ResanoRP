@@ -17,7 +17,8 @@ import { getSellOrderById } from "@/db/functions/sell-order";
 import { getSellOrderLineForUpdate } from "@/db/functions/sell-order-line";
 import { dbTableDeliveryNote, dbTableDeliveryNoteLine, dbTableInvoice, dbTableSellOrderLine } from "@/db/schema";
 import { printDeliveryNote } from "@/files/delivery-note";
-import { getSalesDocumentLine } from "@/files/sales-document";
+import { getSalesDocumentLineWithNotes, getSalesDocumentSellOrderNotes } from "@/files/sales-document";
+import { sortDeliveryNoteLinesBySellOrder } from "@/lib/delivery-note-line";
 import { formatDate } from "@/lib/formatters";
 import { handleMutationError } from "@/lib/handlers";
 import { SELL_ORDER_LINE_NOT_OF_CLIENT_MESSAGE } from "@/messages/delivery-note";
@@ -259,6 +260,7 @@ export default router({
         });
       }
 
+      const deliveryNoteLines = sortDeliveryNoteLinesBySellOrder(deliveryNote.deliveryNoteLines);
       await printDeliveryNote({
         client: deliveryNote.client,
         company: configuration,
@@ -266,7 +268,8 @@ export default router({
         deliveryDate: formatDate(deliveryNote.deliveryDate),
         deliveryMethodName: deliveryNote.deliveryMethod?.name ?? null,
         deliveryNoteId: deliveryNote.id,
-        lines: deliveryNote.deliveryNoteLines.map(getSalesDocumentLine),
+        lines: deliveryNoteLines.map(getSalesDocumentLineWithNotes),
+        sellOrderNotes: getSalesDocumentSellOrderNotes(deliveryNoteLines),
         withPrices: input.withPrices && ctx.isAdmin,
       });
     }),

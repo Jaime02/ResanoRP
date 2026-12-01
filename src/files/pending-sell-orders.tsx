@@ -10,6 +10,7 @@ import { DESCRIPTION_LABEL, PART_LABEL, PENDING_LABEL, STATUS_LABEL } from "@/me
 import {
   DELIVERY_LABEL,
   MANUFACTURE_LABEL,
+  PART_NOTES_LABEL,
   PENDING_SELL_ORDERS_TITLE,
   PREPARED_LABEL,
   SELL_ORDER_LABEL,
@@ -27,6 +28,8 @@ interface TPendingSellOrdersDocumentLine {
   pendingQuantity: number;
   requestedDeliveryDate: string | null;
   notes: string | null;
+  partId: number | null;
+  partNotes: string | null;
 }
 
 interface PendingSellOrdersDocumentProps {
@@ -75,9 +78,24 @@ function PendingSellOrdersDocument({ clientName, date, lines, withCheckboxes }: 
         <TableBody>
           {lines.map((line, index) => {
             const hasNotes = line.notes !== null && line.notes !== "";
+            const hasPartNotesHeader =
+              line.partNotes !== null && line.partNotes !== "" && lines[index - 1]?.partId !== line.partId;
             const { statusText, statusClassName } = getSellOrderLineStatusDisplay(line.status);
             return (
               <Fragment key={line.id}>
+                {hasPartNotesHeader && (
+                  <TableRow
+                    compact
+                    rowType="subrow"
+                    variant="plain"
+                    style={{ breakAfter: "avoid", breakInside: "avoid" }}
+                  >
+                    <TableCell />
+                    <TableCell colSpan={withCheckboxes ? 8 : 6} className={WRAPPING_CELL_CLASS_NAME}>
+                      <span className="font-semibold">{PART_NOTES_LABEL}</span> {line.partNotes}
+                    </TableCell>
+                  </TableRow>
+                )}
                 <TableRow
                   compact
                   variant="plain"

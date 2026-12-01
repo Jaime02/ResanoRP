@@ -72,6 +72,10 @@ export function getEditableCellById(row: Locator, testId: string): Locator {
   return row.getByTestId(testId).getByTestId("editable-cell-input");
 }
 
+export function getPartPriceInput(row: Locator, testId: string): Locator {
+  return row.getByTestId(testId).getByTestId("input-part-price");
+}
+
 export function getDivDisabledMessage(table: Locator): Locator {
   return table.locator(":scope > div[data-testid='div-disabled-message']");
 }
@@ -84,4 +88,21 @@ export function getTableRowByPosition(table: Locator, position: number): Locator
 export async function assertTableRowCount(table: Locator, count: number, options?: { timeout?: number }) {
   await expect(table.locator(":scope > table")).toHaveAttribute("data-row-count", String(count), options);
   if (count === 0) await expect(getTableNoDataRow(table)).toBeVisible();
+}
+
+// Rows fade into their hover colour, so the colour is read again until two reads in a row agree
+export async function getSettledBackgroundColor(element: Locator): Promise<string> {
+  let previous: string | undefined;
+  let current: string | undefined;
+  await expect
+    .poll(
+      async () => {
+        previous = current;
+        current = await element.evaluate((node) => getComputedStyle(node).backgroundColor);
+        return current === previous;
+      },
+      { intervals: [200] },
+    )
+    .toBe(true);
+  return current!;
 }

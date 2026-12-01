@@ -1,5 +1,5 @@
 import { expect } from "@playwright/test";
-import type { Page, Route } from "@playwright/test";
+import type { Locator, Page, Route } from "@playwright/test";
 import { eq } from "drizzle-orm";
 
 import { AppContextStorage, UserMode } from "@/contexts/app-context";
@@ -63,6 +63,7 @@ import {
 import { TestAnnotations, expectErrorsLog, inAnotherTab, setUserMode, test } from "@/tests/utils/fixtures";
 import {
   getMockClientById,
+  getMockDeliveryNoteById,
   getMockPartReferenceById,
   getMockSellOrderById,
   getMockSellOrderLineById,
@@ -245,6 +246,21 @@ async function assertSellOrderPage(page: Page, sellOrderId: number, userMode: Us
   await expect(page.getByTestId("dialog-create-sell-order-line")).toHaveCount(0);
 }
 
+// Only the Administrador opens the Cliente of a row, the other user modes just read its name
+async function assertTableClientLinks(table: Locator, getClientId: (rowId: number) => number, isAdmin: boolean) {
+  await expect(getTableRows(table).first()).toBeVisible();
+  for (const row of await getTableRows(table).all()) {
+    const client = getMockClientById(getClientId(Number(await row.getAttribute("data-testid"))))!;
+    const linkClient = row.getByRole("link", { name: client.name });
+    await expect(row).toContainText(client.name);
+    await expect(linkClient).toHaveCount(isAdmin ? 1 : 0);
+    if (isAdmin) {
+      await expect(linkClient).toHaveAttribute("href", `/client/${client.id}`);
+      await expect(linkClient).toHaveAttribute("target", "_blank");
+    }
+  }
+}
+
 // A test for each user mode, as the browser runs out of resources after many page loads in the same page
 for (const { userMode, machineId, allowedPaths, blockedPaths } of [
   {
@@ -380,6 +396,26 @@ for (const { userMode, machineId, allowedPaths, blockedPaths } of [
     await expect(page.getByRole("link", { name: DELIVERY_NOTE_CREATE_TITLE })).toBeVisible({
       visible: canCreateDeliveryNotes,
     });
+    const isAdmin = userMode === UserMode.Admin;
+    await assertTableClientLinks(
+      page.getByTestId("table-delivery-note"),
+      (id) => getMockDeliveryNoteById(id)!.clientId,
+      isAdmin,
+    );
+    if (isAdmin) {
+      await page.goto("/sell-order");
+      await assertTableClientLinks(
+        page.getByTestId("table-sell-order"),
+        (id) => getMockSellOrderById(id)!.clientId,
+        isAdmin,
+      );
+      await page.goto("/invoicing");
+      await assertTableClientLinks(
+        page.getByTestId("table-invoice"),
+        (id) => mockInvoices.find((invoice) => invoice.id === id)!.clientId,
+        isAdmin,
+      );
+    }
 
     await page.goto("/delivery-note?createDeliveryNote=true");
     await expect(page.getByTestId("dialog-create-edit-delivery-note")).toBeVisible({

@@ -5,18 +5,17 @@ import { useMemo } from "react";
 import sellOrderLineCollection, { restoreSellOrderLine } from "@/collections/sell-order-line";
 import DialogBlueprintViewer from "@/components/dialog/blueprint-viewer";
 import CreateSellOrderLineDialog from "@/components/dialog/create-sell-order-line";
-import PickerPartPrice from "@/components/picker/picker-part-price";
 import BaseTable from "@/components/table/base-table";
 import {
   DEFAULT_DESCRIPTION_COLUMN_SIZE,
   DEFAULT_STATUS_COLUMN_SIZE,
   createTableColumnHelper,
 } from "@/components/table/column-helper";
+import EditablePartPriceCell from "@/components/table/editable-part-price-cell";
 import TooltipSellOrderLineStatus from "@/components/tooltip/sell-order-line-status";
 import { ButtonCopyLayout } from "@/components/ui/button-copy";
 import ButtonLink from "@/components/ui/button-link";
 import { ModelActions } from "@/components/ui/model-actions";
-import PriceInput from "@/components/ui/price-input";
 import { useAppContext } from "@/contexts/app-context";
 import type { TSellOrderForm } from "@/form/hooks/use-sell-order";
 import type { TSellOrderLineForm, TUseSellOrderStatusProps } from "@/form/hooks/use-sell-order";
@@ -189,40 +188,17 @@ export default function TableSellOrderLine({
                 editable: true,
                 cellClassName: "text-right tabular-nums",
                 renderEditableCell: ({ cell, onRowEdit, value, setValue, onBlur }) => (
-                  <div className="flex flex-row gap-1">
-                    <PriceInput
-                      testId="input-part-price"
-                      min={-Infinity}
-                      value={value as string | null}
-                      onValueChange={setValue}
-                      onBlur={onBlur}
-                      readOnly={cell.row.original.deletedAt !== null}
-                    />
-                    {cell.row.original.deletedAt === null && cell.row.original.partReferenceId !== null && (
-                      <PickerPartPrice
-                        key={cell.row.original.partPrice ?? "none"}
-                        testId="input-picker-part-price"
-                        partId={cell.row.original.partReference?.part?.id}
-                        currentClientId={currentClientId}
-                        label={null}
-                        showFormattedActiveItem={false}
-                        onRowSelect={(newValue) => {
-                          const newPrice = newValue?.price ?? null;
-                          setValue(newPrice);
-                          void onRowEdit?.(cell, newPrice);
-                        }}
-                        className="w-fit"
-                        initialValue={
-                          cell.row.original.partPrice !== null
-                            ? {
-                                activeItemId: null,
-                                formattedActiveItem: formatPrice(cell.row.original.partPrice),
-                              }
-                            : null
-                        }
-                      />
-                    )}
-                  </div>
+                  <EditablePartPriceCell
+                    price={cell.row.original.partPrice}
+                    value={value as string | null}
+                    setValue={setValue}
+                    onBlur={onBlur}
+                    onPick={(price) => void onRowEdit?.(cell, price)}
+                    partId={cell.row.original.partReference?.part?.id}
+                    partReferenceId={cell.row.original.partReferenceId}
+                    currentClientId={currentClientId}
+                    readOnly={cell.row.original.deletedAt !== null}
+                  />
                 ),
               },
             }),

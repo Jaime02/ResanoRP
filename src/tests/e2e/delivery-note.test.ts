@@ -9,6 +9,7 @@ import { getDeliveryNoteLine, getDeliveryNoteLinesByDeliveryNoteId } from "@/db/
 import { getSellOrderLineById } from "@/db/functions/sell-order-line";
 import { dbTableDeliveryNote, dbTableDeliveryNoteLine, dbTableInvoice, dbTableSellOrderLine } from "@/db/schema";
 import { isSameAppDay } from "@/lib/dates";
+import { sortDeliveryNoteLinesBySellOrder } from "@/lib/delivery-note-line";
 import { formatDate, formatPrice } from "@/lib/formatters";
 import { getTagClientText, PartTagSource } from "@/lib/part-tag";
 import { formatCents, getLineTotalInCents, getLinesTotalInCents } from "@/lib/prices";
@@ -59,6 +60,7 @@ import {
 import {
   assertPickerPartKeepsNullClientParts,
   clearPicker,
+  getPickerDialogContent,
   getPickerText,
   getPickerValue,
   openPartPicker,
@@ -68,10 +70,11 @@ import { closePopover, getPopoverContent, openPopover } from "@/tests/utils/comp
 import {
   assertTableRowCount,
   getDivDisabledMessage,
-  getEditableCellById,
+  getPartPriceInput,
   getTableNoDataRow,
   getTableRowByTestId,
   getTableRows,
+  getTableSkeletonRows,
   getTableSubrowById,
 } from "@/tests/utils/components/table";
 import { expectSingleToast, expectSingleSuccessToast } from "@/tests/utils/components/toast";
@@ -544,7 +547,7 @@ test("manage the delivery notes", { annotation: TestAnnotations.ResetTags }, asy
     expect(await getDeliveryNoteLinesByDeliveryNoteId(deliveryNote.id)).toHaveLength(deliveryNoteLines.length);
 
     await workflowOpenEditDeliveryNote(page, deliveryNote.id);
-    const inputUnitPrice = getEditableCellById(
+    const inputUnitPrice = getPartPriceInput(
       getTableRowByTestId(
         dialogCreateEditDeliveryNote.getByTestId("table-delivery-note-line"),
         userDeliveryNoteLine.id,
@@ -593,7 +596,7 @@ test("manage the delivery notes", { annotation: TestAnnotations.ResetTags }, asy
       )) {
         const linkedSellOrderLine = getMockSellOrderLineById(linkedDeliveryNoteLine.sellOrderLineId!)!;
         const linkedUnitPrice = (Number(linkedSellOrderLine.partPrice ?? 0) + 1.25).toFixed(2);
-        const inputLinkedUnitPrice = getEditableCellById(
+        const inputLinkedUnitPrice = getPartPriceInput(
           getTableRowByTestId(tableDeliveryNoteLines, linkedDeliveryNoteLine.id),
           "unitPrice",
         );
@@ -619,7 +622,7 @@ test("manage the delivery notes", { annotation: TestAnnotations.ResetTags }, asy
         expect((await getSellOrderLineById(linkedSellOrderLine.id))?.partPrice).toBe(linkedSellOrderLine.partPrice);
       }
 
-      const inputUnitPrice = getEditableCellById(
+      const inputUnitPrice = getPartPriceInput(
         getTableRowByTestId(tableDeliveryNoteLines, userDeliveryNoteLine.id),
         "unitPrice",
       );
@@ -649,6 +652,55 @@ test("manage the delivery notes", { annotation: TestAnnotations.ResetTags }, asy
     }
   });
 
+  await test.step("an admin picks the price of a delivery note line from the prices of its article, and can not clear it", async () => {
+    const getPartId = (line: { partReferenceId: number | null }) =>
+      getMockPartReferenceById(line.partReferenceId)?.partId;
+    const pricedPartLine = mockDeliveryNoteLines.find(
+      (line) =>
+        pendingDeliveryNotes.some((deliveryNote) => deliveryNote.id === line.deliveryNoteId) &&
+        mockPartPrices.some((partPrice) => partPrice.partId === getPartId(line) && partPrice.price !== null),
+    )!;
+    expect(
+      pricedPartLine,
+      "Wrong test set up: Some pending Albarán should have a Línea with a priced Artículo",
+    ).toBeDefined();
+    const currentUnitPrice = (await getDeliveryNoteLine({ id: pricedPartLine.id }))!.unitPrice;
+    const pickedPartPrice = mockPartPrices.find(
+      (partPrice) =>
+        partPrice.partId === getPartId(pricedPartLine) &&
+        partPrice.price !== null &&
+        Number(partPrice.price) !== Number(currentUnitPrice),
+    )!;
+    expect(
+      pickedPartPrice,
+      "Wrong test set up: The Artículo should have a price other than the one of the Línea",
+    ).toBeDefined();
+
+    await workflowOpenEditDeliveryNote(page, pricedPartLine.deliveryNoteId);
+    const rowPricedPartLine = getTableRowByTestId(
+      dialogCreateEditDeliveryNote.getByTestId("table-delivery-note-line"),
+      pricedPartLine.id,
+    );
+    const pickerPartPrice = rowPricedPartLine.getByTestId("unitPrice").getByTestId("input-picker-part-price");
+    await expect(pickerPartPrice).toBeVisible();
+    await openPicker(pickerPartPrice);
+    const dialogPickerPartPriceContent = getPickerDialogContent(page, "input-picker-part-price");
+    const tablePickerPartPrice = dialogPickerPartPriceContent.getByTestId("table-picker-part-prices");
+    await expect(getTableSkeletonRows(tablePickerPartPrice)).toHaveCount(0);
+    await getTableRowByTestId(tablePickerPartPrice, pickedPartPrice.id).getByTestId("button-success").click();
+    await expect(dialogPickerPartPriceContent).not.toBeVisible();
+
+    await expectSingleSuccessToast(page, DELIVERY_NOTE_LINE_PRICE_EDITED_MESSAGE);
+    expect(Number((await getDeliveryNoteLine({ id: pricedPartLine.id }))?.unitPrice)).toBe(
+      Number(pickedPartPrice.price),
+    );
+    await expect(getPartPriceInput(rowPricedPartLine, "unitPrice")).toHaveValue(
+      formatPrice(pickedPartPrice.price, { replaceNBSP: true }),
+    );
+    // A price can be changed but not removed, see the step above
+    await expect(pickerPartPrice.getByTestId("button-clear")).not.toBeAttached();
+  });
+
   await test.step("changing the price of a line of an invoiced delivery note marks its invoice to be sent again", async () => {
     const unpricedInvoicedLines = mockDeliveryNoteLines.filter(
       (line) =>
@@ -666,7 +718,7 @@ test("manage the delivery notes", { annotation: TestAnnotations.ResetTags }, asy
       await db.update(dbTableInvoice).set({ sent: true }).where(eq(dbTableInvoice.id, invoicedDeliveryNote.invoiceId!));
 
       await workflowOpenEditDeliveryNote(page, invoicedDeliveryNote.id);
-      const inputUnitPrice = getEditableCellById(
+      const inputUnitPrice = getPartPriceInput(
         getTableRowByTestId(dialogCreateEditDeliveryNote.getByTestId("table-delivery-note-line"), unpricedMockLine.id),
         "unitPrice",
       );
@@ -716,9 +768,16 @@ test("manage the delivery notes", { annotation: TestAnnotations.ResetTags }, asy
       const tableDeliveryNoteLines = dialogCreateEditDeliveryNote.getByTestId("table-delivery-note-line");
       await expect(tableDeliveryNoteLines).toBeVisible();
       // A previous step added a Línea to every pending Albarán
-      await assertTableRowCount(
-        tableDeliveryNoteLines,
-        (await getDeliveryNoteLinesByDeliveryNoteId(deliveryNote.id)).length,
+      const dbDeliveryNoteLines = await getDeliveryNoteLinesByDeliveryNoteId(deliveryNote.id);
+      await assertTableRowCount(tableDeliveryNoteLines, dbDeliveryNoteLines.length);
+      const expectedRowIds = sortDeliveryNoteLinesBySellOrder(
+        dbDeliveryNoteLines.map((line) => ({
+          ...line,
+          sellOrderLine: line.sellOrderLineId === null ? null : getMockSellOrderLineById(line.sellOrderLineId),
+        })),
+      ).map((line) => line.id);
+      expect(await Promise.all((await getTableRows(tableDeliveryNoteLines).all()).map(getTestId))).toEqual(
+        expectedRowIds,
       );
 
       for (const deliveryNoteLine of deliveryNoteLines) {
@@ -1031,7 +1090,7 @@ test("manage the delivery notes", { annotation: TestAnnotations.ResetTags }, asy
       const rowCustomLine = getTableRowByTestId(tableDeliveryNoteLines, newDbLines[0].id);
       await expect(rowCustomLine.getByTestId("partReference")).toHaveText("");
       await expect(rowCustomLine.getByTestId("description")).toContainText(customLine.description);
-      await expect(getEditableCellById(rowCustomLine, "unitPrice")).toBeVisible();
+      await expect(getPartPriceInput(rowCustomLine, "unitPrice")).toBeVisible();
 
       // The tag of a line without Artículo is printed with its description
       const [tag, ...otherTags] = await workflowPrintTag(

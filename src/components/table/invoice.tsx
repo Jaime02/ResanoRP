@@ -9,6 +9,7 @@ import DialogUnaccountInvoice from "@/components/dialog/unaccount-invoice";
 import type { PublicBaseTableProps, TBaseTableFeatures } from "@/components/table/base-table";
 import BaseTable from "@/components/table/base-table";
 import { createTableColumnHelper } from "@/components/table/column-helper";
+import { TableCellClientName } from "@/components/table/table-cell-client-name";
 import { Button } from "@/components/ui/button";
 import ButtonLink from "@/components/ui/button-link";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -71,6 +72,7 @@ export default function TableInvoice({ testId = "table-invoice", state, createIn
         meta: { dataType: CellDataType.Number },
       }),
       columnHelper.accessor((invoice) => invoice.client?.name, {
+        cell: ({ row }) => <TableCellClientName client={row.original.client} />,
         header: CLIENT_LABEL,
         id: "client",
         enableResizing: true,

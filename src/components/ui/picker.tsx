@@ -23,6 +23,7 @@ export interface PickerProps<T extends TParams> {
   onRowSelect: (params: T | null) => void;
   disabled?: boolean;
   showFormattedActiveItem?: boolean;
+  clearable?: boolean;
   className?: string;
   children: (props: PickerChildProps<T>) => React.ReactNode;
 }
@@ -35,6 +36,7 @@ export default function Picker<T extends TParams>({
   onRowSelect,
   disabled = false,
   showFormattedActiveItem = true,
+  clearable = true,
   className,
   children,
 }: PickerProps<T>) {
@@ -79,7 +81,7 @@ export default function Picker<T extends TParams>({
           {children({ onRowSelect: handleSelect })}
         </DialogContent>
       </Dialog>
-      {formattedActiveItem !== null && (
+      {clearable && formattedActiveItem !== null && (
         <Button
           data-testid="button-clear"
           size="icon"

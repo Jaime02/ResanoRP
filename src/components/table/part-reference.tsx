@@ -8,6 +8,7 @@ import CreateEditPartReferenceDialog from "@/components/dialog/create-edit-part-
 import type { PublicBaseTableProps } from "@/components/table/base-table";
 import BaseTable from "@/components/table/base-table";
 import { createTableColumnHelper } from "@/components/table/column-helper";
+import { TableCellClientName } from "@/components/table/table-cell-client-name";
 import TooltipDeleted from "@/components/tooltip/deleted";
 import ButtonLink from "@/components/ui/button-link";
 import { ModelActions } from "@/components/ui/model-actions";
@@ -75,6 +76,7 @@ export default function PartReferencesTable({
         id: "reference",
       }),
       columnHelper.accessor((partReference) => partReference.client?.name, {
+        cell: ({ row }) => <TableCellClientName client={row.original.client} />,
         header: CLIENT_LABEL,
         id: "client",
       }),

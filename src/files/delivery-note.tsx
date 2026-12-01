@@ -3,7 +3,12 @@ import path from "node:path";
 import { Separator } from "@/components/ui/separator";
 import { renderPdf } from "@/files";
 import { FieldBox, SalesDocumentHeader, SalesDocumentLinesTable } from "@/files/sales-document";
-import type { TSalesDocumentClient, TSalesDocumentCompany, TSalesDocumentLine } from "@/files/sales-document";
+import type {
+  TSalesDocumentClient,
+  TSalesDocumentCompany,
+  TSalesDocumentLine,
+  TSalesDocumentSellOrderNotes,
+} from "@/files/sales-document";
 import { formatCents, getLinesTotalInCents } from "@/lib/prices";
 import { DATE_LABEL, TOTAL_LABEL } from "@/messages/common";
 import { DELIVERY_NOTE_LABEL, DELIVERY_NOTE_PRINT_NUMBER_LABEL } from "@/messages/delivery-note";
@@ -19,6 +24,7 @@ interface DeliveryNoteDocumentProps {
   deliveryDate: string | null;
   deliveryMethodName: string | null;
   lines: Array<TSalesDocumentLine>;
+  sellOrderNotes: Array<TSalesDocumentSellOrderNotes>;
   withPrices: boolean;
 }
 
@@ -53,6 +59,7 @@ function DeliveryNoteDocument({
   deliveryDate,
   deliveryMethodName,
   lines,
+  sellOrderNotes,
   withPrices,
   totalInCents,
   isLast,
@@ -68,7 +75,7 @@ function DeliveryNoteDocument({
         company={company}
         client={client}
       />
-      <SalesDocumentLinesTable lines={lines} withPrices={withPrices} />
+      <SalesDocumentLinesTable lines={lines} sellOrderNotes={sellOrderNotes} withPrices={withPrices} />
       <DocumentFooter deliveryMethodName={deliveryMethodName} totalInCents={totalInCents} withPrices={withPrices} />
     </div>
   );

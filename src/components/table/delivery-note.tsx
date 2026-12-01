@@ -10,6 +10,7 @@ import PopoverPartPickerFilter from "@/components/popover/part-picker-filter";
 import type { PublicBaseTableProps, TBaseTableFeatures } from "@/components/table/base-table";
 import BaseTable from "@/components/table/base-table";
 import { createTableColumnHelper } from "@/components/table/column-helper";
+import { TableCellClientName } from "@/components/table/table-cell-client-name";
 import ButtonLink from "@/components/ui/button-link";
 import { ModelActions } from "@/components/ui/model-actions";
 import { TableCell, TableRow } from "@/components/ui/table";
@@ -82,6 +83,7 @@ export default function TableDeliveryNote({
         meta: { dataType: CellDataType.Number },
       }),
       columnHelper.accessor((deliveryNote) => deliveryNote.client?.name, {
+        cell: ({ row }) => <TableCellClientName client={row.original.client} />,
         header: CLIENT_LABEL,
         id: "client",
         enableColumnFilter: true,

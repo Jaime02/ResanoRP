@@ -60,6 +60,11 @@ export interface PublicBaseTableProps<TRow extends TBaseModel, TState extends TT
   onRadioSelectedRowChange?: TOnRadioSelectedRowChange<TRow>;
   skeletonRowsCount?: number;
   renderSubRows?: (props: { row: Row<TBaseTableFeatures, TRow> }) => React.ReactNode;
+  renderRowHeader?: (props: {
+    row: Row<TBaseTableFeatures, TRow>;
+    previousRow?: Row<TBaseTableFeatures, TRow>;
+  }) => React.ReactNode;
+  getRowGroupKey?: (row: TRow) => number | string | undefined;
   headerExtraComponents?: React.ReactNode;
   customFiltersComponent?: React.ReactNode;
   className?: string;
@@ -109,6 +114,8 @@ export default function BaseTable<TRow extends TBaseModel, TState extends TTable
   onRadioSelectedRowChange,
   skeletonRowsCount,
   renderSubRows,
+  renderRowHeader,
+  getRowGroupKey,
   headerExtraComponents,
   customFiltersComponent,
   className,
@@ -302,7 +309,25 @@ export default function BaseTable<TRow extends TBaseModel, TState extends TTable
     return () => resizeObserver.disconnect();
   }, []);
 
+  const [hoveredRowGroupStart, setHoveredRowGroupStart] = useState<number | null>(null);
   const tableRows = table.getRowModel().rows;
+  // A row that continues the group of the previous one has a span of 0, so its merged cells are left to the first row
+  const rowGroups: Array<{ span: number; stripe: "odd" | "even"; start: number }> = [];
+  if (getRowGroupKey) {
+    let groupStartIndex = 0;
+    let stripe: "odd" | "even" = "even";
+    tableRows.forEach((row, index) => {
+      const key = getRowGroupKey(row.original);
+      if (index > 0 && key !== undefined && key === getRowGroupKey(tableRows[index - 1].original)) {
+        rowGroups[groupStartIndex].span++;
+        rowGroups.push({ span: 0, stripe, start: groupStartIndex });
+      } else {
+        groupStartIndex = index;
+        stripe = stripe === "odd" ? "even" : "odd";
+        rowGroups.push({ span: 1, stripe, start: index });
+      }
+    });
+  }
   const tbodyRef = useRef<HTMLTableSectionElement>(null);
 
   const renderRow = (
@@ -311,14 +336,31 @@ export default function BaseTable<TRow extends TBaseModel, TState extends TTable
     measureElement?: (element: HTMLTableRowElement | null) => void,
   ) => (
     <Fragment key={row.id}>
+      {renderRowHeader?.({ row, previousRow: tableRows[rowIndex - 1] })}
       <TableRow
         ref={measureElement}
         data-index={measureElement ? rowIndex : undefined}
         testId={String(row.original.id)}
         highlightOnHover={highlightRowOnHover}
         variant={getRowVariant?.(row.original)}
-        onMouseEnter={onRowHover && (() => onRowHover(row.original))}
-        onMouseLeave={onRowHover && (() => onRowHover(null))}
+        stripe={rowGroups[rowIndex]?.stripe}
+        data-group-hover={
+          hoveredRowGroupStart !== null && rowGroups[rowIndex]?.start === hoveredRowGroupStart ? true : undefined
+        }
+        onMouseEnter={
+          (onRowHover || getRowGroupKey) &&
+          (() => {
+            onRowHover?.(row.original);
+            setHoveredRowGroupStart(rowGroups[rowIndex]?.start ?? null);
+          })
+        }
+        onMouseLeave={
+          (onRowHover || getRowGroupKey) &&
+          (() => {
+            onRowHover?.(null);
+            setHoveredRowGroupStart(null);
+          })
+        }
         selected={isRowSelected?.(row.original)}
         onClick={
           onRowClick &&
@@ -332,6 +374,9 @@ export default function BaseTable<TRow extends TBaseModel, TState extends TTable
         {row.getAllCells().map((cell, cellIndex, cells) => {
           const isHiddenExpanderCell = (columnId?: string) => columnId === EXPANDER_COLUMN_ID && !row.getCanExpand();
           if (isHiddenExpanderCell(cell.column.id)) return null;
+          const rowGroupSpan =
+            cell.column.columnDef.meta?.mergeRowGroup === true ? rowGroups[rowIndex]?.span : undefined;
+          if (rowGroupSpan === 0) return null;
           // Takes over the empty space left by the expander of a row that has nothing to expand
           const spansExpanderCell = isHiddenExpanderCell(cells[cellIndex - 1]?.column.id);
           const size = spansExpanderCell
@@ -342,6 +387,7 @@ export default function BaseTable<TRow extends TBaseModel, TState extends TTable
               key={cell.id}
               testId={cell.column.id}
               colSpan={spansExpanderCell ? 2 : undefined}
+              rowSpan={rowGroupSpan}
               style={getColumnSizeStyle(cell.column.getCanResize(), size)}
               className={cn(
                 cell.column.columnDef.meta?.dataType !== undefined &&

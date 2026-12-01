@@ -60,7 +60,7 @@ function TableFooter({ className, ...props }: React.ComponentProps<"tfoot">) {
 }
 
 const tableRowVariants = cva(
-  "border-b border-border [&[data-highlight-on-hover]]:transition-colors [&[data-highlight-on-hover]:not(:has(input:focus))]:hover:bg-accent [&[data-selected]]:rounded-md [&[data-selected]]:outline-3 [&[data-selected]]:-outline-offset-3 [&[data-selected]]:outline-primary",
+  "border-b border-border [&[data-highlight-on-hover]]:transition-colors [&[data-highlight-on-hover]:not(:has(input:focus))]:hover:bg-accent [&[data-highlight-on-hover][data-group-hover]]:bg-accent [&[data-selected]]:rounded-md [&[data-selected]]:outline-3 [&[data-selected]]:-outline-offset-3 [&[data-selected]]:outline-primary",
   {
     defaultVariants: {
       variant: "default",
@@ -70,7 +70,8 @@ const tableRowVariants = cva(
         true: "[&>td]:h-auto",
       },
       variant: {
-        default: "bg-tr-background [tbody>&:nth-child(odd_of_[data-row-type=row])]:bg-blue-100/80",
+        default:
+          "bg-tr-background [&[data-stripe=odd]]:bg-blue-100/80 [tbody>&:nth-child(odd_of_[data-row-type=row]):where(:not([data-stripe]))]:bg-blue-100/80",
         plain: "bg-transparent",
         subrow: "bg-tr-subrow-background",
         urgent: "bg-red-200 dark:bg-red-950",
@@ -84,6 +85,7 @@ interface TableRowProps extends React.ComponentProps<"tr">, VariantProps<typeof 
   highlightOnHover?: boolean;
   selected?: boolean;
   rowType?: "row" | "subrow";
+  stripe?: "odd" | "even";
 }
 
 function TableRow({
@@ -92,6 +94,7 @@ function TableRow({
   selected = false,
   className,
   rowType = "row",
+  stripe,
   variant,
   compact,
   ...props
@@ -100,6 +103,7 @@ function TableRow({
     <tr
       data-testid={testId}
       data-row-type={rowType}
+      data-stripe={stripe}
       data-variant={variant}
       {...(selected ? { "data-selected": true } : {})}
       {...(highlightOnHover ? { "data-highlight-on-hover": true } : {})}

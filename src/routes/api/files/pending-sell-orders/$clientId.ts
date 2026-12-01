@@ -54,6 +54,8 @@ export const Route = createFileRoute("/api/files/pending-sell-orders/$clientId")
               description: line.partReference?.part.description ?? line.description,
               id: line.id,
               notes: line.notes,
+              partId: line.partReference?.part.id ?? null,
+              partNotes: line.partReference?.part.notes ?? null,
               pendingQuantity: line.pendingQuantity,
               quantity: line.quantity,
               reference: line.partReference?.reference ?? null,

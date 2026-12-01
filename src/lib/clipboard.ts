@@ -1,7 +1,7 @@
 type TClipboardCell = string | number | null | undefined;
 
 const CELL_STYLE = "border:1px solid #d4d4d4;padding:4px 8px;vertical-align:top";
-const HEADER_CELL_STYLE = `${CELL_STYLE};background:#f5f5f5;font-weight:bold;text-align:left`;
+const HEADER_CELL_STYLE = `${CELL_STYLE};font-weight:bold;text-align:left`;
 
 function toTsvCell(value: TClipboardCell) {
   return String(value ?? "").replaceAll(/[\t\r\n]+/g, " ");

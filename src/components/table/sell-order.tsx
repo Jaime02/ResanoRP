@@ -10,6 +10,7 @@ import PopoverPartPickerFilter from "@/components/popover/part-picker-filter";
 import type { PublicBaseTableProps, TBaseTableFeatures } from "@/components/table/base-table";
 import BaseTable from "@/components/table/base-table";
 import { DEFAULT_REFERENCE_COLUMN_SIZE, createTableColumnHelper } from "@/components/table/column-helper";
+import { TableCellClientName } from "@/components/table/table-cell-client-name";
 import TooltipSellOrderStatus from "@/components/tooltip/sell-order-status";
 import ButtonLink from "@/components/ui/button-link";
 import { ModelActions } from "@/components/ui/model-actions";
@@ -92,6 +93,7 @@ export default function TableSellOrder({ testId = "table-sell-order", state, ...
         meta: { dataType: CellDataType.Date },
       }),
       columnHelper.accessor((sellOrder) => sellOrder.client?.name, {
+        cell: ({ row }) => <TableCellClientName client={row.original.client} />,
         enableColumnFilter: true,
         enableResizing: true,
         enableSorting: true,

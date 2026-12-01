@@ -15,6 +15,7 @@ import {
   CITY_LABEL,
   LEGAL_NAME_LABEL,
   NAME_LABEL,
+  NOTES_LABEL,
   POSTAL_CODE_LABEL,
   PROVINCE_LABEL,
   TAX_ID_LABEL,
@@ -39,7 +40,10 @@ export const CLIENT_FIELD_LABELS = {
   defaultDeliveryMethodId: DEFAULT_DELIVERY_METHOD_LABEL,
   prismaAccountingAccountId: PRISMA_ACCOUNTING_ACCOUNT_LABEL,
   splitSellOrdersInDeliveryNotes: SPLIT_SELL_ORDERS_IN_DELIVERY_NOTES_LABEL,
+  notes: NOTES_LABEL,
 } as const satisfies TFormFieldLabel<BaseClient>;
+
+export const CLIENT_NOTES_TEST_ID = "card-client-notes";
 
 export const CLIENT_SPLIT_SELL_ORDERS_CHECKBOX_ID = "form-client-split-sell-orders-in-delivery-notes";
 export const CLIENT_SPLIT_SELL_ORDERS_TOOLTIP_TEST_ID = "tooltip-split-sell-orders";

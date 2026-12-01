@@ -18,6 +18,7 @@ import {
   AlertDialogTitle,
   AlertDialogTrigger,
 } from "@/components/ui/alert-dialog";
+import { Card, CardTitle } from "@/components/ui/card";
 import { InfoPopoverTrigger } from "@/components/ui/info-popover";
 import { Popover, PopoverContent } from "@/components/ui/popover";
 import { Separator } from "@/components/ui/separator";
@@ -26,6 +27,8 @@ import { FormContextProvider } from "@/form";
 import { StageSellOrderLinesFormMode, useStageSellOrderLinesForm } from "@/form/hooks/use-stage-sell-order-lines";
 import { resetForm } from "@/form/utils";
 import { preloadLiveQueries } from "@/lib/preload-live-queries";
+import { CLIENT_NOTES_TITLE } from "@/messages/client";
+import { CANCEL_LABEL } from "@/messages/common";
 import {
   ADD_LINES_LABEL,
   ADD_LINES_TO_DELIVERY_NOTE_INVOICED_MESSAGE,
@@ -44,12 +47,13 @@ import {
 import { DISCARD_SERVED_LINES_LABEL } from "@/messages/delivery-note";
 import { SERVE_PARTS_LABEL } from "@/messages/home";
 import { PENDING_SELL_ORDERS_TITLE } from "@/messages/sell-order";
+import { useQueryClientNotes } from "@/queries/client";
 import { deliveryNoteTableQueries } from "@/queries/delivery-note";
 import { optionalIdSchema } from "@/schemas";
 import type { TTableState } from "@/schemas";
 import { tableDeliveryNoteStateSchema } from "@/schemas/delivery-note";
 import { TableMode } from "@/types";
-import { CLIENT_SPLIT_SELL_ORDERS_TOOLTIP_TEST_ID } from "@/types/client";
+import { CLIENT_NOTES_TEST_ID, CLIENT_SPLIT_SELL_ORDERS_TOOLTIP_TEST_ID } from "@/types/client";
 
 const routeSearchSchema = z.object({
   clientId: optionalIdSchema.catch(undefined),
@@ -83,6 +87,7 @@ function RouteComponent() {
   const tableDeliveryNoteState = useMemo(() => tableDeliveryNoteStateSchema.safeParse(tableState).data, [tableState]);
 
   const [isOpenDialogConfirmationCancelDeliveryNote, setIsOpenDialogConfirmationCancelDeliveryNote] = useState(false);
+  const [clientIdToSwitchTo, setClientIdToSwitchTo] = useState<number | null>(null);
   const { isAdmin } = useAppContext();
 
   const {
@@ -118,6 +123,7 @@ function RouteComponent() {
     [form, setStageSellOrderLinesFormMode],
   );
   const currentClientId = useSelector(form.store, (state) => state.values.clientId);
+  const clientNotes = useQueryClientNotes(currentClientId).data?.notes ?? "";
 
   useEffect(() => {
     if (currentClientId === (clientId ?? null)) return;
@@ -153,6 +159,15 @@ function RouteComponent() {
 
   return (
     <>
+      {clientNotes !== "" && (
+        <>
+          <Card data-testid={CLIENT_NOTES_TEST_ID}>
+            <CardTitle>{CLIENT_NOTES_TITLE}</CardTitle>
+            <p className="whitespace-pre-wrap">{clientNotes}</p>
+          </Card>
+          <Separator />
+        </>
+      )}
       <FormContextProvider form={form as any} formMode={formMode} validationSchema={validationSchema}>
         <TablePendingSellOrderLines
           title={PENDING_SELL_ORDERS_TITLE}
@@ -176,6 +191,7 @@ function RouteComponent() {
                     nullable
                     onValueChange={(newValue) => {
                       if (stagedSellOrderLines && stagedSellOrderLines.length > 0) {
+                        setClientIdToSwitchTo(newValue?.id ?? null);
                         setIsOpenDialogConfirmationCancelDeliveryNote(true);
                       } else {
                         field.handleChange(newValue?.id ?? null);
@@ -285,10 +301,14 @@ function RouteComponent() {
             <AlertDialogTitle>{CANCEL_DELIVERY_NOTE_CREATION_TITLE}</AlertDialogTitle>
             <AlertDialogDescription>{CANCEL_DELIVERY_NOTE_CREATION_MESSAGE}</AlertDialogDescription>
             <AlertDialogFooter>
+              <AlertDialogAction testId="button-cancel-switch-client" variant="success">
+                {CANCEL_LABEL}
+              </AlertDialogAction>
               <AlertDialogAction
+                testId="button-discard-served-lines"
                 onClick={() => {
                   resetForm(form);
-                  setIsOpenDialogConfirmationCancelDeliveryNote(false);
+                  form.setFieldValue("clientId", clientIdToSwitchTo);
                 }}
               >
                 {DISCARD_SERVED_LINES_LABEL}

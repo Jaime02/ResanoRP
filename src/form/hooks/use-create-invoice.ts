@@ -5,6 +5,7 @@ import { useAppContext } from "@/contexts/app-context";
 import { useAppForm } from "@/form";
 import { resetForm } from "@/form/utils";
 import { endOfAppDay, startOfAppDay } from "@/lib/dates";
+import { sortDeliveryNoteLinesBySellOrder } from "@/lib/delivery-note-line";
 import { getDeliveryNoteLineUnitPrice, getLinesTotalInCents } from "@/lib/prices";
 import { INVOICE_CREATED_MESSAGE } from "@/messages/invoice";
 import { useQueryPendingDeliveryNotes } from "@/queries/invoice";
@@ -87,10 +88,12 @@ export default function useCreateInvoiceForm({ onSubmit }: UseCreateInvoiceFormP
           );
         })
         .map((deliveryNote) => {
-          const deliveryNoteLines = deliveryNote.deliveryNoteLines.map((deliveryNoteLine) => ({
-            ...deliveryNoteLine,
-            unitPrice: getDeliveryNoteLineUnitPrice(deliveryNoteLine),
-          }));
+          const deliveryNoteLines = sortDeliveryNoteLinesBySellOrder(deliveryNote.deliveryNoteLines).map(
+            (deliveryNoteLine) => ({
+              ...deliveryNoteLine,
+              unitPrice: getDeliveryNoteLineUnitPrice(deliveryNoteLine),
+            }),
+          );
           return { ...deliveryNote, deliveryNoteLines, totalInCents: getLinesTotalInCents(deliveryNoteLines) };
         }),
     [clientPendingDeliveryNotes, startDate, endDate],

@@ -21,9 +21,11 @@ import { PartTagSource } from "@/lib/part-tag";
 import { LoggerLevels, LogMessages } from "@/logging/types";
 import { PRICE_LABEL } from "@/messages/common";
 import { BROWSER_PRINTER_LABEL, PRINTER_UNREACHABLE_MESSAGE, SENT_TO_PRINTER_MESSAGE } from "@/messages/printer";
+import { SELL_ORDER_REFERENCE_NOTES_LABEL } from "@/messages/sell-order";
 import {
   mockBlueprints,
   mockClients,
+  mockConfigurations,
   mockDeliveryNotes,
   mockInvoices,
   mockParts,
@@ -34,7 +36,12 @@ import { getTableRowByTestId } from "@/tests/utils/components/table";
 import { expectSingleSuccessToast, expectSingleToast } from "@/tests/utils/components/toast";
 import { httpRequestFailedEvent, rejectedMutationEvents } from "@/tests/utils/errors-log";
 import { expectErrorsLog, inAnotherTab, test } from "@/tests/utils/fixtures";
-import { getMockDeliveryNoteLines, getMockPendingSellOrderLines } from "@/tests/utils/mock-data-utils";
+import {
+  getMockDeliveryNoteLines,
+  getMockPendingSellOrderLines,
+  getMockSellOrderById,
+  getMockSellOrderLineById,
+} from "@/tests/utils/mock-data-utils";
 import {
   clearPrintJobs,
   MOCK_OFFLINE_PRINTER_HOST,
@@ -476,6 +483,38 @@ test("an Albarán with prices is a file apart, which only the Administrador open
   const { texts, url } = await downloadPrintedDeliveryNote(page, dialog);
   await test.step("the preview of the Administrador still has the prices", () => {
     expect(texts.join(" ")).toContain(PRICE_LABEL);
+  });
+
+  await test.step("the legal name of the Empresa comes right above its address", () => {
+    const text = texts.join(" ");
+    const [{ address, legalName }] = mockConfigurations;
+    expect(text.indexOf(legalName)).toBeGreaterThanOrEqual(0);
+    expect(text.indexOf(legalName)).toBeLessThan(text.indexOf(address!));
+  });
+
+  await test.step("the Notas of the Pedidos come before the Líneas and the Notas of each Línea come with it", () => {
+    const text = texts.join(" ");
+    const deliveryNoteLines = getMockDeliveryNoteLines(deliveryNote.id);
+    const sellOrderLines = deliveryNoteLines.map((line) => getMockSellOrderLineById(line.sellOrderLineId!)!);
+    const sellOrderNotes = [
+      ...new Set(
+        sellOrderLines.map((line) => getMockSellOrderById(line.sellOrderId)!.notes).filter((notes) => notes !== null),
+      ),
+    ];
+    const lineNotes = sellOrderLines.map((line) => line.notes).filter((notes) => notes !== null);
+    expect(sellOrderNotes, "Wrong test set up: The Albarán needs a Pedido with Notas").not.toHaveLength(0);
+    expect(lineNotes, "Wrong test set up: The Albarán needs a Línea with Notas").not.toHaveLength(0);
+
+    const firstLineIndex = Math.min(...deliveryNoteLines.map((line) => text.indexOf(line.description)));
+    expect(text.indexOf(SELL_ORDER_REFERENCE_NOTES_LABEL)).toBeGreaterThanOrEqual(0);
+    expect(text.indexOf(SELL_ORDER_REFERENCE_NOTES_LABEL)).toBeLessThan(firstLineIndex);
+    for (const notes of sellOrderNotes) {
+      expect(text).toContain(notes);
+      expect(text.indexOf(notes)).toBeLessThan(firstLineIndex);
+    }
+    for (const notes of lineNotes) {
+      expect(text).toContain(notes);
+    }
   });
 
   await test.step("a user can not open it", async () => {

@@ -246,6 +246,7 @@ export const dbTableClient = pgTable(
     id: idType,
     legalName: text("legalName").notNull(),
     name: text("name").notNull(),
+    notes: text("notes"),
     phone: text("phone"),
     postalCode: text("postalCode").notNull(),
     prismaAccountingAccountId: text("prismaAccountingAccountId"),

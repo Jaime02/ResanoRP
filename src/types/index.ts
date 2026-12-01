@@ -41,6 +41,7 @@ declare module "@tanstack/react-table" {
     min?: number;
     filterFieldName?: string;
     cellClassName?: string;
+    mergeRowGroup?: boolean;
     renderFilter?: (props: {
       value: number | undefined;
       onChange: (value: number | null) => void;

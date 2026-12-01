@@ -19,6 +19,7 @@ const baseClientSchema = z.object({
   iban: stringSchema({ nullable: true }),
   legalName: stringSchema({ nullable: false }),
   name: nameSchema,
+  notes: stringSchema({ nullable: true }),
   phone: stringSchema({ nullable: true }),
   postalCode: stringSchema({ nullable: false }).regex(/^[0-9]+$/, "El campo solo puede contener dígitos"),
   // The account of the Cliente in Prisma, the accounting program, which is not

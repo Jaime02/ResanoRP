@@ -23,6 +23,7 @@ import { removeOnRollback } from "@/files/functions";
 import { getAccountingExportFileName, getAccountingExportPath, printInvoice } from "@/files/invoice";
 import { getSalesDocumentLine } from "@/files/sales-document";
 import { addAppDays, endOfAppDay, startOfAppDay } from "@/lib/dates";
+import { sortDeliveryNoteLinesBySellOrder } from "@/lib/delivery-note-line";
 import { formatDate } from "@/lib/formatters";
 import { handleMutationError } from "@/lib/handlers";
 import { formatCents, getDeliveryNoteLineUnitPrice, getUnpricedDeliveryNoteIds, getVatBreakdown } from "@/lib/prices";
@@ -352,7 +353,7 @@ export default router({
         deliveryNotes: invoice.deliveryNotes.map((deliveryNote) => ({
           deliveryDate: formatDate(deliveryNote.deliveryDate),
           id: deliveryNote.id,
-          lines: deliveryNote.deliveryNoteLines.map((deliveryNoteLine) => ({
+          lines: sortDeliveryNoteLinesBySellOrder(deliveryNote.deliveryNoteLines).map((deliveryNoteLine) => ({
             ...getSalesDocumentLine(deliveryNoteLine),
             vatPercentage: deliveryNoteLine.vatPercentage,
           })),

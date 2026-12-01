@@ -41,11 +41,17 @@ import {
 } from "@/messages/delivery-note";
 import { INVOICE_CREATE_TITLE } from "@/messages/invoice";
 import { PART_RETURNED_MESSAGE } from "@/messages/part";
-import { DELIVERY_LABEL, SELL_ORDER_LINE_EDITED_MESSAGE, SHOW_PREPARED_LINES_LABEL } from "@/messages/sell-order";
+import {
+  DELIVERY_LABEL,
+  PART_NOTES_LABEL,
+  SELL_ORDER_LINE_EDITED_MESSAGE,
+  SHOW_PREPARED_LINES_LABEL,
+} from "@/messages/sell-order";
 import { SellOrderStatus } from "@/schemas/sell-order";
 import {
   MOCK_INITIAL_DATE,
   mockClients,
+  mockDeliveryMethods,
   mockDeliveryNotes,
   mockInvoices,
   mockParts,
@@ -60,17 +66,19 @@ import {
   openCombobox,
   selectComboboxOption,
 } from "@/tests/utils/components/combobox";
-import { assertFormLoaded, retypeInput } from "@/tests/utils/components/form";
+import { InputElementType, assertFormLoaded, getFormInputByLabel, retypeInput } from "@/tests/utils/components/form";
 import { closePopover, openPopover } from "@/tests/utils/components/popover";
 import {
   assertTableRowCount,
   getDivDisabledMessage,
   getEditableCellById,
+  getPartPriceInput,
   getTableNoDataRow,
   getTablePagerButton,
   getTableRowByTestId,
   getTableRows,
   getTableSubrowById,
+  getSettledBackgroundColor,
 } from "@/tests/utils/components/table";
 import { expectSingleToast, getToasts, getToastType, expectSingleSuccessToast } from "@/tests/utils/components/toast";
 import {
@@ -94,6 +102,7 @@ import {
   getMockPendingSellOrderLines,
   getMockSellOrderById,
 } from "@/tests/utils/mock-data-utils";
+import { readPdfPagesTexts } from "@/tests/utils/pdf";
 import { holdRequestWhile } from "@/tests/utils/trpc";
 import {
   getButtonSubmitFormDeliveryNote,
@@ -109,7 +118,13 @@ import { workflowPickInvoiceClient } from "@/tests/workflows/invoice";
 import { assertPartStockConsumption } from "@/tests/workflows/part-stock";
 import { workflowOpenSellOrder, workflowEditSellOrderLineCell } from "@/tests/workflows/sell-order";
 import { expectTagField, getTagNamePrefix, getTagSellOrderText, workflowPrintTag } from "@/tests/workflows/tag";
-import { CLIENT_SPLIT_SELL_ORDERS_CHECKBOX_ID, CLIENT_SPLIT_SELL_ORDERS_TOOLTIP_TEST_ID } from "@/types/client";
+import {
+  type BaseClient,
+  CLIENT_FIELD_LABELS,
+  CLIENT_NOTES_TEST_ID,
+  CLIENT_SPLIT_SELL_ORDERS_CHECKBOX_ID,
+  CLIENT_SPLIT_SELL_ORDERS_TOOLTIP_TEST_ID,
+} from "@/types/client";
 import type { BaseDeliveryNote } from "@/types/delivery-note";
 import type { BaseDeliveryNoteLine } from "@/types/delivery-note-line";
 import { type BaseSellOrderLine, PENDING_SELL_ORDER_LINES_PAGE_SIZE } from "@/types/sell-order-line";
@@ -149,6 +164,11 @@ function getMockStagedPartRows(pendingSellOrderLines: Array<BaseSellOrderLine>) 
 }
 
 const activeClients = mockClients.filter((client) => client.deletedAt === null);
+
+function getDefaultDeliveryMethodValue(client: BaseClient) {
+  return client.defaultDeliveryMethodId === null ? null : String(client.defaultDeliveryMethodId);
+}
+
 const clientsWithPendingLines = mockClients.filter(
   (client) =>
     client.deletedAt === null &&
@@ -181,6 +201,14 @@ for (const selectedClient of clientsWithPendingLines) {
         await expect(sellOrderLineRow.getByTestId("pendingQuantity")).toHaveText(
           String(pendingSellOrderLine.pendingQuantity),
         );
+
+        const partNotes = getMockPartByPartReferenceId(pendingSellOrderLine.partReferenceId)!.notes;
+        const partNotesSubrow = getTableSubrowById(tablePendingSellOrderLines, pendingSellOrderLine.id);
+        if (partNotes === null) {
+          await expect(partNotesSubrow).toHaveCount(0);
+        } else {
+          await expect(partNotesSubrow).toHaveText(partNotes);
+        }
 
         await expect(sellOrderLineRow.getByTestId("quantity")).toHaveCount(0);
         await openPopover(buttonPendingSettings);
@@ -651,7 +679,7 @@ for (const client of clientsWithPendingLines) {
         formatCents(getLineTotalInCents({ quantity: -170, unitPrice: returnSellOrderLine.partPrice })),
       );
 
-      const inputUnitPrice = getEditableCellById(row, "unitPrice");
+      const inputUnitPrice = getPartPriceInput(row, "unitPrice");
       await inputUnitPrice.clear();
       await inputUnitPrice.pressSequentially("-0.5");
       await inputUnitPrice.blur();
@@ -1333,17 +1361,102 @@ test("the delivery method starts as the default one of the client", async ({ pag
 
   for (const client of activeClients) {
     await workflowOpenCreateDeliveryNoteForClient(page, client);
-    await assertComboboxValue(
-      comboboxDeliveryMethod,
-      client.defaultDeliveryMethodId === null ? null : String(client.defaultDeliveryMethodId),
-    );
+    await assertComboboxValue(comboboxDeliveryMethod, getDefaultDeliveryMethodValue(client));
   }
+});
+
+test("switching the client with staged lines asks before discarding them", async ({ page }) => {
+  const client = clientsWithPendingLines[0];
+  const otherClient = activeClients.find((activeClient) => activeClient.id !== client.id)!;
+  const pendingSellOrderLine = (await getMockPendingSellOrderLines(client.id)).at(0)!;
+  const manualDeliveryMethod = mockDeliveryMethods.find(
+    (deliveryMethod) =>
+      deliveryMethod.deletedAt === null &&
+      [client, otherClient].every((current) => current.defaultDeliveryMethodId !== deliveryMethod.id),
+  )!;
+  const comboboxClient = page.getByTestId("combobox-client");
+  const comboboxDeliveryMethod = page.getByTestId("combobox-delivery-method");
+  const dialog = page.getByTestId("alert-dialog-confirmation-cancel-delivery-note-content");
+
+  await workflowOpenCreateDeliveryNoteForClient(page, client);
+  await workflowStageSingleSellOrderLine(page, pendingSellOrderLine.id);
+
+  await test.step("cancelling keeps the client, its delivery method and the staged lines", async () => {
+    await selectComboboxOption(page, comboboxClient, otherClient.name);
+    await expect(dialog).toBeVisible();
+    await dialog.getByTestId("button-cancel-switch-client").click();
+    await expect(dialog).not.toBeVisible();
+
+    await assertComboboxValue(comboboxClient, String(client.id));
+    await assertComboboxValue(comboboxDeliveryMethod, getDefaultDeliveryMethodValue(client));
+    await assertTableRowCount(tableStagedSellOrderLines, 1);
+  });
+
+  await test.step("dismissing the dialog keeps the client and the staged lines", async () => {
+    await selectComboboxOption(page, comboboxClient, otherClient.name);
+    await expect(dialog).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(dialog).not.toBeVisible();
+
+    await assertComboboxValue(comboboxClient, String(client.id));
+    await assertTableRowCount(tableStagedSellOrderLines, 1);
+  });
+
+  await test.step("discarding switches to the picked client and its delivery method, not to the ones before", async () => {
+    // The client of the url is the default of the form, so a plain reset would go back to it
+    await page.reload();
+    await workflowStageSingleSellOrderLine(page, pendingSellOrderLine.id);
+    // A delivery method chosen by hand must not stop the new client from suggesting its own
+    await selectComboboxOption(
+      page,
+      comboboxDeliveryMethod,
+      manualDeliveryMethod.name,
+      String(manualDeliveryMethod.id),
+    );
+    await selectComboboxOption(page, comboboxClient, otherClient.name);
+    await dialog.getByTestId("button-discard-served-lines").click();
+    await expect(dialog).not.toBeVisible();
+
+    await assertComboboxValue(comboboxClient, String(otherClient.id));
+    await assertComboboxValue(comboboxDeliveryMethod, getDefaultDeliveryMethodValue(otherClient));
+    await expect(getTableRows(tableStagedSellOrderLines)).toHaveCount(0);
+  });
+
+  await test.step("switching without staged lines does not ask", async () => {
+    await selectComboboxOption(page, comboboxClient, client.name, String(client.id));
+    await expect(dialog).not.toBeVisible();
+  });
+
+  await test.step("discarding after clearing the client leaves no client", async () => {
+    await workflowStageSingleSellOrderLine(page, pendingSellOrderLine.id);
+    await getClearComboboxButton(comboboxClient).click();
+    await dialog.getByTestId("button-discard-served-lines").click();
+    await expect(dialog).not.toBeVisible();
+
+    await assertComboboxValue(comboboxClient, null);
+    await expect(comboboxDeliveryMethod).toHaveCount(0);
+    await expect(getTableRows(tableStagedSellOrderLines)).toHaveCount(0);
+  });
 });
 
 for (const client of clientsWithPendingLines) {
   test(`print the pending sell orders of ${client.name}`, async ({ db, page }) => {
     const mockPendingSellOrderLines = await getMockPendingSellOrderLines(client.id);
     expect(mockPendingSellOrderLines.length, "The Cliente is expected with pending lines").toBeGreaterThan(0);
+    const expectedPartNotes = sortPendingSellOrderLines(
+      mockPendingSellOrderLines.map((line) => ({
+        ...line,
+        partReference: { part: getMockPartByPartReferenceId(line.partReferenceId) },
+      })),
+    ).flatMap((line, index, lines) => {
+      const notes = line.partReference.part?.notes;
+      return notes !== null &&
+        notes !== undefined &&
+        notes !== "" &&
+        lines[index - 1]?.partReference.part?.id !== line.partReference.part?.id
+        ? [notes]
+        : [];
+    });
 
     const buttonPrint = page.getByTestId("button-print-pending-sell-orders");
     const dialogCheckboxes = page.getByTestId("dialog-pending-sell-orders-checkboxes-content");
@@ -1360,12 +1473,15 @@ for (const client of clientsWithPendingLines) {
       expect(download.suggestedFilename()).toBe(
         `Pedidos Pendientes ${client.name} ${formatDate(new Date())!.replaceAll("/", "-")}.pdf`,
       );
-      expect(
-        fs
-          .readFileSync(await download.path())
-          .subarray(0, 5)
-          .toString(),
-      ).toBe("%PDF-");
+      const pdf = fs.readFileSync(await download.path());
+      expect(pdf.subarray(0, 5).toString()).toBe("%PDF-");
+
+      // The notes of each part head its lines once, labelled apart from the notes of the lines
+      const text = (await readPdfPagesTexts(pdf)).join(" ");
+      expect(text.split(PART_NOTES_LABEL)).toHaveLength(expectedPartNotes.length + 1);
+      for (const notes of expectedPartNotes) {
+        expect(text).toContain(`${PART_NOTES_LABEL} ${notes}`);
+      }
 
       await dialogPrint.getByRole("button", { name: CLOSE_LABEL }).click();
       await expect(dialogPrint).not.toBeVisible();
@@ -1657,6 +1773,112 @@ for (const client of clientsWithPendingLines) {
   });
 }
 
+test("the pending lines of a reference are grouped under the notes of its part, page by page", async ({ db, page }) => {
+  const [client] = await db
+    .insert(dbTableClient)
+    .values({
+      address: "Calle Mayor 3",
+      city: "Pamplona",
+      legalName: "Cliente Líneas Agrupadas S.L.",
+      name: "Cliente Líneas Agrupadas",
+      postalCode: "31002",
+      taxId: "B31000002",
+    })
+    .returning();
+  const [otherPartReference, notedPartReference] = await db
+    .insert(dbTablePartReference)
+    .values([
+      { clientDescription: "Pieza suelta", clientId: client.id, partId: mockParts[1].id, reference: "SUELTA" },
+      { clientDescription: "Pieza con notas", clientId: client.id, partId: mockParts[0].id, reference: "CON-NOTAS" },
+    ])
+    .returning();
+  const partNotes = mockParts[0].notes;
+  expect(partNotes, "Wrong test set up: The Artículo needs Notas").toBeTruthy();
+  const [sellOrder] = await db
+    .insert(dbTableSellOrder)
+    .values({ clientId: client.id, clientReference: "AGRUPADO-1", receptionDate: new Date() })
+    .returning();
+  // The other reference is due first, so it opens the first page and the lines of the noted one run onto the second
+  const [otherLine, ...notedLines] = await db
+    .insert(dbTableSellOrderLine)
+    .values(
+      [
+        { partReferenceId: otherPartReference.id, requestedDeliveryDate: addDays(MOCK_INITIAL_DATE, -1) },
+        ...Array.from({ length: PENDING_SELL_ORDER_LINES_PAGE_SIZE }, (_, index) => ({
+          partReferenceId: notedPartReference.id,
+          requestedDeliveryDate: addDays(MOCK_INITIAL_DATE, index),
+        })),
+      ].map((line) => ({ ...line, partPrice: "12.5", pendingQuantity: 1, quantity: 1, sellOrderId: sellOrder.id })),
+    )
+    .returning();
+  const firstPageNotedLines = notedLines.slice(0, PENDING_SELL_ORDER_LINES_PAGE_SIZE - 1);
+  const lastNotedLine = notedLines.at(-1)!;
+  const otherRow = getTableRowByTestId(tablePendingSellOrderLines, otherLine.id);
+  const firstNotedRow = getTableRowByTestId(tablePendingSellOrderLines, notedLines[0].id);
+
+  await test.step("the lines of a reference share one Referencia and Descripción cell and one stripe", async () => {
+    await workflowOpenCreateDeliveryNoteForClient(page, client);
+    const notedStripe = await firstNotedRow.getAttribute("data-stripe");
+    expect(notedStripe).not.toBeNull();
+    await expect(otherRow).not.toHaveAttribute("data-stripe", notedStripe!);
+    for (const [index, line] of firstPageNotedLines.entries()) {
+      const row = getTableRowByTestId(tablePendingSellOrderLines, line.id);
+      await expect(row).toHaveAttribute("data-stripe", notedStripe!);
+      for (const columnId of ["reference", "description"]) {
+        await (index === 0
+          ? expect(row.getByTestId(columnId)).toHaveAttribute("rowspan", String(firstPageNotedLines.length))
+          : expect(row.getByTestId(columnId)).toHaveCount(0));
+      }
+      const partNotesHeader = getTableSubrowById(tablePendingSellOrderLines, line.id);
+      await (index === 0 ? expect(partNotesHeader).toHaveText(partNotes!) : expect(partNotesHeader).toHaveCount(0));
+    }
+    await expect(firstNotedRow.getByTestId("reference")).toHaveText(notedPartReference.reference);
+  });
+
+  await test.step("hovering any line of a group gives the whole group the hover colour", async () => {
+    await page.mouse.move(0, 0);
+    const unhoveredColor = await getSettledBackgroundColor(firstNotedRow);
+    const lastFirstPageRow = getTableRowByTestId(tablePendingSellOrderLines, firstPageNotedLines.at(-1)!.id);
+    await lastFirstPageRow.hover();
+    const hoveredColor = await getSettledBackgroundColor(lastFirstPageRow);
+    expect(hoveredColor).not.toBe(unhoveredColor);
+    // The merged cells belong to the first row of the group, so they take its colour
+    expect(await getSettledBackgroundColor(firstNotedRow)).toBe(hoveredColor);
+    expect(await getSettledBackgroundColor(otherRow)).not.toBe(hoveredColor);
+
+    await page.mouse.move(0, 0);
+    expect(await getSettledBackgroundColor(firstNotedRow)).toBe(unhoveredColor);
+  });
+
+  await test.step("the group that runs onto the next page is headed by the notes of its part again", async () => {
+    await getTablePagerButton(tablePendingSellOrderLines, NEXT_PAGE_LABEL).click();
+    await expect(getTableRows(tablePendingSellOrderLines)).toHaveCount(1);
+    await expect(getTableSubrowById(tablePendingSellOrderLines, lastNotedLine.id)).toHaveText(partNotes!);
+    await expect(getTableRowByTestId(tablePendingSellOrderLines, lastNotedLine.id).getByTestId("reference")).toHaveText(
+      notedPartReference.reference,
+    );
+  });
+
+  await test.step("odd and even rows of a table without groups both take the hover colour", async () => {
+    await getTableRowByTestId(tablePendingSellOrderLines, lastNotedLine.id).getByTestId("button-success").click();
+    await otherRow.getByTestId("button-success").click();
+    const stagedRows = getTableRows(tableStagedSellOrderLines);
+    await expect(stagedRows).toHaveCount(2);
+    // Staging focuses the quantity of its row, and a row being typed in is not highlighted
+    await page.locator(":focus").blur();
+
+    const hoveredColors: Array<string> = [];
+    for (const row of [stagedRows.nth(0), stagedRows.nth(1)]) {
+      const unhoveredColor = await getSettledBackgroundColor(row);
+      await row.hover();
+      const hoveredColor = await getSettledBackgroundColor(row);
+      expect(hoveredColor).not.toBe(unhoveredColor);
+      hoveredColors.push(hoveredColor);
+    }
+    expect(hoveredColors[0]).toBe(hoveredColors[1]);
+  });
+});
+
 test(
   "a part pending in many sell orders shares a tag, until its client splits them in delivery notes",
   {
@@ -1714,6 +1936,7 @@ test(
 
     await test.step("a tag shared by many sell orders lists each one with its bare quantity", async () => {
       await workflowOpenCreateDeliveryNoteForClient(page, client);
+      await expect(page.getByTestId(CLIENT_NOTES_TEST_ID)).toHaveCount(0);
       for (const sellOrderLine of sellOrderLines) {
         await getButtonStage(sellOrderLine).click();
       }
@@ -1737,18 +1960,25 @@ test(
       await partRow.getByTestId("button-unstage").click();
     });
 
-    await test.step("mark the client as splitting its sell orders in delivery notes", async () => {
+    const clientNotes = "Avisar al transportista antes de cargar";
+
+    await test.step("mark the client as splitting its sell orders in delivery notes and give it notes", async () => {
       await page.goto(`/client/${client.id}`);
       const formClient = page.getByTestId("form-client");
       await assertFormLoaded(formClient);
       await formClient.getByTestId(CLIENT_SPLIT_SELL_ORDERS_CHECKBOX_ID).click();
+      await getFormInputByLabel(formClient, CLIENT_FIELD_LABELS.notes, InputElementType.Textarea).fill(clientNotes);
       await formClient.getByTestId("button-submit").click();
       await expectSingleSuccessToast(page, CLIENT_EDITED_MESSAGE);
-      expect((await getClientById(client.id))?.splitSellOrdersInDeliveryNotes).toBe(true);
+      expect(await getClientById(client.id)).toMatchObject({
+        notes: clientNotes,
+        splitSellOrdersInDeliveryNotes: true,
+      });
     });
 
     await test.step("only the lines of the staged sell order can be staged, until it is unstaged", async () => {
       await workflowOpenCreateDeliveryNoteForClient(page, client);
+      await expect(page.getByTestId(CLIENT_NOTES_TEST_ID)).toContainText(clientNotes);
       await expect(page.getByTestId(CLIENT_SPLIT_SELL_ORDERS_TOOLTIP_TEST_ID)).toBeVisible();
       await expect(getButtonStage(secondSellOrderLine)).toBeEnabled();
       await workflowStageSingleSellOrderLine(page, secondSellOrderLine.id);

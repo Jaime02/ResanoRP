@@ -1,9 +1,10 @@
+import type { Row } from "@tanstack/react-table";
 import { CheckIcon, PlusIcon, SettingsIcon } from "lucide-react";
 import { useMemo, useState } from "react";
 
 import DialogBlueprintViewer from "@/components/dialog/blueprint-viewer";
 import DialogPrintPendingSellOrders from "@/components/dialog/print-pending-sell-orders";
-import type { PublicBaseTableProps } from "@/components/table/base-table";
+import type { PublicBaseTableProps, TBaseTableFeatures } from "@/components/table/base-table";
 import BaseTable from "@/components/table/base-table";
 import {
   DEFAULT_DATE_COLUMN_SIZE,
@@ -23,6 +24,7 @@ import { InfoPopoverTrigger } from "@/components/ui/info-popover";
 import { Label } from "@/components/ui/label";
 import { ModelActions } from "@/components/ui/model-actions";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import { TableCell, TableRow } from "@/components/ui/table";
 import { useAppContext } from "@/contexts/app-context";
 import type { useStageSellOrderLinesForm } from "@/form/hooks/use-stage-sell-order-lines";
 import { tableToClipboard } from "@/lib/clipboard";
@@ -72,6 +74,30 @@ const columnHelper = createTableColumnHelper<TPendingSellOrderLine>();
 
 function hasLineNotes(lines?: Array<TPendingSellOrderLine>) {
   return (lines ?? []).some((line) => line.notes !== null && line.notes !== "");
+}
+
+function PartNotesHeaderRow({
+  row,
+  previousRow,
+}: {
+  row: Row<TBaseTableFeatures, TPendingSellOrderLine>;
+  previousRow?: Row<TBaseTableFeatures, TPendingSellOrderLine>;
+}) {
+  const part = row.original.partReference?.part;
+  const notes = part?.notes;
+  if (notes === null || notes === undefined || notes === "") return null;
+  if (previousRow?.original.partReference?.part?.id === part?.id) return null;
+  return (
+    <TableRow testId={String(row.original.id)} variant="subrow" rowType="subrow" compact>
+      <TableCell colSpan={row.getAllCells().length} className="whitespace-pre-wrap">
+        {notes}
+      </TableCell>
+    </TableRow>
+  );
+}
+
+function getPartReferenceId(line: TPendingSellOrderLine) {
+  return line.partReference?.id;
 }
 
 function ButtonCopyPendingSellOrderLines({ lines }: { lines?: Array<TPendingSellOrderLine> }) {
@@ -191,6 +217,7 @@ export function TablePendingSellOrderLines({
           ),
         header: REFERENCE_LABEL,
         id: "reference",
+        meta: { mergeRowGroup: true },
         size: DEFAULT_REFERENCE_COLUMN_SIZE,
       }),
       columnHelper.accessor(
@@ -199,6 +226,7 @@ export function TablePendingSellOrderLines({
         {
           header: DESCRIPTION_LABEL,
           id: "description",
+          meta: { mergeRowGroup: true },
           size: DEFAULT_DESCRIPTION_COLUMN_SIZE,
         },
       ),
@@ -272,6 +300,8 @@ export function TablePendingSellOrderLines({
       testId="table-pending-sell-orders"
       columns={columns}
       rows={visibleSellOrderLines}
+      renderRowHeader={PartNotesHeaderRow}
+      getRowGroupKey={getPartReferenceId}
       state={state}
       onStateChange={setState}
       disabledMessage={clientId === null ? SELECT_CLIENT_FOR_PENDING_SELL_ORDERS_MESSAGE : undefined}
