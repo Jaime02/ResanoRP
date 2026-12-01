@@ -23,7 +23,7 @@ COPY --from=playwright-version /playwright-version /tmp/playwright-version
 RUN bunx playwright@$(cat /tmp/playwright-version) install --with-deps chromium
 
 # Printing converts the PDF to the language of the printer and sends it to a Windows share for the ones attached to
-# another computer (src/files/printer.ts).
+# another computer (src/files/printer/).
 FROM browsers AS ghostscript
 RUN apt-get update \
     && apt-get install -y --no-install-recommends ghostscript smbclient \

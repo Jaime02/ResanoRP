@@ -105,11 +105,6 @@ export default router({
           }
           await assertBlueprintFileNameIsFree({ fileName: input.fileName, partId: blueprint.partId });
 
-          await renameFile({
-            filePath,
-            newFileName: `${input.fileName}.pdf`,
-          });
-
           const updatedBlueprint = (
             await tx
               .update(dbTableBlueprint)
@@ -124,6 +119,11 @@ export default router({
               message: `No se pudo editar el Plano con ID ${input.id}`,
             });
           }
+          // Last, as a rollback could not give the file its name back
+          await renameFile({
+            filePath,
+            newFileName: `${input.fileName}.pdf`,
+          });
           return { item: updatedBlueprint };
         } catch (error) {
           handleMutationError({ error });

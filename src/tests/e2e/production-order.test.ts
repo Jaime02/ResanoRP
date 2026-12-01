@@ -4,14 +4,8 @@ import { eq, gt } from "drizzle-orm";
 
 import { UserMode } from "@/contexts/app-context";
 import { getMachineById } from "@/db/functions/machine";
-import { getMachineProductionOrderQueue } from "@/db/functions/machine-production-order-queue";
 import { getPartById } from "@/db/functions/part";
-import {
-  getProductionOrderAssignedMachines,
-  getProductionOrderById,
-  getProductionOrders,
-  dbGetProductionOrderStatus,
-} from "@/db/functions/production-order";
+import { getProductionOrderById, dbGetProductionOrderStatus } from "@/db/functions/production-order";
 import {
   dbTableMachine,
   dbTablePart,
@@ -74,6 +68,11 @@ import {
   getTableSubrowById,
 } from "@/tests/utils/components/table";
 import { expectSingleSuccessToast } from "@/tests/utils/components/toast";
+import {
+  getMachineProductionOrderQueue,
+  getProductionOrderAssignedMachines,
+  getProductionOrders,
+} from "@/tests/utils/db-readers";
 import {
   expectRejectedMutation,
   type TErrorCode,

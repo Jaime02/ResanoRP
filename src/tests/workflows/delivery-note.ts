@@ -1,7 +1,7 @@
 import { expect } from "@playwright/test";
 import type { Page } from "@playwright/test";
 
-import { getDeliveryNote, getSellOrderLinesByDeliveryNoteId } from "@/db/functions/delivery-note";
+import { getDeliveryNote } from "@/db/functions/delivery-note";
 import {
   getDeliveryNoteLinesByDeliveryNoteId,
   getSellOrderLineDeliveredQuantity,
@@ -20,6 +20,7 @@ import { assertComboboxValue, selectComboboxOption } from "@/tests/utils/compone
 import { InputElementType, assertFormLoaded, getFormInputByLabel } from "@/tests/utils/components/form";
 import { getEditableCellById, getTableRowByTestId, getTableRows } from "@/tests/utils/components/table";
 import { expectSingleSuccessOrErrorToast, expectSingleSuccessToast } from "@/tests/utils/components/toast";
+import { getSellOrderLinesByDeliveryNoteId } from "@/tests/utils/db-readers";
 import type { BaseClient } from "@/types/client";
 
 export async function workflowDeleteDeliveryNote(page: Page, deliveryNoteId: number) {

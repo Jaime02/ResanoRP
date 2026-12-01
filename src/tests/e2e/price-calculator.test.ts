@@ -1,8 +1,6 @@
 import { expect } from "@playwright/test";
 import type { Locator } from "@playwright/test";
 
-import { getPartPriceById, getPartPricesByPartId } from "@/db/functions/part-price";
-import { getPartPriceEstimatorByPartId } from "@/db/functions/part-price-estimator";
 import { formatPrice, formatPricePerKilo } from "@/lib/formatters";
 import type { EstimatorMaterial, EstimatorValues } from "@/lib/part-price-estimator";
 import { DEFAULT_ESTIMATION_QUANTITIES, getEstimation, roundPrice } from "@/lib/part-price-estimator";
@@ -31,6 +29,7 @@ import {
   getTableRows,
 } from "@/tests/utils/components/table";
 import { expectSingleSuccessToast } from "@/tests/utils/components/toast";
+import { getPartPriceById, getPartPriceEstimatorByPartId, getPartPricesByPartId } from "@/tests/utils/db-readers";
 import { test } from "@/tests/utils/fixtures";
 import type { BasePart } from "@/types/part";
 

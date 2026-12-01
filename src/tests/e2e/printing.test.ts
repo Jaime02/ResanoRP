@@ -7,17 +7,16 @@ import { eq } from "drizzle-orm";
 import { UserMode } from "@/contexts/app-context";
 import type { TDatabase } from "@/db";
 import { dbTablePrinter } from "@/db/schema";
+import { PRINT_JOB_OWNER } from "@/files/printer/common";
 import {
   CUPS_GRAY_COLOR_SPACE,
   IPP_PATH,
   IPP_PORT,
-  LABEL_DPI,
-  INTERMEC_IMAGE_NAME,
-  IPP_USER_NAME,
   PWG_RASTER_MIME_TYPE,
   RASTER_BITS_PER_COLOR,
   RASTER_DPI,
-} from "@/files/printer";
+} from "@/files/printer/ipp";
+import { INTERMEC_IMAGE_NAME, LABEL_DPI } from "@/files/printer/label";
 import { PartTagSource } from "@/lib/part-tag";
 import { LoggerLevels, LogMessages } from "@/logging/types";
 import { PRICE_LABEL } from "@/messages/common";
@@ -133,7 +132,7 @@ async function expectPrintJob(
   expect(job.attributes).toMatchObject({
     "document-format": PWG_RASTER_MIME_TYPE,
     "printer-uri": `ipp://${host}:${IPP_PORT}${IPP_PATH}`,
-    "requesting-user-name": IPP_USER_NAME,
+    "requesting-user-name": PRINT_JOB_OWNER,
   });
   if (pagesCount === undefined) {
     expect(job.pages.length).toBeGreaterThan(0);

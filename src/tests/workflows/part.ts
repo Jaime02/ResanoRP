@@ -1,7 +1,7 @@
 import { expect } from "@playwright/test";
 import type { Page } from "@playwright/test";
 
-import { getPartById, getPartComponentsOfPart, getPartFeaturesOfPart } from "@/db/functions/part";
+import { getPartById } from "@/db/functions/part";
 import {
   PART_COMPONENT_CREATED_MESSAGE,
   PART_COMPONENT_DELETED_MESSAGE,
@@ -15,6 +15,7 @@ import { assertFormLoaded, getFormInputByLabel } from "@/tests/utils/components/
 import { openPartPicker } from "@/tests/utils/components/picker";
 import { getEditableCellById, getTableRowByTestId } from "@/tests/utils/components/table";
 import { expectSingleSuccessOrErrorToast, expectSingleSuccessToast } from "@/tests/utils/components/toast";
+import { getPartComponentsOfPart, getPartFeaturesOfPart } from "@/tests/utils/db-readers";
 import { expectRejectedToast } from "@/tests/utils/errors-log";
 import { getMockActivePartSetsOfPart } from "@/tests/utils/mock-data-utils";
 

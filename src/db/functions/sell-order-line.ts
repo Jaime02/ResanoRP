@@ -2,23 +2,13 @@ import { eq } from "drizzle-orm";
 
 import type { TDatabase } from "@/db";
 import db from "@/db";
-import { getMachines } from "@/db/functions/machine";
-import { getSellOrderById } from "@/db/functions/sell-order";
+import { getMachinesWorkingOnProductionOrders } from "@/db/functions/machine";
 import { dbTableSellOrderLine } from "@/db/schema";
 import { computeProductionOrderStatus } from "@/lib/production-order";
 import { computeSellOrderLineStatus } from "@/lib/sell-order-line";
 import type { SellOrderLineStatus } from "@/schemas/sell-order-line";
 import type { BaseSellOrder } from "@/types/sell-order";
 import type { BaseSellOrderLine } from "@/types/sell-order-line";
-
-export async function getSellOrderLinesBySellOrderId(
-  sellOrderId: number,
-  dbConnection: TDatabase = db,
-): Promise<Array<BaseSellOrderLine>> {
-  return dbConnection.query.dbTableSellOrderLine.findMany({
-    where: { sellOrderId },
-  });
-}
 
 export function getPendingSellOrderLinesByClientId(clientId: number, dbConnection: TDatabase = db) {
   return dbConnection.query.dbTableSellOrderLine.findMany({
@@ -68,12 +58,8 @@ export async function getSellOrderLineStatuses(
   });
   const activeProductionOrderIds = new Set(
     (
-      await getMachines(
-        {
-          filters: [
-            { id: "activeProductionOrderIds", value: productionOrders.map((productionOrder) => productionOrder.id) },
-          ],
-        },
+      await getMachinesWorkingOnProductionOrders(
+        productionOrders.map((productionOrder) => productionOrder.id),
         dbConnection,
       )
     ).map((machine) => machine.activeProductionOrderId),
@@ -100,21 +86,4 @@ export async function getSellOrderLineStatuses(
       return [sellOrderLine.id, computeSellOrderLineStatus({ productionOrderStatuses, sellOrder, sellOrderLine })];
     }),
   );
-}
-
-export async function getSellOrderLineStatus(
-  {
-    sellOrderLine,
-    sellOrder,
-  }: {
-    sellOrderLine: BaseSellOrderLine;
-    sellOrder?: BaseSellOrder;
-  },
-  dbConnection: TDatabase = db,
-): Promise<SellOrderLineStatus> {
-  const statuses = await getSellOrderLineStatuses(
-    [{ ...sellOrderLine, sellOrder: sellOrder ?? (await getSellOrderById(sellOrderLine.sellOrderId, dbConnection))! }],
-    dbConnection,
-  );
-  return statuses.get(sellOrderLine.id)!;
 }

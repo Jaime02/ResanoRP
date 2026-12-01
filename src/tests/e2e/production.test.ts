@@ -2,7 +2,6 @@ import { expect } from "@playwright/test";
 import type { Locator } from "@playwright/test";
 
 import { getMachineById } from "@/db/functions/machine";
-import { getMachineProductionOrderQueue } from "@/db/functions/machine-production-order-queue";
 import { getProductionOrderById, getProductionOrderProducedQuantity } from "@/db/functions/production-order";
 import { getSellOrderById } from "@/db/functions/sell-order";
 import { getSellOrderLineById } from "@/db/functions/sell-order-line";
@@ -30,6 +29,7 @@ import { getTestId } from "@/tests/utils/components";
 import { InputElementType, getFormInputByLabel } from "@/tests/utils/components/form";
 import { getTableRowByTestId, getTableRowByPosition, getTableRows } from "@/tests/utils/components/table";
 import { expectSingleSuccessToast, expectSingleToast } from "@/tests/utils/components/toast";
+import { getMachineProductionOrderQueue } from "@/tests/utils/db-readers";
 import { TestAnnotations, test } from "@/tests/utils/fixtures";
 import {
   getMockClientById,

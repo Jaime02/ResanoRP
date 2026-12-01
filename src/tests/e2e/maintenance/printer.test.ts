@@ -2,7 +2,7 @@ import { expect } from "@playwright/test";
 import { eq } from "drizzle-orm";
 
 import { dbTablePrinter } from "@/db/schema";
-import { IPP_PORT } from "@/files/printer";
+import { IPP_PORT } from "@/files/printer/ipp";
 import { AUDIT_REDACTED_VALUE } from "@/logging/audit";
 import { LoggerLevels, LogMessages } from "@/logging/types";
 import {

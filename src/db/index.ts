@@ -1,7 +1,5 @@
-import type { SQL } from "drizzle-orm";
 import { sql } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/node-postgres";
-import type { PgColumn } from "drizzle-orm/pg-core";
 import { Pool } from "pg";
 
 import relations from "@/db/relations";
@@ -13,12 +11,6 @@ if (process.env.DATABASE_URL === undefined) {
 const pool = new Pool({ connectionString: process.env.DATABASE_URL });
 
 const db = drizzle({ client: pool, relations });
-
-await db.execute(sql`CREATE EXTENSION IF NOT EXISTS unaccent;`);
-
-export function searchInStringColumnIgnoreDiacritics(column: PgColumn, value: string): SQL {
-  return sql`unaccent(${column}) ILIKE unaccent(${`%${value}%`})`;
-}
 
 export default db;
 

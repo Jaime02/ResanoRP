@@ -76,24 +76,10 @@ export async function sendInvoice(id: number, dbConnection: TDatabase = db) {
   ).at(0);
 }
 
-export function getInvoiceById(id: number, dbConnection: TDatabase = db) {
-  return dbConnection.query.dbTableInvoice.findFirst({
-    where: { id },
-    with: { deliveryNotes: true },
-  });
-}
-
 export function getInvoiceWithClientInvoiceEmails(id: number, dbConnection: TDatabase = db) {
   return dbConnection.query.dbTableInvoice.findFirst({
     where: { id },
     with: { client: { with: { invoiceEmails: true } } },
-  });
-}
-
-export function getInvoices(dbConnection: TDatabase = db) {
-  return dbConnection.query.dbTableInvoice.findMany({
-    with: { deliveryNotes: true },
-    orderBy: { id: "asc" },
   });
 }
 

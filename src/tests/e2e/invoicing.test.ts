@@ -8,7 +8,6 @@ import { eq, inArray } from "drizzle-orm";
 import { UserMode } from "@/contexts/app-context";
 import { getDeliveryNote } from "@/db/functions/delivery-note";
 import { getDeliveryNoteLinesByDeliveryNoteId } from "@/db/functions/delivery-note-line";
-import { getInvoiceById, getInvoices } from "@/db/functions/invoice";
 import { dbTableClient, dbTableDeliveryNote, dbTableDeliveryNoteLine, dbTableInvoice } from "@/db/schema";
 import { endOfAppDay, isSameAppDay, startOfAppDay } from "@/lib/dates";
 import { formatDate, formatPrice } from "@/lib/formatters";
@@ -51,6 +50,7 @@ import {
   getTableSubrowById,
 } from "@/tests/utils/components/table";
 import { expectSingleSuccessToast } from "@/tests/utils/components/toast";
+import { getInvoiceById, getInvoices } from "@/tests/utils/db-readers";
 import { expectRejectedToast } from "@/tests/utils/errors-log";
 import { TestAnnotations, inAnotherTab, test } from "@/tests/utils/fixtures";
 import {

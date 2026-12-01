@@ -8,11 +8,8 @@ import { eq, inArray, sql } from "drizzle-orm";
 import { UserMode } from "@/contexts/app-context";
 import type { TDatabase } from "@/db";
 import { getClientById } from "@/db/functions/client";
-import { getDeliveryNote, getDeliveryNotes } from "@/db/functions/delivery-note";
+import { getDeliveryNote } from "@/db/functions/delivery-note";
 import { getDeliveryNoteLine, getDeliveryNoteLinesByDeliveryNoteId } from "@/db/functions/delivery-note-line";
-import { getInvoiceById } from "@/db/functions/invoice";
-import { getLatestPartStockTransactionByPartId, getLatestPartStockTransactionsByIds } from "@/db/functions/part-stock";
-import { getSellOrders } from "@/db/functions/sell-order";
 import { getSellOrderLineById } from "@/db/functions/sell-order-line";
 import {
   dbTableClient,
@@ -76,6 +73,13 @@ import {
   getTableSubrowById,
 } from "@/tests/utils/components/table";
 import { expectSingleToast, getToasts, getToastType, expectSingleSuccessToast } from "@/tests/utils/components/toast";
+import {
+  getDeliveryNotes,
+  getInvoiceById,
+  getLatestPartStockTransactionByPartId,
+  getLatestPartStockTransactionsByIds,
+  getSellOrders,
+} from "@/tests/utils/db-readers";
 import {
   expectRejectedMutation,
   httpRequestFailedEvent,

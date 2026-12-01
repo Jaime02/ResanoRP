@@ -6,11 +6,9 @@ import type { Locator } from "@playwright/test";
 import { eq, inArray } from "drizzle-orm";
 
 import { AppContextStorage, UserMode } from "@/contexts/app-context";
-import { getBlueprintById, getBlueprintsByPartId } from "@/db/functions/blueprint";
-import { getPartById, getPartComponentsOfPart } from "@/db/functions/part";
-import { getPartPriceById, getPartPricesByPartId } from "@/db/functions/part-price";
+import { getBlueprintById } from "@/db/functions/blueprint";
+import { getPartById } from "@/db/functions/part";
 import { getPartReferenceById, getPartReferencesByPartId } from "@/db/functions/part-reference";
-import { getLatestPartStockTransactionByPartId } from "@/db/functions/part-stock";
 import { dbGetProductionOrderStatus, getProductionOrderById } from "@/db/functions/production-order";
 import {
   PART_COMPONENT_CONSTRAINT,
@@ -142,6 +140,13 @@ import {
 } from "@/tests/utils/components/table";
 import { clearToasts, expectSingleToast, expectSingleSuccessToast } from "@/tests/utils/components/toast";
 import { expectCheckViolation, expectUniqueViolation } from "@/tests/utils/db";
+import {
+  getBlueprintsByPartId,
+  getLatestPartStockTransactionByPartId,
+  getPartComponentsOfPart,
+  getPartPriceById,
+  getPartPricesByPartId,
+} from "@/tests/utils/db-readers";
 import {
   expectRejectedMutation,
   expectUniqueViolationRejected,

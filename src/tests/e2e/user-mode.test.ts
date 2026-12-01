@@ -3,7 +3,6 @@ import type { Page, Route } from "@playwright/test";
 import { eq } from "drizzle-orm";
 
 import { AppContextStorage, UserMode } from "@/contexts/app-context";
-import { getInvoiceById } from "@/db/functions/invoice";
 import { dbTableClient, dbTableInvoice } from "@/db/schema";
 import { ADMIN_SESSION_COOKIE_NAME } from "@/lib/admin-session";
 import { ADMIN_LOGIN_ERROR_CODES, ADMIN_SESSION_AUDIT_PATHS } from "@/logging/audit";
@@ -54,6 +53,7 @@ import {
   getTableRows,
 } from "@/tests/utils/components/table";
 import { expectSingleToast } from "@/tests/utils/components/toast";
+import { getInvoiceById } from "@/tests/utils/db-readers";
 import {
   clientErrorEvent,
   clientLogEvent,

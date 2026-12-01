@@ -1,6 +1,6 @@
 import { expect } from "@playwright/test";
 
-import type { getLatestPartStockTransactionByPartId } from "@/db/functions/part-stock";
+import type { getLatestPartStockTransactionByPartId } from "@/tests/utils/db-readers";
 
 export function assertPartStockConsumption({
   existingPartStocks,

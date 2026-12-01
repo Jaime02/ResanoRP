@@ -6,7 +6,6 @@ import { UserMode } from "@/contexts/app-context";
 import { getClientById } from "@/db/functions/client";
 import { getDeliveryNote } from "@/db/functions/delivery-note";
 import { getDeliveryNoteLine, getDeliveryNoteLinesByDeliveryNoteId } from "@/db/functions/delivery-note-line";
-import { getInvoiceById } from "@/db/functions/invoice";
 import { getSellOrderLineById } from "@/db/functions/sell-order-line";
 import { dbTableDeliveryNote, dbTableDeliveryNoteLine, dbTableInvoice, dbTableSellOrderLine } from "@/db/schema";
 import { isSameAppDay } from "@/lib/dates";
@@ -76,6 +75,7 @@ import {
   getTableSubrowById,
 } from "@/tests/utils/components/table";
 import { expectSingleToast, expectSingleSuccessToast } from "@/tests/utils/components/toast";
+import { getInvoiceById } from "@/tests/utils/db-readers";
 import {
   clientErrorEvent,
   expectRejectedMutation,

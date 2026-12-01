@@ -4,8 +4,6 @@ import type { Page } from "@playwright/test";
 import { UserMode } from "@/contexts/app-context";
 import { getClientById } from "@/db/functions/client";
 import { getMachineById } from "@/db/functions/machine";
-import { getMachineProductionOrderQueue } from "@/db/functions/machine-production-order-queue";
-import { getPartProductionsOfMachineAndPart } from "@/db/functions/part-production";
 import {
   dbGetProductionOrderStatus,
   getProductionOrderById,
@@ -35,6 +33,7 @@ import { InputElementType, assertFormLoaded, getFormInputByLabel } from "@/tests
 import { openPartPicker } from "@/tests/utils/components/picker";
 import { getTableRowByTestId } from "@/tests/utils/components/table";
 import { expectSingleSuccessOrErrorToast, expectSingleSuccessToast } from "@/tests/utils/components/toast";
+import { getMachineProductionOrderQueue, getPartProductionsOfMachineAndPart } from "@/tests/utils/db-readers";
 import { pickActiveMachine, setUserMode } from "@/tests/utils/fixtures";
 import { expectTagPrintedByBrowser, getTagNamePrefix } from "@/tests/workflows/tag";
 import type { BaseMachine } from "@/types/machine";

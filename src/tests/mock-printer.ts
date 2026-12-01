@@ -13,8 +13,8 @@ import {
   IPP_PORT,
   IPP_PRINT_JOB,
   IPP_VERSION_1_1,
-  RAW_PRINT_PORT,
-} from "@/files/printer";
+} from "@/files/printer/ipp";
+import { RAW_PRINT_PORT } from "@/files/printer/label";
 import {
   getPrintJobsPath,
   MOCK_REJECTING_PRINTER_HOST,

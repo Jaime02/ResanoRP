@@ -2,9 +2,7 @@ import { sql } from "drizzle-orm";
 
 import type { TDatabase } from "@/db";
 import db from "@/db";
-import { getDeliveryNoteLinesByDeliveryNoteId } from "@/db/functions/delivery-note-line";
 import type { BaseDeliveryNote } from "@/types/delivery-note";
-import type { BaseSellOrderLine } from "@/types/sell-order-line";
 
 interface GetDeliveryNoteProps {
   id: number;
@@ -23,25 +21,6 @@ export async function getDeliveryNote(
   dbConnection: TDatabase = db,
 ): Promise<BaseDeliveryNote | undefined> {
   return dbConnection.query.dbTableDeliveryNote.findFirst({ where: { id } });
-}
-
-export async function getSellOrderLinesByDeliveryNoteId(
-  deliveryNoteId: number,
-  dbConnection: TDatabase = db,
-): Promise<Array<BaseSellOrderLine>> {
-  const deliveryNoteLines = await getDeliveryNoteLinesByDeliveryNoteId(deliveryNoteId, dbConnection);
-  if (deliveryNoteLines.length === 0) {
-    return [];
-  }
-  return dbConnection.query.dbTableSellOrderLine.findMany({
-    where: {
-      id: { in: deliveryNoteLines.map((line) => line.sellOrderLineId).filter((id): id is number => id !== null) },
-    },
-  });
-}
-
-export async function getDeliveryNotes(dbConnection: TDatabase = db): Promise<Array<BaseDeliveryNote>> {
-  return dbConnection.query.dbTableDeliveryNote.findMany({ orderBy: { id: "asc" } });
 }
 
 export async function getDeliveryNoteWithLinesForDocument(id: number, dbConnection: TDatabase = db) {

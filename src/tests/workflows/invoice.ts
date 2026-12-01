@@ -3,8 +3,7 @@ import fs from "node:fs/promises";
 import { expect } from "@playwright/test";
 import type { Download, Locator, Page } from "@playwright/test";
 
-import { getDeliveryNote, getDeliveryNotes, getDeliveryNoteWithLinesForDocument } from "@/db/functions/delivery-note";
-import { getInvoiceById, getInvoices } from "@/db/functions/invoice";
+import { getDeliveryNote, getDeliveryNoteWithLinesForDocument } from "@/db/functions/delivery-note";
 import { startOfAppDay } from "@/lib/dates";
 import { formatCents, getDeliveryNoteLineUnitPrice, getLinesTotalInCents, getTotalWithVatInCents } from "@/lib/prices";
 import { CLIENT_LABEL, FROM_LABEL, TO_LABEL } from "@/messages/common";
@@ -22,6 +21,7 @@ import { selectDateInputDate } from "@/tests/utils/components/date-input";
 import { InputElementType, getFormInputByLabel } from "@/tests/utils/components/form";
 import { assertTableRowCount, getTableRowByTestId } from "@/tests/utils/components/table";
 import { expectSingleSuccessOrErrorToast, expectSingleSuccessToast } from "@/tests/utils/components/toast";
+import { getDeliveryNotes, getInvoiceById, getInvoices } from "@/tests/utils/db-readers";
 import type { BaseClient } from "@/types/client";
 import type { BaseDeliveryNote } from "@/types/delivery-note";
 

@@ -3,7 +3,8 @@ import fs from "node:fs";
 
 import { expect, test } from "@playwright/test";
 
-import { IPP_PORT, pbmPagesToBrotherLaser } from "@/files/printer";
+import { pbmPagesToBrotherLaser } from "@/files/printer/brother";
+import { IPP_PORT } from "@/files/printer/ipp";
 import { formatPrinterAddress } from "@/lib/formatters";
 import { BROWSER_PRINTER, getSelectedPrinter } from "@/lib/print";
 import { createPrinterSchema, printFileSchema } from "@/schemas/printer";
@@ -14,8 +15,13 @@ import { PrinterKind } from "@/types/printer";
 // with "ResanoRP" as the job title
 const BRLASER_TEST_JOB_SHA256 = "d0204eee22579634ff7f3dc0e48d9e860086fec5d846153ca4ef807d5a8eafd8";
 
+// From the range reserved for documentation, which no real device has
+const PRINTER_ADDRESS = "192.0.2.10";
+const SHARE_SERVER_ADDRESS = "192.0.2.20";
+const SHARE_NAME = "Shared";
+
 const EMPTY_PRINTER = {
-  address: "192.168.1.150",
+  address: PRINTER_ADDRESS,
   forTags: false,
   kind: PrinterKind.Ipp,
   labelLengthMm: null,
@@ -30,15 +36,15 @@ const SHARED_PRINTER = {
   ...EMPTY_PRINTER,
   kind: PrinterKind.BrotherShare,
   password: " secret ",
-  shareName: "Albaranes",
-  username: "DESKTOP-JFGQ3QH\\impresoras",
+  shareName: SHARE_NAME,
+  username: "PRINT-PC\\printer-user",
 };
 
 const SYNC_CONFIG_PATH = "docker/powersync/sync-config.yaml";
 
 test("the printer library", async () => {
   await test.step("an Impresora is reached by a bare IP or host name, trimmed", () => {
-    for (const address of ["192.168.1.150", "BRN3C2AF4A121C2", "printer.local", "mesa-valentin"]) {
+    for (const address of [PRINTER_ADDRESS, "BRN0A1B2C3D4E5F", "printer.local", "front-desk"]) {
       expect(createPrinterSchema.parse({ ...EMPTY_PRINTER, address: ` ${address} `, name: " Mesa " })).toEqual({
         ...EMPTY_PRINTER,
         address,
@@ -47,11 +53,11 @@ test("the printer library", async () => {
     for (const address of [
       "",
       " ",
-      "http://192.168.1.150",
-      `192.168.1.150:${IPP_PORT}`,
-      "192.168.1.150/ipp/print",
-      "\\\\192.168.1.150",
-      "mesa valentin",
+      `http://${PRINTER_ADDRESS}`,
+      `${PRINTER_ADDRESS}:${IPP_PORT}`,
+      `${PRINTER_ADDRESS}/ipp/print`,
+      `\\\\${PRINTER_ADDRESS}`,
+      "front desk",
       "[fe80::1]",
     ]) {
       expect(createPrinterSchema.safeParse({ ...EMPTY_PRINTER, address }).success, address).toBe(false);
@@ -70,12 +76,12 @@ test("the printer library", async () => {
       null,
       "",
       " ",
-      "\\\\192.168.1.128\\Albaranes",
-      "Impresoras/Albaranes",
-      "Albaranes&calc",
-      "Albaranes|calc",
-      "Albaranes%TEMP%",
-      'Albaranes"',
+      `\\\\${SHARE_SERVER_ADDRESS}\\${SHARE_NAME}`,
+      `Printers/${SHARE_NAME}`,
+      `${SHARE_NAME}&calc`,
+      `${SHARE_NAME}|calc`,
+      `${SHARE_NAME}%TEMP%`,
+      `${SHARE_NAME}"`,
     ]) {
       expect(createPrinterSchema.safeParse({ ...SHARED_PRINTER, shareName }).success, String(shareName)).toBe(false);
     }
@@ -93,7 +99,9 @@ test("the printer library", async () => {
         false,
       );
     }
-    expect(formatPrinterAddress({ ...SHARED_PRINTER, address: "192.168.1.128" })).toBe("\\\\192.168.1.128\\Albaranes");
+    expect(formatPrinterAddress({ ...SHARED_PRINTER, address: SHARE_SERVER_ADDRESS })).toBe(
+      `\\\\${SHARE_SERVER_ADDRESS}\\${SHARE_NAME}`,
+    );
 
     // A label printer on the network has labels but no share
     const networkLabelPrinter = { ...EMPTY_PRINTER, kind: PrinterKind.TscRaw, labelLengthMm: 70, labelWidthMm: 100 };

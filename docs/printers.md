@@ -25,7 +25,7 @@ Printing a tag first renders it (`part.printTag` or `productionOrder.printTag`) 
 
 The tag is rendered at the **label size of the selected printer** (`labelSize` in the input, `null` for printers without labels and for Otra, which get the 6 × 4 in tag). The page is landscape, its longer side across, so 100 × 70 mm stays 100 × 70 and 52 × 107 mm becomes 107 × 52 (the Intermec encoder turns it onto the label). The 6 × 4 in layout is scaled to the side that fits and stretches along the other, so it fills the label (`getTagPage` in `src/files/part-tag.tsx`). Names and URLs of the tag files are in `src/lib/part-tag.ts`.
 
-Code: `src/files/printer.ts` (encoders and transports), `src/trpc/printer.ts`, `src/schemas/printer.ts`, `src/types/printer.ts` (`PrinterKind`), `src/messages/printer.ts`.
+Code: `src/files/printer/` (`index.ts` picks the printer by kind; `ipp.ts`, `label.ts` for Intermec and TSC, `brother.ts` and `share.ts` hold its encoders and transports, `ghostscript.ts` and `common.ts` are shared), `src/trpc/printer.ts`, `src/schemas/printer.ts`, `src/types/printer.ts` (`PrinterKind`), `src/messages/printer.ts`.
 
 ## Supported printer kinds
 
@@ -76,16 +76,7 @@ A failure is logged (`printerPingFailed`) and shows "X no responde". A failed pr
 
 `printer.print` only accepts `filePath` values under `/api/files/` without `..` or its encoded form `%2e`, and fetches them from the app itself (`http://localhost:$PORT`), sending the caller's cookies so the files that need the admin session (invoices) can be read.
 
-## The shop's printers
-
-| Name in the app    | Device                        | Address                                    | Kind            | Notes                                                                                                                                                                                                                                                                                  |
-| ------------------ | ----------------------------- | ------------------------------------------ | --------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| MESA VALENTIN      | Brother MFC-L2710DW (network) | `192.168.1.150`                            | `ipp`           | IPP on 631. Accepts only `image/pwg-raster` (sgray_8, 600 dpi), `image/urf` and `application/octet-stream`, no PDF. A test label printed correctly through `tscRaw` (size, orientation, bit polarity), with the whole print shifted slightly towards the top-left corner of the label. |
-| ETIQUETAS Intermec | Intermec PC43d (USB)          | `192.168.1.128`, share `EtiquetasIntermec` | `intermecShare` | Labels 52 × 107 mm, 203 dpi, 416 × 855 dots. Printed and verified with test labels.                                                                                                                                                                                                    |
-| ALBARANES Brother  | Brother HL-L2310D (USB)       | `192.168.1.128`, share `Albaranes`         | `brotherShare`  | Output checked offline (A4, portrait), never printed on paper.                                                                                                                                                                                                                         |
-| TARJETAS TSC       | TSC TE210 (network)           | `192.168.1.200`                            | `tscRaw`        | Labels 100 × 70 mm, 203 dpi. A test label printed correctly, see its section.                                                                                                                                                                                                          |
-
-`192.168.1.128` is a Windows PC that shares the two USB printers, both with the RAW datatype. The Windows user is `DESKTOP-JFGQ3QH\impresoras`; its password is in `secrets.py`. Equivalent manual check: `net use \\192.168.1.128\EtiquetasIntermec /user:DESKTOP-JFGQ3QH\impresoras <password>`.
+## Printer models
 
 Seeding: `seed_printers` in `src/db/migration_scripts/seed.py`, data in `secrets.py`, dataclass `Printer` in `models.py`. An existing database needs the new `printer` columns (schema change in `src/db/schema.ts`).
 
@@ -113,7 +104,7 @@ A desktop thermal-transfer label printer, 203 dpi, 108 mm maximum print width, w
 
 ### Brother HL-L2310D
 
-The app sends it the PCL dialect of the open-source `brlaser` driver, which lists this model. `brlaser` is a CUPS filter and the Windows server has no CUPS, so `pbmPagesToBrotherLaser` in `src/files/printer.ts` writes the same job from each page rasterized by Ghostscript (`pbmraw`, 1 bit, 600 dpi): 128 NUL bytes, a PJL header (`@PJL SET PAPER = A4`, portrait), then per page every line as the edits from the line above it, in blocks, starting again from a whole line every 64 lines.
+The app sends it the PCL dialect of the open-source `brlaser` driver, which lists this model. `brlaser` is a CUPS filter and the Windows server has no CUPS, so `pbmPagesToBrotherLaser` in `src/files/printer/brother.ts` writes the same job from each page rasterized by Ghostscript (`pbmraw`, 1 bit, 600 dpi): 128 NUL bytes, a PJL header (`@PJL SET PAPER = A4`, portrait), then per page every line as the edits from the line above it, in blocks, starting again from a whole line every 64 lines.
 
 It is a port of `job.cc`, `line.cc` and `block.h` of Owl-Maintain/brlaser 6.2.7 (GPL), checked byte for byte against its `rastertobrlaser` on every PDF of `src/tests/mock-data` fed the same bitmap. `printer-lib.test.ts` keeps that check with the hash of the job `rastertobrlaser` wrote for `createBrotherTestPbm`. The paper size is always A4, as `brlaser` did for the raster Ghostscript gave it. The pages of the Brother and IPP printers are rasterized onto A4 (`GHOSTSCRIPT_A4_ARGUMENTS`: `-sPAPERSIZE=a4 -dFIXEDMEDIA -dPDFFitPage`), so a landscape page, or a portrait one with `/Rotate 90` like many Planos, is turned and scaled to fit instead of coming out at its own size.
 
@@ -122,7 +113,7 @@ The printer starts every line about 5 mm in from the left edge of the paper, and
 ### Not covered yet
 
 - No real document has been printed through the whole app path on either real printer.
-- Adding a printer or language means a new `PrinterKind`, an encoder in `src/files/printer.ts`, the form fields, and the label in `src/messages/printer.ts`.
+- Adding a printer or language means a new `PrinterKind`, a module in `src/files/printer/` and a case in its `index.ts`, the form fields, and the label in `src/messages/printer.ts`.
 
 ## Tests
 

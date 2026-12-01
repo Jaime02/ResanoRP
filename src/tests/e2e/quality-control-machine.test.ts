@@ -4,10 +4,10 @@ import { eq } from "drizzle-orm";
 
 import { UserMode } from "@/contexts/app-context";
 import type { TDatabase } from "@/db";
-import { getQualityChecksOfProductionOrder } from "@/db/functions/quality-check";
 import { dbTableProductionOrder } from "@/db/schema";
 import { ProductionOrderStatus } from "@/schemas/production-order";
 import { mockMachineProductionOrderQueues } from "@/tests/mock-data";
+import { getQualityChecksOfProductionOrder } from "@/tests/utils/db-readers";
 import { expectRejectedToast } from "@/tests/utils/errors-log";
 import { test } from "@/tests/utils/fixtures";
 import { holdRequestWhile } from "@/tests/utils/trpc";

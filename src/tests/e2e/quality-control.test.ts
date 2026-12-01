@@ -1,13 +1,13 @@
 import { expect } from "@playwright/test";
 
 import { getProductionOrderById } from "@/db/functions/production-order";
-import { getQualityChecksOfProductionOrder } from "@/db/functions/quality-check";
 import { DEFAULT_QUALITY_CONTROL_MIN_QUANTITY } from "@/lib/production-order";
 import { OPEN_PART_LABEL } from "@/messages/part";
 import { QUANTITY_TO_PRODUCE_LABEL } from "@/messages/production-order";
 import { mockProductionOrders, mockQualityChecks } from "@/tests/mock-data";
 import { InputElementType, assertFormLoaded, getFormInputByLabel } from "@/tests/utils/components/form";
 import { getTableRowByTestId } from "@/tests/utils/components/table";
+import { getQualityChecksOfProductionOrder } from "@/tests/utils/db-readers";
 import { TestAnnotations, test } from "@/tests/utils/fixtures";
 import { assertPartLink } from "@/tests/workflows/production";
 import {

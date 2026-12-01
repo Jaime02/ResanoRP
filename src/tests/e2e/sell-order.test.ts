@@ -8,11 +8,9 @@ import { eq } from "drizzle-orm";
 import { UserMode } from "@/contexts/app-context";
 import { getSellOrderLineDeliveredQuantity } from "@/db/functions/delivery-note-line";
 import { getMachineById } from "@/db/functions/machine";
-import { getMachineProductionOrderQueue } from "@/db/functions/machine-production-order-queue";
-import { getPartPricesByPartId } from "@/db/functions/part-price";
 import { dbGetProductionOrderStatus, getProductionOrderById } from "@/db/functions/production-order";
-import { getSellOrderById, getSellOrders } from "@/db/functions/sell-order";
-import { getSellOrderLineById, getSellOrderLinesBySellOrderId } from "@/db/functions/sell-order-line";
+import { getSellOrderById } from "@/db/functions/sell-order";
+import { getSellOrderLineById } from "@/db/functions/sell-order-line";
 import {
   SELL_ORDER_LINE_ITEM_CONSTRAINT,
   SELL_ORDER_REFERENCE_CONSTRAINT,
@@ -115,6 +113,12 @@ import {
 } from "@/tests/utils/components/table";
 import { expectSingleToast, expectSingleSuccessToast } from "@/tests/utils/components/toast";
 import { expectCheckViolation, expectUniqueViolation } from "@/tests/utils/db";
+import {
+  getMachineProductionOrderQueue,
+  getPartPricesByPartId,
+  getSellOrderLinesBySellOrderId,
+  getSellOrders,
+} from "@/tests/utils/db-readers";
 import {
   clientErrorEvent,
   errorStack,

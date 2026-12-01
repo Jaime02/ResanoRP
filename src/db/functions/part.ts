@@ -8,14 +8,6 @@ export function getPartById(partId: number, dbConnection: TDatabase = db) {
   return dbConnection.query.dbTablePart.findFirst({ where: { id: partId } });
 }
 
-export function getPartFeaturesOfPart(partId: number, dbConnection: TDatabase = db) {
-  return dbConnection.query.dbTablePartFeature.findMany({ where: { partId }, orderBy: { id: "asc" } });
-}
-
-export function getPartComponentsOfPart(parentPartId: number, dbConnection: TDatabase = db) {
-  return dbConnection.select().from(dbTablePartComponent).where(eq(dbTablePartComponent.parentPartId, parentPartId));
-}
-
 // UNION instead of UNION ALL so the walk ends even if the table already holds a cycle
 export async function isPartInComponentTree(
   { partId, rootPartId }: { partId: number; rootPartId: number },

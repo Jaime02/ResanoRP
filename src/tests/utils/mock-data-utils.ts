@@ -1,5 +1,4 @@
-import { dbGetProductionOrderStatus, getProductionOrders } from "@/db/functions/production-order";
-import { getSellOrderLineStatus } from "@/db/functions/sell-order-line";
+import { dbGetProductionOrderStatus } from "@/db/functions/production-order";
 import { PART_IN_ACTIVE_SETS_ERROR_MESSAGE } from "@/messages/part";
 import { ProductionOrderStatus } from "@/schemas/production-order";
 import type { TProductionOrderFilters } from "@/schemas/production-order";
@@ -19,6 +18,7 @@ import {
   mockTreatmentReceptions,
   mockTreatmentShipments,
 } from "@/tests/mock-data";
+import { getProductionOrders, getSellOrderLineStatus } from "@/tests/utils/db-readers";
 import type { TBaseQueryProps } from "@/types";
 import type { BaseClient } from "@/types/client";
 import type { BaseDeliveryNote } from "@/types/delivery-note";

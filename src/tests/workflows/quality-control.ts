@@ -1,9 +1,7 @@
 import { expect } from "@playwright/test";
 import type { Page } from "@playwright/test";
 
-import { getPartFeaturesOfPart } from "@/db/functions/part";
 import { getProductionOrderById } from "@/db/functions/production-order";
-import { getQualityChecksOfProductionOrder } from "@/db/functions/quality-check";
 import { PRODUCTION_ORDER_EDITED_MESSAGE, QUALITY_CHECK_SAVED_MESSAGE } from "@/messages/production-order";
 import {
   mockMachineProductionOrderQueues,
@@ -14,6 +12,7 @@ import {
 } from "@/tests/mock-data";
 import { getTableRowByTestId, getTableRows } from "@/tests/utils/components/table";
 import { expectSingleSuccessOrErrorToast, expectSingleSuccessToast } from "@/tests/utils/components/toast";
+import { getPartFeaturesOfPart, getQualityChecksOfProductionOrder } from "@/tests/utils/db-readers";
 import type { BasePartFeature } from "@/types/part-feature";
 import type { BaseQualityCheck } from "@/types/quality-check";
 

@@ -5,7 +5,6 @@ import type { Download, Locator, Page } from "@playwright/test";
 import { eq, ne } from "drizzle-orm";
 
 import { getDeliveryNoteWithLinesForDocument } from "@/db/functions/delivery-note";
-import { getInvoiceById, getInvoices } from "@/db/functions/invoice";
 import {
   dbTableClient,
   dbTableDeliveryNote,
@@ -42,6 +41,7 @@ import {
 import { getFormInputByLabel, assertFormLoaded } from "@/tests/utils/components/form";
 import { getTableRowByTestId } from "@/tests/utils/components/table";
 import { expectSingleToast, expectSingleSuccessToast } from "@/tests/utils/components/toast";
+import { getInvoiceById, getInvoices } from "@/tests/utils/db-readers";
 import { expectRejectedMutation, type TErrorCode, holdRequestAndExpectRejection } from "@/tests/utils/errors-log";
 import { test } from "@/tests/utils/fixtures";
 import { getMockClientById, getMockPaymentMethodById, getMockSellOrderLineById } from "@/tests/utils/mock-data-utils";

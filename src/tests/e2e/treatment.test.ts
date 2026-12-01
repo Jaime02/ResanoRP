@@ -9,7 +9,7 @@ import {
   getProductionOrderById,
   getProductionOrderProducedQuantity,
 } from "@/db/functions/production-order";
-import { getSellOrderLineById, getSellOrderLineStatus } from "@/db/functions/sell-order-line";
+import { getSellOrderLineById } from "@/db/functions/sell-order-line";
 import {
   dbTableMachine,
   dbTablePart,
@@ -54,6 +54,7 @@ import {
   getTableRowByTestId,
   getTableRows,
 } from "@/tests/utils/components/table";
+import { getSellOrderLineStatus } from "@/tests/utils/db-readers";
 import { expectRejectedMutation, holdRequestAndExpectRejection } from "@/tests/utils/errors-log";
 import { inAnotherTab, setUserMode, test } from "@/tests/utils/fixtures";
 import { getMockSellOrderLineById, getMockTreatmentQuantities } from "@/tests/utils/mock-data-utils";

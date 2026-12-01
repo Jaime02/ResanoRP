@@ -81,6 +81,9 @@ export default async function resetEnv() {
     process.exit(1);
   }
 
+  // The database readers of the tests (src/tests/utils/db-readers.ts) search ignoring accents
+  await db.execute(sql`CREATE EXTENSION IF NOT EXISTS unaccent`);
+
   await resetBlueprints();
   await resetSellOrders();
   await resetTags();

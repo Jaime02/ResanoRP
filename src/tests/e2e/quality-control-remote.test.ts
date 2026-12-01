@@ -2,7 +2,6 @@ import { expect } from "@playwright/test";
 
 import { UserMode } from "@/contexts/app-context";
 import { getMachineById } from "@/db/functions/machine";
-import { getMachineProductionOrderQueue } from "@/db/functions/machine-production-order-queue";
 import { getProductionOrderById } from "@/db/functions/production-order";
 import { NOTES_LABEL } from "@/messages/common";
 import { PART_FEATURE_CHECKED_DELETE_ERROR_MESSAGE } from "@/messages/part";
@@ -15,6 +14,7 @@ import { ProductionOrderStatus } from "@/schemas/production-order";
 import { InputElementType, getFormInputByLabel } from "@/tests/utils/components/form";
 import { getTableRowByTestId } from "@/tests/utils/components/table";
 import { expectSingleSuccessToast } from "@/tests/utils/components/toast";
+import { getMachineProductionOrderQueue } from "@/tests/utils/db-readers";
 import { expectRejectedMutation } from "@/tests/utils/errors-log";
 import { test } from "@/tests/utils/fixtures";
 import { workflowCreatePartFeature, workflowDeletePartFeature } from "@/tests/workflows/part";
