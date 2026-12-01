@@ -20,6 +20,7 @@ import FormSellOrder from "@/form/forms/sell-order";
 import { getSellOrderStatus, type TSellOrderForm } from "@/form/hooks/use-sell-order";
 import { formatDate } from "@/lib/formatters";
 import { serializeSellOrder } from "@/lib/serializers";
+import { POPOVER_SELL_ORDER_FILTERS_TEST_ID, TABLE_SELL_ORDER_TEST_ID } from "@/lib/test-ids";
 import { ACTIONS_LABEL, CLIENT_LABEL, DATE_LABEL, NUMBER_LABEL, STATUS_LABEL } from "@/messages/common";
 import {
   CLIENT_REFERENCE_COLUMN_LABEL,
@@ -43,7 +44,7 @@ const DEFAULT_STATE: TTableSellOrderState = { sorts: DEFAULT_SELL_ORDER_TABLE_SO
 
 const columnHelper = createTableColumnHelper<TSellOrderForm>();
 
-export default function TableSellOrder({ testId = "table-sell-order", state, ...props }: TableSellOrderProps) {
+export default function TableSellOrder({ testId = TABLE_SELL_ORDER_TEST_ID, state, ...props }: TableSellOrderProps) {
   const { isAdmin, showToastOnTransaction, showToastOnTRPCMutation } = useAppContext();
   const navigate = useNavigate();
   const dbClient = useDbClient();
@@ -175,7 +176,7 @@ export default function TableSellOrder({ testId = "table-sell-order", state, ...
       renderSubRows={SellOrderSubRow}
       customFiltersComponent={
         <PopoverPartPickerFilter
-          testId="popover-sell-order-filters"
+          testId={POPOVER_SELL_ORDER_FILTERS_TEST_ID}
           filters={state?.filters}
           tableName={testId}
           defaultState={DEFAULT_STATE}

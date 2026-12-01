@@ -1,10 +1,11 @@
+import { LOADING_SPINNER_TEST_ID } from "@/lib/test-ids";
 import { cn } from "@/lib/utils";
 
 export default function LoadingSpinner({ ...props }: React.SVGProps<SVGSVGElement>) {
   return (
     <svg
       {...props}
-      data-testid="loading-spinner"
+      data-testid={LOADING_SPINNER_TEST_ID}
       fill="hsl(228, 97%, 42%)"
       viewBox="0 0 24 24"
       xmlns="http://www.w3.org/2000/svg"

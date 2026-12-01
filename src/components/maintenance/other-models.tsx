@@ -12,6 +12,17 @@ import TableMaintenanceRawMaterial from "@/components/maintenance/table-raw-mate
 import TableClient from "@/components/table/client";
 import ButtonLink from "@/components/ui/button-link";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import {
+  BUTTON_LINK_BACKOFFICE_TEST_ID,
+  TABLE_CLIENT_TEST_ID,
+  TABLE_COATING_TEST_ID,
+  TABLE_DELIVERY_METHOD_TEST_ID,
+  TABLE_MACHINE_TEST_ID,
+  TABLE_MATERIAL_TEST_ID,
+  TABLE_PAYMENT_METHOD_TEST_ID,
+  TABLE_PRINTER_TEST_ID,
+  TABLE_RAW_MATERIAL_TEST_ID,
+} from "@/lib/test-ids";
 import { BACKOFFICE_LABEL } from "@/messages/backoffice";
 import {
   CLIENTS_LABEL,
@@ -30,15 +41,15 @@ export default function OtherModels() {
   const {
     tab,
     editDeliveryMethodId,
-    "table-coating": tableCoatingState,
-    "table-delivery-method": tableDeliveryMethodState,
-    "table-machine": tableMachineState,
-    "table-material": tableMaterialState,
-    "table-payment-method": tablePaymentMethodState,
-    "table-printer": tablePrinterState,
-    "table-raw-material": tableRawMaterialState,
+    [TABLE_COATING_TEST_ID]: tableCoatingState,
+    [TABLE_DELIVERY_METHOD_TEST_ID]: tableDeliveryMethodState,
+    [TABLE_MACHINE_TEST_ID]: tableMachineState,
+    [TABLE_MATERIAL_TEST_ID]: tableMaterialState,
+    [TABLE_PAYMENT_METHOD_TEST_ID]: tablePaymentMethodState,
+    [TABLE_PRINTER_TEST_ID]: tablePrinterState,
+    [TABLE_RAW_MATERIAL_TEST_ID]: tableRawMaterialState,
     createClient,
-    "table-client": tableClientState,
+    [TABLE_CLIENT_TEST_ID]: tableClientState,
     createDeliveryMethod,
     editPaymentMethodId,
     createPaymentMethod,
@@ -126,7 +137,7 @@ export default function OtherModels() {
       </TabsContent>
       <TabsContent value="configuration">
         <MaintenanceConfiguration />
-        <ButtonLink testId="button-link-backoffice" to="/backoffice" className="self-start">
+        <ButtonLink testId={BUTTON_LINK_BACKOFFICE_TEST_ID} to="/backoffice" className="self-start">
           {BACKOFFICE_LABEL}
         </ButtonLink>
       </TabsContent>

@@ -14,6 +14,7 @@ import { Button } from "@/components/ui/button";
 import ButtonLink from "@/components/ui/button-link";
 import Header from "@/components/ui/header";
 import { UserMode, useAppContext } from "@/contexts/app-context";
+import { BUTTON_LOGOUT_TEST_ID, SPAN_CURRENT_USER_MODE_TEST_ID, SPAN_CURRENT_USER_NAME_TEST_ID } from "@/lib/test-ids";
 import { UNKNOWN_MACHINE_LABEL } from "@/messages/common";
 import { useQueryUserByIp } from "@/queries/user";
 
@@ -60,11 +61,11 @@ export default function Navbar() {
       <Header className="text-2xl text-white lg:text-3xl">{title}</Header>
       <div className="ml-auto flex flex-row items-center gap-3">
         {user !== undefined && (
-          <span data-testid="span-current-user-name" className="text-white">
+          <span data-testid={SPAN_CURRENT_USER_NAME_TEST_ID} className="text-white">
             {user.name}
           </span>
         )}
-        <span data-testid="span-current-user-mode" className="text-white">
+        <span data-testid={SPAN_CURRENT_USER_MODE_TEST_ID} className="text-white">
           {userMode !== UserMode.Machine
             ? userMode
             : userModeMachine
@@ -72,7 +73,12 @@ export default function Navbar() {
               : UNKNOWN_MACHINE_LABEL}
         </span>
         {userMode !== undefined && (
-          <Button testId="button-logout" variant="destructive" size="icon" onClick={() => void resetUserState()}>
+          <Button
+            testId={BUTTON_LOGOUT_TEST_ID}
+            variant="destructive"
+            size="icon"
+            onClick={() => void resetUserState()}
+          >
             <LogOutIcon />
           </Button>
         )}

@@ -2,6 +2,7 @@ import { createFileRoute } from "@tanstack/react-router";
 import { z } from "zod";
 
 import TableProductionOrder from "@/components/table/production-order";
+import { TABLE_PRODUCTION_ORDER_TEST_ID } from "@/lib/test-ids";
 import { PRODUCTION_ORDERS_LABEL } from "@/messages/production-order";
 import { DEFAULT_PRODUCTION_ORDER_SORTING } from "@/queries/production-order";
 import { ProductionOrderStatus, tableProductionOrderStateSchema } from "@/schemas/production-order";
@@ -15,7 +16,7 @@ const DEFAULT_PRODUCTION_ORDER_TABLE_STATE: TTableProductionOrderState = {
 };
 
 const routeSearchSchema = z.object({
-  "table-production-order": tableProductionOrderStateSchema.optional().catch(undefined),
+  [TABLE_PRODUCTION_ORDER_TEST_ID]: tableProductionOrderStateSchema.optional().catch(undefined),
 });
 
 export const Route = createFileRoute("/production-order/")({
@@ -27,7 +28,7 @@ export const Route = createFileRoute("/production-order/")({
 });
 
 function RouteComponent() {
-  const { "table-production-order": tableProductionOrderState } = Route.useSearch();
+  const { [TABLE_PRODUCTION_ORDER_TEST_ID]: tableProductionOrderState } = Route.useSearch();
 
   return (
     <TableProductionOrder

@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/button";
 import Header from "@/components/ui/header";
 import { LoadingOverlay } from "@/components/ui/loading-overlay";
 import { Separator } from "@/components/ui/separator";
+import { BUTTON_CLOSE_TEST_ID } from "@/lib/test-ids";
 import { cn } from "@/lib/utils";
 import { CLOSE_LABEL } from "@/messages/common";
 
@@ -100,7 +101,7 @@ function DialogClose() {
   return (
     <BaseDialog.Close
       render={
-        <Button testId="button-close" variant="secondary" size="icon" aria-label={CLOSE_LABEL}>
+        <Button testId={BUTTON_CLOSE_TEST_ID} variant="secondary" size="icon" aria-label={CLOSE_LABEL}>
           <XIcon />
         </Button>
       }

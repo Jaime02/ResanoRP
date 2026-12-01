@@ -23,6 +23,8 @@ When writing tests:
 
 Do not duplicate hardcoded values (colors, class names, labels, test ids, magic numbers) in app code. Define them once as a constant or message and reuse it.
 
+Test ids are constants in `src/lib/test-ids.ts`, named after the id (`"button-submit"` is `BUTTON_SUBMIT_TEST_ID`), and ids built from data are `get<Name>TestId(...)` functions there. The app and the tests import them and never type an id literal. Column ids (`testId={cell.column.id}`) and row ids come from the data and are exempt, and `data-*` attribute names stay as written. Prefer a role plus a `src/messages` label when an element has a visible label, but a test id is always fine. Use `data-*` only to assert state or a value (`toHaveAttribute`), never to find an element.
+
 Do not add comments to describe your changes. The code should be self-explanatory.
 Comments are only allowed when they are necessary to explain why a change was made, not what the change does.
 

@@ -6,6 +6,21 @@ import type { Locator, Page } from "@playwright/test";
 import { getSellOrderById } from "@/db/functions/sell-order";
 import { getSellOrderLineById } from "@/db/functions/sell-order-line";
 import { getSellOrderPath } from "@/files/sell-order";
+import {
+  BUTTON_ADD_SELL_ORDER_LINE_TEST_ID,
+  BUTTON_DELETE_SELL_ORDER_FILE_TEST_ID,
+  BUTTON_DELETE_SELL_ORDER_TEST_ID,
+  BUTTON_DELETE_TEST_ID,
+  BUTTON_DOWNLOAD_SELL_ORDER_FILE_TEST_ID,
+  BUTTON_RESTORE_SELL_ORDER_TEST_ID,
+  BUTTON_SUBMIT_FORM_SELL_ORDER_TEST_ID,
+  DIALOG_CREATE_SELL_ORDER_LINE_TEST_ID,
+  DIALOG_DELETE_MODEL_CONTENT_TEST_ID,
+  DIALOG_SELL_ORDER_FILE_CONTENT_TEST_ID,
+  FORM_SELL_ORDER_TEST_ID,
+  PICKER_PART_TEST_ID,
+  TABLE_SELL_ORDER_LINE_TEST_ID,
+} from "@/lib/test-ids";
 import { FILE_LABEL } from "@/messages/common";
 import {
   SELL_ORDER_DELETED_MESSAGE,
@@ -28,13 +43,13 @@ export async function workflowDeleteSellOrder(page: Page, sellOrderId: number) {
   expect(dbSellOrder).toBeDefined();
   expect(dbSellOrder!.deletedAt).toBeNull();
 
-  const buttonDeleteSellOrder = page.getByTestId("button-delete-sell-order");
-  const buttonRestoreSellOrder = page.getByTestId("button-restore-sell-order");
+  const buttonDeleteSellOrder = page.getByTestId(BUTTON_DELETE_SELL_ORDER_TEST_ID);
+  const buttonRestoreSellOrder = page.getByTestId(BUTTON_RESTORE_SELL_ORDER_TEST_ID);
 
   await expect(buttonDeleteSellOrder).toBeVisible();
   await expect(buttonDeleteSellOrder).toBeEnabled();
 
-  await openAndConfirmAlertDialog(page, buttonDeleteSellOrder, "dialog-delete-model-content");
+  await openAndConfirmAlertDialog(page, buttonDeleteSellOrder, DIALOG_DELETE_MODEL_CONTENT_TEST_ID);
   await expectSingleSuccessToast(page, SELL_ORDER_DELETED_MESSAGE);
 
   await expect(buttonDeleteSellOrder).toBeHidden();
@@ -47,13 +62,13 @@ export async function workflowDeleteSellOrder(page: Page, sellOrderId: number) {
 
 export async function workflowOpenSellOrder(page: Page, sellOrderId: number) {
   await page.goto(`/sell-order/${sellOrderId}`);
-  const formSellOrder = page.getByTestId("form-sell-order");
+  const formSellOrder = page.getByTestId(FORM_SELL_ORDER_TEST_ID);
   await assertFormLoaded(formSellOrder);
   return formSellOrder;
 }
 
 export async function workflowSubmitSellOrder(page: Page, toastTitle: string) {
-  await page.getByTestId("button-submit-form-sell-order").click();
+  await page.getByTestId(BUTTON_SUBMIT_FORM_SELL_ORDER_TEST_ID).click();
   await expectSingleSuccessToast(page, toastTitle);
 }
 
@@ -68,7 +83,7 @@ export const getSellOrderFilePath = async (sellOrderId: number) =>
 export async function workflowOpenSellOrderFile(page: Page, buttonFile: Locator) {
   await expect(buttonFile).toBeEnabled();
   await buttonFile.click();
-  const dialogFile = page.getByTestId("dialog-sell-order-file-content");
+  const dialogFile = page.getByTestId(DIALOG_SELL_ORDER_FILE_CONTENT_TEST_ID);
   await expect(dialogFile).toBeVisible();
   return dialogFile;
 }
@@ -76,7 +91,7 @@ export async function workflowOpenSellOrderFile(page: Page, buttonFile: Locator)
 // The download goes through the same URL the PDF viewer loads, so it checks what the user sees
 export async function workflowDownloadSellOrderFile(page: Page, dialogFile: Locator, sellOrderId: number) {
   const downloadPromise = page.waitForEvent("download");
-  await dialogFile.getByTestId("button-download-sell-order-file").click();
+  await dialogFile.getByTestId(BUTTON_DOWNLOAD_SELL_ORDER_FILE_TEST_ID).click();
   const download = await downloadPromise;
 
   const { fileUploadedAt } = (await getSellOrderById(sellOrderId))!;
@@ -97,8 +112,8 @@ export async function workflowDeleteSellOrderFile(
 ) {
   await openAndConfirmAlertDialog(
     page,
-    dialogFile.getByTestId("button-delete-sell-order-file"),
-    "dialog-delete-model-content",
+    dialogFile.getByTestId(BUTTON_DELETE_SELL_ORDER_FILE_TEST_ID),
+    DIALOG_DELETE_MODEL_CONTENT_TEST_ID,
   );
   await (expectedErrorMessage === undefined
     ? expectSingleSuccessToast(page, SELL_ORDER_FILE_DELETED_MESSAGE)
@@ -108,22 +123,26 @@ export async function workflowDeleteSellOrderFile(
 export async function workflowOpenCreateSellOrderLine(page: Page, sellOrderId: number) {
   await workflowOpenSellOrder(page, sellOrderId);
 
-  const buttonAddLine = page.getByTestId("button-add-sell-order-line");
+  const buttonAddLine = page.getByTestId(BUTTON_ADD_SELL_ORDER_LINE_TEST_ID);
   await expect(buttonAddLine).toBeVisible();
   await expect(buttonAddLine).toBeEnabled();
   await buttonAddLine.click();
 
-  const dialogCreateSellOrderLine = page.getByTestId("dialog-create-sell-order-line");
+  const dialogCreateSellOrderLine = page.getByTestId(DIALOG_CREATE_SELL_ORDER_LINE_TEST_ID);
   await assertFormLoaded(dialogCreateSellOrderLine);
   return dialogCreateSellOrderLine;
 }
 
 // The Pedido de venta has to be opened already, so the test can assert it before the Línea is deleted
 export async function workflowDeleteSellOrderLine(page: Page, sellOrderLineId: number) {
-  const rowSellOrderLine = getTableRowByTestId(page.getByTestId("table-sell-order-line"), sellOrderLineId);
+  const rowSellOrderLine = getTableRowByTestId(page.getByTestId(TABLE_SELL_ORDER_LINE_TEST_ID), sellOrderLineId);
   await expect(rowSellOrderLine).toBeVisible();
 
-  await openAndConfirmAlertDialog(page, rowSellOrderLine.getByTestId("button-delete"), "dialog-delete-model-content");
+  await openAndConfirmAlertDialog(
+    page,
+    rowSellOrderLine.getByTestId(BUTTON_DELETE_TEST_ID),
+    DIALOG_DELETE_MODEL_CONTENT_TEST_ID,
+  );
   await expectSingleSuccessToast(page, SELL_ORDER_LINE_DELETED_MESSAGE);
 
   expect((await getSellOrderLineById(sellOrderLineId))?.deletedAt).toBeInstanceOf(Date);
@@ -132,7 +151,7 @@ export async function workflowDeleteSellOrderLine(page: Page, sellOrderLineId: n
 
 export async function workflowOpenSellOrderLinePartPicker(page: Page, sellOrderId: number) {
   const dialogCreateSellOrderLine = await workflowOpenCreateSellOrderLine(page, sellOrderId);
-  const { tablePickerPart } = await openPartPicker(page, dialogCreateSellOrderLine.getByTestId("picker-part"));
+  const { tablePickerPart } = await openPartPicker(page, dialogCreateSellOrderLine.getByTestId(PICKER_PART_TEST_ID));
   return tablePickerPart;
 }
 

@@ -6,6 +6,13 @@ import TablePendingDeliveryNote from "@/components/table/pending-delivery-note";
 import FieldLayoutContainer from "@/form/components/field-layout-container";
 import useCreateInvoiceForm from "@/form/hooks/use-create-invoice";
 import { formatCents } from "@/lib/prices";
+import {
+  DIALOG_CREATE_INVOICE_CLIENT_TEST_ID,
+  DIALOG_CREATE_INVOICE_END_DATE_TEST_ID,
+  DIALOG_CREATE_INVOICE_START_DATE_TEST_ID,
+  DIALOG_CREATE_INVOICE_TEST_ID,
+  SPAN_PENDING_DELIVERY_NOTES_TOTAL_TEST_ID,
+} from "@/lib/test-ids";
 import { FROM_LABEL, TO_LABEL } from "@/messages/common";
 import { INVOICE_CREATE_TITLE } from "@/messages/invoice";
 
@@ -37,7 +44,7 @@ export default function CreateInvoiceDialog({ createInvoice }: CreateInvoiceDial
 
   return (
     <MaintenanceDialog
-      testId="dialog-create-invoice"
+      testId={DIALOG_CREATE_INVOICE_TEST_ID}
       open={createInvoice === true}
       form={form}
       formMode={formMode}
@@ -51,15 +58,15 @@ export default function CreateInvoiceDialog({ createInvoice }: CreateInvoiceDial
       <div className="flex flex-col gap-3">
         <form.AppField
           name="clientId"
-          children={(field) => <field.ClientCombobox id="dialog-create-invoice-client" nullable />}
+          children={(field) => <field.ClientCombobox id={DIALOG_CREATE_INVOICE_CLIENT_TEST_ID} nullable />}
         />
         <form.AppField
           name="startDate"
-          children={(field) => <field.DateInput id="dialog-create-invoice-start-date" label={FROM_LABEL} />}
+          children={(field) => <field.DateInput id={DIALOG_CREATE_INVOICE_START_DATE_TEST_ID} label={FROM_LABEL} />}
         />
         <form.AppField
           name="endDate"
-          children={(field) => <field.DateInput id="dialog-create-invoice-end-date" label={TO_LABEL} />}
+          children={(field) => <field.DateInput id={DIALOG_CREATE_INVOICE_END_DATE_TEST_ID} label={TO_LABEL} />}
         />
       </div>
       <FieldLayoutContainer>
@@ -70,7 +77,7 @@ export default function CreateInvoiceDialog({ createInvoice }: CreateInvoiceDial
             isLoading={isLoadingPendingDeliveryNotes}
           />
         </div>
-        <span data-testid="span-pending-delivery-notes-total" className="self-end font-bold">
+        <span data-testid={SPAN_PENDING_DELIVERY_NOTES_TOTAL_TEST_ID} className="self-end font-bold">
           Total sin IVA: {formatCents(pendingDeliveryNotesTotalInCents)}
         </span>
       </FieldLayoutContainer>

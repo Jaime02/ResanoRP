@@ -1,4 +1,11 @@
 import { useFormContext } from "@/form";
+import {
+  COMBOBOX_CLIENT_DIALOG_CREATE_EDIT_PART_REFERENCE_TEST_ID,
+  COMBOBOX_CLIENT_TEST_ID,
+  INPUT_CLIENT_DESCRIPTION_EDIT_PART_REFERENCE_DIALOG_TEST_ID,
+  INPUT_REFERENCE_EDIT_PART_REFERENCE_DIALOG_TEST_ID,
+  INPUT_REFERENCE_TEST_ID,
+} from "@/lib/test-ids";
 import { REFERENCE_LABEL } from "@/messages/common";
 import { CLIENT_REFERENCE_DESCRIPTION_LABEL } from "@/messages/part";
 
@@ -10,8 +17,8 @@ export default function FormPartReference() {
         name="reference"
         children={(field) => (
           <field.TextInput
-            id="input-reference-edit-part-reference-dialog"
-            testId="input-reference"
+            id={INPUT_REFERENCE_EDIT_PART_REFERENCE_DIALOG_TEST_ID}
+            testId={INPUT_REFERENCE_TEST_ID}
             label={REFERENCE_LABEL}
           />
         )}
@@ -20,7 +27,7 @@ export default function FormPartReference() {
         name="clientDescription"
         children={(field) => (
           <field.TextInput
-            id="input-client-description-edit-part-reference-dialog"
+            id={INPUT_CLIENT_DESCRIPTION_EDIT_PART_REFERENCE_DIALOG_TEST_ID}
             label={CLIENT_REFERENCE_DESCRIPTION_LABEL}
           />
         )}
@@ -29,8 +36,8 @@ export default function FormPartReference() {
         name="clientId"
         children={(field) => (
           <field.ClientCombobox
-            testId="combobox-client"
-            id="combobox-client-dialog-create-edit-part-reference"
+            testId={COMBOBOX_CLIENT_TEST_ID}
+            id={COMBOBOX_CLIENT_DIALOG_CREATE_EDIT_PART_REFERENCE_TEST_ID}
             nullable
           />
         )}

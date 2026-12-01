@@ -7,6 +7,12 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import LoadingSpinner from "@/components/ui/loading-spinner";
 import { getNextFocusableElement } from "@/form/utils";
+import {
+  BUTTON_CLEAR_TEST_ID,
+  BUTTON_TRIGGER_TEST_ID,
+  COMBOBOX_INPUT_FILTER_TEST_ID,
+  COMBOBOX_LIST_TEST_ID,
+} from "@/lib/test-ids";
 import { cn } from "@/lib/utils";
 import { SELECT_OPTION_PLACEHOLDER } from "@/messages/combobox";
 import { CLEAR_SELECTION_LABEL, FILTER_PLACEHOLDER, NO_RESULTS_MESSAGE, STATUS_DELETED_LABEL } from "@/messages/common";
@@ -95,7 +101,7 @@ export function Combobox<TItem extends TBaseModel>({
           disabled={readOnly}
           render={(props, state) => (
             <Button
-              testId="button-trigger"
+              testId={BUTTON_TRIGGER_TEST_ID}
               data-open={state.open || undefined}
               {...triggerProps}
               {...props}
@@ -127,7 +133,12 @@ export function Combobox<TItem extends TBaseModel>({
         {nullable && activeItem && !readOnly && (
           <BaseCombobox.Clear
             render={
-              <Button testId="button-clear" aria-label={CLEAR_SELECTION_LABEL} variant="destructive" size="icon">
+              <Button
+                testId={BUTTON_CLEAR_TEST_ID}
+                aria-label={CLEAR_SELECTION_LABEL}
+                variant="destructive"
+                size="icon"
+              >
                 <XIcon />
               </Button>
             }
@@ -153,7 +164,7 @@ export function Combobox<TItem extends TBaseModel>({
                 render={
                   <Input
                     id={id}
-                    testId="combobox-input-filter"
+                    testId={COMBOBOX_INPUT_FILTER_TEST_ID}
                     className="w-full"
                     placeholder={FILTER_PLACEHOLDER}
                     {...(filter !== undefined && { value: filter })}
@@ -174,7 +185,7 @@ export function Combobox<TItem extends TBaseModel>({
               </BaseCombobox.Empty>
             )}
             <BaseCombobox.List
-              data-testid="combobox-list"
+              data-testid={COMBOBOX_LIST_TEST_ID}
               className="list-scroll flex min-h-0 scroll-py-2 flex-col overscroll-contain outline-0 data-empty:p-0"
             >
               {(item: TItem) => (

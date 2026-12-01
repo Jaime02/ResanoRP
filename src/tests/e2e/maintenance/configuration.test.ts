@@ -1,6 +1,7 @@
 import { expect } from "@playwright/test";
 
 import { getConfiguration } from "@/db/functions/configuration";
+import { BUTTON_SUBMIT_TEST_ID, FORM_CONFIGURATION_TEST_ID } from "@/lib/test-ids";
 import { LEGAL_NAME_LABEL } from "@/messages/common";
 import { CONFIGURATION_EDITED_MESSAGE, INVOICE_FOOTNOTE_LABEL, VAT_PERCENTAGE_LABEL } from "@/messages/configuration";
 import { mockConfigurations } from "@/tests/mock-data";
@@ -12,7 +13,7 @@ const MAINTENANCE_CONFIGURATION_URL = "/maintenance?tab=configuration";
 
 test("edit the Configuración", async ({ page }) => {
   const [mockConfiguration] = mockConfigurations;
-  const formConfiguration = page.getByTestId("form-configuration");
+  const formConfiguration = page.getByTestId(FORM_CONFIGURATION_TEST_ID);
   const inputLegalName = getFormInputByLabel(formConfiguration, LEGAL_NAME_LABEL);
   const inputVatPercentage = getFormInputByLabel(formConfiguration, VAT_PERCENTAGE_LABEL, InputElementType.Number);
   const inputInvoiceFootnote = getFormInputByLabel(
@@ -31,7 +32,7 @@ test("edit the Configuración", async ({ page }) => {
   await inputLegalName.fill(edited.legalName);
   await inputVatPercentage.fill(String(edited.vatPercentage));
   await inputInvoiceFootnote.fill(edited.invoiceFootnote);
-  await formConfiguration.getByTestId("button-submit").click();
+  await formConfiguration.getByTestId(BUTTON_SUBMIT_TEST_ID).click();
   await expectSingleSuccessToast(page, CONFIGURATION_EDITED_MESSAGE);
 
   expect(await getConfiguration()).toEqual({ ...mockConfiguration, ...edited });

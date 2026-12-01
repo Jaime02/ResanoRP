@@ -4,6 +4,7 @@ import { useCallback } from "react";
 import MaintenanceDialog from "@/components/dialog/maintenance-dialog";
 import FormSellOrderLine from "@/form/forms/sell-order-line";
 import useCreateSellOrderLineForm from "@/form/hooks/use-create-sell-order-line";
+import { DIALOG_CREATE_SELL_ORDER_LINE_TEST_ID } from "@/lib/test-ids";
 import { SELL_ORDER_LINE_CREATE_TITLE } from "@/messages/sell-order";
 import { FormMode } from "@/types";
 
@@ -38,7 +39,7 @@ export default function CreateSellOrderLineDialog({
 
   return (
     <MaintenanceDialog
-      testId="dialog-create-sell-order-line"
+      testId={DIALOG_CREATE_SELL_ORDER_LINE_TEST_ID}
       open={open}
       title={SELL_ORDER_LINE_CREATE_TITLE}
       form={form}

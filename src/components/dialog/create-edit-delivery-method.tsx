@@ -7,6 +7,10 @@ import FormDeliveryMethod from "@/form/forms/delivery-method";
 import useDeliveryMethodForm from "@/form/hooks/use-delivery-method";
 import useFormMode from "@/form/hooks/use-form-mode";
 import {
+  DIALOG_CREATE_EDIT_DELIVERY_METHOD_TEST_ID,
+  DIALOG_ERROR_GET_DELIVERY_METHOD_BY_ID_QUERY_TEST_ID,
+} from "@/lib/test-ids";
+import {
   DELIVERY_METHOD_CREATE_TITLE,
   DELIVERY_METHOD_EDIT_ERROR_TITLE,
   DELIVERY_METHOD_EDIT_TITLE,
@@ -49,7 +53,7 @@ export default function CreateEditDeliveryMethodDialog({
   if (getDeliveryMethodByIdError) {
     return (
       <DialogQueryError
-        testId="dialog-error-get-delivery-method-by-id-query"
+        testId={DIALOG_ERROR_GET_DELIVERY_METHOD_BY_ID_QUERY_TEST_ID}
         title={DELIVERY_METHOD_EDIT_ERROR_TITLE}
         errorMessage={DELIVERY_METHOD_FETCH_ERROR_MESSAGE}
         onClose={onClose}
@@ -59,7 +63,7 @@ export default function CreateEditDeliveryMethodDialog({
 
   return (
     <MaintenanceDialog
-      testId="dialog-create-edit-delivery-method"
+      testId={DIALOG_CREATE_EDIT_DELIVERY_METHOD_TEST_ID}
       open={createDeliveryMethod === true || editDeliveryMethodId !== undefined}
       form={form}
       formMode={formMode}

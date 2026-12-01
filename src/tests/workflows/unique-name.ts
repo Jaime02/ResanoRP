@@ -2,6 +2,7 @@ import { expect } from "@playwright/test";
 import type { Locator, Page } from "@playwright/test";
 import type { PgTable } from "drizzle-orm/pg-core";
 
+import { BUTTON_SUBMIT_TEST_ID } from "@/lib/test-ids";
 import { NAME_LABEL, REQUIRED_FIELD_MESSAGE } from "@/messages/common";
 import { assertFormLoaded, getFormInputByLabel } from "@/tests/utils/components/form";
 import { expectSingleSuccessToast, expectSingleToast, getToasts } from "@/tests/utils/components/toast";
@@ -52,7 +53,7 @@ export async function workflowRejectRenameToTakenName<T extends TNamedItem>({
     await assertFormLoaded(form);
     const takenName = items[(index + 1) % items.length].name;
     await getFormInputByLabel(form, NAME_LABEL).fill(getSameNameVariant(takenName));
-    await form.getByTestId("button-submit").click();
+    await form.getByTestId(BUTTON_SUBMIT_TEST_ID).click();
 
     await expectSingleToast(page, errorMessage);
     expectUniqueViolationRejected(uniqueNameViolation(constraintName, table, takenName), errorMessage);
@@ -90,7 +91,7 @@ export async function workflowRejectCreateWithTakenName<T extends TNamedItem>({
   errorMessage,
 }: WorkflowRejectCreateWithTakenNameParams<T>) {
   expect(items.length, "Wrong test set up: Some items should be active").toBeGreaterThan(0);
-  const buttonSubmit = form.getByTestId("button-submit");
+  const buttonSubmit = form.getByTestId(BUTTON_SUBMIT_TEST_ID);
 
   // A name of only spaces is no name
   await openCreate();
@@ -139,7 +140,7 @@ export async function workflowReuseDeletedName<T extends TNamedItem>({
 }: WorkflowReuseDeletedNameParams<T>) {
   await openCreate();
   await fill(item, `  ${item.name}  `);
-  await form.getByTestId("button-submit").click();
+  await form.getByTestId(BUTTON_SUBMIT_TEST_ID).click();
   await expectSingleSuccessToast(page, createdToastTitle);
   await expect(form).toBeHidden();
 

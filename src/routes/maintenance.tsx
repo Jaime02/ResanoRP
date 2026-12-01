@@ -3,6 +3,16 @@ import { z } from "zod";
 
 import GridMaintenanceOtherModels from "@/components/maintenance/other-models";
 import { UserMode } from "@/contexts/app-context";
+import {
+  TABLE_CLIENT_TEST_ID,
+  TABLE_COATING_TEST_ID,
+  TABLE_DELIVERY_METHOD_TEST_ID,
+  TABLE_MACHINE_TEST_ID,
+  TABLE_MATERIAL_TEST_ID,
+  TABLE_PAYMENT_METHOD_TEST_ID,
+  TABLE_PRINTER_TEST_ID,
+  TABLE_RAW_MATERIAL_TEST_ID,
+} from "@/lib/test-ids";
 import { MAINTENANCE_LABEL } from "@/messages/home";
 import { optionalIdSchema } from "@/schemas";
 import { tableClientStateSchema } from "@/schemas/client";
@@ -28,14 +38,14 @@ const routeSearchSchema = z.object({
   editPaymentMethodId: optionalIdSchema.catch(undefined),
   editPrinterId: optionalIdSchema.catch(undefined),
   editRawMaterialId: optionalIdSchema.catch(undefined),
-  "table-client": tableClientStateSchema.optional().catch(undefined),
-  "table-coating": tableCoatingStateSchema.optional().catch(undefined),
-  "table-delivery-method": tableDeliveryMethodStateSchema.optional().catch(undefined),
-  "table-machine": tableMachineStateSchema.optional().catch(undefined),
-  "table-material": tableMaterialStateSchema.optional().catch(undefined),
-  "table-payment-method": tablePaymentMethodStateSchema.optional().catch(undefined),
-  "table-printer": tablePrinterStateSchema.optional().catch(undefined),
-  "table-raw-material": tableRawMaterialStateSchema.optional().catch(undefined),
+  [TABLE_CLIENT_TEST_ID]: tableClientStateSchema.optional().catch(undefined),
+  [TABLE_COATING_TEST_ID]: tableCoatingStateSchema.optional().catch(undefined),
+  [TABLE_DELIVERY_METHOD_TEST_ID]: tableDeliveryMethodStateSchema.optional().catch(undefined),
+  [TABLE_MACHINE_TEST_ID]: tableMachineStateSchema.optional().catch(undefined),
+  [TABLE_MATERIAL_TEST_ID]: tableMaterialStateSchema.optional().catch(undefined),
+  [TABLE_PAYMENT_METHOD_TEST_ID]: tablePaymentMethodStateSchema.optional().catch(undefined),
+  [TABLE_PRINTER_TEST_ID]: tablePrinterStateSchema.optional().catch(undefined),
+  [TABLE_RAW_MATERIAL_TEST_ID]: tableRawMaterialStateSchema.optional().catch(undefined),
   tab: z.string().optional().catch(undefined),
 });
 

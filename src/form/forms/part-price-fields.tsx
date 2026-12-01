@@ -7,6 +7,13 @@ import { useFormContext } from "@/form";
 import FieldLabel from "@/form/components/field-label";
 import FieldLayoutContainer from "@/form/components/field-layout-container";
 import { getLineTotalInCents } from "@/lib/prices";
+import {
+  CARD_PART_PRICES_TEST_ID,
+  RADIO_TABLE_PART_PRICES_TEST_ID,
+  getPartPriceFieldPartPriceTestId,
+  getPartPriceFieldQuantityTestId,
+  getPartPriceFieldTotalTestId,
+} from "@/lib/test-ids";
 import { PRICE_LABEL, QUANTITY_LABEL, TOTAL_LABEL } from "@/messages/common";
 import {
   PART_PRICE_MANUAL_ENTRY_MESSAGE,
@@ -48,7 +55,7 @@ export default function FormPartPriceFields({
           name="quantity"
           children={(field) => (
             <field.NumberInput
-              id={`${idPrefix}-quantity`}
+              id={getPartPriceFieldQuantityTestId(idPrefix)}
               label={QUANTITY_LABEL}
               min={-Infinity}
               onBlur={() => {
@@ -71,7 +78,7 @@ export default function FormPartPriceFields({
           name={priceFieldName}
           children={(field) => (
             <field.PriceInput
-              id={`${idPrefix}-part-price`}
+              id={getPartPriceFieldPartPriceTestId(idPrefix)}
               label={PRICE_LABEL}
               min={-Infinity}
               onValueChange={(value) => {
@@ -92,9 +99,9 @@ export default function FormPartPriceFields({
           )}
         />
         <FieldLayoutContainer>
-          <FieldLabel labelFor={`${idPrefix}-total`}>{TOTAL_LABEL}</FieldLabel>
+          <FieldLabel labelFor={getPartPriceFieldTotalTestId(idPrefix)}>{TOTAL_LABEL}</FieldLabel>
           <PriceInput
-            id={`${idPrefix}-total`}
+            id={getPartPriceFieldTotalTestId(idPrefix)}
             min={-Infinity}
             value={totalInCents === null ? null : String(totalInCents / 100)}
             readOnly
@@ -102,12 +109,12 @@ export default function FormPartPriceFields({
         </FieldLayoutContainer>
       </div>
       <Card
-        data-testid="card-part-prices"
+        data-testid={CARD_PART_PRICES_TEST_ID}
         className="w-full"
         disabledMessage={isCustomLine ? PART_PRICE_MANUAL_ENTRY_MESSAGE : undefined}
       >
         <TablePartPrice
-          testId="radio-table-part-prices"
+          testId={RADIO_TABLE_PART_PRICES_TEST_ID}
           title={SELECT_PRICE_TITLE}
           partId={partId ?? undefined}
           currentClientId={currentClientId}

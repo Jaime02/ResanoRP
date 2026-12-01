@@ -2,6 +2,7 @@ import type { TTablePartPriceOnRowSelectParams } from "@/components/table/part-p
 import TablePartPrice from "@/components/table/part-price";
 import type { PickerProps } from "@/components/ui/picker";
 import Picker from "@/components/ui/picker";
+import { PICKER_PART_PRICE_TEST_ID, TABLE_PICKER_PART_PRICES_TEST_ID } from "@/lib/test-ids";
 import { SELECT_PRICE_PLACEHOLDER } from "@/messages/combobox";
 import { useQueryPartPrices } from "@/queries/part-price";
 import { TableMode } from "@/types";
@@ -25,13 +26,13 @@ export default function PickerPartPrice({
   return (
     <Picker
       id={id}
-      testId="picker-part-price"
+      testId={PICKER_PART_PRICE_TEST_ID}
       label={label}
       onRowSelect={onRowSelect}
       {...props}
       children={({ onRowSelect }) => (
         <TablePartPrice
-          testId="table-picker-part-prices"
+          testId={TABLE_PICKER_PART_PRICES_TEST_ID}
           tableMode={TableMode.Picker}
           partId={partId}
           currentClientId={currentClientId}

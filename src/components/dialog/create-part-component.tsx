@@ -3,6 +3,11 @@ import { useCallback } from "react";
 
 import MaintenanceDialog from "@/components/dialog/maintenance-dialog";
 import useCreatePartComponentForm from "@/form/hooks/use-create-part-component";
+import {
+  DIALOG_CREATE_PART_COMPONENT_TEST_ID,
+  INPUT_CREATE_PART_COMPONENT_QUANTITY_TEST_ID,
+  PICKER_CREATE_PART_COMPONENT_TEST_ID,
+} from "@/lib/test-ids";
 import { PART_LABEL, QUANTITY_LABEL } from "@/messages/common";
 import { PART_COMPONENT_CREATE_TITLE } from "@/messages/part";
 import { TablePartPickerMode } from "@/types";
@@ -24,7 +29,7 @@ export default function DialogCreatePartComponent({ open, partId }: DialogCreate
 
   return (
     <MaintenanceDialog
-      testId="dialog-create-part-component"
+      testId={DIALOG_CREATE_PART_COMPONENT_TEST_ID}
       form={form}
       formMode={formMode}
       open={open === true && partId !== undefined}
@@ -38,8 +43,8 @@ export default function DialogCreatePartComponent({ open, partId }: DialogCreate
         name="componentPartId"
         children={(field) => (
           <field.PickerPart
-            id="picker-create-part-component"
-            testId="picker-create-part-component"
+            id={PICKER_CREATE_PART_COMPONENT_TEST_ID}
+            testId={PICKER_CREATE_PART_COMPONENT_TEST_ID}
             label={PART_LABEL}
             pickerMode={TablePartPickerMode.PickParts}
             onRowSelect={(row) => field.handleChange(row?.partId ?? null)}
@@ -50,8 +55,8 @@ export default function DialogCreatePartComponent({ open, partId }: DialogCreate
         name="quantity"
         children={(field) => (
           <field.NumberInput
-            id="input-create-part-component-quantity"
-            testId="input-create-part-component-quantity"
+            id={INPUT_CREATE_PART_COMPONENT_QUANTITY_TEST_ID}
+            testId={INPUT_CREATE_PART_COMPONENT_QUANTITY_TEST_ID}
             label={QUANTITY_LABEL}
           />
         )}

@@ -14,6 +14,7 @@ import {
   formatPartDimension,
   formatUsedMaterialLot,
 } from "@/lib/formatters";
+import { getPartMaterialTestId, getUsedMaterialLotTestId } from "@/lib/test-ids";
 import { COATING_LABEL, DESCRIPTION_LABEL, SIZE_LABEL } from "@/messages/common";
 import { MATERIALS_LABEL, NO_MATERIALS_ASSIGNED_MESSAGE } from "@/messages/material";
 import { useQueryMaterialLotMovements, useQueryMaterialLots } from "@/queries/material-lot";
@@ -55,7 +56,7 @@ function MaterialLotsUsed({ materialId, productionOrderId }: { materialId: numbe
   }, [movements, materialId]);
 
   return usedMaterialLots.map(({ materialLot, taken }) => (
-    <Badge key={materialLot.id} variant="secondary" testId={`used-material-lot-${materialLot.id}`}>
+    <Badge key={materialLot.id} variant="secondary" testId={getUsedMaterialLotTestId(materialLot.id)}>
       {formatUsedMaterialLot(materialLot, taken)}
     </Badge>
   ));
@@ -98,7 +99,7 @@ export default function PartFields({ part, productionOrderId, canTakeMaterial = 
           {part?.materials.map((material) => (
             <div
               key={material.id}
-              data-testid={`part-material-${material.id}`}
+              data-testid={getPartMaterialTestId(material.id)}
               className="flex flex-col items-start gap-2"
             >
               <div className="flex items-center gap-2">

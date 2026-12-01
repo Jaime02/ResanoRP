@@ -7,6 +7,12 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import FieldLabel from "@/form/components/field-label";
 import FieldLayoutContainer from "@/form/components/field-layout-container";
+import {
+  BUTTON_CLEAR_FILTERS_TEST_ID,
+  CHECKBOX_FILTER_DELETED_PARTS_TEST_ID,
+  COMBOBOX_FILTER_CLIENT_TEST_ID,
+  POPOVER_PART_FILTERS_TEST_ID,
+} from "@/lib/test-ids";
 import { useTableStateSearch } from "@/lib/use-table-state-search";
 import { PART_CLIENT_FILTER_LABEL, SHOW_DELETED_PARTS_LABEL } from "@/messages/part";
 import type { TFilterValue, TTableState } from "@/schemas";
@@ -48,7 +54,7 @@ export default function PopoverPartFilters({
   }
 
   return (
-    <div data-testid="popover-part-filters" className="flex flex-row gap-1">
+    <div data-testid={POPOVER_PART_FILTERS_TEST_ID} className="flex flex-row gap-1">
       <Popover>
         <PopoverTrigger variant="secondary" size="icon">
           <FunnelIcon />
@@ -58,7 +64,7 @@ export default function PopoverPartFilters({
             <FieldLayoutContainer>
               <FieldLabel>{PART_CLIENT_FILTER_LABEL}</FieldLabel>
               <ComboboxClient
-                testId="combobox-filter-client"
+                testId={COMBOBOX_FILTER_CLIENT_TEST_ID}
                 activeItemId={clientId ?? undefined}
                 onValueChange={(client) => setFilterValues({ clientId: client?.id ?? null })}
                 nullable
@@ -68,19 +74,19 @@ export default function PopoverPartFilters({
           {filterIds.includes("deletedAt") && (
             <FieldLayoutContainer className="flex-row items-center gap-2">
               <Checkbox
-                id="checkbox-filter-deleted-parts"
-                testId="checkbox-filter-deleted-parts"
+                id={CHECKBOX_FILTER_DELETED_PARTS_TEST_ID}
+                testId={CHECKBOX_FILTER_DELETED_PARTS_TEST_ID}
                 checked={getFilterValue(filters, "deletedAt") === true}
                 onCheckedChange={(checked) => setFilterValues({ deletedAt: checked ? true : null })}
               />
-              <FieldLabel labelFor="checkbox-filter-deleted-parts">{SHOW_DELETED_PARTS_LABEL}</FieldLabel>
+              <FieldLabel labelFor={CHECKBOX_FILTER_DELETED_PARTS_TEST_ID}>{SHOW_DELETED_PARTS_LABEL}</FieldLabel>
             </FieldLayoutContainer>
           )}
         </PopoverContent>
       </Popover>
       {hasActiveFilters && (
         <Button
-          testId="button-clear-filters"
+          testId={BUTTON_CLEAR_FILTERS_TEST_ID}
           size="icon"
           variant="destructive"
           onClick={() => setFilterValues(Object.fromEntries(filterIds.map((filterId) => [filterId, null])))}

@@ -6,6 +6,7 @@ import TableAuditLog from "@/components/table/audit-log";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { BACKOFFICE_MAX_LINES, getAuditLogRange, parseLogLine } from "@/lib/backoffice";
 import { formatDate } from "@/lib/formatters";
+import { LIST_ERRORS_LOG_TEST_ID, TABLE_AUDIT_LOG_TEST_ID, TABLE_USER_TEST_ID } from "@/lib/test-ids";
 import {
   AUDIT_LOG_LABEL,
   ERRORS_LOG_LABEL,
@@ -25,7 +26,7 @@ function ErrorsLog({ lines }: { lines: Array<string> }) {
   return (
     <>
       <DialogClearLog />
-      <ul data-testid="list-errors-log" className="flex flex-col gap-2">
+      <ul data-testid={LIST_ERRORS_LOG_TEST_ID} className="flex flex-col gap-2">
         {lines.map((line, index) => {
           const { timestamp, level, message, ...meta } = parseLogLine(line);
           return (
@@ -52,8 +53,8 @@ export default function Backoffice({ errors }: BackofficeProps) {
     tab,
     createUser,
     editUserId,
-    "table-audit-log": tableAuditLogState,
-    "table-user": tableUserState,
+    [TABLE_AUDIT_LOG_TEST_ID]: tableAuditLogState,
+    [TABLE_USER_TEST_ID]: tableUserState,
   } = useSearch({ from: "/backoffice" });
   const { start: auditLogStart } = getAuditLogRange(getFilterValue(tableAuditLogState?.filters, "timestamp"));
 

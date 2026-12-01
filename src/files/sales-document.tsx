@@ -44,7 +44,8 @@ export interface TSalesDocumentLine {
 }
 
 export interface TSalesDocumentSellOrderNotes {
-  reference: string;
+  id: number;
+  reference: string | null;
   notes: string;
 }
 
@@ -84,8 +85,9 @@ export function getSalesDocumentSellOrderNotes(
     const sellOrder = sellOrderLine?.sellOrder;
     if (sellOrder?.notes != null && sellOrder.notes !== "") {
       notesBySellOrderId.set(sellOrder.id, {
+        id: sellOrder.id,
         notes: sellOrder.notes,
-        reference: sellOrder.clientReference ?? String(sellOrder.id),
+        reference: sellOrder.clientReference,
       });
     }
   }
@@ -238,11 +240,11 @@ export function SalesDocumentLinesTable({ lines, withPrices, sellOrderNotes = []
         </TableRow>
       </TableHead>
       <TableBody>
-        {sellOrderNotes.map(({ reference, notes }) => (
-          <TableRow key={reference} compact rowType="subrow" variant="plain" style={{ breakInside: "avoid" }}>
+        {sellOrderNotes.map(({ id, reference, notes }) => (
+          <TableRow key={id} compact rowType="subrow" variant="plain" style={{ breakInside: "avoid" }}>
             <TableCell colSpan={columnsCount} className={WRAPPING_CELL_CLASS_NAME}>
               <span className="font-semibold">
-                {SELL_ORDER_REFERENCE_NOTES_LABEL} {reference}:
+                {[SELL_ORDER_REFERENCE_NOTES_LABEL, reference].filter(Boolean).join(" ")}:
               </span>{" "}
               {notes}
             </TableCell>

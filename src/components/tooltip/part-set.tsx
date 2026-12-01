@@ -7,6 +7,17 @@ import { Button } from "@/components/ui/button";
 import ButtonLink from "@/components/ui/button-link";
 import { InfoPopoverTrigger } from "@/components/ui/info-popover";
 import { Popover, PopoverContent } from "@/components/ui/popover";
+import {
+  BADGE_PART_SET_NODE_DELETED_TEST_ID,
+  BUTTON_LINK_PART_SET_NODE_TEST_ID,
+  BUTTON_PART_SET_NODE_BLUEPRINTS_TEST_ID,
+  DIALOG_PART_SET_BLUEPRINTS_TEST_ID,
+  PART_SET_NODE_LABEL_TEST_ID,
+  PART_SET_NODE_ROW_TEST_ID,
+  PART_SET_NODE_TEST_ID,
+  PART_SET_TREE_TEST_ID,
+  TOOLTIP_PART_SET_TEST_ID,
+} from "@/lib/test-ids";
 import { BLUEPRINTS_OF_PART_TITLE, BLUEPRINTS_TITLE } from "@/messages/blueprint";
 import { STATUS_DELETED_LABEL } from "@/messages/common";
 import { PART_SET_LABEL } from "@/messages/part";
@@ -47,7 +58,7 @@ export default function TooltipPartSet({ partId, componentsCount }: TooltipPartS
         }}
       >
         <InfoPopoverTrigger
-          data-testid="tooltip-part-set"
+          data-testid={TOOLTIP_PART_SET_TEST_ID}
           aria-label={PART_SET_LABEL}
           Icon={LayersIcon}
           openOnHover={view !== PartSetView.PinnedTooltip}
@@ -65,7 +76,7 @@ export default function TooltipPartSet({ partId, componentsCount }: TooltipPartS
       </Popover>
       {/* Outside the popover, which unmounts its tree when it closes */}
       <DialogBlueprintViewer
-        testId="dialog-part-set-blueprints"
+        testId={DIALOG_PART_SET_BLUEPRINTS_TEST_ID}
         title={`${BLUEPRINTS_OF_PART_TITLE} "${blueprintsComponent?.part.description}"`}
         blueprints={blueprintsComponent?.blueprints}
         open={view === PartSetView.Blueprints}
@@ -90,18 +101,22 @@ function PartComponentTree({
   }
 
   return (
-    <ul className="flex flex-col gap-2 [li>&]:mt-2 [li>&]:ps-6" data-testid="part-set-tree">
+    <ul className="flex flex-col gap-2 [li>&]:mt-2 [li>&]:ps-6" data-testid={PART_SET_TREE_TEST_ID}>
       {components.map((component) => (
-        <li key={component.componentPartId} data-testid="part-set-node">
-          <div className="flex flex-row items-center gap-2" data-testid="part-set-node-row">
-            <span className="flex flex-row items-center gap-2" data-testid="part-set-node-label">
+        <li key={component.componentPartId} data-testid={PART_SET_NODE_TEST_ID}>
+          <div className="flex flex-row items-center gap-2" data-testid={PART_SET_NODE_ROW_TEST_ID}>
+            <span className="flex flex-row items-center gap-2" data-testid={PART_SET_NODE_LABEL_TEST_ID}>
               <span className="font-medium whitespace-nowrap">{component.quantity} x </span>
-              <ButtonLink testId="button-link-part-set-node" to="/part/$id" params={{ id: component.componentPartId }}>
+              <ButtonLink
+                testId={BUTTON_LINK_PART_SET_NODE_TEST_ID}
+                to="/part/$id"
+                params={{ id: component.componentPartId }}
+              >
                 {component.part.description}
               </ButtonLink>
             </span>
             <Button
-              testId="button-part-set-node-blueprints"
+              testId={BUTTON_PART_SET_NODE_BLUEPRINTS_TEST_ID}
               variant="secondary"
               size="icon"
               aria-label={BLUEPRINTS_TITLE}
@@ -111,7 +126,7 @@ function PartComponentTree({
               <FileIcon />
             </Button>
             {component.part.deletedAt !== null && (
-              <Badge variant="destructive" testId="badge-part-set-node-deleted">
+              <Badge variant="destructive" testId={BADGE_PART_SET_NODE_DELETED_TEST_ID}>
                 <TriangleAlertIcon className="size-icon" />
                 {STATUS_DELETED_LABEL}
               </Badge>

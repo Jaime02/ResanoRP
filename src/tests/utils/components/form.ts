@@ -2,6 +2,8 @@ import { expect } from "@playwright/test";
 import type { Locator, Page } from "@playwright/test";
 import type { z } from "zod";
 
+import { BUTTON_SUBMIT_TEST_ID } from "@/lib/test-ids";
+
 export enum InputElementType {
   Input = "Input",
   Textarea = "Textarea",
@@ -71,7 +73,7 @@ export async function assertFormSchemaErrors(container: Locator, schema: z.ZodTy
       fieldName,
     ).toHaveCount(1);
   }
-  await expect(container.getByTestId("button-submit")).toBeDisabled();
+  await expect(container.getByTestId(BUTTON_SUBMIT_TEST_ID)).toBeDisabled();
 }
 
 export async function retypeInput(input: Locator, value: string) {

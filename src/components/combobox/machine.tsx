@@ -5,6 +5,7 @@ import type { ComboboxProps } from "@/components/ui/combobox";
 import { Combobox } from "@/components/ui/combobox";
 import { Label } from "@/components/ui/label";
 import FieldLayoutContainer from "@/form/components/field-layout-container";
+import { CHECKBOX_COMPATIBLE_MACHINES_TEST_ID } from "@/lib/test-ids";
 import log from "@/logging/log";
 import { LogMessages, LoggerLevels } from "@/logging/types";
 import { NO_MACHINES_MESSAGE, SELECT_MACHINE_PLACEHOLDER } from "@/messages/combobox";
@@ -75,8 +76,8 @@ export default function ComboboxMachine({
         partWidth !== undefined && (
           <FieldLayoutContainer className="flex-row items-center gap-2 p-1">
             <Checkbox
-              id="checkbox-compatible-machines"
-              testId="checkbox-compatible-machines"
+              id={CHECKBOX_COMPATIBLE_MACHINES_TEST_ID}
+              testId={CHECKBOX_COMPATIBLE_MACHINES_TEST_ID}
               checked={onlyCompatible}
               onCheckedChange={setOnlyCompatible}
             />

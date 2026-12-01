@@ -3,6 +3,22 @@ import type { Page } from "@playwright/test";
 
 import { getPartById } from "@/db/functions/part";
 import {
+  BUTTON_CREATE_PART_COMPONENT_TEST_ID,
+  BUTTON_CREATE_PART_FEATURE_TEST_ID,
+  BUTTON_DELETE_TEST_ID,
+  BUTTON_SUBMIT_TEST_ID,
+  BUTTON_SUCCESS_TEST_ID,
+  DIALOG_CREATE_PART_COMPONENT_TEST_ID,
+  DIALOG_CREATE_PART_FEATURE_TEST_ID,
+  DIALOG_DELETE_MODEL_CONTENT_TEST_ID,
+  FORM_PART_TEST_ID,
+  INPUT_CREATE_PART_COMPONENT_QUANTITY_TEST_ID,
+  PICKER_CREATE_PART_COMPONENT_TEST_ID,
+  TABLE_PART_COMPONENTS_TEST_ID,
+  TABLE_PART_FEATURES_TEST_ID,
+  TABLE_PART_TEST_ID,
+} from "@/lib/test-ids";
+import {
   PART_COMPONENT_CREATED_MESSAGE,
   PART_COMPONENT_DELETED_MESSAGE,
   PART_DELETED_MESSAGE,
@@ -20,12 +36,16 @@ import { expectRejectedToast } from "@/tests/utils/errors-log";
 import { getMockActivePartSetsOfPart } from "@/tests/utils/mock-data-utils";
 
 export async function workflowDeletePart(page: Page, partId: number, expectedErrorMessage?: string) {
-  const rowPart = getTableRowByTestId(page.getByTestId("table-part"), partId);
+  const rowPart = getTableRowByTestId(page.getByTestId(TABLE_PART_TEST_ID), partId);
   await page.goto("/part");
   await expect(rowPart).toBeVisible();
   expect((await getPartById(partId))?.deletedAt).toBeNull();
 
-  await openAndConfirmAlertDialog(page, rowPart.getByTestId("button-delete"), "dialog-delete-model-content");
+  await openAndConfirmAlertDialog(
+    page,
+    rowPart.getByTestId(BUTTON_DELETE_TEST_ID),
+    DIALOG_DELETE_MODEL_CONTENT_TEST_ID,
+  );
 
   if (expectedErrorMessage !== undefined) {
     await expectRejectedToast(page, {
@@ -44,9 +64,9 @@ export async function workflowDeletePart(page: Page, partId: number, expectedErr
 
 export async function gotoPartComponents(page: Page, partId: number) {
   await page.goto(`/part/${partId}?tab=components`);
-  const formPart = page.getByTestId("form-part");
+  const formPart = page.getByTestId(FORM_PART_TEST_ID);
   await assertFormLoaded(formPart);
-  return formPart.getByTestId("table-part-components");
+  return formPart.getByTestId(TABLE_PART_COMPONENTS_TEST_ID);
 }
 
 export async function getPartComponentQuantity(parentPartId: number, componentPartId: number) {
@@ -62,17 +82,17 @@ export async function workflowSubmitPartComponent(
   { parentPartId, componentPartId, quantity }: TPartComponentInput,
 ) {
   const tablePartComponents = await gotoPartComponents(page, parentPartId);
-  await page.getByTestId("form-part").getByTestId("button-create-part-component").click();
-  const dialog = page.getByTestId("dialog-create-part-component");
+  await page.getByTestId(FORM_PART_TEST_ID).getByTestId(BUTTON_CREATE_PART_COMPONENT_TEST_ID).click();
+  const dialog = page.getByTestId(DIALOG_CREATE_PART_COMPONENT_TEST_ID);
   await expect(dialog).toBeVisible();
   const { dialogPickerPartContent, tablePickerPart } = await openPartPicker(
     page,
-    dialog.getByTestId("picker-create-part-component"),
+    dialog.getByTestId(PICKER_CREATE_PART_COMPONENT_TEST_ID),
   );
-  await getTableRowByTestId(tablePickerPart, componentPartId).getByTestId("button-success").click();
+  await getTableRowByTestId(tablePickerPart, componentPartId).getByTestId(BUTTON_SUCCESS_TEST_ID).click();
   await expect(dialogPickerPartContent).not.toBeVisible();
-  await dialog.getByTestId("input-create-part-component-quantity").pressSequentially(String(quantity));
-  await dialog.getByTestId("button-submit").click();
+  await dialog.getByTestId(INPUT_CREATE_PART_COMPONENT_QUANTITY_TEST_ID).pressSequentially(String(quantity));
+  await dialog.getByTestId(BUTTON_SUBMIT_TEST_ID).click();
   return { dialog, tablePartComponents };
 }
 
@@ -101,7 +121,11 @@ export async function workflowCreatePartComponent(
 export async function workflowDeletePartComponent(page: Page, parentPartId: number, componentPartId: number) {
   const tablePartComponents = await gotoPartComponents(page, parentPartId);
   const rowPartComponent = getTableRowByTestId(tablePartComponents, componentPartId);
-  await openAndConfirmAlertDialog(page, rowPartComponent.getByTestId("button-delete"), "dialog-delete-model-content");
+  await openAndConfirmAlertDialog(
+    page,
+    rowPartComponent.getByTestId(BUTTON_DELETE_TEST_ID),
+    DIALOG_DELETE_MODEL_CONTENT_TEST_ID,
+  );
   await expectSingleSuccessToast(page, PART_COMPONENT_DELETED_MESSAGE);
   await expect(rowPartComponent).toHaveCount(0);
   expect(await getPartComponentQuantity(parentPartId, componentPartId)).toBeUndefined();
@@ -116,18 +140,18 @@ export async function workflowRemovePartFromActiveSets(page: Page, partId: numbe
 
 async function gotoPartFeatures(page: Page, partId: number) {
   await page.goto(`/part/${partId}?tab=blueprints`);
-  const formPart = page.getByTestId("form-part");
+  const formPart = page.getByTestId(FORM_PART_TEST_ID);
   await assertFormLoaded(formPart);
-  return formPart.getByTestId("table-part-features");
+  return formPart.getByTestId(TABLE_PART_FEATURES_TEST_ID);
 }
 
 export async function workflowCreatePartFeature(page: Page, partId: number, feature: string) {
   await gotoPartFeatures(page, partId);
-  await page.getByTestId("form-part").getByTestId("button-create-part-feature").click();
-  const dialogCreatePartFeature = page.getByTestId("dialog-create-part-feature");
+  await page.getByTestId(FORM_PART_TEST_ID).getByTestId(BUTTON_CREATE_PART_FEATURE_TEST_ID).click();
+  const dialogCreatePartFeature = page.getByTestId(DIALOG_CREATE_PART_FEATURE_TEST_ID);
   await expect(dialogCreatePartFeature).toBeVisible();
   await getFormInputByLabel(dialogCreatePartFeature, PART_FEATURE_FORM_LABEL).fill(feature);
-  await dialogCreatePartFeature.getByTestId("button-submit").click();
+  await dialogCreatePartFeature.getByTestId(BUTTON_SUBMIT_TEST_ID).click();
   await expect(dialogCreatePartFeature).toBeHidden();
   await expectSingleSuccessToast(page, PART_FEATURE_CREATED_MESSAGE);
   const createdFeature = (await getPartFeaturesOfPart(partId)).find((partFeature) => partFeature.feature === feature);
@@ -144,8 +168,8 @@ export async function workflowDeletePartFeature(
   const tablePartFeatures = await gotoPartFeatures(page, partId);
   await openAndConfirmAlertDialog(
     page,
-    getTableRowByTestId(tablePartFeatures, partFeatureId).getByTestId("button-delete"),
-    "dialog-delete-model-content",
+    getTableRowByTestId(tablePartFeatures, partFeatureId).getByTestId(BUTTON_DELETE_TEST_ID),
+    DIALOG_DELETE_MODEL_CONTENT_TEST_ID,
   );
   await expectSingleSuccessOrErrorToast(page, PART_FEATURE_DELETED_MESSAGE, expectedErrorMessage);
   const isDeleted = (await getPartFeaturesOfPart(partId)).every((partFeature) => partFeature.id !== partFeatureId);

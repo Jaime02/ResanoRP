@@ -10,6 +10,13 @@ import Header from "@/components/ui/header";
 import LoadingSpinner from "@/components/ui/loading-spinner";
 import { Separator } from "@/components/ui/separator";
 import { startOfAppDay } from "@/lib/dates";
+import {
+  INPUT_TREATMENT_HISTORY_DATE_TEST_ID,
+  PICKER_TREATMENT_HISTORY_PART_TEST_ID,
+  SECTION_TREATMENT_HISTORY_TEST_ID,
+  SECTION_TREATMENT_OUT_TEST_ID,
+  TABLE_TREATMENT_PENDING_TEST_ID,
+} from "@/lib/test-ids";
 import { useNow } from "@/lib/use-now";
 import {
   IN_TREATMENT_TITLE,
@@ -27,7 +34,7 @@ import { TablePartPickerMode } from "@/types";
 const HISTORY_PART_FILTERS: TPartFilters = [{ id: "hasCoating", value: true }];
 
 const routeSearchSchema = z.object({
-  "table-treatment-pending": tableTreatmentPendingStateSchema.optional().catch(undefined),
+  [TABLE_TREATMENT_PENDING_TEST_ID]: tableTreatmentPendingStateSchema.optional().catch(undefined),
 });
 
 export const Route = createFileRoute("/treatment")({
@@ -39,7 +46,7 @@ export const Route = createFileRoute("/treatment")({
 });
 
 function RouteComponent() {
-  const { "table-treatment-pending": tableTreatmentPendingState } = Route.useSearch();
+  const { [TABLE_TREATMENT_PENDING_TEST_ID]: tableTreatmentPendingState } = Route.useSearch();
   const [historyPartId, setHistoryPartId] = useState<number | null>(null);
   const now = useNow();
   const [pickedHistoryDate, setHistoryDate] = useState<Date | null>();
@@ -55,18 +62,18 @@ function RouteComponent() {
   return (
     <div className="mx-auto flex flex-col gap-6">
       <TableTreatmentPending state={tableTreatmentPendingState} />
-      <section data-testid="section-treatment-out" className="flex flex-col gap-3">
+      <section data-testid={SECTION_TREATMENT_OUT_TEST_ID} className="flex flex-col gap-3">
         <Separator />
         <Header>{IN_TREATMENT_TITLE}</Header>
         <TreatmentBatches batches={batches.filter((batch) => !batch.isReceived)} isLoading={isLoading} />
       </section>
-      <section data-testid="section-treatment-history" className="flex flex-col gap-3">
+      <section data-testid={SECTION_TREATMENT_HISTORY_TEST_ID} className="flex flex-col gap-3">
         <Separator />
         <Header>{TREATMENT_HISTORY_TITLE}</Header>
         <div className="flex flex-row flex-wrap justify-center gap-3">
-          <DateInput testId="input-treatment-history-date" date={historyDate} onValueChange={setHistoryDate} />
+          <DateInput testId={INPUT_TREATMENT_HISTORY_DATE_TEST_ID} date={historyDate} onValueChange={setHistoryDate} />
           <PickerPart
-            testId="picker-treatment-history-part"
+            testId={PICKER_TREATMENT_HISTORY_PART_TEST_ID}
             pickerMode={TablePartPickerMode.PickParts}
             defaultFilters={HISTORY_PART_FILTERS}
             onRowSelect={(row) => setHistoryPartId(row?.partId ?? null)}

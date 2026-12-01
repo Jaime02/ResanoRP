@@ -13,6 +13,29 @@ import { getSellOrderById } from "@/db/functions/sell-order";
 import { getSellOrderLineById } from "@/db/functions/sell-order-line";
 import { PartTagSource } from "@/lib/part-tag";
 import { isProductionFinished } from "@/lib/production-order";
+import {
+  BUTTON_CONFIRM_NO_TAG_PRINTED_STOP_PRODUCTION_ORDER_TEST_ID,
+  BUTTON_CONFIRM_STOP_PRODUCTION_ORDER_TEST_ID,
+  BUTTON_DELETE_TEST_ID,
+  BUTTON_DIALOG_TRIGGER_STOP_PRODUCTION_ORDER_TEST_ID,
+  BUTTON_LINK_PART_TEST_ID,
+  BUTTON_PRINT_TAG_STOP_PRODUCTION_ORDER_TEST_ID,
+  BUTTON_RESTORE_TEST_ID,
+  BUTTON_START_PRODUCTION_ORDER_TEST_ID,
+  BUTTON_SUBMIT_TEST_ID,
+  BUTTON_SUCCESS_TEST_ID,
+  COMBOBOX_ASSIGN_MACHINE_TEST_ID,
+  CONTAINER_PRODUCTION_TEST_ID,
+  DIALOG_CONTENT_MACHINE_PRODUCTION_ORDER_QUEUE_TEST_ID,
+  DIALOG_CONTENT_NO_TAG_PRINTED_STOP_PRODUCTION_ORDER_TEST_ID,
+  DIALOG_CONTENT_STOP_PRODUCTION_ORDER_TEST_ID,
+  DIALOG_DELETE_MODEL_CONTENT_TEST_ID,
+  DIALOG_RESTORE_MODEL_CONTENT_TEST_ID,
+  FORM_MACHINE_PRODUCTION_ORDER_TEST_ID,
+  TABLE_MACHINE_PRODUCTION_ORDER_QUEUE_TEST_ID,
+  TABLE_PRODUCTION_ORDER_TEST_ID,
+  getInputFilterTestId,
+} from "@/lib/test-ids";
 import { PART_LABEL } from "@/messages/common";
 import {
   MACHINE_ASSIGNED_MESSAGE,
@@ -41,20 +64,22 @@ import type { BasePart } from "@/types/part";
 import type { BaseProductionOrder } from "@/types/production-order";
 
 export function getProductionLocators(page: Page) {
-  const dialogContentStopProductionOrder = page.getByTestId("dialog-content-stop-production-order");
-  const dialogContentMachineProductionOrderQueue = page.getByTestId("dialog-content-machine-production-order-queue");
+  const dialogContentStopProductionOrder = page.getByTestId(DIALOG_CONTENT_STOP_PRODUCTION_ORDER_TEST_ID);
+  const dialogContentMachineProductionOrderQueue = page.getByTestId(
+    DIALOG_CONTENT_MACHINE_PRODUCTION_ORDER_QUEUE_TEST_ID,
+  );
   return {
     dialogContentMachineProductionOrderQueue,
-    dialogContentNoTagPrinted: page.getByTestId("dialog-content-no-tag-printed-stop-production-order"),
+    dialogContentNoTagPrinted: page.getByTestId(DIALOG_CONTENT_NO_TAG_PRINTED_STOP_PRODUCTION_ORDER_TEST_ID),
     dialogContentStopProductionOrder,
-    formMachineProductionOrder: page.getByTestId("form-machine-production-order"),
+    formMachineProductionOrder: page.getByTestId(FORM_MACHINE_PRODUCTION_ORDER_TEST_ID),
     inputProducedQuantity: getFormInputByLabel(
       dialogContentStopProductionOrder,
       UNITS_PRODUCED_LABEL,
       InputElementType.Number,
     ),
     tableMachineProductionOrderQueue: dialogContentMachineProductionOrderQueue.getByTestId(
-      "table-machine-production-order-queue",
+      TABLE_MACHINE_PRODUCTION_ORDER_QUEUE_TEST_ID,
     ),
   };
 }
@@ -79,7 +104,7 @@ export async function getQueuedProductionOrderIds(machineId: number) {
 }
 
 export async function assertPartLink(page: Page, partId: number | null) {
-  const buttonLinkPart = page.getByTestId("button-link-part");
+  const buttonLinkPart = page.getByTestId(BUTTON_LINK_PART_TEST_ID);
   if (partId === null) {
     await expect(buttonLinkPart).toBeDisabled();
     return;
@@ -92,12 +117,12 @@ export async function workflowOpenProduction(page: Page, machine: BaseMachine) {
   await setUserMode(page, UserMode.Machine);
   await page.goto("/production");
   await pickActiveMachine(page, machine);
-  await assertFormLoaded(page.getByTestId("container-production"));
+  await assertFormLoaded(page.getByTestId(CONTAINER_PRODUCTION_TEST_ID));
 }
 
 export async function workflowOpenStopDialog(page: Page) {
   const { dialogContentStopProductionOrder, inputProducedQuantity } = getProductionLocators(page);
-  const stopButton = page.getByTestId("button-dialog-trigger-stop-production-order");
+  const stopButton = page.getByTestId(BUTTON_DIALOG_TRIGGER_STOP_PRODUCTION_ORDER_TEST_ID);
   await stopButton.click();
   await expect(dialogContentStopProductionOrder).toBeVisible();
   await expect(inputProducedQuantity).toBeVisible();
@@ -115,7 +140,7 @@ export async function workflowFillProducedQuantity(page: Page, producedQuantity:
 async function workflowConfirmStopWithoutTag(page: Page) {
   const { dialogContentNoTagPrinted } = getProductionLocators(page);
   await expect(dialogContentNoTagPrinted).toBeVisible();
-  await dialogContentNoTagPrinted.getByTestId("button-confirm-no-tag-printed-stop-production-order").click();
+  await dialogContentNoTagPrinted.getByTestId(BUTTON_CONFIRM_NO_TAG_PRINTED_STOP_PRODUCTION_ORDER_TEST_ID).click();
   await expect(dialogContentNoTagPrinted).toBeHidden();
 }
 
@@ -190,7 +215,7 @@ export async function workflowStopActiveProductionOrder(
 
   await workflowOpenProduction(page, machine);
   await workflowOpenStopDialog(page);
-  const confirmStopButton = dialogContentStopProductionOrder.getByTestId("button-confirm-stop-production-order");
+  const confirmStopButton = dialogContentStopProductionOrder.getByTestId(BUTTON_CONFIRM_STOP_PRODUCTION_ORDER_TEST_ID);
   if (producedQuantity > 0) {
     await workflowFillProducedQuantity(page, producedQuantity);
     await confirmStopButton.click();
@@ -226,7 +251,7 @@ export async function workflowStartProductionOrderFromQueue(
   const rowToStart = getTableRowByTestId(tableMachineProductionOrderQueue, productionOrderId);
   await expect(rowToStart).toBeVisible();
 
-  const buttonStartProductionOrder = rowToStart.getByTestId("button-start-production-order");
+  const buttonStartProductionOrder = rowToStart.getByTestId(BUTTON_START_PRODUCTION_ORDER_TEST_ID);
   await buttonStartProductionOrder.click();
   await expectSingleSuccessToast(page, PRODUCTION_ORDER_ASSIGNED_MESSAGE);
 
@@ -251,9 +276,9 @@ export async function workflowAssignMachineToProductionOrder(
   await gotoProductionOrdersWithStatuses(page, [ProductionOrderStatus.Pending, ProductionOrderStatus.InProduction]);
 
   const comboboxAssignMachine = getTableRowByTestId(
-    page.getByTestId("table-production-order"),
+    page.getByTestId(TABLE_PRODUCTION_ORDER_TEST_ID),
     productionOrderId,
-  ).getByTestId("combobox-assign-machine");
+  ).getByTestId(COMBOBOX_ASSIGN_MACHINE_TEST_ID);
   await openCombobox(comboboxAssignMachine);
   await fillComboboxFilter(page, machine.name);
   await clickInComboboxOption(page, machine.name);
@@ -281,13 +306,19 @@ export async function gotoProductionOrdersWithStatuses(page: Page, statuses: Arr
     filters: [{ id: "statuses", value: statuses }],
     pagination: { pageSize: mockProductionOrders.length },
   };
-  await page.goto(`/production-order?${new URLSearchParams({ "table-production-order": JSON.stringify(state) })}`);
+  await page.goto(
+    `/production-order?${new URLSearchParams({ [TABLE_PRODUCTION_ORDER_TEST_ID]: JSON.stringify(state) })}`,
+  );
 }
 
 // The table has to be opened already, as the test decides which Órdenes de producción it lists
 export async function workflowDeleteProductionOrder(page: Page, productionOrderId: number) {
-  const rowProductionOrder = getTableRowByTestId(page.getByTestId("table-production-order"), productionOrderId);
-  await openAndConfirmAlertDialog(page, rowProductionOrder.getByTestId("button-delete"), "dialog-delete-model-content");
+  const rowProductionOrder = getTableRowByTestId(page.getByTestId(TABLE_PRODUCTION_ORDER_TEST_ID), productionOrderId);
+  await openAndConfirmAlertDialog(
+    page,
+    rowProductionOrder.getByTestId(BUTTON_DELETE_TEST_ID),
+    DIALOG_DELETE_MODEL_CONTENT_TEST_ID,
+  );
   await expectSingleSuccessToast(page, PRODUCTION_ORDER_DELETED_MESSAGE);
   // The table only lists the pending Órdenes de producción and the ones in production
   await expect(rowProductionOrder).not.toBeVisible();
@@ -295,12 +326,12 @@ export async function workflowDeleteProductionOrder(page: Page, productionOrderI
 }
 
 export async function workflowRestoreProductionOrder(page: Page, productionOrderId: number) {
-  const rowProductionOrder = getTableRowByTestId(page.getByTestId("table-production-order"), productionOrderId);
+  const rowProductionOrder = getTableRowByTestId(page.getByTestId(TABLE_PRODUCTION_ORDER_TEST_ID), productionOrderId);
   await gotoProductionOrdersWithStatuses(page, [ProductionOrderStatus.Deleted]);
   await openAndConfirmAlertDialog(
     page,
-    rowProductionOrder.getByTestId("button-restore"),
-    "dialog-restore-model-content",
+    rowProductionOrder.getByTestId(BUTTON_RESTORE_TEST_ID),
+    DIALOG_RESTORE_MODEL_CONTENT_TEST_ID,
   );
   await expectSingleSuccessToast(page, PRODUCTION_ORDER_RESTORED_MESSAGE);
   await expect(rowProductionOrder).not.toBeVisible();
@@ -329,13 +360,13 @@ export async function workflowCreateProductionOrder(
       page,
       getFormInputByLabel(page, PART_LABEL, InputElementType.Picker),
     );
-    await tablePickerPart.getByTestId("input-filter-description").fill(part.description);
-    await getTableRowByTestId(tablePickerPart, part.id).getByTestId("button-success").click();
+    await tablePickerPart.getByTestId(getInputFilterTestId("description")).fill(part.description);
+    await getTableRowByTestId(tablePickerPart, part.id).getByTestId(BUTTON_SUCCESS_TEST_ID).click();
     await expect(dialogPickerPartContent).not.toBeVisible();
   }
   const inputQuantity = getFormInputByLabel(page, QUANTITY_TO_PRODUCE_LABEL, InputElementType.Number);
   await (quantity === null ? inputQuantity.clear() : inputQuantity.fill(String(quantity)));
-  await page.getByTestId("button-submit").click();
+  await page.getByTestId(BUTTON_SUBMIT_TEST_ID).click();
   await expectSingleSuccessOrErrorToast(page, PRODUCTION_ORDER_CREATED_MESSAGE, expectedErrorMessage);
   if (expectedErrorMessage === undefined) {
     await expect(page).toHaveURL(/\/production-order\/\d+$/);
@@ -348,7 +379,7 @@ export async function workflowCreateProductionOrder(
 export async function workflowPrintStopProductionOrderTag(page: Page, productionOrderId: number) {
   const { dialogContentStopProductionOrder } = getProductionLocators(page);
   const tagNamePrefix = getTagNamePrefix(PartTagSource.ProductionOrder, productionOrderId);
-  const printTagButton = dialogContentStopProductionOrder.getByTestId("button-print-tag-stop-production-order");
+  const printTagButton = dialogContentStopProductionOrder.getByTestId(BUTTON_PRINT_TAG_STOP_PRODUCTION_ORDER_TEST_ID);
   await expect(printTagButton).toBeEnabled();
   return expectTagPrintedByBrowser(page, printTagButton, tagNamePrefix);
 }

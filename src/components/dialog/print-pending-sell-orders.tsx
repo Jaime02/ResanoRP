@@ -16,6 +16,15 @@ import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "
 import { Separator } from "@/components/ui/separator";
 import { useAppContext } from "@/contexts/app-context";
 import { downloadUrl } from "@/lib/print";
+import {
+  BUTTON_DOWNLOAD_PENDING_SELL_ORDERS_TEST_ID,
+  BUTTON_PRINT_PENDING_SELL_ORDERS_ONCE_TEST_ID,
+  BUTTON_PRINT_PENDING_SELL_ORDERS_TEST_ID,
+  BUTTON_PRINT_PENDING_SELL_ORDERS_WITHOUT_CHECKBOXES_TEST_ID,
+  BUTTON_PRINT_PENDING_SELL_ORDERS_WITH_CHECKBOXES_TEST_ID,
+  DIALOG_PENDING_SELL_ORDERS_CHECKBOXES_CONTENT_TEST_ID,
+  DIALOG_PRINT_PENDING_SELL_ORDERS_CONTENT_TEST_ID,
+} from "@/lib/test-ids";
 import { DOWNLOAD_LABEL, PRINT_LABEL } from "@/messages/common";
 import {
   PENDING_SELL_ORDERS_TITLE,
@@ -50,7 +59,7 @@ export default function DialogPrintPendingSellOrders({
   return (
     <>
       <Button
-        testId="button-print-pending-sell-orders"
+        testId={BUTTON_PRINT_PENDING_SELL_ORDERS_TEST_ID}
         disabled={disabled || clientId === null}
         size="icon"
         onClick={() => {
@@ -64,19 +73,19 @@ export default function DialogPrintPendingSellOrders({
         <PrinterIcon />
       </Button>
       <AlertDialog open={isAskingForCheckboxes} onOpenChange={setIsAskingForCheckboxes}>
-        <AlertDialogContent data-testid="dialog-pending-sell-orders-checkboxes-content">
+        <AlertDialogContent data-testid={DIALOG_PENDING_SELL_ORDERS_CHECKBOXES_CONTENT_TEST_ID}>
           <AlertDialogTitle>{PRINT_PENDING_SELL_ORDERS_TITLE}</AlertDialogTitle>
           <AlertDialogDescription>{PRINT_PENDING_SELL_ORDERS_MESSAGE}</AlertDialogDescription>
           <AlertDialogFooter>
             <AlertDialogAction
-              testId="button-print-pending-sell-orders-without-checkboxes"
+              testId={BUTTON_PRINT_PENDING_SELL_ORDERS_WITHOUT_CHECKBOXES_TEST_ID}
               variant="secondary"
               onClick={() => openPreview(false)}
             >
               {WITHOUT_COLUMNS_LABEL}
             </AlertDialogAction>
             <AlertDialogAction
-              testId="button-print-pending-sell-orders-with-checkboxes"
+              testId={BUTTON_PRINT_PENDING_SELL_ORDERS_WITH_CHECKBOXES_TEST_ID}
               variant="success"
               onClick={() => openPreview(true)}
             >
@@ -93,14 +102,14 @@ export default function DialogPrintPendingSellOrders({
           }
         }}
       >
-        <DialogContent data-testid="dialog-print-pending-sell-orders-content">
+        <DialogContent data-testid={DIALOG_PRINT_PENDING_SELL_ORDERS_CONTENT_TEST_ID}>
           <DialogHeader>
             <DialogTitle>{PENDING_SELL_ORDERS_TITLE}</DialogTitle>
           </DialogHeader>
           <PDFViewer url={previewUrl} landscape />
           <DialogFooter>
             <Button
-              testId="button-download-pending-sell-orders"
+              testId={BUTTON_DOWNLOAD_PENDING_SELL_ORDERS_TEST_ID}
               variant="secondary"
               onClick={() => {
                 if (previewUrl === undefined) return;
@@ -114,7 +123,7 @@ export default function DialogPrintPendingSellOrders({
             <PrintControls>
               {(printPdf, isPrinting) => (
                 <Button
-                  testId="button-print-pending-sell-orders-once"
+                  testId={BUTTON_PRINT_PENDING_SELL_ORDERS_ONCE_TEST_ID}
                   disabled={isPrinting}
                   onClick={async () => printPdf(previewUrl)}
                 >

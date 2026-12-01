@@ -5,6 +5,13 @@ import { eq } from "drizzle-orm";
 import { UserMode } from "@/contexts/app-context";
 import type { TDatabase } from "@/db";
 import { dbTableProductionOrder } from "@/db/schema";
+import {
+  FORM_MACHINE_PRODUCTION_ORDER_TEST_ID,
+  TR_NO_DATA_TEST_ID,
+  getCheckboxQualityCheckTestId,
+  getInputQualityCheckNotesTestId,
+  getInputQualityCheckValueTestId,
+} from "@/lib/test-ids";
 import { ProductionOrderStatus } from "@/schemas/production-order";
 import { mockMachineProductionOrderQueues } from "@/tests/mock-data";
 import { getQualityChecksOfProductionOrder } from "@/tests/utils/db-readers";
@@ -160,16 +167,16 @@ test("the quality control table of a machine", async ({ page }) => {
       notes: { [booleanFeature.id]: "Nota" },
       values: { [rangedFeature.id]: "12" },
     });
-    await expect(dialogCreate.getByTestId(`checkbox-quality-check-${booleanFeature.id}`)).not.toBeChecked();
+    await expect(dialogCreate.getByTestId(getCheckboxQualityCheckTestId(booleanFeature.id))).not.toBeChecked();
     await page.keyboard.press("Escape");
 
     await buttonCreate.click();
     await expect(inputQuantity).toHaveValue("");
-    await expect(dialogCreate.getByTestId(`checkbox-quality-check-${booleanFeature.id}`)).toBeChecked();
-    await expect(dialogCreate.getByTestId(`input-quality-check-value-${rangedFeature.id}`)).toHaveValue("");
-    await expect(dialogCreate.getByTestId(`input-quality-check-notes-${booleanFeature.id}`)).toHaveValue("");
-    await expect(dialogCreate.getByTestId(`checkbox-quality-check-${rangedFeature.id}`)).toHaveCount(0);
-    await expect(dialogCreate.getByTestId(`input-quality-check-value-${booleanFeature.id}`)).toHaveCount(0);
+    await expect(dialogCreate.getByTestId(getCheckboxQualityCheckTestId(booleanFeature.id))).toBeChecked();
+    await expect(dialogCreate.getByTestId(getInputQualityCheckValueTestId(rangedFeature.id))).toHaveValue("");
+    await expect(dialogCreate.getByTestId(getInputQualityCheckNotesTestId(booleanFeature.id))).toHaveValue("");
+    await expect(dialogCreate.getByTestId(getCheckboxQualityCheckTestId(rangedFeature.id))).toHaveCount(0);
+    await expect(dialogCreate.getByTestId(getInputQualityCheckValueTestId(booleanFeature.id))).toHaveCount(0);
     await page.keyboard.press("Escape");
   });
 
@@ -203,11 +210,11 @@ test("the quality control table of a machine", async ({ page }) => {
     await expect(table).toHaveCount(0);
 
     await workflowStartProductionOrderFromQueue(page, qualityControlMachine, queuedProductionOrderWithoutFeatures.id);
-    await expect(table.getByTestId("tr-no-data")).toBeVisible();
+    await expect(table.getByTestId(TR_NO_DATA_TEST_ID)).toBeVisible();
     await expect(buttonCreate).toBeDisabled();
 
     await workflowStartProductionOrderFromQueue(page, otherMachine, queueWithoutQualityControl.productionOrderId);
-    await expect(page.getByTestId("form-machine-production-order")).toBeVisible();
+    await expect(page.getByTestId(FORM_MACHINE_PRODUCTION_ORDER_TEST_ID)).toBeVisible();
     await expect(table).toHaveCount(0);
   });
 });

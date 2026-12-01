@@ -23,6 +23,7 @@ import ButtonLink from "@/components/ui/button-link";
 import { ModelActions } from "@/components/ui/model-actions";
 import usePrintProductionOrderTag from "@/form/hooks/use-print-production-order-tag";
 import { formatDate } from "@/lib/formatters";
+import { BUTTON_PRINT_TAG_PART_PRODUCTION_TEST_ID, TABLE_MACHINE_PRODUCTION_HISTORY_TEST_ID } from "@/lib/test-ids";
 import { BLUEPRINTS_OF_PART_TITLE } from "@/messages/blueprint";
 import {
   ACTIONS_LABEL,
@@ -156,7 +157,7 @@ function ButtonPrintPartProductionTag({
 
   return (
     <Button
-      testId="button-print-tag-part-production"
+      testId={BUTTON_PRINT_TAG_PART_PRODUCTION_TEST_ID}
       size="icon"
       disabled={isPrintingTag || printControls.isBusy || partQuantity <= 0}
       onClick={async () => printTag(productionOrderId, partQuantity)}
@@ -167,7 +168,7 @@ function ButtonPrintPartProductionTag({
 }
 
 export default function TableMachineProductionHistory({
-  testId = "table-machine-production-history",
+  testId = TABLE_MACHINE_PRODUCTION_HISTORY_TEST_ID,
   machineId,
   state,
   ...props

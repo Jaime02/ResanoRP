@@ -2,6 +2,12 @@ import { expect } from "@playwright/test";
 
 import { getProductionOrderById } from "@/db/functions/production-order";
 import { DEFAULT_QUALITY_CONTROL_MIN_QUANTITY } from "@/lib/production-order";
+import {
+  BUTTON_QUALITY_CHECK_CREATE_TEST_ID,
+  POPOVER_CONTENT_TEST_ID,
+  TOOLTIP_QUALITY_CHECK_ISSUE_TEST_ID,
+  TR_NO_DATA_TEST_ID,
+} from "@/lib/test-ids";
 import { OPEN_PART_LABEL } from "@/messages/part";
 import { QUANTITY_TO_PRODUCE_LABEL } from "@/messages/production-order";
 import { mockProductionOrders, mockQualityChecks } from "@/tests/mock-data";
@@ -59,8 +65,8 @@ test("the quality control of the production orders", async ({ page }) => {
     expect(productionOrder, "Wrong test set up: Some order should have quality control and no features").toBeDefined();
 
     const table = await gotoQualityControl(page, productionOrder.id);
-    await expect(table.getByTestId("tr-no-data")).toBeVisible();
-    await expect(table.getByTestId("button-quality-check-create")).toHaveCount(0);
+    await expect(table.getByTestId(TR_NO_DATA_TEST_ID)).toBeVisible();
+    await expect(table.getByTestId(BUTTON_QUALITY_CHECK_CREATE_TEST_ID)).toHaveCount(0);
     await expect(table.getByRole("link", { name: OPEN_PART_LABEL })).toHaveAttribute(
       "href",
       `/part/${productionOrder.partId}?tab=blueprints`,
@@ -101,12 +107,14 @@ test("the quality control of the production orders", async ({ page }) => {
 
     const table = await gotoQualityControl(page, failedCheckWithNotes.productionOrderId);
     const trigger = getTableRowByTestId(table, failedCheckWithNotes.partFeatureId).getByTestId(
-      "tooltip-quality-check-issue",
+      TOOLTIP_QUALITY_CHECK_ISSUE_TEST_ID,
     );
     // The cell is rendered again when the checks finish syncing, which closes a popover opened before
     await expect(async () => {
       await trigger.hover();
-      await expect(page.getByTestId("popover-content")).toHaveText(failedCheckWithNotes.notes!, { timeout: 1000 });
+      await expect(page.getByTestId(POPOVER_CONTENT_TEST_ID)).toHaveText(failedCheckWithNotes.notes!, {
+        timeout: 1000,
+      });
     }).toPass();
   });
 

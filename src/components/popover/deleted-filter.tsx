@@ -5,6 +5,7 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import FieldLabel from "@/form/components/field-label";
 import FieldLayoutContainer from "@/form/components/field-layout-container";
+import { CHECKBOX_FILTER_DELETED_TEST_ID, POPOVER_DELETED_FILTER_TEST_ID } from "@/lib/test-ids";
 import { useTableStateSearch } from "@/lib/use-table-state-search";
 import type { TTableState } from "@/schemas";
 import { replaceFilters } from "@/schemas/utils";
@@ -29,7 +30,7 @@ export default function PopoverDeletedFilter({
   const checkboxId = useId();
 
   return (
-    <div data-testid="popover-deleted-filter">
+    <div data-testid={POPOVER_DELETED_FILTER_TEST_ID}>
       <Popover>
         <PopoverTrigger variant="secondary" size="icon">
           <FunnelIcon />
@@ -38,7 +39,7 @@ export default function PopoverDeletedFilter({
           <FieldLayoutContainer className="flex-row items-center gap-2">
             <Checkbox
               id={checkboxId}
-              testId="checkbox-filter-deleted"
+              testId={CHECKBOX_FILTER_DELETED_TEST_ID}
               checked={filters?.some((filter) => filter.id === "deletedAt" && filter.value === true) === true}
               onCheckedChange={(checked) =>
                 navigateOnStateChange((state) => ({

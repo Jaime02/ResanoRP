@@ -1,6 +1,7 @@
 import PickerPartPrice from "@/components/picker/picker-part-price";
 import PriceInput from "@/components/ui/price-input";
 import { formatPrice } from "@/lib/formatters";
+import { INPUT_PART_PRICE_TEST_ID, INPUT_PICKER_PART_PRICE_TEST_ID } from "@/lib/test-ids";
 
 interface EditablePartPriceCellProps {
   price: string | null;
@@ -30,7 +31,7 @@ export default function EditablePartPriceCell({
   return (
     <div className="flex flex-row gap-1">
       <PriceInput
-        testId="input-part-price"
+        testId={INPUT_PART_PRICE_TEST_ID}
         className="w-auto min-w-18"
         min={-Infinity}
         value={value}
@@ -41,7 +42,7 @@ export default function EditablePartPriceCell({
       {!readOnly && partReferenceId !== null && (
         <PickerPartPrice
           key={price ?? "none"}
-          testId="input-picker-part-price"
+          testId={INPUT_PICKER_PART_PRICE_TEST_ID}
           partId={partId}
           currentClientId={currentClientId}
           label={null}

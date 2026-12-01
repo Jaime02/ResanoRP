@@ -17,6 +17,13 @@ import { Button } from "@/components/ui/button";
 import ButtonLink from "@/components/ui/button-link";
 import { ModelActions } from "@/components/ui/model-actions";
 import type { useStageSellOrderLinesForm } from "@/form/hooks/use-stage-sell-order-lines";
+import {
+  BUTTON_PRINT_TAG_TEST_ID,
+  BUTTON_UNSTAGE_TEST_ID,
+  PART_REFERENCE_TEST_ID,
+  SELL_ORDERS_TEST_ID,
+  TABLE_STAGED_SELL_ORDER_LINES_TEST_ID,
+} from "@/lib/test-ids";
 import { BLUEPRINTS_OF_PART_TITLE } from "@/messages/blueprint";
 import { ACTIONS_LABEL, DESCRIPTION_LABEL, QUANTITY_LABEL, REFERENCE_LABEL } from "@/messages/common";
 import { NO_SELECTED_PARTS_MESSAGE, SELL_ORDER_LABEL } from "@/messages/sell-order";
@@ -81,7 +88,7 @@ export function TableStagedOrderLine({
           </div>
         ),
         header: SELL_ORDER_LABEL,
-        id: "sell-orders",
+        id: SELL_ORDERS_TEST_ID,
         size: DEFAULT_SELL_ORDER_COLUMN_SIZE,
       }),
       columnHelper.display({
@@ -102,7 +109,7 @@ export function TableStagedOrderLine({
           </div>
         ),
         header: REFERENCE_LABEL,
-        id: "part-reference",
+        id: PART_REFERENCE_TEST_ID,
         size: DEFAULT_REFERENCE_COLUMN_SIZE,
       }),
       columnHelper.accessor(
@@ -128,7 +135,7 @@ export function TableStagedOrderLine({
                   blueprints={row.original.lines[0].partReference?.part?.blueprints}
                 />
                 <Button
-                  testId="button-print-tag"
+                  testId={BUTTON_PRINT_TAG_TEST_ID}
                   // Negated so a total left as NaN by a lone minus sign is disabled too
                   disabled={isLoading === true || !(row.original.quantity > 0)}
                   size="icon"
@@ -147,7 +154,7 @@ export function TableStagedOrderLine({
                   <TagIcon />
                 </Button>
                 <Button
-                  testId="button-unstage"
+                  testId={BUTTON_UNSTAGE_TEST_ID}
                   disabled={isLoading}
                   variant="destructive"
                   size="icon"
@@ -181,7 +188,7 @@ export function TableStagedOrderLine({
     }
     // Focus the quantity input of the part the newly staged sell order line was added to
     const quantityInput = document.querySelector(
-      `[data-testid="table-staged-sell-order-lines"] tr[data-testid="${newRowId}"] [data-testid="quantity"] input`,
+      `[data-testid="${TABLE_STAGED_SELL_ORDER_LINES_TEST_ID}"] tr[data-testid="${newRowId}"] [data-testid="quantity"] input`,
     );
     if (quantityInput instanceof HTMLInputElement) {
       quantityInput.focus();
@@ -191,7 +198,7 @@ export function TableStagedOrderLine({
   return (
     <>
       <BaseTable
-        testId="table-staged-sell-order-lines"
+        testId={TABLE_STAGED_SELL_ORDER_LINES_TEST_ID}
         tableMode={TableMode.Editable}
         columns={columns}
         rows={stagedPartRows}

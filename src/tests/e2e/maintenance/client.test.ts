@@ -10,6 +10,36 @@ import {
   dbTableClientInvoiceEmail,
 } from "@/db/schema";
 import {
+  BADGE_CLIENT_DELETED_TEST_ID,
+  BADGE_SELL_ORDER_STATUS_TEST_ID,
+  BUTTON_ADD_INVOICE_EMAIL_TEST_ID,
+  BUTTON_DELETE_TEST_ID,
+  BUTTON_EDIT_TEST_ID,
+  BUTTON_RESTORE_TEST_ID,
+  BUTTON_SUBMIT_FORM_SELL_ORDER_TEST_ID,
+  BUTTON_SUBMIT_TEST_ID,
+  BUTTON_TRIGGER_TEST_ID,
+  CARD_TABLE_CLIENT_INVOICE_EMAIL_TEST_ID,
+  COMBOBOX_CLIENT_TEST_ID,
+  DIALOG_CREATE_CLIENT_TEST_ID,
+  DIALOG_DELETE_MODEL_CONTENT_TEST_ID,
+  DIALOG_RESTORE_MODEL_CONTENT_TEST_ID,
+  FORM_CLIENT_TEST_ID,
+  FORM_PART_TEST_ID,
+  FORM_SELL_ORDER_TEST_ID,
+  INPUT_ADD_INVOICE_EMAIL_TEST_ID,
+  TABLE_CLIENT_TEST_ID,
+  TABLE_DELIVERY_NOTE_TEST_ID,
+  TABLE_INVOICE_TEST_ID,
+  TABLE_PART_PRICES_TEST_ID,
+  TABLE_PART_REFERENCES_TEST_ID,
+  TABLE_PART_TEST_ID,
+  TABLE_SELL_ORDER_LINE_TEST_ID,
+  TABLE_SELL_ORDER_TEST_ID,
+  TR_NO_DATA_TEST_ID,
+  getInputFilterTestId,
+} from "@/lib/test-ids";
+import {
   CLIENT_CREATE_TITLE,
   CLIENT_DELETED_MESSAGE,
   CLIENT_RESTORED_MESSAGE,
@@ -104,9 +134,9 @@ let dialogCreateClient: Locator;
 let formClient: Locator;
 
 test.beforeEach(({ page }) => {
-  tableMaintenanceClient = page.getByTestId("table-client");
-  dialogCreateClient = page.getByTestId("dialog-create-client");
-  formClient = page.getByTestId("form-client");
+  tableMaintenanceClient = page.getByTestId(TABLE_CLIENT_TEST_ID);
+  dialogCreateClient = page.getByTestId(DIALOG_CREATE_CLIENT_TEST_ID);
+  formClient = page.getByTestId(FORM_CLIENT_TEST_ID);
 });
 
 type TRequiredClientFields = Pick<BaseClient, "name" | "legalName" | "address" | "city" | "postalCode" | "taxId">;
@@ -135,15 +165,15 @@ function getClientRows(name: string): Locator {
 
 // A read only Cliente lists its invoice emails, but they cannot be added nor removed
 async function assertInvoiceEmailsCard({ isReadOnly, emails }: { isReadOnly: boolean; emails: Array<string> }) {
-  const cardInvoiceEmails = formClient.getByTestId("card-table-client-invoice-email");
+  const cardInvoiceEmails = formClient.getByTestId(CARD_TABLE_CLIENT_INVOICE_EMAIL_TEST_ID);
   await expect(cardInvoiceEmails).toBeVisible();
-  await expect(cardInvoiceEmails.getByTestId("input-add-invoice-email")).toHaveCount(isReadOnly ? 0 : 1);
-  await expect(cardInvoiceEmails.getByTestId("button-add-invoice-email")).toHaveCount(isReadOnly ? 0 : 1);
-  await expect(cardInvoiceEmails.getByTestId("tr-no-data")).toHaveCount(emails.length === 0 ? 1 : 0);
+  await expect(cardInvoiceEmails.getByTestId(INPUT_ADD_INVOICE_EMAIL_TEST_ID)).toHaveCount(isReadOnly ? 0 : 1);
+  await expect(cardInvoiceEmails.getByTestId(BUTTON_ADD_INVOICE_EMAIL_TEST_ID)).toHaveCount(isReadOnly ? 0 : 1);
+  await expect(cardInvoiceEmails.getByTestId(TR_NO_DATA_TEST_ID)).toHaveCount(emails.length === 0 ? 1 : 0);
   for (const email of emails) {
     await expect(cardInvoiceEmails.getByText(email, { exact: true })).toBeVisible();
   }
-  await expect(cardInvoiceEmails.getByTestId("button-delete")).toHaveCount(isReadOnly ? 0 : emails.length);
+  await expect(cardInvoiceEmails.getByTestId(BUTTON_DELETE_TEST_ID)).toHaveCount(isReadOnly ? 0 : emails.length);
 }
 
 test("set and remove the default delivery method of every client", async ({ page }) => {
@@ -161,10 +191,10 @@ test("set and remove the default delivery method of every client", async ({ page
 
       // Picking the default it already has leaves nothing to save
       if ((await getClientById(client.id))?.defaultDeliveryMethodId === deliveryMethod.id) {
-        await expect(formClient.getByTestId("button-submit")).toBeDisabled();
+        await expect(formClient.getByTestId(BUTTON_SUBMIT_TEST_ID)).toBeDisabled();
         continue;
       }
-      await formClient.getByTestId("button-submit").click();
+      await formClient.getByTestId(BUTTON_SUBMIT_TEST_ID).click();
 
       await expectSingleSuccessToast(page, CLIENT_EDITED_MESSAGE);
       expect((await getClientById(client.id))?.defaultDeliveryMethodId).toBe(deliveryMethod.id);
@@ -173,7 +203,7 @@ test("set and remove the default delivery method of every client", async ({ page
     }
 
     await getClearComboboxButton(comboboxDeliveryMethod).click();
-    await formClient.getByTestId("button-submit").click();
+    await formClient.getByTestId(BUTTON_SUBMIT_TEST_ID).click();
 
     await expectSingleSuccessToast(page, CLIENT_EDITED_MESSAGE);
     expect((await getClientById(client.id))?.defaultDeliveryMethodId).toBeNull();
@@ -214,7 +244,7 @@ test("manage the clients", { annotation: TestAnnotations.ResetSellOrders }, asyn
 
   await test.step("filter clients by name", async () => {
     await page.goto("/maintenance");
-    const inputFilterName = tableMaintenanceClient.getByTestId("input-filter-name");
+    const inputFilterName = tableMaintenanceClient.getByTestId(getInputFilterTestId("name"));
 
     for (const client of activeClients) {
       await inputFilterName.fill(client.name);
@@ -265,7 +295,7 @@ test("manage the clients", { annotation: TestAnnotations.ResetSellOrders }, asyn
     for (const client of activeClients) {
       expect((await getClientById(client.id))?.defaultPaymentMethodId).toBe(client.defaultPaymentMethodId);
       await page.goto("/maintenance");
-      await (await findTableRowByText(tableMaintenanceClient, client.name)).getByTestId("button-edit").click();
+      await (await findTableRowByText(tableMaintenanceClient, client.name)).getByTestId(BUTTON_EDIT_TEST_ID).click();
 
       await expect(page).toHaveURL(`/client/${client.id}`);
       await assertFormLoaded(formClient);
@@ -282,7 +312,7 @@ test("manage the clients", { annotation: TestAnnotations.ResetSellOrders }, asyn
         await clickInComboboxOption(page, paymentMethod.name);
         await expect(getClearComboboxButton(comboboxPaymentMethod)).toBeVisible();
 
-        await formClient.getByTestId("button-submit").click();
+        await formClient.getByTestId(BUTTON_SUBMIT_TEST_ID).click();
 
         await expectSingleSuccessToast(page, CLIENT_EDITED_MESSAGE);
         expect((await getClientById(client.id))?.defaultPaymentMethodId).toBe(paymentMethod.id);
@@ -297,7 +327,7 @@ test("manage the clients", { annotation: TestAnnotations.ResetSellOrders }, asyn
       await buttonClearCombobox.click();
       await expect(buttonClearCombobox).not.toBeVisible();
 
-      await formClient.getByTestId("button-submit").click();
+      await formClient.getByTestId(BUTTON_SUBMIT_TEST_ID).click();
 
       await expectSingleSuccessToast(page, CLIENT_EDITED_MESSAGE);
 
@@ -310,8 +340,8 @@ test("manage the clients", { annotation: TestAnnotations.ResetSellOrders }, asyn
 
   await test.step("add the same invoice email to every client, but only once to each", async () => {
     const newEmail = "newclientemail@test.com";
-    const inputAddEmail = formClient.getByTestId("input-add-invoice-email");
-    const buttonAddEmail = formClient.getByTestId("button-add-invoice-email");
+    const inputAddEmail = formClient.getByTestId(INPUT_ADD_INVOICE_EMAIL_TEST_ID);
+    const buttonAddEmail = formClient.getByTestId(BUTTON_ADD_INVOICE_EMAIL_TEST_ID);
 
     for (const [index, client] of activeClients.entries()) {
       await page.goto(`/client/${client.id}`);
@@ -358,7 +388,7 @@ test("manage the clients", { annotation: TestAnnotations.ResetSellOrders }, asyn
     const unsavedEmail = "unsavedemail@test.com";
     const syncedCity = "Synced City";
     const inputPhone = getFormInputByLabel(formClient, PHONE_LABEL);
-    const inputAddEmail = formClient.getByTestId("input-add-invoice-email");
+    const inputAddEmail = formClient.getByTestId(INPUT_ADD_INVOICE_EMAIL_TEST_ID);
 
     for (const client of activeClients) {
       const syncedEmail = `syncedemail-${client.id}@test.com`;
@@ -389,7 +419,11 @@ test("manage the clients", { annotation: TestAnnotations.ResetSellOrders }, asyn
       const updatedAccountingAccountId = `43099${index}`;
 
       await page.goto("/maintenance");
-      await (await findTableRowByText(tableMaintenanceClient, currentClient.name)).getByTestId("button-edit").click();
+      await (
+        await findTableRowByText(tableMaintenanceClient, currentClient.name)
+      )
+        .getByTestId(BUTTON_EDIT_TEST_ID)
+        .click();
 
       await expect(page).toHaveURL(`/client/${client.id}`);
       await assertFormLoaded(formClient);
@@ -402,12 +436,12 @@ test("manage the clients", { annotation: TestAnnotations.ResetSellOrders }, asyn
       for (const invalidAccountingAccountId of ["7050001", "4300000001"]) {
         await inputAccountingAccountId.fill(invalidAccountingAccountId);
         await expect(formClient.getByText(CLIENT_PRISMA_ACCOUNT_ERROR_MESSAGE)).toBeVisible();
-        await expect(formClient.getByTestId("button-submit")).toBeDisabled();
+        await expect(formClient.getByTestId(BUTTON_SUBMIT_TEST_ID)).toBeDisabled();
       }
       expect(await getClientById(client.id)).toEqual(currentClient);
 
       await inputAccountingAccountId.fill(updatedAccountingAccountId);
-      await formClient.getByTestId("button-submit").click();
+      await formClient.getByTestId(BUTTON_SUBMIT_TEST_ID).click();
 
       await expectSingleSuccessToast(page, CLIENT_EDITED_MESSAGE);
 
@@ -445,7 +479,7 @@ test("manage the clients", { annotation: TestAnnotations.ResetSellOrders }, asyn
     await getFormInputByLabel(dialogCreateClient, PHONE_LABEL).fill(newClient.phone);
 
     // The address, postal code and CIF are required to account the invoices of the Cliente
-    await expect(dialogCreateClient.getByTestId("button-submit")).toBeDisabled();
+    await expect(dialogCreateClient.getByTestId(BUTTON_SUBMIT_TEST_ID)).toBeDisabled();
     await expect(dialogCreateClient).toBeVisible();
     expect(await getClientById(NEW_CLIENT_ID)).toBeUndefined();
 
@@ -453,13 +487,13 @@ test("manage the clients", { annotation: TestAnnotations.ResetSellOrders }, asyn
     await getFormInputByLabel(dialogCreateClient, POSTAL_CODE_LABEL).fill(newClient.postalCode);
     await getFormInputByLabel(dialogCreateClient, TAX_ID_LABEL).fill(newClient.taxId);
 
-    await dialogCreateClient.getByTestId("button-submit").click();
+    await dialogCreateClient.getByTestId(BUTTON_SUBMIT_TEST_ID).click();
 
     await expect(page).toHaveURL(`/client/${NEW_CLIENT_ID}`);
     await expectSingleSuccessToast(page, CLIENT_CREATED_MESSAGE);
     await assertFormLoaded(formClient);
     await expect(getFormInputByLabel(formClient, NAME_LABEL)).toHaveValue(newClient.name);
-    await expect(formClient.getByTestId("card-table-client-invoice-email")).not.toHaveAttribute("inert");
+    await expect(formClient.getByTestId(CARD_TABLE_CLIENT_INVOICE_EMAIL_TEST_ID)).not.toHaveAttribute("inert");
 
     expect(await getClientById(NEW_CLIENT_ID)).toMatchObject({ ...newClient, prismaAccountingAccountId: null });
     await expect(getFormInputByLabel(formClient, PRISMA_ACCOUNTING_ACCOUNT_LABEL)).toHaveValue("");
@@ -475,7 +509,7 @@ test("manage the clients", { annotation: TestAnnotations.ResetSellOrders }, asyn
     const clients = await db.query.dbTableClient.findMany({ where: { deletedAt: { isNull: true } } });
 
     await page.goto("/create-delivery-note");
-    await openCombobox(page.getByTestId("combobox-client"));
+    await openCombobox(page.getByTestId(COMBOBOX_CLIENT_TEST_ID));
     await assertComboboxOptionTexts(
       page,
       clients.map((client) => client.name).sort((a, b) => a.localeCompare(b)),
@@ -498,7 +532,11 @@ test("remove every client invoice email", async ({ page, db }) => {
     await assertInvoiceEmailsCard({ isReadOnly: false, emails: getRemainingClientEmails() });
 
     const emailRow = filterByExactText(formClient.getByRole("row"), emailToDelete.email);
-    await openAndConfirmAlertDialog(page, emailRow.getByTestId("button-delete"), "dialog-delete-model-content");
+    await openAndConfirmAlertDialog(
+      page,
+      emailRow.getByTestId(BUTTON_DELETE_TEST_ID),
+      DIALOG_DELETE_MODEL_CONTENT_TEST_ID,
+    );
     await expectSingleSuccessToast(page, INVOICE_EMAIL_DELETED_MESSAGE);
     removedEmailIds.add(emailToDelete.id);
 
@@ -528,8 +566,8 @@ test(
 
         await openAndConfirmAlertDialog(
           page,
-          (await findTableRowByText(tableMaintenanceClient, client.name)).getByTestId("button-delete"),
-          "dialog-delete-model-content",
+          (await findTableRowByText(tableMaintenanceClient, client.name)).getByTestId(BUTTON_DELETE_TEST_ID),
+          DIALOG_DELETE_MODEL_CONTENT_TEST_ID,
         );
         await expectSingleSuccessToast(page, CLIENT_DELETED_MESSAGE);
         deletedClientIds.add(client.id);
@@ -549,15 +587,19 @@ test(
         await assertFormLoaded(formClient);
 
         // A deleted client is read only until it is restored
-        await expect(formClient.getByTestId("badge-client-deleted")).toBeVisible();
-        await expect(formClient.getByTestId("button-submit")).toHaveCount(0);
+        await expect(formClient.getByTestId(BADGE_CLIENT_DELETED_TEST_ID)).toBeVisible();
+        await expect(formClient.getByTestId(BUTTON_SUBMIT_TEST_ID)).toHaveCount(0);
         await assertInvoiceEmailsCard({ isReadOnly: true, emails: [] });
 
-        await openAndConfirmAlertDialog(page, formClient.getByTestId("button-restore"), "dialog-restore-model-content");
+        await openAndConfirmAlertDialog(
+          page,
+          formClient.getByTestId(BUTTON_RESTORE_TEST_ID),
+          DIALOG_RESTORE_MODEL_CONTENT_TEST_ID,
+        );
         await expectSingleSuccessToast(page, CLIENT_RESTORED_MESSAGE);
 
-        await expect(formClient.getByTestId("badge-client-deleted")).not.toBeVisible();
-        await expect(formClient.getByTestId("button-submit")).toBeVisible();
+        await expect(formClient.getByTestId(BADGE_CLIENT_DELETED_TEST_ID)).not.toBeVisible();
+        await expect(formClient.getByTestId(BUTTON_SUBMIT_TEST_ID)).toBeVisible();
         expect((await getClientById(client.id))?.deletedAt).toBeNull();
 
         // Restoring the Cliente does not bring its invoice emails back, but new ones can be added again
@@ -609,7 +651,7 @@ test(
 
         await openCreateClient();
         await fillRequiredClientFields(dialogCreateClient, { ...client, name: `  ${client.name}  ` });
-        await dialogCreateClient.getByTestId("button-submit").click();
+        await dialogCreateClient.getByTestId(BUTTON_SUBMIT_TEST_ID).click();
 
         await expect(dialogCreateClient).not.toBeVisible();
         await expectSingleSuccessToast(page, CLIENT_CREATED_MESSAGE);
@@ -619,7 +661,11 @@ test(
         // ...so the deleted Cliente can no longer be restored
         await page.goto(`/client/${client.id}`);
         await assertFormLoaded(formClient);
-        await openAndConfirmAlertDialog(page, formClient.getByTestId("button-restore"), "dialog-restore-model-content");
+        await openAndConfirmAlertDialog(
+          page,
+          formClient.getByTestId(BUTTON_RESTORE_TEST_ID),
+          DIALOG_RESTORE_MODEL_CONTENT_TEST_ID,
+        );
         await expectSingleToast(page, NAME_TAKEN_MESSAGE);
         expectUniqueViolationRejected(
           uniqueNameViolation(CLIENT_NAME_CONSTRAINT, dbTableClient, client.name),
@@ -647,12 +693,12 @@ test("no invoice email can be added to a client deleted in another tab meanwhile
   for (const client of activeClients) {
     await page.goto(`/client/${client.id}`);
     await assertFormLoaded(formClient);
-    await formClient.getByTestId("input-add-invoice-email").fill(`deleted-client-${client.id}@example.com`);
+    await formClient.getByTestId(INPUT_ADD_INVOICE_EMAIL_TEST_ID).fill(`deleted-client-${client.id}@example.com`);
 
     await holdRequestWhile({
       page,
       procedurePath: "clientInvoiceEmail.create",
-      send: async () => formClient.getByTestId("button-add-invoice-email").click(),
+      send: async () => formClient.getByTestId(BUTTON_ADD_INVOICE_EMAIL_TEST_ID).click(),
       meanwhile: async () => inAnotherTab(page, async (anotherPage) => workflowDeleteClient(anotherPage, client)),
     });
 
@@ -679,7 +725,7 @@ test(
     for (const client of activeClients) {
       await page.goto(`/client/${client.id}`);
       await assertFormLoaded(formClient);
-      await expect(formClient.getByTestId("button-submit")).toHaveCount(0);
+      await expect(formClient.getByTestId(BUTTON_SUBMIT_TEST_ID)).toHaveCount(0);
       await assertInvoiceEmailsCard({
         isReadOnly: true,
         emails: mockClientInvoiceEmails.filter((email) => email.clientId === client.id).map(({ email }) => email),
@@ -690,7 +736,7 @@ test(
 
 const DELETED_CLIENT_FILTER_PARAMS = {
   url: "/maintenance",
-  tableTestId: "table-client",
+  tableTestId: TABLE_CLIENT_TEST_ID,
   filterLabel: SHOW_DELETED_CLIENTS_LABEL,
   getDeletedAt: async (id: number) => (await getClientById(id))?.deletedAt,
 };
@@ -726,9 +772,9 @@ test("a deleted client keeps its history, but its references and prices are hidd
   const deletedClientIds = new Set(mockClients.filter((client) => client.deletedAt !== null).map(({ id }) => id));
   const isOfDeletedClient = ({ clientId }: { clientId: number | null }) =>
     clientId !== null && deletedClientIds.has(clientId);
-  const tableSellOrder = page.getByTestId("table-sell-order");
-  const formSellOrder = page.getByTestId("form-sell-order");
-  const formPart = page.getByTestId("form-part");
+  const tableSellOrder = page.getByTestId(TABLE_SELL_ORDER_TEST_ID);
+  const formSellOrder = page.getByTestId(FORM_SELL_ORDER_TEST_ID);
+  const formPart = page.getByTestId(FORM_PART_TEST_ID);
   const clientDeletedState = { filters: [{ id: "statuses", value: [SellOrderStatus.ClientDeleted] }] };
 
   for (const client of activeClients) {
@@ -752,7 +798,9 @@ test("a deleted client keeps its history, but its references and prices are hidd
     const clientDeletedSellOrders = mockSellOrders.filter(
       (sellOrder) => sellOrder.deletedAt === null && isOfDeletedClient(sellOrder),
     );
-    await page.goto(`/sell-order?${new URLSearchParams({ "table-sell-order": JSON.stringify(clientDeletedState) })}`);
+    await page.goto(
+      `/sell-order?${new URLSearchParams({ [TABLE_SELL_ORDER_TEST_ID]: JSON.stringify(clientDeletedState) })}`,
+    );
     await assertTableRowCount(tableSellOrder, clientDeletedSellOrders.length);
 
     for (const sellOrder of clientDeletedSellOrders.filter(
@@ -760,16 +808,16 @@ test("a deleted client keeps its history, but its references and prices are hidd
     )) {
       await page.goto(`/sell-order/${sellOrder.id}`);
       await assertFormLoaded(formSellOrder);
-      await expect(formSellOrder.getByTestId("badge-sell-order-status")).toContainText(
+      await expect(formSellOrder.getByTestId(BADGE_SELL_ORDER_STATUS_TEST_ID)).toContainText(
         SELL_ORDER_STATUS_CLIENT_DELETED_LABEL,
       );
-      await expect(formSellOrder.getByTestId("button-submit-form-sell-order")).toHaveCount(0);
+      await expect(formSellOrder.getByTestId(BUTTON_SUBMIT_FORM_SELL_ORDER_TEST_ID)).toHaveCount(0);
       const comboboxClient = getFormInputByLabel(formSellOrder, CLIENT_LABEL, InputElementType.Combobox);
       await assertComboboxValue(comboboxClient, String(client.id));
-      await expect(comboboxClient.getByTestId("button-trigger")).toHaveText(client.name);
+      await expect(comboboxClient.getByTestId(BUTTON_TRIGGER_TEST_ID)).toHaveText(client.name);
 
       // Its Lines still show the References of the deleted Cliente
-      const tableSellOrderLine = formSellOrder.getByTestId("table-sell-order-line");
+      const tableSellOrderLine = formSellOrder.getByTestId(TABLE_SELL_ORDER_LINE_TEST_ID);
       for (const sellOrderLine of getMockSellOrderLines(sellOrder.id)) {
         await expect(getTableRowByTestId(tableSellOrderLine, sellOrderLine.id).getByTestId("part")).toContainText(
           getMockPartReferenceById(sellOrderLine.partReferenceId)!.reference,
@@ -783,21 +831,23 @@ test("a deleted client keeps its history, but its references and prices are hidd
       (mockDeliveryNote) => mockDeliveryNote.clientId === client.id,
     )) {
       await expect(
-        getTableRowByTestId(page.getByTestId("table-delivery-note"), deliveryNote.id).getByTestId("client"),
+        getTableRowByTestId(page.getByTestId(TABLE_DELIVERY_NOTE_TEST_ID), deliveryNote.id).getByTestId("client"),
       ).toHaveText(client.name);
     }
     await page.goto("/invoicing");
     for (const invoice of mockInvoices.filter((mockInvoice) => mockInvoice.clientId === client.id)) {
-      await expect(getTableRowByTestId(page.getByTestId("table-invoice"), invoice.id).getByTestId("client")).toHaveText(
-        client.name,
-      );
+      await expect(
+        getTableRowByTestId(page.getByTestId(TABLE_INVOICE_TEST_ID), invoice.id).getByTestId("client"),
+      ).toHaveText(client.name);
     }
 
     // The References and Prices of the deleted Clientes are hidden
     const activeParts = mockParts.filter((part) => part.deletedAt === null);
     await page.goto("/part");
     for (const part of activeParts) {
-      const cellPartReferences = getTableRowByTestId(page.getByTestId("table-part"), part.id).getByTestId("reference");
+      const cellPartReferences = getTableRowByTestId(page.getByTestId(TABLE_PART_TEST_ID), part.id).getByTestId(
+        "reference",
+      );
       for (const partReference of mockPartReferences.filter(
         (mockPartReference) => mockPartReference.partId === part.id && mockPartReference.deletedAt === null,
       )) {
@@ -814,7 +864,7 @@ test("a deleted client keeps its history, but its references and prices are hidd
       );
       await page.goto(`/part/${part.id}`);
       await assertFormLoaded(formPart);
-      const tablePartReferences = formPart.getByTestId("table-part-references");
+      const tablePartReferences = formPart.getByTestId(TABLE_PART_REFERENCES_TEST_ID);
       await assertTableRowCount(tablePartReferences, visiblePartReferences.length);
       for (const partReference of visiblePartReferences) {
         await expect(getTableRowByTestId(tablePartReferences, partReference.id)).toBeVisible();
@@ -824,7 +874,7 @@ test("a deleted client keeps its history, but its references and prices are hidd
       const visiblePartPrices = partPrices.filter((partPrice) => !isOfDeletedClient(partPrice));
       await page.goto(`/part/${part.id}?tab=prices`);
       await assertFormLoaded(formPart);
-      const tablePartPrices = formPart.getByTestId("table-part-prices");
+      const tablePartPrices = formPart.getByTestId(TABLE_PART_PRICES_TEST_ID);
       await assertTableRowCount(tablePartPrices, visiblePartPrices.length);
       for (const partPrice of partPrices) {
         await expect(getTableRowByTestId(tablePartPrices, partPrice.id)).toHaveCount(

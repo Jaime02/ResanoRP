@@ -7,6 +7,7 @@ import { AppContextStorage, UserMode } from "@/contexts/app-context";
 import { cleanDatabase, type TDatabase } from "@/db";
 import { ADMIN_SESSION_COOKIE_NAME, getAdminSessionToken } from "@/lib/admin-session";
 import { POWERSYNC_PATH } from "@/lib/powersync";
+import { FORM_MACHINE_SELECTION_TEST_ID } from "@/lib/test-ids";
 import { errorsLogFilePath } from "@/logging/logger";
 import { resetBlueprints, resetMaterialCertificates, resetSellOrders, resetTags } from "@/scripts/reset-env";
 import { MOCK_INITIAL_DATE } from "@/tests/mock-data";
@@ -319,7 +320,7 @@ export async function setUserMode(page: Page, userMode: UserMode, machineId?: nu
 }
 
 export async function pickActiveMachine(page: Page, machine: BaseMachine) {
-  const dialogPickMachine = page.getByTestId("form-machine-selection");
+  const dialogPickMachine = page.getByTestId(FORM_MACHINE_SELECTION_TEST_ID);
   await expect(dialogPickMachine).toBeVisible();
 
   await dialogPickMachine.getByRole("button", { name: machine.name, exact: true }).click();

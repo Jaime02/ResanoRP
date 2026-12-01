@@ -21,6 +21,16 @@ import {
 } from "@/files/accounting-export";
 import { ACCOUNTING_EXPORT_FILE_NAME_REGEX, getAccountingExportPath } from "@/files/invoice";
 import { formatCents, getDeliveryNoteLineUnitPrice, getVatBreakdown } from "@/lib/prices";
+import {
+  BUTTON_SUBMIT_TEST_ID,
+  BUTTON_UNACCOUNT_INVOICE_TEST_ID,
+  CHECKBOX_ACCOUNTED_TEST_ID,
+  DIALOG_UNACCOUNT_INVOICE_CONTENT_TEST_ID,
+  FORM_CLIENT_TEST_ID,
+  SPAN_DELIVERY_NOTE_LINES_TOTAL_TEST_ID,
+  TABLE_DELIVERY_NOTE_LINE_TEST_ID,
+  TABLE_INVOICE_TEST_ID,
+} from "@/lib/test-ids";
 import { PRISMA_ACCOUNTING_ACCOUNT_LABEL, CLIENT_EDITED_MESSAGE } from "@/messages/client";
 import { CLOSE_LABEL } from "@/messages/common";
 import {
@@ -212,7 +222,7 @@ function trackDownloads(page: Page) {
 
 async function assertTableInvoicesAccounted(tableInvoices: Locator, invoiceIds: Array<number>, accounted: boolean) {
   for (const invoiceId of invoiceIds) {
-    const checkbox = getTableRowByTestId(tableInvoices, invoiceId).getByTestId("checkbox-accounted");
+    const checkbox = getTableRowByTestId(tableInvoices, invoiceId).getByTestId(CHECKBOX_ACCOUNTED_TEST_ID);
     await (accounted ? expect(checkbox).toBeChecked() : expect(checkbox).not.toBeChecked());
   }
 }
@@ -314,7 +324,7 @@ test("account the invoices into the file for Prisma", async ({ page, db }) => {
       .where(eq(dbTableClient.id, clientWithoutAccount.id));
 
     await page.goto("/invoicing");
-    const tableInvoices = page.getByTestId("table-invoice");
+    const tableInvoices = page.getByTestId(TABLE_INVOICE_TEST_ID);
     await assertTableInvoicesAccounted(
       tableInvoices,
       pendingInvoices.map((invoice) => invoice.id),
@@ -338,12 +348,12 @@ test("account the invoices into the file for Prisma", async ({ page, db }) => {
 
     // Once the Cliente has its account the pending Facturas are accounted
     await page.goto(`/client/${clientWithoutAccount.id}`);
-    const formClient = page.getByTestId("form-client");
+    const formClient = page.getByTestId(FORM_CLIENT_TEST_ID);
     await assertFormLoaded(formClient);
     await getFormInputByLabel(formClient, PRISMA_ACCOUNTING_ACCOUNT_LABEL).fill(
       clientWithoutAccount.prismaAccountingAccountId!,
     );
-    await formClient.getByTestId("button-submit").click();
+    await formClient.getByTestId(BUTTON_SUBMIT_TEST_ID).click();
     await expectSingleSuccessToast(page, CLIENT_EDITED_MESSAGE);
 
     // Nothing is accounted while an Albarán has a Línea without price, added by hand or from a Pedido de venta,
@@ -504,11 +514,13 @@ test("account the invoices into the file for Prisma", async ({ page, db }) => {
     const [invoiceToUnaccount, otherAccountedInvoice] = accountedInvoices;
 
     await page.goto("/invoicing");
-    const tableInvoices = page.getByTestId("table-invoice");
+    const tableInvoices = page.getByTestId(TABLE_INVOICE_TEST_ID);
 
     // Only the accounted invoices have the action enabled
     for (const invoice of mockInvoices) {
-      await expect(getTableRowByTestId(tableInvoices, invoice.id).getByTestId("button-unaccount-invoice")).toBeEnabled({
+      await expect(
+        getTableRowByTestId(tableInvoices, invoice.id).getByTestId(BUTTON_UNACCOUNT_INVOICE_TEST_ID),
+      ).toBeEnabled({
         enabled: invoice.accounted,
       });
     }
@@ -530,8 +542,8 @@ test("account the invoices into the file for Prisma", async ({ page, db }) => {
 
     // Cancelling the confirmation changes nothing
     const rowInvoice = getTableRowByTestId(tableInvoices, invoiceToUnaccount.id);
-    await rowInvoice.getByTestId("button-unaccount-invoice").click();
-    const dialog = page.getByTestId("dialog-unaccount-invoice-content");
+    await rowInvoice.getByTestId(BUTTON_UNACCOUNT_INVOICE_TEST_ID).click();
+    const dialog = page.getByTestId(DIALOG_UNACCOUNT_INVOICE_CONTENT_TEST_ID);
     await expect(dialog).toBeVisible();
     await expect(dialog).toContainText(`Factura ${invoiceToUnaccount.id}`);
     await dialog.getByRole("button", { name: CLOSE_LABEL }).click();
@@ -540,7 +552,7 @@ test("account the invoices into the file for Prisma", async ({ page, db }) => {
 
     await workflowUnaccountInvoice(page, invoiceToUnaccount.id);
     await assertTableInvoicesAccounted(tableInvoices, [invoiceToUnaccount.id], false);
-    await expect(rowInvoice.getByTestId("button-unaccount-invoice")).toBeDisabled();
+    await expect(rowInvoice.getByTestId(BUTTON_UNACCOUNT_INVOICE_TEST_ID)).toBeDisabled();
     expect((await getInvoiceById(invoiceToUnaccount.id))?.accounted).toBe(false);
 
     // The other invoices are not touched
@@ -635,13 +647,13 @@ test("every kind of delivery note line is invoiced and accounted with its price"
   expect(await getDeliveryNoteTotalInCents(deliveryNote.id)).toBe(taxableBaseInCents);
 
   const dialogCreateEditDeliveryNote = await workflowOpenEditDeliveryNote(page, deliveryNote.id);
-  const tableDeliveryNoteLines = dialogCreateEditDeliveryNote.getByTestId("table-delivery-note-line");
+  const tableDeliveryNoteLines = dialogCreateEditDeliveryNote.getByTestId(TABLE_DELIVERY_NOTE_LINE_TEST_ID);
   for (const [index, deliveryNoteLine] of deliveryNoteLines.entries()) {
     await expect(getTableRowByTestId(tableDeliveryNoteLines, deliveryNoteLine.id).getByTestId("total")).toHaveText(
       formatCents(expectedLines[index].totalInCents),
     );
   }
-  await expect(dialogCreateEditDeliveryNote.getByTestId("span-delivery-note-lines-total")).toHaveText(
+  await expect(dialogCreateEditDeliveryNote.getByTestId(SPAN_DELIVERY_NOTE_LINES_TOTAL_TEST_ID)).toHaveText(
     `Total sin IVA: ${formatCents(taxableBaseInCents)}`,
   );
 
@@ -651,7 +663,7 @@ test("every kind of delivery note line is invoiced and accounted with its price"
     startDate: MOCK_INITIAL_DATE,
   });
   expect(invoice.deliveryNotes.map((invoiceDeliveryNote) => invoiceDeliveryNote.id)).toEqual([deliveryNote.id]);
-  const rowInvoice = getTableRowByTestId(page.getByTestId("table-invoice"), invoice.id);
+  const rowInvoice = getTableRowByTestId(page.getByTestId(TABLE_INVOICE_TEST_ID), invoice.id);
   await expect(rowInvoice.getByTestId("taxableBase")).toHaveText(formatCents(taxableBaseInCents));
   await expect(rowInvoice.getByTestId("total")).toHaveText(formatCents(totalInCents));
 

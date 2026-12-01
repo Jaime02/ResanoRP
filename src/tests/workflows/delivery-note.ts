@@ -8,6 +8,25 @@ import {
 } from "@/db/functions/delivery-note-line";
 import { getSellOrderLineById } from "@/db/functions/sell-order-line";
 import { clampPendingQuantity } from "@/lib/sell-order-line";
+import {
+  BUTTON_ADD_LINES_TO_EXISTING_DELIVERY_NOTE_TEST_ID,
+  BUTTON_DELETE_TEST_ID,
+  BUTTON_SUBMIT_ADD_LINES_TO_EXISTING_DELIVERY_NOTE_TEST_ID,
+  BUTTON_SUBMIT_FORM_DELIVERY_NOTE_TEST_ID,
+  BUTTON_SUBMIT_TEST_ID,
+  BUTTON_SUCCESS_TEST_ID,
+  CHECKBOX_CUSTOM_LINE_TEST_ID,
+  COMBOBOX_CLIENT_TEST_ID,
+  COMBOBOX_DELIVERY_NOTE_TEST_ID,
+  DIALOG_ADD_LINES_TO_EXISTING_DELIVERY_NOTE_CONTENT_TEST_ID,
+  DIALOG_CREATE_DELIVERY_NOTE_LINE_TEST_ID,
+  DIALOG_CREATE_EDIT_DELIVERY_NOTE_TEST_ID,
+  DIALOG_DELETE_MODEL_CONTENT_TEST_ID,
+  TABLE_DELIVERY_NOTE_LINE_TEST_ID,
+  TABLE_DELIVERY_NOTE_TEST_ID,
+  TABLE_PENDING_SELL_ORDERS_TEST_ID,
+  TABLE_STAGED_SELL_ORDER_LINES_TEST_ID,
+} from "@/lib/test-ids";
 import { ADD_PART_LABEL, DESCRIPTION_LABEL, PRICE_LABEL, QUANTITY_LABEL } from "@/messages/common";
 import {
   DELIVERY_NOTE_DELETED_DESCRIPTION,
@@ -25,13 +44,17 @@ import type { BaseClient } from "@/types/client";
 
 export async function workflowDeleteDeliveryNote(page: Page, deliveryNoteId: number) {
   await page.goto("/delivery-note");
-  const rowDeliveryNote = getTableRowByTestId(page.getByTestId("table-delivery-note"), deliveryNoteId);
+  const rowDeliveryNote = getTableRowByTestId(page.getByTestId(TABLE_DELIVERY_NOTE_TEST_ID), deliveryNoteId);
   await expect(rowDeliveryNote).toBeVisible();
 
   const affectedSellOrderLines = await getSellOrderLinesByDeliveryNoteId(deliveryNoteId);
   const deliveryNoteLines = await getDeliveryNoteLinesByDeliveryNoteId(deliveryNoteId);
 
-  await openAndConfirmAlertDialog(page, rowDeliveryNote.getByTestId("button-delete"), "dialog-delete-model-content");
+  await openAndConfirmAlertDialog(
+    page,
+    rowDeliveryNote.getByTestId(BUTTON_DELETE_TEST_ID),
+    DIALOG_DELETE_MODEL_CONTENT_TEST_ID,
+  );
 
   await expect(rowDeliveryNote).not.toBeVisible();
   await expectSingleSuccessToast(
@@ -62,7 +85,7 @@ export async function workflowDeleteDeliveryNote(page: Page, deliveryNoteId: num
 }
 
 export async function workflowOpenEditDeliveryNote(page: Page, deliveryNoteId: number) {
-  const dialogCreateEditDeliveryNote = page.getByTestId("dialog-create-edit-delivery-note");
+  const dialogCreateEditDeliveryNote = page.getByTestId(DIALOG_CREATE_EDIT_DELIVERY_NOTE_TEST_ID);
   await page.goto(`/delivery-note?editDeliveryNoteId=${deliveryNoteId}`);
   await expect(dialogCreateEditDeliveryNote).toBeVisible();
   await assertFormLoaded(dialogCreateEditDeliveryNote);
@@ -73,7 +96,7 @@ export async function workflowOpenEditDeliveryNote(page: Page, deliveryNoteId: n
 export async function workflowEditDeliveryNoteLineQuantity(page: Page, deliveryNoteLineId: number, quantity: number) {
   const inputQuantity = getEditableCellById(
     getTableRowByTestId(
-      page.getByTestId("dialog-create-edit-delivery-note").getByTestId("table-delivery-note-line"),
+      page.getByTestId(DIALOG_CREATE_EDIT_DELIVERY_NOTE_TEST_ID).getByTestId(TABLE_DELIVERY_NOTE_LINE_TEST_ID),
       deliveryNoteLineId,
     ),
     "quantity",
@@ -85,8 +108,11 @@ export async function workflowEditDeliveryNoteLineQuantity(page: Page, deliveryN
 }
 
 export async function workflowOpenCreateDeliveryNoteLine(page: Page) {
-  const dialogCreateDeliveryNoteLine = page.getByTestId("dialog-create-delivery-note-line");
-  await page.getByTestId("dialog-create-edit-delivery-note").getByRole("button", { name: ADD_PART_LABEL }).click();
+  const dialogCreateDeliveryNoteLine = page.getByTestId(DIALOG_CREATE_DELIVERY_NOTE_LINE_TEST_ID);
+  await page
+    .getByTestId(DIALOG_CREATE_EDIT_DELIVERY_NOTE_TEST_ID)
+    .getByRole("button", { name: ADD_PART_LABEL })
+    .click();
   await expect(dialogCreateDeliveryNoteLine).toBeVisible();
   await assertFormLoaded(dialogCreateDeliveryNoteLine);
   return dialogCreateDeliveryNoteLine;
@@ -94,20 +120,20 @@ export async function workflowOpenCreateDeliveryNoteLine(page: Page) {
 
 export async function workflowOpenCreateDeliveryNoteForClient(page: Page, client: BaseClient) {
   await page.goto("/create-delivery-note");
-  await selectComboboxOption(page, page.getByTestId("combobox-client"), client.name, String(client.id));
-  await expect(page.getByTestId("table-pending-sell-orders")).toBeVisible();
+  await selectComboboxOption(page, page.getByTestId(COMBOBOX_CLIENT_TEST_ID), client.name, String(client.id));
+  await expect(page.getByTestId(TABLE_PENDING_SELL_ORDERS_TEST_ID)).toBeVisible();
 }
 
 export function getButtonSubmitFormDeliveryNote(page: Page) {
-  return page.getByTestId("button-submit-form-delivery-note");
+  return page.getByTestId(BUTTON_SUBMIT_FORM_DELIVERY_NOTE_TEST_ID);
 }
 
 export async function workflowStageSingleSellOrderLine(page: Page, sellOrderLineId: number) {
-  await getTableRowByTestId(page.getByTestId("table-pending-sell-orders"), sellOrderLineId)
-    .getByTestId("button-success")
+  await getTableRowByTestId(page.getByTestId(TABLE_PENDING_SELL_ORDERS_TEST_ID), sellOrderLineId)
+    .getByTestId(BUTTON_SUCCESS_TEST_ID)
     .click();
 
-  const tableStagedSellOrderLines = page.getByTestId("table-staged-sell-order-lines");
+  const tableStagedSellOrderLines = page.getByTestId(TABLE_STAGED_SELL_ORDER_LINES_TEST_ID);
   await expect(tableStagedSellOrderLines).toBeVisible();
   const stagedSellOrderLinesRows = getTableRows(tableStagedSellOrderLines);
   await expect(stagedSellOrderLinesRows).toHaveCount(1);
@@ -123,7 +149,7 @@ export async function workflowFillCustomDeliveryNoteLine(
 ) {
   const dialogCreateDeliveryNoteLine = await workflowOpenCreateDeliveryNoteLine(page);
 
-  const checkboxCustomLine = dialogCreateDeliveryNoteLine.getByTestId("checkbox-custom-line");
+  const checkboxCustomLine = dialogCreateDeliveryNoteLine.getByTestId(CHECKBOX_CUSTOM_LINE_TEST_ID);
   await checkboxCustomLine.click();
   await expect(checkboxCustomLine).toBeChecked();
   await getFormInputByLabel(dialogCreateDeliveryNoteLine, DESCRIPTION_LABEL).fill(line.description);
@@ -135,19 +161,19 @@ export async function workflowFillCustomDeliveryNoteLine(
       line.unitPrice,
     );
   }
-  return dialogCreateDeliveryNoteLine.getByTestId("button-submit");
+  return dialogCreateDeliveryNoteLine.getByTestId(BUTTON_SUBMIT_TEST_ID);
 }
 
 // The Líneas de pedido de venta have to be staged already
 // Leaves the dialog ready to be submitted, so the test decides when it is sent
 export async function workflowPrepareAppendStagedLinesToDeliveryNote(page: Page, deliveryNoteId: number) {
-  const dialog = page.getByTestId("dialog-add-lines-to-existing-delivery-note-content");
-  const comboboxDeliveryNote = dialog.getByTestId("combobox-delivery-note");
-  await page.getByTestId("button-add-lines-to-existing-delivery-note").click();
+  const dialog = page.getByTestId(DIALOG_ADD_LINES_TO_EXISTING_DELIVERY_NOTE_CONTENT_TEST_ID);
+  const comboboxDeliveryNote = dialog.getByTestId(COMBOBOX_DELIVERY_NOTE_TEST_ID);
+  await page.getByTestId(BUTTON_ADD_LINES_TO_EXISTING_DELIVERY_NOTE_TEST_ID).click();
   await expect(dialog).toBeVisible();
   await selectComboboxOption(page, comboboxDeliveryNote, `Albarán ${deliveryNoteId} `);
   await assertComboboxValue(comboboxDeliveryNote, String(deliveryNoteId));
-  return dialog.getByTestId("button-submit-add-lines-to-existing-delivery-note");
+  return dialog.getByTestId(BUTTON_SUBMIT_ADD_LINES_TO_EXISTING_DELIVERY_NOTE_TEST_ID);
 }
 
 export async function workflowAppendStagedLinesToDeliveryNote(

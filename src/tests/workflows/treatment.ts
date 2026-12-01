@@ -5,6 +5,26 @@ import { asc, gt } from "drizzle-orm";
 import db from "@/db";
 import { dbTableTreatmentReception, dbTableTreatmentShipment } from "@/db/schema";
 import {
+  BUTTON_CONFIRM_SEND_PART_TREATMENT_TEST_ID,
+  BUTTON_DELETE_RECEPTION_TEST_ID,
+  BUTTON_DELETE_TEST_ID,
+  BUTTON_RECEIVE_TREATMENT_TEST_ID,
+  BUTTON_SEND_PART_TREATMENT_TEST_ID,
+  BUTTON_SEND_TREATMENT_TEST_ID,
+  BUTTON_SUCCESS_TEST_ID,
+  DIALOG_DELETE_MODEL_CONTENT_TEST_ID,
+  DIALOG_SEND_PART_TREATMENT_TEST_ID,
+  INPUT_SEND_PART_TREATMENT_QUANTITY_TEST_ID,
+  INPUT_TREATMENT_HISTORY_DATE_TEST_ID,
+  PICKER_SEND_PART_TREATMENT_TEST_ID,
+  PICKER_TREATMENT_HISTORY_PART_TEST_ID,
+  SECTION_TREATMENT_HISTORY_TEST_ID,
+  SECTION_TREATMENT_OUT_TEST_ID,
+  TABLE_TREATMENT_PENDING_TEST_ID,
+  getDivTreatmentReceptionTestId,
+  getTableTreatmentBatchTestId,
+} from "@/lib/test-ids";
+import {
   PARTS_RECEIVED_FROM_TREATMENT_MESSAGE,
   PARTS_SENT_TO_TREATMENT_MESSAGE,
   RECEPTION_DELETED_MESSAGE,
@@ -31,19 +51,19 @@ import type { BaseProductionOrder } from "@/types/production-order";
 
 export function getTreatmentLocators(page: Page) {
   return {
-    sectionHistory: page.getByTestId("section-treatment-history"),
-    sectionOut: page.getByTestId("section-treatment-out"),
-    tablePending: page.getByTestId("table-treatment-pending"),
+    sectionHistory: page.getByTestId(SECTION_TREATMENT_HISTORY_TEST_ID),
+    sectionOut: page.getByTestId(SECTION_TREATMENT_OUT_TEST_ID),
+    tablePending: page.getByTestId(TABLE_TREATMENT_PENDING_TEST_ID),
   };
 }
 
 export function getTableTreatmentBatch(page: Page, sentAt: Date) {
-  return page.getByTestId(`table-treatment-batch-${sentAt.getTime()}`);
+  return page.getByTestId(getTableTreatmentBatchTestId(sentAt.getTime()));
 }
 
 // The button is in the header of the table, which is outside the element with the test id of the table
 export function getButtonReceiveTreatment(tableBatch: Locator) {
-  return tableBatch.locator("xpath=ancestor::*[@role='radiogroup'][1]").getByTestId("button-receive-treatment");
+  return tableBatch.locator("xpath=ancestor::*[@role='radiogroup'][1]").getByTestId(BUTTON_RECEIVE_TREATMENT_TEST_ID);
 }
 
 export function getMockProducedQuantity(productionOrderId: number) {
@@ -123,14 +143,14 @@ export async function getNewTreatmentReceptions() {
 export async function workflowFilterTreatmentHistory(page: Page, { date, partId }: { date?: Date; partId?: number }) {
   const { sectionHistory } = getTreatmentLocators(page);
   if (date !== undefined) {
-    await selectDateInputDate(page, sectionHistory.getByTestId("input-treatment-history-date"), date);
+    await selectDateInputDate(page, sectionHistory.getByTestId(INPUT_TREATMENT_HISTORY_DATE_TEST_ID), date);
   }
   if (partId !== undefined) {
     const { dialogPickerPartContent, tablePickerPart } = await openPartPicker(
       page,
-      sectionHistory.getByTestId("picker-treatment-history-part"),
+      sectionHistory.getByTestId(PICKER_TREATMENT_HISTORY_PART_TEST_ID),
     );
-    await getTableRowByTestId(tablePickerPart, partId).getByTestId("button-success").click();
+    await getTableRowByTestId(tablePickerPart, partId).getByTestId(BUTTON_SUCCESS_TEST_ID).click();
     await expect(dialogPickerPartContent).not.toBeVisible();
   }
 }
@@ -192,7 +212,7 @@ export async function workflowSendToTreatment(
     await input.pressSequentially(String(quantity));
     await expect(input).toHaveValue(String(quantity));
   }
-  await page.getByTestId("button-send-treatment").click();
+  await page.getByTestId(BUTTON_SEND_TREATMENT_TEST_ID).click();
   await expectSingleSuccessOrErrorToast(page, PARTS_SENT_TO_TREATMENT_MESSAGE, expectedErrorMessage);
 }
 
@@ -201,16 +221,16 @@ export async function workflowSendPartToTreatment(
   { partId, quantity }: { partId: number; quantity: number },
   expectedErrorMessage?: string,
 ) {
-  await page.getByTestId("button-send-part-treatment").click();
-  const dialog = page.getByTestId("dialog-send-part-treatment");
+  await page.getByTestId(BUTTON_SEND_PART_TREATMENT_TEST_ID).click();
+  const dialog = page.getByTestId(DIALOG_SEND_PART_TREATMENT_TEST_ID);
   const { dialogPickerPartContent, tablePickerPart } = await openPartPicker(
     page,
-    dialog.getByTestId("picker-send-part-treatment"),
+    dialog.getByTestId(PICKER_SEND_PART_TREATMENT_TEST_ID),
   );
-  await getTableRowByTestId(tablePickerPart, partId).getByTestId("button-success").click();
+  await getTableRowByTestId(tablePickerPart, partId).getByTestId(BUTTON_SUCCESS_TEST_ID).click();
   await expect(dialogPickerPartContent).not.toBeVisible();
-  await dialog.getByTestId("input-send-part-treatment-quantity").pressSequentially(String(quantity));
-  await dialog.getByTestId("button-confirm-send-part-treatment").click();
+  await dialog.getByTestId(INPUT_SEND_PART_TREATMENT_QUANTITY_TEST_ID).pressSequentially(String(quantity));
+  await dialog.getByTestId(BUTTON_CONFIRM_SEND_PART_TREATMENT_TEST_ID).click();
   await expectSingleSuccessOrErrorToast(page, PARTS_SENT_TO_TREATMENT_MESSAGE, expectedErrorMessage);
   if (expectedErrorMessage === undefined) {
     await expect(dialog).not.toBeVisible();
@@ -241,8 +261,8 @@ export async function workflowDeleteTreatmentShipment(
 ) {
   await openAndConfirmAlertDialog(
     page,
-    getTableRowByTestId(getTableTreatmentBatch(page, sentAt), treatmentShipmentId).getByTestId("button-delete"),
-    "dialog-delete-model-content",
+    getTableRowByTestId(getTableTreatmentBatch(page, sentAt), treatmentShipmentId).getByTestId(BUTTON_DELETE_TEST_ID),
+    DIALOG_DELETE_MODEL_CONTENT_TEST_ID,
   );
   await expectSingleSuccessOrErrorToast(page, SHIPMENT_DELETED_MESSAGE, expectedErrorMessage);
 }
@@ -256,9 +276,9 @@ export async function workflowDeleteTreatmentReception(
   await openAndConfirmAlertDialog(
     page,
     getTableTreatmentBatch(page, sentAt)
-      .getByTestId(`div-treatment-reception-${treatmentReceptionId}`)
-      .getByTestId("button-delete-reception"),
-    "dialog-delete-model-content",
+      .getByTestId(getDivTreatmentReceptionTestId(treatmentReceptionId))
+      .getByTestId(BUTTON_DELETE_RECEPTION_TEST_ID),
+    DIALOG_DELETE_MODEL_CONTENT_TEST_ID,
   );
   await expectSingleSuccessOrErrorToast(page, RECEPTION_DELETED_MESSAGE, expectedErrorMessage);
 }

@@ -6,6 +6,7 @@ import DialogQueryError from "@/components/dialog/query-error";
 import FormCoating from "@/form/forms/coating";
 import useCoatingForm from "@/form/hooks/use-coating";
 import useFormMode from "@/form/hooks/use-form-mode";
+import { DIALOG_CREATE_EDIT_COATING_TEST_ID, DIALOG_ERROR_GET_COATING_BY_ID_QUERY_TEST_ID } from "@/lib/test-ids";
 import {
   COATING_CREATE_TITLE,
   COATING_EDIT_ERROR_TITLE,
@@ -42,7 +43,7 @@ export default function CreateEditCoatingDialog({ createCoating, editCoatingId }
   if (getCoatingByIdError) {
     return (
       <DialogQueryError
-        testId="dialog-error-get-coating-by-id-query"
+        testId={DIALOG_ERROR_GET_COATING_BY_ID_QUERY_TEST_ID}
         title={COATING_EDIT_ERROR_TITLE}
         errorMessage={COATING_FETCH_ERROR_MESSAGE}
         onClose={onClose}
@@ -52,7 +53,7 @@ export default function CreateEditCoatingDialog({ createCoating, editCoatingId }
 
   return (
     <MaintenanceDialog
-      testId="dialog-create-edit-coating"
+      testId={DIALOG_CREATE_EDIT_COATING_TEST_ID}
       open={createCoating === true || editCoatingId !== undefined}
       form={form}
       formMode={formMode}

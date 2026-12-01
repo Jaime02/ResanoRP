@@ -2,6 +2,12 @@ import type { LinkProps } from "@tanstack/react-router";
 import { ChevronLeftIcon, ChevronRightIcon, ChevronsLeftIcon, ChevronsRightIcon } from "lucide-react";
 
 import ButtonLink from "@/components/ui/button-link";
+import {
+  BUTTON_LINK_GO_TO_INITIAL_TEST_ID,
+  BUTTON_LINK_GO_TO_LAST_TEST_ID,
+  BUTTON_LINK_GO_TO_NEXT_TEST_ID,
+  BUTTON_LINK_GO_TO_PREVIOUS_TEST_ID,
+} from "@/lib/test-ids";
 
 interface SiblingControlsProps {
   url: LinkProps["to"];
@@ -19,7 +25,7 @@ export default function SiblingControls({ url, currentId, siblings, children }: 
   return (
     <div className="flex gap-1">
       <ButtonLink
-        testId="button-link-go-to-initial"
+        testId={BUTTON_LINK_GO_TO_INITIAL_TEST_ID}
         to={url}
         size="icon"
         params={{ id: siblings?.minId ?? undefined }}
@@ -28,7 +34,7 @@ export default function SiblingControls({ url, currentId, siblings, children }: 
         <ChevronsLeftIcon />
       </ButtonLink>
       <ButtonLink
-        testId="button-link-go-to-previous"
+        testId={BUTTON_LINK_GO_TO_PREVIOUS_TEST_ID}
         to={url}
         size="icon"
         params={{ id: siblings?.previousId ?? undefined }}
@@ -38,7 +44,7 @@ export default function SiblingControls({ url, currentId, siblings, children }: 
       </ButtonLink>
       {children}
       <ButtonLink
-        testId="button-link-go-to-next"
+        testId={BUTTON_LINK_GO_TO_NEXT_TEST_ID}
         to={url}
         size="icon"
         params={{ id: siblings?.nextId ?? undefined }}
@@ -47,7 +53,7 @@ export default function SiblingControls({ url, currentId, siblings, children }: 
         <ChevronRightIcon />
       </ButtonLink>
       <ButtonLink
-        testId="button-link-go-to-last"
+        testId={BUTTON_LINK_GO_TO_LAST_TEST_ID}
         to={url}
         size="icon"
         params={{ id: siblings?.maxId ?? undefined }}

@@ -7,6 +7,10 @@ import FormDeliveryNote from "@/form/forms/delivery-note";
 import useDeliveryNoteForm from "@/form/hooks/use-delivery-note";
 import useFormMode from "@/form/hooks/use-form-mode";
 import {
+  DIALOG_CREATE_EDIT_DELIVERY_NOTE_TEST_ID,
+  DIALOG_ERROR_GET_DELIVERY_NOTE_BY_ID_QUERY_TEST_ID,
+} from "@/lib/test-ids";
+import {
   DELIVERY_NOTE_CREATE_TITLE,
   DELIVERY_NOTE_EDIT_ERROR_TITLE,
   DELIVERY_NOTE_EDIT_TITLE,
@@ -75,7 +79,7 @@ export default function CreateEditDeliveryNoteDialog({
   if (getDeliveryNoteByIdError) {
     return (
       <DialogQueryError
-        testId="dialog-error-get-delivery-note-by-id-query"
+        testId={DIALOG_ERROR_GET_DELIVERY_NOTE_BY_ID_QUERY_TEST_ID}
         title={DELIVERY_NOTE_EDIT_ERROR_TITLE}
         errorMessage={DELIVERY_NOTE_FETCH_ERROR_MESSAGE}
         onClose={onClose}
@@ -85,7 +89,7 @@ export default function CreateEditDeliveryNoteDialog({
 
   return (
     <MaintenanceDialog
-      testId="dialog-create-edit-delivery-note"
+      testId={DIALOG_CREATE_EDIT_DELIVERY_NOTE_TEST_ID}
       open={createDeliveryNote === true || editDeliveryNoteId !== undefined}
       title={formMode === FormMode.Create ? DELIVERY_NOTE_CREATE_TITLE : DELIVERY_NOTE_EDIT_TITLE}
       form={form}

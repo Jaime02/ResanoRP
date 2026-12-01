@@ -4,6 +4,7 @@ import BaseTable from "@/components/table/base-table";
 import { createTableColumnHelper, DEFAULT_DATETIME_COLUMN_SIZE } from "@/components/table/column-helper";
 import { buttonVariants } from "@/components/ui/button-variants";
 import { DateFormat, formatDate } from "@/lib/formatters";
+import { LINK_MATERIAL_CERTIFICATE_TEST_ID, TABLE_MATERIAL_LOT_MOVEMENTS_TEST_ID } from "@/lib/test-ids";
 import { DATE_LABEL, QUANTITY_LABEL } from "@/messages/common";
 import {
   MATERIAL_LOT_CERTIFICATE_LABEL,
@@ -18,7 +19,7 @@ export function MaterialCertificateLink({ materialLot }: { materialLot?: { id: n
   if (materialLot?.hasCertificate !== true) return null;
   return (
     <a
-      data-testid="link-material-certificate"
+      data-testid={LINK_MATERIAL_CERTIFICATE_TEST_ID}
       href={`/api/files/material-certificate/${materialLot.id}`}
       target="_blank"
       rel="noreferrer"
@@ -59,7 +60,7 @@ interface TableMaterialLotMovementsProps {
 export default function TableMaterialLotMovements({ rows, isLoading }: TableMaterialLotMovementsProps) {
   return (
     <BaseTable
-      testId="table-material-lot-movements"
+      testId={TABLE_MATERIAL_LOT_MOVEMENTS_TEST_ID}
       title={MATERIAL_LOT_MOVEMENTS_TITLE}
       columns={COLUMNS}
       rows={rows}

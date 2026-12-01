@@ -5,6 +5,7 @@ import ButtonLink from "@/components/ui/button-link";
 import { useAppContext } from "@/contexts/app-context";
 import { useAppForm } from "@/form";
 import useResetForm from "@/form/hooks/use-reset-form";
+import { getButtonLinkProductionOrderTestId } from "@/lib/test-ids";
 import { useNow } from "@/lib/use-now";
 import { objectToFormData } from "@/lib/utils";
 import { ERROR_TITLE } from "@/messages/common";
@@ -69,7 +70,7 @@ export default function useMaterialLotForm({
                   {productionOrderIds.map((productionOrderId) => (
                     <ButtonLink
                       key={productionOrderId}
-                      testId={`button-link-production-order-${productionOrderId}`}
+                      testId={getButtonLinkProductionOrderTestId(productionOrderId)}
                       to="/production-order/$id"
                       params={{ id: productionOrderId }}
                       target="_blank"

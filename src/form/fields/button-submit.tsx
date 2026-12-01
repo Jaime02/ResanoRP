@@ -4,6 +4,7 @@ import type { ButtonProps } from "@/components/ui/button";
 import { Button } from "@/components/ui/button";
 import { useFormContext } from "@/form/context";
 import useValidateForm from "@/form/hooks/use-validate-form";
+import { BUTTON_SUBMIT_TEST_ID } from "@/lib/test-ids";
 import { CREATE_LABEL, SAVE_LABEL } from "@/messages/common";
 import { FormMode } from "@/types";
 
@@ -19,7 +20,7 @@ export default function ButtonSubmit({
   disabled,
   children,
   disableIfPristine = true,
-  testId = "button-submit",
+  testId = BUTTON_SUBMIT_TEST_ID,
   ...props
 }: ButtonSubmitProps) {
   const { form, formMode, isLoading, validationSchema } = useFormContext();

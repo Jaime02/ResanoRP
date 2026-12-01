@@ -23,6 +23,13 @@ import { formatDate, formatPrice } from "@/lib/formatters";
 import { formatCents, getLineTotalInCents, getLinesTotalInCents } from "@/lib/prices";
 import { computeSellOrderLineStatus } from "@/lib/sell-order-line";
 import { serializeSellOrderLine } from "@/lib/serializers";
+import {
+  BUTTON_ADD_SELL_ORDER_LINE_TEST_ID,
+  BUTTON_CREATE_PRODUCTION_ORDER_TEST_ID,
+  BUTTON_PRODUCTION_ORDER_TEST_ID,
+  SPAN_SELL_ORDER_LINES_TOTAL_TEST_ID,
+  TABLE_SELL_ORDER_LINE_TEST_ID,
+} from "@/lib/test-ids";
 import log from "@/logging/log";
 import { LogMessages, LoggerLevels } from "@/logging/types";
 import {
@@ -84,7 +91,7 @@ function ButtonProductionOrder({
   if (productionOrder) {
     return (
       <ButtonLink
-        testId="button-production-order"
+        testId={BUTTON_PRODUCTION_ORDER_TEST_ID}
         to="/production-order/$id"
         params={{ id: productionOrder.id }}
         size="icon"
@@ -102,7 +109,7 @@ function ButtonProductionOrder({
   if (status !== SellOrderLineStatus.Pending || sellOrderLine.quantity < 0) return null;
   return (
     <ButtonLink
-      testId="button-create-production-order"
+      testId={BUTTON_CREATE_PRODUCTION_ORDER_TEST_ID}
       to="/create-production-order"
       search={{ sellOrderLineId: sellOrderLine.id }}
       variant="success"
@@ -304,7 +311,7 @@ export default function TableSellOrderLine({
   return (
     <>
       <BaseTable
-        testId="table-sell-order-line"
+        testId={TABLE_SELL_ORDER_LINE_TEST_ID}
         title={PARTS_LABEL}
         tableMode={tableMode}
         rows={sellOrderLines}
@@ -340,7 +347,7 @@ export default function TableSellOrderLine({
         headerExtraComponents={
           ![TableMode.ReadOnly, TableMode.Picker].includes(tableMode) && (
             <ButtonLink
-              testId="button-add-sell-order-line"
+              testId={BUTTON_ADD_SELL_ORDER_LINE_TEST_ID}
               variant="success"
               to="."
               search={(prev) => ({ ...prev, createSellOrderLine: true })}
@@ -351,7 +358,7 @@ export default function TableSellOrderLine({
         }
       />
       {isAdmin && (
-        <span data-testid="span-sell-order-lines-total" className="self-end font-bold">
+        <span data-testid={SPAN_SELL_ORDER_LINES_TOTAL_TEST_ID} className="self-end font-bold">
           Total sin IVA: {sellOrderLines !== undefined && formatCents(totalInCents)}
         </span>
       )}

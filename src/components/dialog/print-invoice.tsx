@@ -8,6 +8,12 @@ import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "
 import { Separator } from "@/components/ui/separator";
 import { useAppContext } from "@/contexts/app-context";
 import { downloadUrl } from "@/lib/print";
+import {
+  BUTTON_DOWNLOAD_INVOICE_TEST_ID,
+  BUTTON_PRINT_INVOICE_ONCE_TEST_ID,
+  BUTTON_PRINT_INVOICE_TEST_ID,
+  DIALOG_PRINT_INVOICE_CONTENT_TEST_ID,
+} from "@/lib/test-ids";
 import { DOWNLOAD_LABEL, PRINT_LABEL } from "@/messages/common";
 import trpc from "@/trpc/trpc-client";
 
@@ -39,7 +45,7 @@ export default function DialogPrintInvoice({ invoiceId }: DialogPrintInvoiceProp
 
   return (
     <>
-      <Button testId="button-print-invoice" size="icon" onClick={() => void openPreview()}>
+      <Button testId={BUTTON_PRINT_INVOICE_TEST_ID} size="icon" onClick={() => void openPreview()}>
         <PrinterIcon />
       </Button>
       <Dialog
@@ -50,14 +56,14 @@ export default function DialogPrintInvoice({ invoiceId }: DialogPrintInvoiceProp
           }
         }}
       >
-        <DialogContent data-testid="dialog-print-invoice-content" isLoading={isLoading}>
+        <DialogContent data-testid={DIALOG_PRINT_INVOICE_CONTENT_TEST_ID} isLoading={isLoading}>
           <DialogHeader>
             <DialogTitle>Factura {invoiceId}</DialogTitle>
           </DialogHeader>
           <PDFViewer url={previewUrl} />
           <DialogFooter>
             <Button
-              testId="button-download-invoice"
+              testId={BUTTON_DOWNLOAD_INVOICE_TEST_ID}
               variant="secondary"
               onClick={() => {
                 if (previewUrl === undefined) return;
@@ -71,7 +77,7 @@ export default function DialogPrintInvoice({ invoiceId }: DialogPrintInvoiceProp
             <PrintControls>
               {(printPdf, isPrinting) => (
                 <Button
-                  testId="button-print-invoice-once"
+                  testId={BUTTON_PRINT_INVOICE_ONCE_TEST_ID}
                   disabled={isPrinting}
                   onClick={async () => printPdf(previewUrl)}
                 >

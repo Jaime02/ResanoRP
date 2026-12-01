@@ -4,6 +4,16 @@ import { eq } from "drizzle-orm";
 import { getCoatingById } from "@/db/functions/coating";
 import { COATING_NAME_CONSTRAINT, dbTableCoating } from "@/db/schema";
 import {
+  BUTTON_DELETE_TEST_ID,
+  BUTTON_EDIT_TEST_ID,
+  BUTTON_SUBMIT_TEST_ID,
+  DIALOG_CREATE_EDIT_COATING_TEST_ID,
+  DIALOG_DELETE_MODEL_CONTENT_TEST_ID,
+  FORM_PART_TEST_ID,
+  TABLE_COATING_TEST_ID,
+  TABLE_PART_TEST_ID,
+} from "@/lib/test-ids";
+import {
   COATING_CREATED_MESSAGE,
   COATING_CREATE_TITLE,
   COATING_DELETED_MESSAGE,
@@ -42,8 +52,8 @@ const NAME_TAKEN_MESSAGE = "Existe un Tratamiento con el mismo nombre";
 
 test("manage the Tratamientos", async ({ page, db }) => {
   const activeCoatings = mockCoatings.filter((coating) => coating.deletedAt === null);
-  const tableCoating = page.getByTestId("table-coating");
-  const dialogCreateEditCoating = page.getByTestId("dialog-create-edit-coating");
+  const tableCoating = page.getByTestId(TABLE_COATING_TEST_ID);
+  const dialogCreateEditCoating = page.getByTestId(DIALOG_CREATE_EDIT_COATING_TEST_ID);
 
   const openCreateCoating = async () => {
     await page.getByRole("button", { name: COATING_CREATE_TITLE }).click();
@@ -56,10 +66,10 @@ test("manage the Tratamientos", async ({ page, db }) => {
 
     let currentName = coating.name;
     for (const name of [`${coating.name} editado`, coating.name]) {
-      await (await findTableRowByText(tableCoating, currentName)).getByTestId("button-edit").click();
+      await (await findTableRowByText(tableCoating, currentName)).getByTestId(BUTTON_EDIT_TEST_ID).click();
       await assertFormLoaded(dialogCreateEditCoating);
       await getFormInputByLabel(dialogCreateEditCoating, NAME_LABEL).fill(name);
-      await dialogCreateEditCoating.getByTestId("button-submit").click();
+      await dialogCreateEditCoating.getByTestId(BUTTON_SUBMIT_TEST_ID).click();
       await expect(dialogCreateEditCoating).not.toBeVisible();
       await expectSingleSuccessToast(page, COATING_EDITED_MESSAGE);
 
@@ -94,7 +104,7 @@ test("manage the Tratamientos", async ({ page, db }) => {
       items: activeCoatings,
       form: dialogCreateEditCoating,
       openEdit: async (coating) =>
-        (await findTableRowByText(tableCoating, coating.name)).getByTestId("button-edit").click(),
+        (await findTableRowByText(tableCoating, coating.name)).getByTestId(BUTTON_EDIT_TEST_ID).click(),
       closeEdit: async () => closeDialog(dialogCreateEditCoating),
       getName: async (id) => (await getCoatingById(id))?.name,
       table: dbTableCoating,
@@ -113,15 +123,15 @@ test("manage the Tratamientos", async ({ page, db }) => {
     const deletedCoatingIds = new Set<number>();
     const getExpectedCoatingId = (part: BasePart) =>
       part.coatingId !== null && deletedCoatingIds.has(part.coatingId) ? null : part.coatingId;
-    const tablePart = page.getByTestId("table-part");
-    const formPart = page.getByTestId("form-part");
+    const tablePart = page.getByTestId(TABLE_PART_TEST_ID);
+    const formPart = page.getByTestId(FORM_PART_TEST_ID);
 
     for (const coating of activeCoatings) {
       await page.goto(MAINTENANCE_COATING_URL);
       await openAndConfirmAlertDialog(
         page,
-        (await findTableRowByText(tableCoating, coating.name)).getByTestId("button-delete"),
-        "dialog-delete-model-content",
+        (await findTableRowByText(tableCoating, coating.name)).getByTestId(BUTTON_DELETE_TEST_ID),
+        DIALOG_DELETE_MODEL_CONTENT_TEST_ID,
       );
       await expectSingleSuccessToast(page, COATING_DELETED_MESSAGE);
       deletedCoatingIds.add(coating.id);
@@ -186,7 +196,7 @@ test("manage the Tratamientos", async ({ page, db }) => {
 
 const DELETED_COATING_FILTER_PARAMS = {
   url: MAINTENANCE_COATING_URL,
-  tableTestId: "table-coating",
+  tableTestId: TABLE_COATING_TEST_ID,
   filterLabel: SHOW_DELETED_COATINGS_LABEL,
   getDeletedAt: async (id: number) => (await getCoatingById(id))?.deletedAt,
 };

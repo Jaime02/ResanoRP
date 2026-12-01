@@ -12,6 +12,7 @@ import ButtonLink from "@/components/ui/button-link";
 import { ModelActions } from "@/components/ui/model-actions";
 import { useAppContext } from "@/contexts/app-context";
 import { serializeUser } from "@/lib/serializers";
+import { TABLE_USER_TEST_ID } from "@/lib/test-ids";
 import {
   IP_LABEL,
   USER_CREATE_TITLE,
@@ -89,7 +90,7 @@ export default function TableUser({ editUserId, createUser, ...props }: TableUse
   return (
     <>
       <BaseTable
-        testId="table-user"
+        testId={TABLE_USER_TEST_ID}
         columns={columns}
         rows={users}
         isLoading={props.isLoading === true || isLoadingUsers}

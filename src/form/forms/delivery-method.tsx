@@ -1,4 +1,5 @@
 import { useFormContext } from "@/form";
+import { DIALOG_CREATE_EDIT_DELIVERY_METHOD_NAME_TEST_ID } from "@/lib/test-ids";
 import { NAME_LABEL } from "@/messages/common";
 
 export default function FormDeliveryMethod() {
@@ -6,7 +7,7 @@ export default function FormDeliveryMethod() {
   return (
     <form.AppField
       name="name"
-      children={(field) => <field.TextInput id="dialog-create-edit-delivery-method-name" label={NAME_LABEL} />}
+      children={(field) => <field.TextInput id={DIALOG_CREATE_EDIT_DELIVERY_METHOD_NAME_TEST_ID} label={NAME_LABEL} />}
     />
   );
 }

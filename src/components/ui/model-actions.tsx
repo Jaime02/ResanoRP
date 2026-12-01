@@ -3,6 +3,7 @@ import { EditIcon, PlusIcon } from "lucide-react";
 import ButtonDeleteModel from "@/components/table/button-delete-model";
 import ButtonRestoreModel from "@/components/table/button-restore-model";
 import { Button } from "@/components/ui/button";
+import { BUTTON_EDIT_TEST_ID, BUTTON_SUCCESS_TEST_ID } from "@/lib/test-ids";
 
 interface ModelActionsProps {
   disabled?: boolean;
@@ -24,8 +25,8 @@ export function ModelActions({
   restoreButton,
   extraComponentsStart,
   extraComponentsEnd,
-  buttonSuccessTestId = "button-success",
-  buttonEditTestId = "button-edit",
+  buttonSuccessTestId = BUTTON_SUCCESS_TEST_ID,
+  buttonEditTestId = BUTTON_EDIT_TEST_ID,
 }: ModelActionsProps) {
   return (
     <div className="flex justify-center gap-2">

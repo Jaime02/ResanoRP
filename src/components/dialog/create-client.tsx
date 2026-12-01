@@ -5,6 +5,7 @@ import MaintenanceDialog from "@/components/dialog/maintenance-dialog";
 import FormClient from "@/form/forms/client";
 import useClientForm from "@/form/hooks/use-client";
 import useFormMode from "@/form/hooks/use-form-mode";
+import { DIALOG_CREATE_CLIENT_TEST_ID } from "@/lib/test-ids";
 import { CLIENT_CREATE_TITLE } from "@/messages/client";
 import type { BaseClientSerialized } from "@/types/client";
 
@@ -50,7 +51,7 @@ export default function CreateClientDialog({ createClient }: CreateClientDialogP
 
   return (
     <MaintenanceDialog
-      testId="dialog-create-client"
+      testId={DIALOG_CREATE_CLIENT_TEST_ID}
       open={createClient === true}
       form={form}
       formMode={formMode}

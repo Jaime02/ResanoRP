@@ -6,6 +6,7 @@ import { z } from "zod";
 import TableDeliveryNote from "@/components/table/delivery-note";
 import { UserMode, useAppContext } from "@/contexts/app-context";
 import { preloadLiveQueries } from "@/lib/preload-live-queries";
+import { TABLE_DELIVERY_NOTE_TEST_ID } from "@/lib/test-ids";
 import { DELIVERY_NOTES_LABEL } from "@/messages/delivery-note";
 import { deliveryNoteTableQueries } from "@/queries/delivery-note";
 import { optionalIdSchema } from "@/schemas";
@@ -17,14 +18,14 @@ const routeSearchSchema = z.object({
   createDeliveryNoteLine: z.boolean().optional().catch(undefined),
   editDeliveryNoteId: optionalIdSchema.catch(undefined),
   printTagDeliveryNoteLineId: optionalIdSchema.catch(undefined),
-  "table-delivery-note": tableDeliveryNoteStateSchema.optional().catch(undefined),
+  [TABLE_DELIVERY_NOTE_TEST_ID]: tableDeliveryNoteStateSchema.optional().catch(undefined),
 });
 
 export const Route = createFileRoute("/delivery-note/")({
   beforeLoad: () => ({
     title: DELIVERY_NOTES_LABEL,
   }),
-  loaderDeps: ({ search }) => ({ tableDeliveryNoteState: search["table-delivery-note"] }),
+  loaderDeps: ({ search }) => ({ tableDeliveryNoteState: search[TABLE_DELIVERY_NOTE_TEST_ID] }),
   loader: async ({ context, deps }) => {
     const { count, deliveryNotes } = deliveryNoteTableQueries(deps.tableDeliveryNoteState);
     await preloadLiveQueries(context.dbClient, [count, deliveryNotes]);
@@ -38,7 +39,7 @@ function RouteComponent() {
     createDeliveryNote,
     createDeliveryNoteLine,
     editDeliveryNoteId,
-    "table-delivery-note": tableDeliveryNoteState,
+    [TABLE_DELIVERY_NOTE_TEST_ID]: tableDeliveryNoteState,
     printTagDeliveryNoteLineId,
   } = Route.useSearch();
   const navigate = useNavigate();

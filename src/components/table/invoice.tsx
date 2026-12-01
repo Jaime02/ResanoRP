@@ -20,6 +20,13 @@ import { formatDate } from "@/lib/formatters";
 import { formatCents } from "@/lib/prices";
 import { downloadUrl } from "@/lib/print";
 import { serializeInvoice } from "@/lib/serializers";
+import {
+  BUTTON_SEND_INVOICE_TEST_ID,
+  CHECKBOX_ACCOUNTED_TEST_ID,
+  CHECKBOX_SENT_TEST_ID,
+  TABLE_INVOICE_DELIVERY_NOTE_TEST_ID,
+  TABLE_INVOICE_TEST_ID,
+} from "@/lib/test-ids";
 import { ACTIONS_LABEL, CLIENT_LABEL, DATE_LABEL, NUMBER_LABEL, PARTS_LABEL, TOTAL_LABEL } from "@/messages/common";
 import { DELIVERY_NOTE_LABEL, DELIVERY_NOTES_LABEL } from "@/messages/delivery-note";
 import {
@@ -49,7 +56,12 @@ interface TableInvoiceProps extends PublicBaseTableProps<TInvoiceTableRow, TTabl
 
 const columnHelper = createTableColumnHelper<TInvoiceTableRow>();
 
-export default function TableInvoice({ testId = "table-invoice", state, createInvoice, ...props }: TableInvoiceProps) {
+export default function TableInvoice({
+  testId = TABLE_INVOICE_TEST_ID,
+  state,
+  createInvoice,
+  ...props
+}: TableInvoiceProps) {
   const { isAdmin, showToastOnTRPCMutation } = useAppContext();
 
   const {
@@ -112,14 +124,18 @@ export default function TableInvoice({ testId = "table-invoice", state, createIn
         meta: { dataType: CellDataType.Price },
       }),
       columnHelper.accessor("accounted", {
-        cell: (info) => <Checkbox testId="checkbox-accounted" className="mx-auto" checked={info.getValue()} readOnly />,
+        cell: (info) => (
+          <Checkbox testId={CHECKBOX_ACCOUNTED_TEST_ID} className="mx-auto" checked={info.getValue()} readOnly />
+        ),
         header: INVOICE_ACCOUNTED_LABEL,
         id: "accounted",
         enableColumnFilter: true,
         meta: { dataType: CellDataType.Boolean },
       }),
       columnHelper.accessor("sent", {
-        cell: (info) => <Checkbox testId="checkbox-sent" className="mx-auto" checked={info.getValue()} readOnly />,
+        cell: (info) => (
+          <Checkbox testId={CHECKBOX_SENT_TEST_ID} className="mx-auto" checked={info.getValue()} readOnly />
+        ),
         header: INVOICE_SENT_LABEL,
         id: "sent",
         enableColumnFilter: true,
@@ -226,7 +242,7 @@ function ButtonSendInvoice({ invoice }: ButtonSendInvoiceProps) {
   }
 
   return (
-    <Button testId="button-send-invoice" size="icon" disabled={isSending} onClick={() => void sendInvoice()}>
+    <Button testId={BUTTON_SEND_INVOICE_TEST_ID} size="icon" disabled={isSending} onClick={() => void sendInvoice()}>
       <MailIcon />
       <span className="sr-only">{SEND_INVOICE_LABEL}</span>
     </Button>
@@ -254,7 +270,7 @@ interface TableInvoiceDeliveryNoteProps extends PublicBaseTableProps<TInvoiceDel
 }
 
 function TableInvoiceDeliveryNote({
-  testId = "table-invoice-delivery-note",
+  testId = TABLE_INVOICE_DELIVERY_NOTE_TEST_ID,
   deliveryNotes,
   ...props
 }: TableInvoiceDeliveryNoteProps) {

@@ -22,6 +22,21 @@ import {
 import { isSameAppDay } from "@/lib/dates";
 import { formatPartUnits } from "@/lib/formatters";
 import { getSellOrderLineStatusDisplay } from "@/lib/sell-order-line";
+import {
+  BUTTON_CLEAR_TEST_ID,
+  BUTTON_DELETE_TEST_ID,
+  BUTTON_RECEIVE_ALL_PENDING_TEST_ID,
+  BUTTON_SEND_ALL_PENDING_TEST_ID,
+  BUTTON_SEND_TREATMENT_TEST_ID,
+  EDITABLE_CELL_INPUT_TEST_ID,
+  FORM_SELL_ORDER_TEST_ID,
+  INPUT_TREATMENT_HISTORY_DATE_TEST_ID,
+  PICKER_TREATMENT_HISTORY_PART_TEST_ID,
+  TABLE_PRODUCTION_ORDER_TEST_ID,
+  TABLE_SELL_ORDER_LINE_TEST_ID,
+  getDivTreatmentReceptionTestId,
+  getTableTreatmentBatchTestId,
+} from "@/lib/test-ids";
 import { translatedEnums } from "@/lib/translations";
 import {
   TREATMENT_HISTORY_EMPTY_MESSAGE,
@@ -146,7 +161,7 @@ async function assertProductionOrderStatus(
   expect(await dbGetProductionOrderStatus((await getProductionOrderById(productionOrderId))!)).toBe(expectedStatus);
 
   // The status column and the status filter of the table agree with the server
-  const tableProductionOrders = page.getByTestId("table-production-order");
+  const tableProductionOrders = page.getByTestId(TABLE_PRODUCTION_ORDER_TEST_ID);
   await gotoProductionOrdersWithStatuses(page, [expectedStatus]);
   await expect(getTableRowByTestId(tableProductionOrders, productionOrderId).getByTestId("status")).toHaveText(
     translatedEnums.ProductionOrderStatus[expectedStatus],
@@ -190,7 +205,7 @@ test("list the parts pending to send and the batches out and back", async ({ pag
       await expect(getEditableCellById(row, "sendQuantity")).toHaveValue("");
     }
     // Nothing is typed yet
-    await expect(page.getByTestId("button-send-treatment")).toBeDisabled();
+    await expect(page.getByTestId(BUTTON_SEND_TREATMENT_TEST_ID)).toBeDisabled();
 
     for (const productionOrder of mockProductionOrders.filter(
       ({ id }) => !pendingProductionOrders.some((pending) => pending.productionOrder.id === id),
@@ -216,9 +231,9 @@ test("list the parts pending to send and the batches out and back", async ({ pag
     [sectionHistory, sectionOut, batchReceived],
   ] as const) {
     await test.step(`the batch sent at ${batch.sentAt.toISOString()} is listed with its receptions`, async () => {
-      const tableBatch = section.getByTestId(`table-treatment-batch-${batch.sentAt.getTime()}`);
+      const tableBatch = section.getByTestId(getTableTreatmentBatchTestId(batch.sentAt.getTime()));
       await assertTableRowCount(tableBatch, batch.treatmentShipments.length);
-      await expect(otherSection.getByTestId(`table-treatment-batch-${batch.sentAt.getTime()}`)).toHaveCount(0);
+      await expect(otherSection.getByTestId(getTableTreatmentBatchTestId(batch.sentAt.getTime()))).toHaveCount(0);
       await expect(getButtonReceiveTreatment(tableBatch)).toHaveCount(batch.isReceived ? 0 : 1);
 
       for (const shipment of batch.treatmentShipments) {
@@ -226,15 +241,17 @@ test("list the parts pending to send and the batches out and back", async ({ pag
         await expect(row.getByTestId("quantity")).toHaveText(String(shipment.quantity));
         await expect(row.getByTestId("pendingQuantity")).toHaveText(String(shipment.pendingQuantity));
         for (const reception of shipment.treatmentReceptions) {
-          await expect(row.getByTestId(`div-treatment-reception-${reception.id}`)).toContainText(
+          await expect(row.getByTestId(getDivTreatmentReceptionTestId(reception.id))).toContainText(
             `${formatPartUnits(reception.quantity)} |`,
           );
         }
-        await expect(row.getByTestId("receiveQuantity").getByTestId("editable-cell-input")).toHaveCount(
+        await expect(row.getByTestId("receiveQuantity").getByTestId(EDITABLE_CELL_INPUT_TEST_ID)).toHaveCount(
           shipment.pendingQuantity > 0 ? 1 : 0,
         );
         // A shipment can only be deleted until some of its parts are received
-        await expect(row.getByTestId("button-delete")).toHaveCount(shipment.treatmentReceptions.length === 0 ? 1 : 0);
+        await expect(row.getByTestId(BUTTON_DELETE_TEST_ID)).toHaveCount(
+          shipment.treatmentReceptions.length === 0 ? 1 : 0,
+        );
       }
     });
   }
@@ -248,13 +265,13 @@ test("the history defaults to today and needs a day or a part to be listed", asy
   const partShipments = batchReceived.treatmentShipments.filter((shipment) => shipment.partId === partId);
 
   await test.step("the day defaults to today", async () => {
-    const dateInput = sectionHistory.getByTestId("input-treatment-history-date");
+    const dateInput = sectionHistory.getByTestId(INPUT_TREATMENT_HISTORY_DATE_TEST_ID);
     expect(isSameAppDay((await getDateInputValue(dateInput))!, MOCK_INITIAL_DATE)).toBe(true);
     await expect(sectionHistory).toContainText(NO_PARTS_IN_TREATMENT_MESSAGE);
   });
 
   await test.step("without filters nothing is listed", async () => {
-    await sectionHistory.getByTestId("input-treatment-history-date").getByTestId("button-clear").click();
+    await sectionHistory.getByTestId(INPUT_TREATMENT_HISTORY_DATE_TEST_ID).getByTestId(BUTTON_CLEAR_TEST_ID).click();
     await expect(sectionHistory).toContainText(TREATMENT_HISTORY_EMPTY_MESSAGE);
     await expect(tableBatchReceived).toHaveCount(0);
   });
@@ -270,7 +287,7 @@ test("the history defaults to today and needs a day or a part to be listed", asy
   });
 
   await test.step("a day lists every shipment sent that day", async () => {
-    await clearPicker(sectionHistory.getByTestId("picker-treatment-history-part"));
+    await clearPicker(sectionHistory.getByTestId(PICKER_TREATMENT_HISTORY_PART_TEST_ID));
     await assertTableRowCount(tableBatchReceived, batchReceived.treatmentShipments.length);
   });
 
@@ -312,11 +329,11 @@ for (const [userMode, machineId] of [
 
     // The plus button fills in every pending part of the order, the other one is typed
     const fullRow = getTableRowByTestId(tablePending, pendingTreatmentProductionOrder.productionOrder.id);
-    await fullRow.getByTestId("button-send-all-pending").click();
+    await fullRow.getByTestId(BUTTON_SEND_ALL_PENDING_TEST_ID).click();
     await expect(getEditableCellById(fullRow, "sendQuantity")).toHaveValue(
       String(pendingTreatmentProductionOrder.unsentQuantity),
     );
-    await expect(fullRow.getByTestId("button-send-all-pending")).toHaveAttribute("data-clickable", "false");
+    await expect(fullRow.getByTestId(BUTTON_SEND_ALL_PENDING_TEST_ID)).toHaveAttribute("data-clickable", "false");
     await workflowSendToTreatment(page, [
       { productionOrderId: partialProductionOrder.productionOrder.id, quantity: 1 },
     ]);
@@ -347,13 +364,13 @@ for (const [userMode, machineId] of [
     await expect(partialRow.getByTestId("sentQuantity")).toHaveText(String(partialProductionOrder.sentQuantity + 1));
     await expect(getEditableCellById(partialRow, "sendQuantity")).toHaveValue("");
 
-    const tableNewBatch = sectionOut.getByTestId(`table-treatment-batch-${newShipments[0].sentAt.getTime()}`);
+    const tableNewBatch = sectionOut.getByTestId(getTableTreatmentBatchTestId(newShipments[0].sentAt.getTime()));
     await assertTableRowCount(tableNewBatch, 2);
     for (const shipment of newShipments) {
       const row = getTableRowByTestId(tableNewBatch, shipment.id);
       await expect(row.getByTestId("quantity")).toHaveText(String(shipment.quantity));
       await expect(row.getByTestId("pendingQuantity")).toHaveText(String(shipment.quantity));
-      await expect(row.getByTestId("button-delete")).toBeVisible();
+      await expect(row.getByTestId(BUTTON_DELETE_TEST_ID)).toBeVisible();
     }
 
     expect(
@@ -378,11 +395,14 @@ test("receive a batch in several times, then it moves to the history", async ({ 
   await test.step("receive the whole first shipment and part of the second one at once", async () => {
     // The plus button fills in every pending part of the shipment, the other one is typed
     const firstRowBefore = getTableRowByTestId(tableBatch, firstShipment.id);
-    await firstRowBefore.getByTestId("button-receive-all-pending").click();
+    await firstRowBefore.getByTestId(BUTTON_RECEIVE_ALL_PENDING_TEST_ID).click();
     await expect(getEditableCellById(firstRowBefore, "receiveQuantity")).toHaveValue(
       String(firstShipment.pendingQuantity),
     );
-    await expect(firstRowBefore.getByTestId("button-receive-all-pending")).toHaveAttribute("data-clickable", "false");
+    await expect(firstRowBefore.getByTestId(BUTTON_RECEIVE_ALL_PENDING_TEST_ID)).toHaveAttribute(
+      "data-clickable",
+      "false",
+    );
     await workflowReceiveFromTreatment(page, batchOut.sentAt, [
       { quantity: 1, treatmentShipmentId: secondShipment.id },
     ]);
@@ -396,22 +416,22 @@ test("receive a batch in several times, then it moves to the history", async ({ 
 
     const firstRow = getTableRowByTestId(tableBatch, firstShipment.id);
     await expect(firstRow.getByTestId("pendingQuantity")).toHaveText("0");
-    await expect(firstRow.getByTestId("receiveQuantity").getByTestId("editable-cell-input")).toHaveCount(0);
-    await expect(firstRow.getByTestId("button-receive-all-pending")).toHaveCount(0);
+    await expect(firstRow.getByTestId("receiveQuantity").getByTestId(EDITABLE_CELL_INPUT_TEST_ID)).toHaveCount(0);
+    await expect(firstRow.getByTestId(BUTTON_RECEIVE_ALL_PENDING_TEST_ID)).toHaveCount(0);
     const secondRow = getTableRowByTestId(tableBatch, secondShipment.id);
     await expect(secondRow.getByTestId("pendingQuantity")).toHaveText(String(secondShipment.pendingQuantity - 1));
-    await expect(secondRow.getByTestId(`div-treatment-reception-${newReceptions[1].id}`)).toBeVisible();
+    await expect(secondRow.getByTestId(getDivTreatmentReceptionTestId(newReceptions[1].id))).toBeVisible();
     // Once some parts came back, the shipment can not be deleted
-    await expect(secondRow.getByTestId("button-delete")).toHaveCount(0);
-    await expect(sectionOut.getByTestId(`table-treatment-batch-${batchOut.sentAt.getTime()}`)).toBeVisible();
+    await expect(secondRow.getByTestId(BUTTON_DELETE_TEST_ID)).toHaveCount(0);
+    await expect(sectionOut.getByTestId(getTableTreatmentBatchTestId(batchOut.sentAt.getTime()))).toBeVisible();
   });
 
   await test.step("receive the rest, the batch moves to the history", async () => {
     await workflowReceiveFromTreatment(page, batchOut.sentAt, [
       { quantity: secondShipment.pendingQuantity - 1, treatmentShipmentId: secondShipment.id },
     ]);
-    await expect(sectionHistory.getByTestId(`table-treatment-batch-${batchOut.sentAt.getTime()}`)).toBeVisible();
-    await expect(sectionOut.getByTestId(`table-treatment-batch-${batchOut.sentAt.getTime()}`)).toHaveCount(0);
+    await expect(sectionHistory.getByTestId(getTableTreatmentBatchTestId(batchOut.sentAt.getTime()))).toBeVisible();
+    await expect(sectionOut.getByTestId(getTableTreatmentBatchTestId(batchOut.sentAt.getTime()))).toHaveCount(0);
     await expect(sectionOut).toContainText(NO_PARTS_IN_TREATMENT_MESSAGE);
     await expect(getButtonReceiveTreatment(tableBatch)).toHaveCount(0);
   });
@@ -451,17 +471,19 @@ test("undo a shipment and a reception", async ({ page, db }) => {
     const row = getTableRowByTestId(tableBatchOut, shipmentWithReceptions.id);
     for (const reception of shipmentWithReceptions.treatmentReceptions) {
       await workflowDeleteTreatmentReception(page, batchOut.sentAt, reception.id);
-      await expect(row.getByTestId(`div-treatment-reception-${reception.id}`)).toHaveCount(0);
+      await expect(row.getByTestId(getDivTreatmentReceptionTestId(reception.id))).toHaveCount(0);
     }
     await expect(row.getByTestId("pendingQuantity")).toHaveText(String(shipmentWithReceptions.quantity));
-    await expect(row.getByTestId("button-delete")).toBeVisible();
+    await expect(row.getByTestId(BUTTON_DELETE_TEST_ID)).toBeVisible();
   });
 
   await test.step("deleting a reception of a received batch takes it back out", async () => {
     const reception = batchReceived.treatmentShipments[0].treatmentReceptions[0];
     await workflowDeleteTreatmentReception(page, batchReceived.sentAt, reception.id);
-    await expect(sectionOut.getByTestId(`table-treatment-batch-${batchReceived.sentAt.getTime()}`)).toBeVisible();
-    await expect(sectionHistory.getByTestId(`table-treatment-batch-${batchReceived.sentAt.getTime()}`)).toHaveCount(0);
+    await expect(sectionOut.getByTestId(getTableTreatmentBatchTestId(batchReceived.sentAt.getTime()))).toBeVisible();
+    await expect(sectionHistory.getByTestId(getTableTreatmentBatchTestId(batchReceived.sentAt.getTime()))).toHaveCount(
+      0,
+    );
   });
 });
 
@@ -629,8 +651,8 @@ test("the server rejects what changed since the page was loaded and receiving mo
     await gotoTreatment(page);
     await expect(
       getTreatmentLocators(page)
-        .sectionOut.getByTestId(`table-treatment-batch-${batchOut.sentAt.getTime()}`)
-        .getByTestId(`div-treatment-reception-${reception.id}`),
+        .sectionOut.getByTestId(getTableTreatmentBatchTestId(batchOut.sentAt.getTime()))
+        .getByTestId(getDivTreatmentReceptionTestId(reception.id)),
     ).toBeVisible();
     await holdRequestAndExpectRejection({
       page,
@@ -733,7 +755,7 @@ test("the plus buttons fill in every pending part and turn into a check", async 
     await assertFillPendingButton(
       getTableRowByTestId(tablePending, pendingTreatmentProductionOrder.productionOrder.id),
       {
-        buttonTestId: "button-send-all-pending",
+        buttonTestId: BUTTON_SEND_ALL_PENDING_TEST_ID,
         inputTestId: "sendQuantity",
         pendingQuantity: pendingTreatmentProductionOrder.unsentQuantity,
       },
@@ -741,7 +763,7 @@ test("the plus buttons fill in every pending part and turn into a check", async 
     // The other rows keep their own button
     await expect(
       getTableRowByTestId(tablePending, partiallySentProductionOrder.productionOrder.id).getByTestId(
-        "button-send-all-pending",
+        BUTTON_SEND_ALL_PENDING_TEST_ID,
       ),
     ).toHaveAttribute("data-clickable", "true");
   });
@@ -749,7 +771,7 @@ test("the plus buttons fill in every pending part and turn into a check", async 
   await test.step("the parts to receive", async () => {
     const tableBatch = getTableTreatmentBatch(page, batchOut.sentAt);
     await assertFillPendingButton(getTableRowByTestId(tableBatch, shipmentOut.id), {
-      buttonTestId: "button-receive-all-pending",
+      buttonTestId: BUTTON_RECEIVE_ALL_PENDING_TEST_ID,
       inputTestId: "receiveQuantity",
       pendingQuantity: shipmentOut.pendingQuantity,
     });
@@ -757,7 +779,7 @@ test("the plus buttons fill in every pending part and turn into a check", async 
       ({ id, pendingQuantity }) => id !== shipmentOut.id && pendingQuantity > 0,
     )) {
       await expect(
-        getTableRowByTestId(tableBatch, shipment.id).getByTestId("button-receive-all-pending"),
+        getTableRowByTestId(tableBatch, shipment.id).getByTestId(BUTTON_RECEIVE_ALL_PENDING_TEST_ID),
       ).toHaveAttribute("data-clickable", "true");
     }
   });
@@ -786,7 +808,7 @@ test("more parts than the pending ones can be sent", async ({ page }) => {
       .sort((a, b) => a.productionOrderId - b.productionOrderId),
   ).toEqual([...quantities].sort((a, b) => a.productionOrderId - b.productionOrderId));
 
-  const tableNewBatch = sectionOut.getByTestId(`table-treatment-batch-${newShipments[0].sentAt.getTime()}`);
+  const tableNewBatch = sectionOut.getByTestId(getTableTreatmentBatchTestId(newShipments[0].sentAt.getTime()));
   await assertTableRowCount(tableNewBatch, quantities.length);
   for (const shipment of newShipments) {
     // Every part sent leaves the pending table, the extra ones too
@@ -811,7 +833,7 @@ test("a batch with more parts than produced is completed once received", async (
 
   expect((await getNewTreatmentReceptions()).map((reception) => reception.quantity)).toEqual([quantity]);
   await expect(
-    getTreatmentLocators(page).sectionOut.getByTestId(`table-treatment-batch-${shipment.sentAt.getTime()}`),
+    getTreatmentLocators(page).sectionOut.getByTestId(getTableTreatmentBatchTestId(shipment.sentAt.getTime())),
   ).toHaveCount(0);
   await expect(getTableRowByTestId(getTreatmentLocators(page).tablePending, pending.productionOrder.id)).toHaveCount(0);
   expect(await dbGetProductionOrderStatus((await getProductionOrderById(pending.productionOrder.id))!)).toBe(
@@ -887,7 +909,7 @@ test("the status of a sell order line follows the status of its production order
       !mockTreatmentReceptions.some((reception) => reception.treatmentShipmentId === shipment.id),
   )!;
   const rowSellOrderLine = getTableRowByTestId(
-    page.getByTestId("form-sell-order").getByTestId("table-sell-order-line"),
+    page.getByTestId(FORM_SELL_ORDER_TEST_ID).getByTestId(TABLE_SELL_ORDER_LINE_TEST_ID),
     sellOrderLine.id,
   );
 
@@ -995,7 +1017,7 @@ test("a line whose production orders are all deleted is pending", async ({ page,
   expect(await getSellOrderLineStatus({ sellOrderLine })).toBe(SellOrderLineStatus.Pending);
   await page.goto(`/sell-order/${sellOrderLine.sellOrderId}`);
   const status = getTableRowByTestId(
-    page.getByTestId("form-sell-order").getByTestId("table-sell-order-line"),
+    page.getByTestId(FORM_SELL_ORDER_TEST_ID).getByTestId(TABLE_SELL_ORDER_LINE_TEST_ID),
     sellOrderLine.id,
   ).getByTestId("status");
   await status.getByRole("button").hover();
@@ -1013,7 +1035,7 @@ test("parts without a production order can be sent to the treatment", async ({ p
   const [shipment] = await getNewTreatmentShipments();
   expect(shipment).toMatchObject({ partId: coatedPart.id, productionOrderId: null, quantity });
   const row = getTableRowByTestId(
-    getTreatmentLocators(page).sectionOut.getByTestId(`table-treatment-batch-${shipment.sentAt.getTime()}`),
+    getTreatmentLocators(page).sectionOut.getByTestId(getTableTreatmentBatchTestId(shipment.sentAt.getTime())),
     shipment.id,
   );
   await expect(row.getByTestId("productionOrderId")).toHaveText(WITHOUT_ORDER_LABEL);

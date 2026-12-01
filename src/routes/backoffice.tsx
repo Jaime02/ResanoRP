@@ -4,6 +4,7 @@ import { z } from "zod";
 import Backoffice from "@/components/backoffice/backoffice";
 import { UserMode } from "@/contexts/app-context";
 import { getErrorsLogFn } from "@/lib/backoffice-fns";
+import { TABLE_AUDIT_LOG_TEST_ID, TABLE_USER_TEST_ID } from "@/lib/test-ids";
 import { BACKOFFICE_LABEL } from "@/messages/backoffice";
 import { optionalIdSchema } from "@/schemas";
 import { tableAuditLogStateSchema } from "@/schemas/audit-log";
@@ -12,8 +13,8 @@ import { tableUserStateSchema } from "@/schemas/user";
 const routeSearchSchema = z.object({
   createUser: z.boolean().optional().catch(undefined),
   editUserId: optionalIdSchema.catch(undefined),
-  "table-audit-log": tableAuditLogStateSchema.optional().catch(undefined),
-  "table-user": tableUserStateSchema.optional().catch(undefined),
+  [TABLE_AUDIT_LOG_TEST_ID]: tableAuditLogStateSchema.optional().catch(undefined),
+  [TABLE_USER_TEST_ID]: tableUserStateSchema.optional().catch(undefined),
   tab: z.string().optional().catch(undefined),
 });
 

@@ -1,6 +1,14 @@
 import { expect } from "@playwright/test";
 import type { Locator } from "@playwright/test";
 
+import {
+  BUTTON_RESIZE_TEST_ID_PREFIX,
+  DIV_DISABLED_MESSAGE_TEST_ID,
+  EDITABLE_CELL_INPUT_TEST_ID,
+  INPUT_PART_PRICE_TEST_ID,
+  TR_NO_DATA_TEST_ID,
+  TR_SKELETON_TEST_ID,
+} from "@/lib/test-ids";
 import type { FIRST_PAGE_LABEL, LAST_PAGE_LABEL, PREVIOUS_PAGE_LABEL } from "@/messages/common";
 import { NEXT_PAGE_LABEL } from "@/messages/common";
 
@@ -40,7 +48,7 @@ export async function findTableRowByText(table: Locator, text: string): Promise<
 
 export function getTableRows(table: Locator): Locator {
   return table.locator(
-    ":scope > table > tbody > tr[data-row-type='row']:not([data-testid='tr-no-data'], [data-testid='tr-skeleton'])",
+    `:scope > table > tbody > tr[data-row-type='row']:not([data-testid='${TR_NO_DATA_TEST_ID}'], [data-testid='${TR_SKELETON_TEST_ID}'])`,
   );
 }
 
@@ -53,11 +61,11 @@ export function getTableSubrowById(table: Locator, id: number): Locator {
 }
 
 export function getTableSkeletonRows(table: Locator): Locator {
-  return table.locator(":scope > table > tbody > tr[data-testid='tr-skeleton']");
+  return table.locator(`:scope > table > tbody > tr[data-testid='${TR_SKELETON_TEST_ID}']`);
 }
 
 export function getTableNoDataRow(table: Locator): Locator {
-  return table.locator(":scope > table > tbody > tr[data-testid='tr-no-data']");
+  return table.locator(`:scope > table > tbody > tr[data-testid='${TR_NO_DATA_TEST_ID}']`);
 }
 
 export function getTableHeaderCells(table: Locator): Locator {
@@ -65,19 +73,19 @@ export function getTableHeaderCells(table: Locator): Locator {
 }
 
 export function getTableResizeHandles(table: Locator): Locator {
-  return getTableHeaderCells(table).locator("[data-testid^='button-resize-']");
+  return getTableHeaderCells(table).locator(`[data-testid^='${BUTTON_RESIZE_TEST_ID_PREFIX}']`);
 }
 
 export function getEditableCellById(row: Locator, testId: string): Locator {
-  return row.getByTestId(testId).getByTestId("editable-cell-input");
+  return row.getByTestId(testId).getByTestId(EDITABLE_CELL_INPUT_TEST_ID);
 }
 
 export function getPartPriceInput(row: Locator, testId: string): Locator {
-  return row.getByTestId(testId).getByTestId("input-part-price");
+  return row.getByTestId(testId).getByTestId(INPUT_PART_PRICE_TEST_ID);
 }
 
 export function getDivDisabledMessage(table: Locator): Locator {
-  return table.locator(":scope > div[data-testid='div-disabled-message']");
+  return table.locator(`:scope > div[data-testid='${DIV_DISABLED_MESSAGE_TEST_ID}']`);
 }
 
 export function getTableRowByPosition(table: Locator, position: number): Locator {

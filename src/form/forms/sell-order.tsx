@@ -14,6 +14,21 @@ import type { UseSellOrderFormProps } from "@/form/hooks/use-sell-order";
 import useSellOrderForm, { getSellOrderStatus } from "@/form/hooks/use-sell-order";
 import { serializeSellOrder } from "@/lib/serializers";
 import {
+  BADGE_SELL_ORDER_STATUS_TEST_ID,
+  BUTTON_DELETE_SELL_ORDER_TEST_ID,
+  BUTTON_RESTORE_SELL_ORDER_TEST_ID,
+  BUTTON_SUBMIT_FORM_SELL_ORDER_TEST_ID,
+  COMBOBOX_FORM_SELL_ORDER_CLIENT_ID_TEST_ID,
+  FORM_SELL_ORDER_CLIENT_ID_TEST_ID,
+  FORM_SELL_ORDER_CLIENT_REFERENCE_TEST_ID,
+  FORM_SELL_ORDER_FILE_TEST_ID,
+  FORM_SELL_ORDER_NOTES_TEST_ID,
+  FORM_SELL_ORDER_PAYMENT_METHOD_ID_TEST_ID,
+  FORM_SELL_ORDER_RECEPTION_DATE_TEST_ID,
+  FORM_SELL_ORDER_TEST_ID,
+  RECEPTION_DATE_TEST_ID,
+} from "@/lib/test-ids";
+import {
   CLIENT_LABEL,
   CREATE_LABEL,
   DELETE_LABEL,
@@ -82,7 +97,7 @@ export default function FormSellOrder({
 
   return (
     <FormContextProvider
-      testId="form-sell-order"
+      testId={FORM_SELL_ORDER_TEST_ID}
       form={form as any}
       formMode={formMode}
       isLoading={isLoading}
@@ -93,7 +108,7 @@ export default function FormSellOrder({
         {formMode !== FormMode.Create && (
           <div className="flex flex-row items-center gap-2">
             {showStatus && (
-              <Badge variant="outline" testId="badge-sell-order-status">
+              <Badge variant="outline" testId={BADGE_SELL_ORDER_STATUS_TEST_ID}>
                 Estado:
                 <TooltipSellOrderStatus status={status} />
               </Badge>
@@ -106,8 +121,8 @@ export default function FormSellOrder({
             name="receptionDate"
             children={(field) => (
               <field.DateInput
-                id="form-sell-order-reception-date"
-                testId="reception-date"
+                id={FORM_SELL_ORDER_RECEPTION_DATE_TEST_ID}
+                testId={RECEPTION_DATE_TEST_ID}
                 label={RECEPTION_DATE_LABEL}
               />
             )}
@@ -116,8 +131,8 @@ export default function FormSellOrder({
             name="clientId"
             children={(field) => (
               <field.ClientCombobox
-                id="form-sell-order-client-id"
-                testId="combobox-form-sell-order-client-id"
+                id={FORM_SELL_ORDER_CLIENT_ID_TEST_ID}
+                testId={COMBOBOX_FORM_SELL_ORDER_CLIENT_ID_TEST_ID}
                 label={CLIENT_LABEL}
                 readOnly={formMode !== FormMode.Create}
               />
@@ -126,20 +141,27 @@ export default function FormSellOrder({
           <form.AppField
             name="clientReference"
             children={(field) => (
-              <field.TextInput id="form-sell-order-client-reference" label={CLIENT_REFERENCE_LABEL} />
+              <field.TextInput id={FORM_SELL_ORDER_CLIENT_REFERENCE_TEST_ID} label={CLIENT_REFERENCE_LABEL} />
             )}
           />
           <form.AppField
             name="paymentMethodId"
             children={(field) => (
-              <field.PaymentMethodCombobox id="form-sell-order-payment-method-id" label={PAYMENT_METHOD_LABEL} />
+              <field.PaymentMethodCombobox
+                id={FORM_SELL_ORDER_PAYMENT_METHOD_ID_TEST_ID}
+                label={PAYMENT_METHOD_LABEL}
+              />
             )}
           />
           {formMode !== FormMode.ReadOnly && (
             <form.AppField
               name="sellOrderFile"
               children={(field) => (
-                <field.FilesInput id="form-sell-order-file" label={FILE_LABEL} accept={{ "application/pdf": [] }} />
+                <field.FilesInput
+                  id={FORM_SELL_ORDER_FILE_TEST_ID}
+                  label={FILE_LABEL}
+                  accept={{ "application/pdf": [] }}
+                />
               )}
             />
           )}
@@ -147,7 +169,7 @@ export default function FormSellOrder({
             name="notes"
             children={(field) => (
               <field.TextareaInput
-                id="form-sell-order-notes"
+                id={FORM_SELL_ORDER_NOTES_TEST_ID}
                 label={NOTES_LABEL}
                 layoutClassName="flex flex-col"
                 className="grow"
@@ -174,7 +196,7 @@ export default function FormSellOrder({
             deleteButton={
               sellOrder && status !== SellOrderStatus.Deleted
                 ? {
-                    dialogTriggerTestId: "button-delete-sell-order",
+                    dialogTriggerTestId: BUTTON_DELETE_SELL_ORDER_TEST_ID,
                     dialogTitle: SELL_ORDER_DELETE_TITLE,
                     dialogDescription: SELL_ORDER_DELETE_MESSAGE,
                     triggerExtraComponents: DELETE_LABEL,
@@ -191,7 +213,7 @@ export default function FormSellOrder({
             restoreButton={
               sellOrder && status === SellOrderStatus.Deleted
                 ? {
-                    dialogTriggerTestId: "button-restore-sell-order",
+                    dialogTriggerTestId: BUTTON_RESTORE_SELL_ORDER_TEST_ID,
                     dialogTitle: SELL_ORDER_RESTORE_TITLE,
                     dialogDescription: SELL_ORDER_RESTORE_MESSAGE,
                     triggerExtraComponents: RESTORE_LABEL,
@@ -209,7 +231,7 @@ export default function FormSellOrder({
             extraComponentsEnd={
               formMode !== FormMode.ReadOnly && (
                 <form.ButtonSubmit
-                  testId="button-submit-form-sell-order"
+                  testId={BUTTON_SUBMIT_FORM_SELL_ORDER_TEST_ID}
                   disableIfPristine
                   customText={formMode === FormMode.Create ? CREATE_LABEL : undefined}
                 />

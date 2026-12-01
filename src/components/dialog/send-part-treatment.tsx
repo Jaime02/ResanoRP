@@ -5,6 +5,13 @@ import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle, DialogT
 import { FormContextProvider } from "@/form";
 import useSendPartTreatmentForm from "@/form/hooks/use-send-part-treatment";
 import { resetForm } from "@/form/utils";
+import {
+  BUTTON_CONFIRM_SEND_PART_TREATMENT_TEST_ID,
+  BUTTON_SEND_PART_TREATMENT_TEST_ID,
+  DIALOG_SEND_PART_TREATMENT_TEST_ID,
+  INPUT_SEND_PART_TREATMENT_QUANTITY_TEST_ID,
+  PICKER_SEND_PART_TREATMENT_TEST_ID,
+} from "@/lib/test-ids";
 import { PART_LABEL, QUANTITY_LABEL } from "@/messages/common";
 import { SEND_LABEL, SEND_PART_TO_TREATMENT_WITHOUT_ORDER_TITLE, SEND_WITHOUT_ORDER_LABEL } from "@/messages/treatment";
 import type { TPartFilters } from "@/schemas/part";
@@ -26,10 +33,10 @@ export default function DialogSendPartTreatment() {
 
   return (
     <Dialog open={isOpen} onOpenChange={onOpenChange}>
-      <DialogTrigger data-testid="button-send-part-treatment" variant="secondary">
+      <DialogTrigger data-testid={BUTTON_SEND_PART_TREATMENT_TEST_ID} variant="secondary">
         <SendIcon /> {SEND_WITHOUT_ORDER_LABEL}
       </DialogTrigger>
-      <DialogContent data-testid="dialog-send-part-treatment" isLoading={isLoading}>
+      <DialogContent data-testid={DIALOG_SEND_PART_TREATMENT_TEST_ID} isLoading={isLoading}>
         <FormContextProvider form={form} formMode={formMode} isLoading={isLoading} validationSchema={validationSchema}>
           <DialogHeader>
             <DialogTitle>{SEND_PART_TO_TREATMENT_WITHOUT_ORDER_TITLE}</DialogTitle>
@@ -39,8 +46,8 @@ export default function DialogSendPartTreatment() {
               name="partId"
               children={(field) => (
                 <field.PickerPart
-                  id="picker-send-part-treatment"
-                  testId="picker-send-part-treatment"
+                  id={PICKER_SEND_PART_TREATMENT_TEST_ID}
+                  testId={PICKER_SEND_PART_TREATMENT_TEST_ID}
                   label={PART_LABEL}
                   pickerMode={TablePartPickerMode.PickParts}
                   defaultFilters={COATED_PART_FILTERS}
@@ -52,8 +59,8 @@ export default function DialogSendPartTreatment() {
               name="quantity"
               children={(field) => (
                 <field.NumberInput
-                  id="input-send-part-treatment-quantity"
-                  testId="input-send-part-treatment-quantity"
+                  id={INPUT_SEND_PART_TREATMENT_QUANTITY_TEST_ID}
+                  testId={INPUT_SEND_PART_TREATMENT_QUANTITY_TEST_ID}
                   label={QUANTITY_LABEL}
                 />
               )}
@@ -61,7 +68,7 @@ export default function DialogSendPartTreatment() {
           </div>
           <DialogFooter>
             <form.ButtonSubmit
-              testId="button-confirm-send-part-treatment"
+              testId={BUTTON_CONFIRM_SEND_PART_TREATMENT_TEST_ID}
               icon={<SendIcon />}
               customText={SEND_LABEL}
             />

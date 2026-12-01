@@ -14,6 +14,7 @@ import { ModelActions } from "@/components/ui/model-actions";
 import { useAppContext } from "@/contexts/app-context";
 import type { TCoatingForm } from "@/form/hooks/use-coating";
 import { serializeCoating } from "@/lib/serializers";
+import { TABLE_COATING_TEST_ID } from "@/lib/test-ids";
 import {
   COATING_DELETE_MESSAGE,
   COATING_DELETE_TITLE,
@@ -110,7 +111,7 @@ export default function TableMaintenanceCoating({
   return (
     <>
       <BaseTable
-        testId="table-coating"
+        testId={TABLE_COATING_TEST_ID}
         columns={columns}
         rows={coatings}
         isLoading={props.isLoading === true || isLoadingCoatings}
@@ -118,7 +119,7 @@ export default function TableMaintenanceCoating({
           <PopoverDeletedFilter
             label={SHOW_DELETED_COATINGS_LABEL}
             filters={props.state?.filters}
-            tableName="table-coating"
+            tableName={TABLE_COATING_TEST_ID}
             defaultState={props.defaultState ?? DEFAULT_STATE}
             onStateChange={props.onStateChange}
           />

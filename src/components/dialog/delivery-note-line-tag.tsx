@@ -10,6 +10,11 @@ import NumberInput from "@/components/ui/number-input";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { FormContextProvider } from "@/form";
 import usePartTagForm from "@/form/hooks/use-delivery-note-line-tag";
+import {
+  BUTTON_ADD_TAG_GROUP_TEST_ID,
+  DIALOG_TAG_PRINT_CONTENT_TEST_ID,
+  INPUT_TAG_PART_QUANTITY_TEST_ID,
+} from "@/lib/test-ids";
 import { ACTIONS_LABEL, PRINT_LABEL, TOTAL_LABEL } from "@/messages/common";
 import {
   ADD_LABEL_GROUP_LABEL,
@@ -57,7 +62,7 @@ export default function DialogPartTag({
       open={printTagDeliveryNoteLineId !== undefined || printTagSellOrderLines !== undefined}
       onOpenChange={async (open) => !open && onClose()}
     >
-      <DialogContent data-testid="dialog-tag-print-content">
+      <DialogContent data-testid={DIALOG_TAG_PRINT_CONTENT_TEST_ID}>
         <FormContextProvider form={form as any} formMode={FormMode.Create} validationSchema={validationSchema}>
           <DialogHeader>
             <DialogTitle>{PRINT_LABELS_TITLE}</DialogTitle>
@@ -83,7 +88,7 @@ export default function DialogPartTag({
                           <form.Field name={`tagGroups[${i}].partQuantity`}>
                             {(subField) => (
                               <NumberInput
-                                testId="input-tag-part-quantity"
+                                testId={INPUT_TAG_PART_QUANTITY_TEST_ID}
                                 value={String(subField.state.value)}
                                 onChange={(e) => {
                                   subField.handleChange(Number(e.target.value));
@@ -128,7 +133,7 @@ export default function DialogPartTag({
                 </Table>
                 <div className="flex flex-row items-center gap-2">
                   <Button
-                    testId="button-add-tag-group"
+                    testId={BUTTON_ADD_TAG_GROUP_TEST_ID}
                     variant="success"
                     onClick={() => {
                       field.pushValue({ partQuantity: 0, tagQuantity: 1 });

@@ -7,6 +7,13 @@ import NumberInput from "@/components/ui/number-input";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import FieldLabel from "@/form/components/field-label";
 import FieldLayoutContainer from "@/form/components/field-layout-container";
+import {
+  BUTTON_CLEAR_FILTERS_TEST_ID,
+  COMBOBOX_FILTER_MATERIAL_RAW_MATERIAL_TEST_ID,
+  COMBOBOX_FILTER_MATERIAL_SHAPE_TEST_ID,
+  INPUT_FILTER_MATERIAL_WIDTH_TEST_ID,
+  POPOVER_PART_MATERIAL_FILTERS_TEST_ID,
+} from "@/lib/test-ids";
 import { CLEAR_FILTERS_LABEL, SEARCH_PLACEHOLDER, SHAPE_LABEL, SIZE_LABEL } from "@/messages/common";
 import { RAW_MATERIAL_LABEL } from "@/messages/material";
 import type { TFilterValue } from "@/schemas";
@@ -38,7 +45,7 @@ export default function PopoverPartMaterialFilters({
   const shapeId = typeof shapeIdValue === "number" ? shapeIdValue : null;
 
   return (
-    <div data-testid="popover-part-material-filters" className="flex flex-row gap-1">
+    <div data-testid={POPOVER_PART_MATERIAL_FILTERS_TEST_ID} className="flex flex-row gap-1">
       <Popover>
         <PopoverTrigger variant="secondary" size="icon">
           <FunnelIcon />
@@ -47,7 +54,7 @@ export default function PopoverPartMaterialFilters({
           <FieldLayoutContainer>
             <FieldLabel>{SIZE_LABEL}</FieldLabel>
             <NumberInput
-              testId="input-filter-material-width"
+              testId={INPUT_FILTER_MATERIAL_WIDTH_TEST_ID}
               value={width}
               onValueChange={(value) => setFilterValues({ [filterIds.width]: value })}
               decimalScale={1}
@@ -57,7 +64,7 @@ export default function PopoverPartMaterialFilters({
           <FieldLayoutContainer>
             <FieldLabel>{RAW_MATERIAL_LABEL}</FieldLabel>
             <ComboboxRawMaterial
-              testId="combobox-filter-material-raw-material"
+              testId={COMBOBOX_FILTER_MATERIAL_RAW_MATERIAL_TEST_ID}
               activeItemId={rawMaterialId ?? undefined}
               onValueChange={(rawMaterial) => setFilterValues({ [filterIds.rawMaterialId]: rawMaterial?.id ?? null })}
               nullable
@@ -66,7 +73,7 @@ export default function PopoverPartMaterialFilters({
           <FieldLayoutContainer>
             <FieldLabel>{SHAPE_LABEL}</FieldLabel>
             <ComboboxShape
-              testId="combobox-filter-material-shape"
+              testId={COMBOBOX_FILTER_MATERIAL_SHAPE_TEST_ID}
               activeItemId={shapeId ?? undefined}
               onValueChange={(shape) => setFilterValues({ [filterIds.shapeId]: shape?.id ?? null })}
               nullable
@@ -76,7 +83,7 @@ export default function PopoverPartMaterialFilters({
       </Popover>
       {(width !== null || rawMaterialId !== null || shapeId !== null) && (
         <Button
-          testId="button-clear-filters"
+          testId={BUTTON_CLEAR_FILTERS_TEST_ID}
           aria-label={CLEAR_FILTERS_LABEL}
           size="icon"
           variant="destructive"

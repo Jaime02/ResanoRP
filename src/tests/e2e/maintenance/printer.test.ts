@@ -3,6 +3,7 @@ import { eq } from "drizzle-orm";
 
 import { dbTablePrinter } from "@/db/schema";
 import { IPP_PORT } from "@/files/printer/ipp";
+import { BUTTON_EDIT_TEST_ID, BUTTON_SUBMIT_TEST_ID } from "@/lib/test-ids";
 import { AUDIT_REDACTED_VALUE } from "@/logging/audit";
 import { LoggerLevels, LogMessages } from "@/logging/types";
 import {
@@ -47,7 +48,7 @@ import { PrinterKind } from "@/types/printer";
 
 test("manage the Impresoras", async ({ page, db }) => {
   const dialogCreateEditPrinter = getDialogCreateEditPrinter(page);
-  const buttonSubmit = dialogCreateEditPrinter.getByTestId("button-submit");
+  const buttonSubmit = dialogCreateEditPrinter.getByTestId(BUTTON_SUBMIT_TEST_ID);
   const invalidFields = getInvalidFields(dialogCreateEditPrinter);
   const printer = { address: MOCK_PRINTER_HOST, name: "Oficina" };
 
@@ -166,7 +167,7 @@ test("manage the Impresoras", async ({ page, db }) => {
     await expectSingleSuccessToast(page, PRINTER_REACHABLE_MESSAGE(labelPrinter.name));
 
     // The form never shows the password, and leaving it empty keeps it
-    await (await findPrinterRow(page, labelPrinter.name)).getByTestId("button-edit").click();
+    await (await findPrinterRow(page, labelPrinter.name)).getByTestId(BUTTON_EDIT_TEST_ID).click();
     await assertFormLoaded(dialogCreateEditPrinter);
     await expect(getFormInputByLabel(dialogCreateEditPrinter, PRINTER_PASSWORD_LABEL)).toHaveValue("");
     await closeDialog(dialogCreateEditPrinter);

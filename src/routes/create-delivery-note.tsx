@@ -27,6 +27,23 @@ import { FormContextProvider } from "@/form";
 import { StageSellOrderLinesFormMode, useStageSellOrderLinesForm } from "@/form/hooks/use-stage-sell-order-lines";
 import { resetForm } from "@/form/utils";
 import { preloadLiveQueries } from "@/lib/preload-live-queries";
+import {
+  ALERT_DIALOG_CONFIRMATION_CANCEL_DELIVERY_NOTE_CONTENT_TEST_ID,
+  BUTTON_ADD_LINES_TO_EXISTING_DELIVERY_NOTE_TEST_ID,
+  BUTTON_CANCEL_SWITCH_CLIENT_TEST_ID,
+  BUTTON_DISCARD_SERVED_LINES_TEST_ID,
+  BUTTON_SUBMIT_ADD_LINES_TO_EXISTING_DELIVERY_NOTE_TEST_ID,
+  BUTTON_SUBMIT_FORM_DELIVERY_NOTE_TEST_ID,
+  CARD_CLIENT_NOTES_TEST_ID,
+  COMBOBOX_CLIENT_FORM_DELIVERY_NOTE_TEST_ID,
+  COMBOBOX_CLIENT_TEST_ID,
+  COMBOBOX_DELIVERY_METHOD_FORM_DELIVERY_NOTE_TEST_ID,
+  COMBOBOX_DELIVERY_METHOD_TEST_ID,
+  COMBOBOX_DELIVERY_NOTE_TEST_ID,
+  DIALOG_ADD_LINES_TO_EXISTING_DELIVERY_NOTE_CONTENT_TEST_ID,
+  DIALOG_ERROR_GET_PENDING_SELL_ORDERS_QUERY_TEST_ID,
+  TOOLTIP_SPLIT_SELL_ORDERS_TEST_ID,
+} from "@/lib/test-ids";
 import { CLIENT_NOTES_TITLE } from "@/messages/client";
 import { CANCEL_LABEL } from "@/messages/common";
 import {
@@ -53,7 +70,6 @@ import { optionalIdSchema } from "@/schemas";
 import type { TTableState } from "@/schemas";
 import { tableDeliveryNoteStateSchema } from "@/schemas/delivery-note";
 import { TableMode } from "@/types";
-import { CLIENT_NOTES_TEST_ID, CLIENT_SPLIT_SELL_ORDERS_TOOLTIP_TEST_ID } from "@/types/client";
 
 const routeSearchSchema = z.object({
   clientId: optionalIdSchema.catch(undefined),
@@ -149,7 +165,7 @@ function RouteComponent() {
   if (getPendingSellOrdersError) {
     return (
       <DialogQueryError
-        testId="dialog-error-get-pending-sell-orders-query"
+        testId={DIALOG_ERROR_GET_PENDING_SELL_ORDERS_QUERY_TEST_ID}
         title={PENDING_SELL_ORDERS_FETCH_ERROR_TITLE}
         errorMessage={PENDING_SELL_ORDERS_FETCH_ERROR_MESSAGE}
         onClose={onDialogQueryErrorClose}
@@ -159,16 +175,16 @@ function RouteComponent() {
 
   return (
     <>
-      {clientNotes !== "" && (
-        <>
-          <Card data-testid={CLIENT_NOTES_TEST_ID}>
-            <CardTitle>{CLIENT_NOTES_TITLE}</CardTitle>
-            <p className="whitespace-pre-wrap">{clientNotes}</p>
-          </Card>
-          <Separator />
-        </>
-      )}
       <FormContextProvider form={form as any} formMode={formMode} validationSchema={validationSchema}>
+        {clientNotes !== "" && (
+          <>
+            <Card data-testid={CARD_CLIENT_NOTES_TEST_ID}>
+              <CardTitle>{CLIENT_NOTES_TITLE}</CardTitle>
+              <p className="whitespace-pre-wrap">{clientNotes}</p>
+            </Card>
+            <Separator />
+          </>
+        )}
         <TablePendingSellOrderLines
           title={PENDING_SELL_ORDERS_TITLE}
           clientId={currentClientId}
@@ -184,8 +200,8 @@ function RouteComponent() {
                 name="clientId"
                 children={(field) => (
                   <field.ClientCombobox
-                    testId="combobox-client"
-                    id="combobox-client-form-delivery-note"
+                    testId={COMBOBOX_CLIENT_TEST_ID}
+                    id={COMBOBOX_CLIENT_FORM_DELIVERY_NOTE_TEST_ID}
                     label={null}
                     hideError
                     nullable
@@ -204,7 +220,7 @@ function RouteComponent() {
               {splitSellOrdersInDeliveryNotes && (
                 <Popover>
                   <InfoPopoverTrigger
-                    data-testid={CLIENT_SPLIT_SELL_ORDERS_TOOLTIP_TEST_ID}
+                    data-testid={TOOLTIP_SPLIT_SELL_ORDERS_TEST_ID}
                     Icon={TriangleAlertIcon}
                     className="text-amber-500"
                   />
@@ -232,8 +248,8 @@ function RouteComponent() {
               name="deliveryMethodId"
               children={(field) => (
                 <field.DeliveryMethodCombobox
-                  testId="combobox-delivery-method"
-                  id="combobox-delivery-method-form-delivery-note"
+                  testId={COMBOBOX_DELIVERY_METHOD_TEST_ID}
+                  id={COMBOBOX_DELIVERY_METHOD_FORM_DELIVERY_NOTE_TEST_ID}
                   label={null}
                   nullable
                 />
@@ -248,7 +264,7 @@ function RouteComponent() {
               selector={(state) => [state.isValid, state.isPristine] as const}
               children={([isValid, isPristine]) => (
                 <AlertDialogTrigger
-                  testId="button-add-lines-to-existing-delivery-note"
+                  testId={BUTTON_ADD_LINES_TO_EXISTING_DELIVERY_NOTE_TEST_ID}
                   disabled={!isValid || isPristine || isLoading || hasEmptyStagedPart}
                   onClick={() => {
                     onAddLinesToExistingDeliveryNoteDialogOpenChange(true);
@@ -259,7 +275,7 @@ function RouteComponent() {
                 </AlertDialogTrigger>
               )}
             />
-            <AlertDialogContent data-testid="dialog-add-lines-to-existing-delivery-note-content">
+            <AlertDialogContent data-testid={DIALOG_ADD_LINES_TO_EXISTING_DELIVERY_NOTE_CONTENT_TEST_ID}>
               <AlertDialogTitle>{ADD_LINES_TO_DELIVERY_NOTE_TITLE}</AlertDialogTitle>
               <AlertDialogDescription>
                 {isAdmin ? ADD_LINES_TO_DELIVERY_NOTE_INVOICED_MESSAGE : ADD_LINES_TO_DELIVERY_NOTE_MESSAGE}
@@ -268,7 +284,7 @@ function RouteComponent() {
                 name="deliveryNoteId"
                 children={(field) => (
                   <ComboboxDeliveryNote
-                    testId="combobox-delivery-note"
+                    testId={COMBOBOX_DELIVERY_NOTE_TEST_ID}
                     clientId={currentClientId}
                     activeItemId={field.state.value ?? undefined}
                     onValueChange={(value) => {
@@ -280,7 +296,7 @@ function RouteComponent() {
               />
               <AlertDialogFooter>
                 <form.ButtonSubmit
-                  testId="button-submit-add-lines-to-existing-delivery-note"
+                  testId={BUTTON_SUBMIT_ADD_LINES_TO_EXISTING_DELIVERY_NOTE_TEST_ID}
                   customText={ADD_LINES_LABEL}
                   disabled={hasEmptyStagedPart}
                 />
@@ -288,7 +304,7 @@ function RouteComponent() {
             </AlertDialogContent>
           </AlertDialog>
           <form.ButtonSubmit
-            testId="button-submit-form-delivery-note"
+            testId={BUTTON_SUBMIT_FORM_DELIVERY_NOTE_TEST_ID}
             customText={DELIVERY_NOTE_CREATE_TITLE}
             disabled={hasEmptyStagedPart}
           />
@@ -297,15 +313,15 @@ function RouteComponent() {
           open={isOpenDialogConfirmationCancelDeliveryNote}
           onOpenChange={setIsOpenDialogConfirmationCancelDeliveryNote}
         >
-          <AlertDialogContent data-testid="alert-dialog-confirmation-cancel-delivery-note-content">
+          <AlertDialogContent data-testid={ALERT_DIALOG_CONFIRMATION_CANCEL_DELIVERY_NOTE_CONTENT_TEST_ID}>
             <AlertDialogTitle>{CANCEL_DELIVERY_NOTE_CREATION_TITLE}</AlertDialogTitle>
             <AlertDialogDescription>{CANCEL_DELIVERY_NOTE_CREATION_MESSAGE}</AlertDialogDescription>
             <AlertDialogFooter>
-              <AlertDialogAction testId="button-cancel-switch-client" variant="success">
+              <AlertDialogAction testId={BUTTON_CANCEL_SWITCH_CLIENT_TEST_ID} variant="success">
                 {CANCEL_LABEL}
               </AlertDialogAction>
               <AlertDialogAction
-                testId="button-discard-served-lines"
+                testId={BUTTON_DISCARD_SERVED_LINES_TEST_ID}
                 onClick={() => {
                   resetForm(form);
                   form.setFieldValue("clientId", clientIdToSwitchTo);

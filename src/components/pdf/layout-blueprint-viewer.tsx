@@ -12,6 +12,7 @@ import { Card, CardAction, CardHeader, CardTitle } from "@/components/ui/card";
 import { ModelActions } from "@/components/ui/model-actions";
 import { useAppContext } from "@/contexts/app-context";
 import { serializeBlueprint } from "@/lib/serializers";
+import { BUTTON_PRINT_BLUEPRINT_TEST_ID, getCardBlueprintTestId } from "@/lib/test-ids";
 import {
   BLUEPRINT_DELETED_DESCRIPTION,
   BLUEPRINT_DELETED_MESSAGE,
@@ -41,7 +42,7 @@ export default function LayoutBlueprintViewer({
   const [editBlueprintId, setEditBlueprintId] = useState<number | null>(null);
 
   const renderCard = (blueprint: NonNullable<TClientBlueprint>, navigation?: React.ReactNode) => (
-    <Card key={blueprint.id} data-testid={`card-blueprint-${blueprint.id}`} className="min-h-0 flex-1">
+    <Card key={blueprint.id} data-testid={getCardBlueprintTestId(blueprint.id)} className="min-h-0 flex-1">
       <PDFViewer
         url={blueprint.fileUrl}
         pdfViewerClassName={pdfViewerClassName}
@@ -78,7 +79,7 @@ export default function LayoutBlueprintViewer({
                   <PrintControls>
                     {(printPdf, isPrinting) => (
                       <Button
-                        testId="button-print-blueprint"
+                        testId={BUTTON_PRINT_BLUEPRINT_TEST_ID}
                         size="icon"
                         disabled={disabled || isPrinting}
                         onClick={async () => printPdf(blueprint.fileUrl)}

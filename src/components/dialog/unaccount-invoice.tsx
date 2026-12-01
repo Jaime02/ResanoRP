@@ -11,6 +11,7 @@ import {
   AlertDialogTrigger,
 } from "@/components/ui/alert-dialog";
 import { useAppContext } from "@/contexts/app-context";
+import { BUTTON_UNACCOUNT_INVOICE_TEST_ID, DIALOG_UNACCOUNT_INVOICE_CONTENT_TEST_ID } from "@/lib/test-ids";
 import { INVOICE_UNACCOUNTED_MESSAGE, MARK_LABEL, UNACCOUNT_INVOICE_TITLE } from "@/messages/invoice";
 import trpc from "@/trpc/trpc-client";
 
@@ -26,7 +27,7 @@ export default function DialogUnaccountInvoice({ invoiceId, disabled }: DialogUn
   return (
     <AlertDialog open={isOpen} onOpenChange={setIsOpen}>
       <AlertDialogTrigger
-        testId="button-unaccount-invoice"
+        testId={BUTTON_UNACCOUNT_INVOICE_TEST_ID}
         size="icon"
         onClick={() => {
           setIsOpen(true);
@@ -36,7 +37,7 @@ export default function DialogUnaccountInvoice({ invoiceId, disabled }: DialogUn
         <Undo2Icon />
         <span className="sr-only">{UNACCOUNT_INVOICE_TITLE}</span>
       </AlertDialogTrigger>
-      <AlertDialogContent data-testid="dialog-unaccount-invoice-content">
+      <AlertDialogContent data-testid={DIALOG_UNACCOUNT_INVOICE_CONTENT_TEST_ID}>
         <AlertDialogTitle>{UNACCOUNT_INVOICE_TITLE}</AlertDialogTitle>
         <AlertDialogDescription>
           La Factura {invoiceId} volverá a incluirse en el próximo archivo para exportar. Si ya se importó, aparecerá

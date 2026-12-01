@@ -12,6 +12,24 @@ import { dbTableClient, dbTableDeliveryNote, dbTableDeliveryNoteLine, dbTableInv
 import { endOfAppDay, isSameAppDay, startOfAppDay } from "@/lib/dates";
 import { formatDate, formatPrice } from "@/lib/formatters";
 import { formatCents, getLineTotalInCents } from "@/lib/prices";
+import {
+  BUTTON_DELETE_TEST_ID,
+  BUTTON_EXPANDER_TEST_ID,
+  BUTTON_SEND_INVOICE_TEST_ID,
+  BUTTON_SUBMIT_TEST_ID,
+  CHECKBOX_ACCOUNTED_TEST_ID,
+  CHECKBOX_SENT_TEST_ID,
+  DIALOG_CREATE_INVOICE_TEST_ID,
+  DIALOG_DELETE_MODEL_CONTENT_TEST_ID,
+  FORM_SELL_ORDER_TEST_ID,
+  INPUT_PART_PRICE_TEST_ID,
+  TABLE_DELIVERY_NOTE_LINE_TEST_ID,
+  TABLE_INVOICE_DELIVERY_NOTE_TEST_ID,
+  TABLE_INVOICE_TEST_ID,
+  TABLE_PENDING_DELIVERY_NOTE_LINE_TEST_ID,
+  TABLE_PENDING_DELIVERY_NOTE_TEST_ID,
+  TABLE_SELL_ORDER_LINE_TEST_ID,
+} from "@/lib/test-ids";
 import { NEXT_PAGE_LABEL, CLIENT_LABEL, DATE_LABEL, FROM_LABEL, TO_LABEL } from "@/messages/common";
 import {
   ACCOUNTED_DELIVERY_NOTE_MESSAGE,
@@ -88,13 +106,13 @@ let dialogCreateInvoice: Locator;
 let tablePendingDeliveryNotes: Locator;
 
 test.beforeEach(({ page }) => {
-  tableInvoices = page.getByTestId("table-invoice");
-  dialogCreateInvoice = page.getByTestId("dialog-create-invoice");
-  tablePendingDeliveryNotes = dialogCreateInvoice.getByTestId("table-pending-delivery-note");
+  tableInvoices = page.getByTestId(TABLE_INVOICE_TEST_ID);
+  dialogCreateInvoice = page.getByTestId(DIALOG_CREATE_INVOICE_TEST_ID);
+  tablePendingDeliveryNotes = dialogCreateInvoice.getByTestId(TABLE_PENDING_DELIVERY_NOTE_TEST_ID);
 });
 
 function getTableInvoiceDeliveryNotes(table: Locator, invoiceId: number): Locator {
-  return getTableSubrowById(table, invoiceId).getByTestId("table-invoice-delivery-note");
+  return getTableSubrowById(table, invoiceId).getByTestId(TABLE_INVOICE_DELIVERY_NOTE_TEST_ID);
 }
 
 function getClientDeliveryNotes(clientId: number) {
@@ -135,21 +153,21 @@ test("create, change and delete invoices", async ({ page, db }) => {
       await expect(rowInvoice.getByTestId("createdAt")).toHaveText(formatDate(invoice.createdAt)!);
       await expect(rowInvoice.getByTestId("dueDate")).toHaveText(formatDate(invoice.dueDate)!);
       if (invoice.accounted) {
-        await expect(rowInvoice.getByTestId("checkbox-accounted")).toBeChecked();
+        await expect(rowInvoice.getByTestId(CHECKBOX_ACCOUNTED_TEST_ID)).toBeChecked();
         // It has to be unaccounted before, as Prisma already has it
-        await expect(rowInvoice.getByTestId("button-delete")).toBeDisabled();
+        await expect(rowInvoice.getByTestId(BUTTON_DELETE_TEST_ID)).toBeDisabled();
       } else {
-        await expect(rowInvoice.getByTestId("checkbox-accounted")).not.toBeChecked();
-        await expect(rowInvoice.getByTestId("button-delete")).toBeEnabled();
+        await expect(rowInvoice.getByTestId(CHECKBOX_ACCOUNTED_TEST_ID)).not.toBeChecked();
+        await expect(rowInvoice.getByTestId(BUTTON_DELETE_TEST_ID)).toBeEnabled();
       }
       if (invoice.sent) {
-        await expect(rowInvoice.getByTestId("checkbox-sent")).toBeChecked();
+        await expect(rowInvoice.getByTestId(CHECKBOX_SENT_TEST_ID)).toBeChecked();
       } else {
-        await expect(rowInvoice.getByTestId("checkbox-sent")).not.toBeChecked();
+        await expect(rowInvoice.getByTestId(CHECKBOX_SENT_TEST_ID)).not.toBeChecked();
       }
       await assertTableInvoiceTotals(tableInvoices, invoice.id);
 
-      await rowInvoice.getByTestId("button-expander").click();
+      await rowInvoice.getByTestId(BUTTON_EXPANDER_TEST_ID).click();
       const tableInvoiceDeliveryNotes = getTableInvoiceDeliveryNotes(tableInvoices, invoice.id);
       await assertTableRowCount(tableInvoiceDeliveryNotes, invoiceDeliveryNotes.length);
       for (const deliveryNote of invoiceDeliveryNotes) {
@@ -168,7 +186,7 @@ test("create, change and delete invoices", async ({ page, db }) => {
     const invoice = mockInvoices.find((mockInvoice) => !mockInvoice.sent)!;
     const rowInvoice = getTableRowByTestId(tableInvoices, invoice.id);
     const downloadPromise = page.waitForEvent("download");
-    await rowInvoice.getByTestId("button-send-invoice").click();
+    await rowInvoice.getByTestId(BUTTON_SEND_INVOICE_TEST_ID).click();
     const download = await downloadPromise;
     expect(download.suggestedFilename()).toBe(`Factura ${invoice.id}.eml`);
     const email = await fs.readFile(await download.path(), "utf8");
@@ -178,10 +196,10 @@ test("create, change and delete invoices", async ({ page, db }) => {
       expect(email).toContain(address);
     }
     expect(email).toContain(`filename="Factura ${invoice.id}.pdf"`);
-    await expect(rowInvoice.getByTestId("checkbox-sent")).toBeChecked();
+    await expect(rowInvoice.getByTestId(CHECKBOX_SENT_TEST_ID)).toBeChecked();
     expect((await getInvoiceById(invoice.id))?.sent).toBe(true);
     // The Cliente would keep a Factura that no longer exists
-    await expect(rowInvoice.getByTestId("button-delete")).toBeDisabled();
+    await expect(rowInvoice.getByTestId(BUTTON_DELETE_TEST_ID)).toBeDisabled();
   });
 
   await test.step("deleting a line of an invoiced delivery note marks its invoice to be accounted and sent again", async () => {
@@ -194,17 +212,19 @@ test("create, change and delete invoices", async ({ page, db }) => {
     await openAndConfirmAlertDialog(
       page,
       getTableRowByTestId(
-        dialogCreateEditDeliveryNote.getByTestId("table-delivery-note-line"),
+        dialogCreateEditDeliveryNote.getByTestId(TABLE_DELIVERY_NOTE_LINE_TEST_ID),
         deliveryNoteLine.id,
-      ).getByTestId("button-delete"),
-      "dialog-delete-model-content",
+      ).getByTestId(BUTTON_DELETE_TEST_ID),
+      DIALOG_DELETE_MODEL_CONTENT_TEST_ID,
     );
     await expectSingleSuccessToast(page, DELIVERY_NOTE_LINE_DELETED_MESSAGE);
 
     expect(await getInvoiceById(invoice.id)).toMatchObject({ accounted: false, sent: false });
 
     await page.goto("/invoicing");
-    await expect(getTableRowByTestId(tableInvoices, invoice.id).getByTestId("checkbox-accounted")).not.toBeChecked();
+    await expect(
+      getTableRowByTestId(tableInvoices, invoice.id).getByTestId(CHECKBOX_ACCOUNTED_TEST_ID),
+    ).not.toBeChecked();
     await assertTableInvoiceTotals(tableInvoices, invoice.id);
   });
 
@@ -223,7 +243,9 @@ test("create, change and delete invoices", async ({ page, db }) => {
     expect(await getInvoiceById(invoice.id)).toMatchObject({ accounted: false, sent: false });
 
     await page.goto("/invoicing");
-    await expect(getTableRowByTestId(tableInvoices, invoice.id).getByTestId("checkbox-accounted")).not.toBeChecked();
+    await expect(
+      getTableRowByTestId(tableInvoices, invoice.id).getByTestId(CHECKBOX_ACCOUNTED_TEST_ID),
+    ).not.toBeChecked();
     await assertTableInvoiceTotals(tableInvoices, invoice.id);
 
     await db.update(dbTableInvoice).set({ accounted: true, sent: true }).where(eq(dbTableInvoice.id, invoice.id));
@@ -258,7 +280,7 @@ test("create, change and delete invoices", async ({ page, db }) => {
 
     await page.goto("/invoicing");
     const rowInvoice = getTableRowByTestId(tableInvoices, invoice.id);
-    await expect(rowInvoice.getByTestId("checkbox-accounted")).not.toBeChecked();
+    await expect(rowInvoice.getByTestId(CHECKBOX_ACCOUNTED_TEST_ID)).not.toBeChecked();
     await expect(rowInvoice.getByTestId("deliveryNotesCount")).toHaveText(String(keptDeliveryNotes.length));
     await assertTableInvoiceTotals(tableInvoices, invoice.id);
 
@@ -284,7 +306,7 @@ test("create, change and delete invoices", async ({ page, db }) => {
 
     await page.goto("/invoicing");
     const rowAccountedInvoice = getTableRowByTestId(tableInvoices, accountedInvoice.id);
-    await expect(rowAccountedInvoice.getByTestId("checkbox-accounted")).not.toBeChecked();
+    await expect(rowAccountedInvoice.getByTestId(CHECKBOX_ACCOUNTED_TEST_ID)).not.toBeChecked();
     await expect(rowAccountedInvoice.getByTestId("deliveryNotesCount")).toHaveText("0");
     await assertTableInvoiceTotals(tableInvoices, accountedInvoice.id);
   });
@@ -309,19 +331,21 @@ test("create, change and delete invoices", async ({ page, db }) => {
       );
     }
     // The dates filled in from the Albaranes are not a change made to the form
-    await expect(dialogCreateInvoice.getByTestId("button-submit")).toBeDisabled();
+    await expect(dialogCreateInvoice.getByTestId(BUTTON_SUBMIT_TEST_ID)).toBeDisabled();
 
     await workflowPickInvoiceClient(page, dialogCreateInvoice, client);
-    await expect(dialogCreateInvoice.getByTestId("button-submit")).toBeEnabled();
+    await expect(dialogCreateInvoice.getByTestId(BUTTON_SUBMIT_TEST_ID)).toBeEnabled();
 
     // The lines of an Albarán are displayed with their prices
     const [firstDeliveryNote] = clientDeliveryNotes;
     const firstDeliveryNoteLines = getMockDeliveryNoteLines(firstDeliveryNote.id);
-    await getTableRowByTestId(tablePendingDeliveryNotes, firstDeliveryNote.id).getByTestId("button-expander").click();
+    await getTableRowByTestId(tablePendingDeliveryNotes, firstDeliveryNote.id)
+      .getByTestId(BUTTON_EXPANDER_TEST_ID)
+      .click();
     const tablePendingDeliveryNoteLines = getTableSubrowById(
       tablePendingDeliveryNotes,
       firstDeliveryNote.id,
-    ).getByTestId("table-pending-delivery-note-line");
+    ).getByTestId(TABLE_PENDING_DELIVERY_NOTE_LINE_TEST_ID);
     await assertTableRowCount(tablePendingDeliveryNoteLines, firstDeliveryNoteLines.length);
     for (const deliveryNoteLine of firstDeliveryNoteLines) {
       const unitPrice = getMockSellOrderLineById(deliveryNoteLine.sellOrderLineId!)!.partPrice;
@@ -378,7 +402,7 @@ test("create, change and delete invoices", async ({ page, db }) => {
     await page.goto("/invoicing");
     await page.getByRole("button", { name: INVOICE_CREATE_TITLE }).click();
     await expect(dialogCreateInvoice).toBeVisible();
-    const buttonSubmit = dialogCreateInvoice.getByTestId("button-submit");
+    const buttonSubmit = dialogCreateInvoice.getByTestId(BUTTON_SUBMIT_TEST_ID);
     const inputStartDate = getFormInputByLabel(dialogCreateInvoice, FROM_LABEL, InputElementType.Date);
     const inputEndDate = getFormInputByLabel(dialogCreateInvoice, TO_LABEL, InputElementType.Date);
 
@@ -430,9 +454,9 @@ test("create, change and delete invoices", async ({ page, db }) => {
     await expect(rowInvoice.getByTestId("deliveryNotesCount")).toHaveText(String(invoicedDeliveryNotes.length));
     await expect(rowInvoice.getByTestId("createdAt")).toHaveText(formatDate(invoice.createdAt)!);
     await expect(rowInvoice.getByTestId("dueDate")).toHaveText(formatDate(invoice.dueDate)!);
-    await expect(rowInvoice.getByTestId("checkbox-accounted")).not.toBeChecked();
+    await expect(rowInvoice.getByTestId(CHECKBOX_ACCOUNTED_TEST_ID)).not.toBeChecked();
 
-    await rowInvoice.getByTestId("button-expander").click();
+    await rowInvoice.getByTestId(BUTTON_EXPANDER_TEST_ID).click();
     const tableInvoiceDeliveryNotes = getTableInvoiceDeliveryNotes(tableInvoices, invoice.id);
     await assertTableRowCount(tableInvoiceDeliveryNotes, invoicedDeliveryNotes.length);
     for (const deliveryNote of invoicedDeliveryNotes) {
@@ -488,7 +512,7 @@ test("create, change and delete invoices", async ({ page, db }) => {
 
       // The Factura is created with the same Albaranes displayed
       const previousInvoicesCount = (await getInvoices()).length;
-      await dialogCreateInvoice.getByTestId("button-submit").click();
+      await dialogCreateInvoice.getByTestId(BUTTON_SUBMIT_TEST_ID).click();
       await expect(dialogCreateInvoice).not.toBeVisible();
       const newInvoices = await getInvoices();
       expect(newInvoices).toHaveLength(previousInvoicesCount + 1);
@@ -526,11 +550,11 @@ test("create, change and delete invoices", async ({ page, db }) => {
 
     const dialogCreateEditDeliveryNote = await workflowOpenEditDeliveryNote(page, deliveryNote.id);
 
-    const tableDeliveryNoteLines = dialogCreateEditDeliveryNote.getByTestId("table-delivery-note-line");
+    const tableDeliveryNoteLines = dialogCreateEditDeliveryNote.getByTestId(TABLE_DELIVERY_NOTE_LINE_TEST_ID);
     await openAndConfirmAlertDialog(
       page,
-      getTableRowByTestId(tableDeliveryNoteLines, deletedDeliveryNoteLine.id).getByTestId("button-delete"),
-      "dialog-delete-model-content",
+      getTableRowByTestId(tableDeliveryNoteLines, deletedDeliveryNoteLine.id).getByTestId(BUTTON_DELETE_TEST_ID),
+      DIALOG_DELETE_MODEL_CONTENT_TEST_ID,
     );
     await expectSingleSuccessToast(page, DELIVERY_NOTE_LINE_DELETED_MESSAGE);
 
@@ -539,14 +563,14 @@ test("create, change and delete invoices", async ({ page, db }) => {
       getFormInputByLabel(dialogCreateEditDeliveryNote, DATE_LABEL, InputElementType.Date),
       newDeliveryDate,
     );
-    await dialogCreateEditDeliveryNote.getByTestId("button-submit").click();
+    await dialogCreateEditDeliveryNote.getByTestId(BUTTON_SUBMIT_TEST_ID).click();
     await expect(dialogCreateEditDeliveryNote).not.toBeVisible();
     await expectSingleSuccessToast(page, DELIVERY_NOTE_EDITED_MESSAGE);
 
     await page.goto("/invoicing");
     const rowInvoice = getTableRowByTestId(tableInvoices, invoice.id);
     await expect(rowInvoice.getByTestId("deliveryNotesCount")).toHaveText("1");
-    await rowInvoice.getByTestId("button-expander").click();
+    await rowInvoice.getByTestId(BUTTON_EXPANDER_TEST_ID).click();
 
     const rowDeliveryNote = getTableRowByTestId(
       getTableInvoiceDeliveryNotes(tableInvoices, invoice.id),
@@ -580,8 +604,8 @@ test("create, change and delete invoices", async ({ page, db }) => {
     const notLastMessage = INVOICE_NOT_DELETED_NOT_LAST_MESSAGE(remainingInvoices[0].id, deletedInvoice.id);
     await openAndConfirmAlertDialog(
       page,
-      getTableRowByTestId(tableInvoices, remainingInvoices[0].id).getByTestId("button-delete"),
-      "dialog-delete-model-content",
+      getTableRowByTestId(tableInvoices, remainingInvoices[0].id).getByTestId(BUTTON_DELETE_TEST_ID),
+      DIALOG_DELETE_MODEL_CONTENT_TEST_ID,
     );
     await expectRejectedToast(page, { code: "BAD_REQUEST", message: notLastMessage, procedurePath: "invoice.delete" });
 
@@ -643,7 +667,7 @@ test("the pending delivery notes are paged without keeping the page in the url",
   for (const deliveryNote of secondPageDeliveryNotes) {
     await expect(getTableRowByTestId(tablePendingDeliveryNotes, deliveryNote.id)).toBeVisible();
   }
-  expect(new URL(page.url()).searchParams.has("table-pending-delivery-note")).toBe(false);
+  expect(new URL(page.url()).searchParams.has(TABLE_PENDING_DELIVERY_NOTE_TEST_ID)).toBe(false);
 });
 
 test("an invoice is not created while its delivery notes have lines without price", async ({ page, db }) => {
@@ -683,7 +707,7 @@ test("an invoice is not created while its delivery notes have lines without pric
   await page.getByRole("button", { name: INVOICE_CREATE_TITLE }).click();
   await expect(dialogCreateInvoice).toBeVisible();
   await workflowPickInvoiceClient(page, dialogCreateInvoice, client);
-  await dialogCreateInvoice.getByTestId("button-submit").click();
+  await dialogCreateInvoice.getByTestId(BUTTON_SUBMIT_TEST_ID).click();
 
   const unpricedMessage = `Los Albaranes ${unpricedDeliveryNoteIds.join(", ")} tienen Líneas sin precio`;
   await expectRejectedToast(page, { code: "BAD_REQUEST", message: unpricedMessage, procedurePath: "invoice.create" });
@@ -745,12 +769,12 @@ test("changing the price of a sell order line marks the invoices that take it to
   )!;
   expect(sellOrderLine.partPrice, "The Factura should take the price of a Línea del Pedido de venta").not.toBeNull();
 
-  const formSellOrder = page.getByTestId("form-sell-order");
+  const formSellOrder = page.getByTestId(FORM_SELL_ORDER_TEST_ID);
   await page.goto(`/sell-order/${sellOrderLine.sellOrderId}`);
   await assertFormLoaded(formSellOrder);
-  const inputPartPrice = getTableRowByTestId(formSellOrder.getByTestId("table-sell-order-line"), sellOrderLine.id)
+  const inputPartPrice = getTableRowByTestId(formSellOrder.getByTestId(TABLE_SELL_ORDER_LINE_TEST_ID), sellOrderLine.id)
     .getByTestId("partPrice")
-    .getByTestId("input-part-price");
+    .getByTestId(INPUT_PART_PRICE_TEST_ID);
   const changePartPrice = async (partPrice: string) => workflowEditSellOrderLineCell(page, inputPartPrice, partPrice);
 
   // The same price typed with more trailing zeros does not change the Factura
@@ -765,7 +789,9 @@ test("changing the price of a sell order line marks the invoices that take it to
   expect(await getInvoiceById(invoice.id)).toMatchObject({ accounted: false, sent: false });
 
   await page.goto("/invoicing");
-  await expect(getTableRowByTestId(tableInvoices, invoice.id).getByTestId("checkbox-accounted")).not.toBeChecked();
+  await expect(
+    getTableRowByTestId(tableInvoices, invoice.id).getByTestId(CHECKBOX_ACCOUNTED_TEST_ID),
+  ).not.toBeChecked();
   await assertTableInvoiceTotals(tableInvoices, invoice.id);
 
   // Líneas with a price of their own, like the one agreed on delivery, do not change with the Pedido de venta
@@ -786,7 +812,7 @@ test("changing the price of a sell order line marks the invoices that take it to
   expect(await getInvoiceById(invoice.id)).toMatchObject({ accounted: true, sent: true });
 
   await page.goto("/invoicing");
-  await expect(getTableRowByTestId(tableInvoices, invoice.id).getByTestId("checkbox-accounted")).toBeChecked();
+  await expect(getTableRowByTestId(tableInvoices, invoice.id).getByTestId(CHECKBOX_ACCOUNTED_TEST_ID)).toBeChecked();
   await assertTableInvoiceTotals(tableInvoices, invoice.id);
 });
 
@@ -803,12 +829,12 @@ test("an invoice is not sent while its delivery notes have lines without price",
 
   await page.goto("/invoicing");
   const rowInvoice = getTableRowByTestId(tableInvoices, invoiceId);
-  await rowInvoice.getByTestId("button-send-invoice").click();
+  await rowInvoice.getByTestId(BUTTON_SEND_INVOICE_TEST_ID).click();
   const notSentMessage = INVOICE_NOT_SENT_UNPRICED_MESSAGE([unpricedLine.deliveryNoteId]);
   await expectRejectedToast(page, { code: "BAD_REQUEST", message: notSentMessage, procedurePath: "invoice.send" });
   // The email is not handed over either
   expect(downloads).toHaveLength(0);
-  await expect(rowInvoice.getByTestId("checkbox-sent")).not.toBeChecked();
+  await expect(rowInvoice.getByTestId(CHECKBOX_SENT_TEST_ID)).not.toBeChecked();
   expect((await getInvoiceById(invoiceId))?.sent).toBe(false);
 
   await db
@@ -816,9 +842,9 @@ test("an invoice is not sent while its delivery notes have lines without price",
     .set({ unitPrice: "3.5" })
     .where(eq(dbTableDeliveryNoteLine.id, unpricedLine.id));
   const downloadPromise = page.waitForEvent("download");
-  await rowInvoice.getByTestId("button-send-invoice").click();
+  await rowInvoice.getByTestId(BUTTON_SEND_INVOICE_TEST_ID).click();
   expect((await downloadPromise).suggestedFilename()).toBe(`Factura ${invoiceId}.eml`);
-  await expect(rowInvoice.getByTestId("checkbox-sent")).toBeChecked();
+  await expect(rowInvoice.getByTestId(CHECKBOX_SENT_TEST_ID)).toBeChecked();
   expect((await getInvoiceById(invoiceId))?.sent).toBe(true);
 });
 
@@ -836,7 +862,7 @@ test("an invoice is not created from the delivery notes another tab invoices mea
   await holdRequestWhile({
     page,
     procedurePath: "invoice.create",
-    send: async () => dialogCreateInvoice.getByTestId("button-submit").click(),
+    send: async () => dialogCreateInvoice.getByTestId(BUTTON_SUBMIT_TEST_ID).click(),
     meanwhile: async () =>
       inAnotherTab(page, async (anotherPage) => {
         otherTabInvoice = await workflowCreateInvoice(anotherPage, { client });

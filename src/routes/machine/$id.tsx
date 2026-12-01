@@ -12,6 +12,7 @@ import { FormContextProvider } from "@/form";
 import FormMachine from "@/form/forms/machine";
 import useMachineForm from "@/form/hooks/use-machine";
 import { serializeMachine } from "@/lib/serializers";
+import { DIALOG_ERROR_GET_MACHINE_BY_ID_QUERY_TEST_ID, FORM_MACHINE_TEST_ID } from "@/lib/test-ids";
 import { MACHINE_LABEL, RESTORE_LABEL } from "@/messages/common";
 import {
   MACHINE_FETCH_ERROR_MESSAGE,
@@ -55,7 +56,7 @@ function RouteComponent() {
   if (getMachineByIdError) {
     return (
       <DialogQueryError
-        testId="dialog-error-get-machine-by-id-query"
+        testId={DIALOG_ERROR_GET_MACHINE_BY_ID_QUERY_TEST_ID}
         title={MACHINE_FETCH_ERROR_TITLE}
         errorMessage={MACHINE_FETCH_ERROR_MESSAGE}
         onClose={() => void navigate({ search: { tab: "machine" }, to: "/maintenance" })}
@@ -65,7 +66,7 @@ function RouteComponent() {
 
   return (
     <FormContextProvider
-      testId="form-machine"
+      testId={FORM_MACHINE_TEST_ID}
       form={form}
       formMode={formMode}
       isLoading={isLoading}

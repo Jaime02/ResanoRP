@@ -18,6 +18,13 @@ import { ModelActions } from "@/components/ui/model-actions";
 import { useAppContext } from "@/contexts/app-context";
 import { DateFormat, formatDate, formatPartUnits } from "@/lib/formatters";
 import {
+  BUTTON_DELETE_RECEPTION_TEST_ID,
+  BUTTON_RECEIVE_ALL_PENDING_TEST_ID,
+  BUTTON_RECEIVE_TREATMENT_TEST_ID,
+  getDivTreatmentReceptionTestId,
+  getTableTreatmentBatchTestId,
+} from "@/lib/test-ids";
+import {
   ACTIONS_LABEL,
   CLIENT_LABEL,
   COATING_LABEL,
@@ -126,13 +133,13 @@ export default function TableTreatmentBatch({ batch }: { batch: TTreatmentBatch 
             {row.original.treatmentReceptions.map((treatmentReception) => (
               <div
                 key={treatmentReception.id}
-                data-testid={`div-treatment-reception-${treatmentReception.id}`}
+                data-testid={getDivTreatmentReceptionTestId(treatmentReception.id)}
                 className="flex flex-row items-center justify-between gap-2"
               >
                 {formatPartUnits(treatmentReception.quantity)} |{" "}
                 {formatDate(treatmentReception.receivedAt, DateFormat.Datetime)}
                 <ButtonDeleteModel
-                  dialogTriggerTestId="button-delete-reception"
+                  dialogTriggerTestId={BUTTON_DELETE_RECEPTION_TEST_ID}
                   dialogTitle={DELETE_RECEPTION_TITLE}
                   dialogDescription={DELETE_RECEPTION_MESSAGE}
                   onConfirm={() =>
@@ -172,7 +179,7 @@ export default function TableTreatmentBatch({ batch }: { batch: TTreatmentBatch 
                 />
                 {row.original.pendingQuantity > 0 && (
                   <Button
-                    testId="button-receive-all-pending"
+                    testId={BUTTON_RECEIVE_ALL_PENDING_TEST_ID}
                     variant="success"
                     size="icon"
                     clickable={!isReceiveQuantityFilled(row.original)}
@@ -211,7 +218,7 @@ export default function TableTreatmentBatch({ batch }: { batch: TTreatmentBatch 
 
   return (
     <BaseTable
-      testId={`table-treatment-batch-${batch.sentAt.getTime()}`}
+      testId={getTableTreatmentBatchTestId(batch.sentAt.getTime())}
       title={`Enviado el ${formatDate(batch.sentAt, DateFormat.Datetime)}`}
       tableMode={TableMode.Editable}
       columns={columns}
@@ -224,7 +231,7 @@ export default function TableTreatmentBatch({ batch }: { batch: TTreatmentBatch 
       headerExtraComponents={
         !batch.isReceived && (
           <Button
-            testId="button-receive-treatment"
+            testId={BUTTON_RECEIVE_TREATMENT_TEST_ID}
             variant="success"
             disabled={items.length === 0 || isReceiving}
             onClick={async () => {

@@ -5,6 +5,13 @@ import type { Locator, Page } from "@playwright/test";
 
 import { getPartTagFileUrl, getPartTagName, getTagSellOrderQuantityText } from "@/lib/part-tag";
 import type { PartTagSource } from "@/lib/part-tag";
+import {
+  BUTTON_ADD_TAG_GROUP_TEST_ID,
+  BUTTON_PRINT_TAG_TEST_ID,
+  BUTTON_SUBMIT_TEST_ID,
+  DIALOG_TAG_PRINT_CONTENT_TEST_ID,
+  INPUT_TAG_PART_QUANTITY_TEST_ID,
+} from "@/lib/test-ids";
 import { SELL_ORDER_LABEL } from "@/messages/sell-order";
 import { readPdfPagesTexts } from "@/tests/utils/pdf";
 import { expectPrintedByBrowser } from "@/tests/workflows/printer";
@@ -64,19 +71,19 @@ export async function workflowPrintTag(
   tagNamePrefix: string,
   tagsPartQuantities?: Array<number>,
 ) {
-  await row.getByTestId("button-print-tag").click();
+  await row.getByTestId(BUTTON_PRINT_TAG_TEST_ID).click();
 
-  const dialogPrintTag = page.getByTestId("dialog-tag-print-content");
-  const buttonSubmit = dialogPrintTag.getByTestId("button-submit");
+  const dialogPrintTag = page.getByTestId(DIALOG_TAG_PRINT_CONTENT_TEST_ID);
+  const buttonSubmit = dialogPrintTag.getByTestId(BUTTON_SUBMIT_TEST_ID);
   await expect(dialogPrintTag).toBeVisible();
   for (const [index, partQuantity] of (tagsPartQuantities ?? []).entries()) {
     if (index > 0) {
-      await dialogPrintTag.getByTestId("button-add-tag-group").click();
+      await dialogPrintTag.getByTestId(BUTTON_ADD_TAG_GROUP_TEST_ID).click();
       // A new group starts without units, and a tag without units can not be printed
-      await expect(dialogPrintTag.getByTestId("input-tag-part-quantity").nth(index)).toHaveValue("0");
+      await expect(dialogPrintTag.getByTestId(INPUT_TAG_PART_QUANTITY_TEST_ID).nth(index)).toHaveValue("0");
       await expect(buttonSubmit).toBeDisabled();
     }
-    const inputPartQuantity = dialogPrintTag.getByTestId("input-tag-part-quantity").nth(index);
+    const inputPartQuantity = dialogPrintTag.getByTestId(INPUT_TAG_PART_QUANTITY_TEST_ID).nth(index);
     await inputPartQuantity.fill(String(partQuantity));
     await expect(inputPartQuantity).toHaveValue(String(partQuantity));
   }

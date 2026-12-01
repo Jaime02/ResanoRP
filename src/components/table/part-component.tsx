@@ -13,6 +13,11 @@ import ButtonLink from "@/components/ui/button-link";
 import { ModelActions } from "@/components/ui/model-actions";
 import { useAppContext } from "@/contexts/app-context";
 import { serializePart } from "@/lib/serializers";
+import {
+  BUTTON_CREATE_PART_COMPONENT_TEST_ID,
+  DIALOG_PART_COMPONENT_BLUEPRINTS_TEST_ID,
+  TABLE_PART_COMPONENTS_TEST_ID,
+} from "@/lib/test-ids";
 import { BLUEPRINTS_OF_PART_TITLE } from "@/messages/blueprint";
 import { ACTIONS_LABEL, DESCRIPTION_LABEL, QUANTITY_LABEL } from "@/messages/common";
 import {
@@ -73,7 +78,7 @@ export default function TablePartComponents({
           <ModelActions
             extraComponentsStart={
               <DialogBlueprintViewer
-                testId="dialog-part-component-blueprints"
+                testId={DIALOG_PART_COMPONENT_BLUEPRINTS_TEST_ID}
                 title={`${BLUEPRINTS_OF_PART_TITLE} "${row.original.part.description}"`}
                 blueprints={row.original.blueprints}
               />
@@ -105,7 +110,7 @@ export default function TablePartComponents({
   return (
     <>
       <BaseTable
-        testId="table-part-components"
+        testId={TABLE_PART_COMPONENTS_TEST_ID}
         columns={columns}
         rows={partComponents}
         tableMode={tableMode}
@@ -113,7 +118,7 @@ export default function TablePartComponents({
         headerExtraComponents={
           tableMode === TableMode.Editable && showCreatePartComponent ? (
             <ButtonLink
-              testId="button-create-part-component"
+              testId={BUTTON_CREATE_PART_COMPONENT_TEST_ID}
               variant="success"
               to="."
               search={(prev) => ({ ...prev, createPartComponent: true })}

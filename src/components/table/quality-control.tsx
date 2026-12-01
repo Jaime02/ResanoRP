@@ -6,6 +6,11 @@ import { createTableColumnHelper } from "@/components/table/column-helper";
 import TooltipQualityCheckIssue from "@/components/tooltip/quality-check-issue";
 import ButtonLink from "@/components/ui/button-link";
 import { Checkbox } from "@/components/ui/checkbox";
+import {
+  BUTTON_QUALITY_CONTROL_OPEN_PART_TEST_ID,
+  QUALITY_CHECK_VALUE_TEST_ID,
+  TABLE_QUALITY_CONTROL_TEST_ID,
+} from "@/lib/test-ids";
 import { OPEN_PART_LABEL, PART_FEATURE_LABEL } from "@/messages/part";
 import { NO_PART_FEATURES_MESSAGE, QUALITY_CONTROL_LABEL } from "@/messages/production-order";
 import type { TActiveProductionOrder } from "@/queries/production-order";
@@ -51,7 +56,10 @@ export default function TableQualityControl({
             if (result.value !== null) {
               return (
                 <span className="inline-flex items-center gap-1">
-                  <span data-testid="quality-check-value" className={result.ok ? undefined : "text-destructive"}>
+                  <span
+                    data-testid={QUALITY_CHECK_VALUE_TEST_ID}
+                    className={result.ok ? undefined : "text-destructive"}
+                  >
                     {result.value}
                   </span>
                   {result.notes !== null && <TooltipQualityCheckIssue notes={result.notes} />}
@@ -73,7 +81,7 @@ export default function TableQualityControl({
 
   return (
     <BaseTable
-      testId="table-quality-control"
+      testId={TABLE_QUALITY_CONTROL_TEST_ID}
       title={QUALITY_CONTROL_LABEL}
       columns={columns}
       rows={features}
@@ -82,7 +90,7 @@ export default function TableQualityControl({
           {NO_PART_FEATURES_MESSAGE}
           {partId !== undefined && (
             <ButtonLink
-              testId="button-quality-control-open-part"
+              testId={BUTTON_QUALITY_CONTROL_OPEN_PART_TEST_ID}
               to="/part/$id"
               params={{ id: partId }}
               search={{ tab: "blueprints" }}

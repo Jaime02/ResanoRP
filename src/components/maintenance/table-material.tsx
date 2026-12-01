@@ -20,6 +20,13 @@ import NumberInput from "@/components/ui/number-input";
 import { useAppContext } from "@/contexts/app-context";
 import { formatMaterial } from "@/lib/formatters";
 import { serializeMaterial } from "@/lib/serializers";
+import {
+  BUTTON_MATERIAL_LOTS_TEST_ID,
+  COMBOBOX_FILTER_RAW_MATERIAL_TEST_ID,
+  COMBOBOX_FILTER_SHAPE_TEST_ID,
+  INPUT_FILTER_WIDTH_TEST_ID,
+  TABLE_MATERIAL_TEST_ID,
+} from "@/lib/test-ids";
 import { ACTIONS_LABEL, SEARCH_PLACEHOLDER, SHAPE_LABEL, SIZE_LABEL } from "@/messages/common";
 import {
   MATERIAL_DELETE_MESSAGE,
@@ -63,7 +70,7 @@ export default function TableMaintenanceMaterial({ createMaterial, ...props }: T
           dataType: CellDataType.Combobox,
           renderFilter: ({ value, onChange }) => (
             <ComboboxShape
-              testId="combobox-filter-shape"
+              testId={COMBOBOX_FILTER_SHAPE_TEST_ID}
               activeItemId={value}
               onValueChange={(shape) => onChange(shape?.id ?? null)}
               placeholder={<FunnelIcon />}
@@ -92,7 +99,7 @@ export default function TableMaintenanceMaterial({ createMaterial, ...props }: T
             const width = getFilterValue("width");
             return (
               <NumberInput
-                testId="input-filter-width"
+                testId={INPUT_FILTER_WIDTH_TEST_ID}
                 value={typeof width === "string" ? width : null}
                 onValueChange={(value) => setFilterValues({ width: value })}
                 decimalScale={1}
@@ -114,7 +121,7 @@ export default function TableMaintenanceMaterial({ createMaterial, ...props }: T
           dataType: CellDataType.Combobox,
           renderFilter: ({ value, onChange }) => (
             <ComboboxRawMaterial
-              testId="combobox-filter-raw-material"
+              testId={COMBOBOX_FILTER_RAW_MATERIAL_TEST_ID}
               activeItemId={value}
               onValueChange={(rawMaterial) => onChange(rawMaterial?.id ?? null)}
               placeholder={<FunnelIcon />}
@@ -133,7 +140,7 @@ export default function TableMaintenanceMaterial({ createMaterial, ...props }: T
             disabled={props.isLoading === true || isLoadingMaterials}
             extraComponentsStart={
               <Button
-                testId="button-material-lots"
+                testId={BUTTON_MATERIAL_LOTS_TEST_ID}
                 size="icon"
                 variant="secondary"
                 onClick={() =>
@@ -190,7 +197,7 @@ export default function TableMaintenanceMaterial({ createMaterial, ...props }: T
   return (
     <>
       <BaseTable
-        testId="table-material"
+        testId={TABLE_MATERIAL_TEST_ID}
         columns={columns}
         rows={materials}
         isLoading={props.isLoading === true || isLoadingMaterials}
@@ -198,7 +205,7 @@ export default function TableMaintenanceMaterial({ createMaterial, ...props }: T
           <PopoverDeletedFilter
             label={SHOW_DELETED_MATERIALS_LABEL}
             filters={props.state?.filters}
-            tableName="table-material"
+            tableName={TABLE_MATERIAL_TEST_ID}
             defaultState={props.defaultState}
             onStateChange={props.onStateChange}
           />

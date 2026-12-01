@@ -1,6 +1,13 @@
 import { expect } from "@playwright/test";
 import type { Locator, Page } from "@playwright/test";
 
+import {
+  BUTTON_CLEAR_TEST_ID,
+  BUTTON_TRIGGER_TEST_ID,
+  TABLE_PICKER_PART_TEST_ID,
+  getInputFilterTestId,
+  getPickerContentTestId,
+} from "@/lib/test-ids";
 import { assertTableRowCount, getTableRowByTestId, getTableSkeletonRows } from "@/tests/utils/components/table";
 import { getMockClientParts, getMockPartReferences } from "@/tests/utils/mock-data-utils";
 
@@ -9,26 +16,26 @@ export async function getPickerValue(picker: Locator): Promise<string | null> {
 }
 
 export async function getPickerText(picker: Locator): Promise<string | null> {
-  return picker.getByTestId("button-trigger").textContent();
+  return picker.getByTestId(BUTTON_TRIGGER_TEST_ID).textContent();
 }
 
 export async function openPicker(picker: Locator): Promise<void> {
-  return picker.getByTestId("button-trigger").click();
+  return picker.getByTestId(BUTTON_TRIGGER_TEST_ID).click();
 }
 
 export function getPickerDialogContent(page: Page, testId: string): Locator {
-  return page.getByTestId(`${testId}-content`);
+  return page.getByTestId(getPickerContentTestId(testId));
 }
 
 export async function clearPicker(picker: Locator): Promise<void> {
-  return picker.getByTestId("button-clear").click();
+  return picker.getByTestId(BUTTON_CLEAR_TEST_ID).click();
 }
 
 export async function openPartPicker(page: Page, pickerPart: Locator) {
   await openPicker(pickerPart);
   const dialogPickerPartContent = getPickerDialogContent(page, (await pickerPart.getAttribute("data-testid"))!);
   await expect(dialogPickerPartContent).toBeVisible();
-  const tablePickerPart = dialogPickerPartContent.getByTestId("table-picker-part");
+  const tablePickerPart = dialogPickerPartContent.getByTestId(TABLE_PICKER_PART_TEST_ID);
   await expect(tablePickerPart).toBeVisible();
   await expect(getTableSkeletonRows(tablePickerPart)).toHaveCount(0);
   return { dialogPickerPartContent, tablePickerPart };
@@ -55,7 +62,7 @@ export async function assertPickerPartKeepsNullClientParts(tablePickerPart: Loca
     await expect(getTableRowByTestId(tablePickerPart, partId)).toHaveCount(0);
   }
 
-  const inputDescriptionFilter = tablePickerPart.getByTestId("input-filter-description");
+  const inputDescriptionFilter = tablePickerPart.getByTestId(getInputFilterTestId("description"));
   await inputDescriptionFilter.fill(nullClientOnlyPart!.description);
   await assertTableRowCount(tablePickerPart, 1);
   await expect(getTableRowByTestId(tablePickerPart, nullClientOnlyPart!.id)).toBeVisible();

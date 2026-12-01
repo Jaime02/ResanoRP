@@ -3,6 +3,18 @@ import { eq } from "drizzle-orm";
 
 import db from "@/db";
 import { DELIVERY_METHOD_NAME_CONSTRAINT, dbTableDeliveryMethod } from "@/db/schema";
+import {
+  BUTTON_DELETE_TEST_ID,
+  BUTTON_EDIT_TEST_ID,
+  BUTTON_LINK_DELIVERY_METHODS_TEST_ID,
+  BUTTON_SUBMIT_TEST_ID,
+  BUTTON_TRIGGER_TEST_ID,
+  DIALOG_CREATE_EDIT_DELIVERY_METHOD_TEST_ID,
+  DIALOG_CREATE_EDIT_DELIVERY_NOTE_TEST_ID,
+  DIALOG_DELETE_MODEL_CONTENT_TEST_ID,
+  TABLE_DELIVERY_METHOD_TEST_ID,
+  TOOLTIP_DELETED_TEST_ID,
+} from "@/lib/test-ids";
 import { DEFAULT_DELIVERY_METHOD_LABEL } from "@/messages/client";
 import { STATUS_DELETED_LABEL, DELIVERY_METHOD_LABEL, NAME_LABEL } from "@/messages/common";
 import {
@@ -45,8 +57,8 @@ const NAME_TAKEN_MESSAGE = "Existe un Transporte con el mismo nombre";
 
 test("manage the Transportes", async ({ page, db }) => {
   const activeDeliveryMethods = mockDeliveryMethods.filter((deliveryMethod) => deliveryMethod.deletedAt === null);
-  const tableDeliveryMethod = page.getByTestId("table-delivery-method");
-  const dialogCreateEditDeliveryMethod = page.getByTestId("dialog-create-edit-delivery-method");
+  const tableDeliveryMethod = page.getByTestId(TABLE_DELIVERY_METHOD_TEST_ID);
+  const dialogCreateEditDeliveryMethod = page.getByTestId(DIALOG_CREATE_EDIT_DELIVERY_METHOD_TEST_ID);
 
   const openCreateDeliveryMethod = async () => {
     await page.getByRole("button", { name: DELIVERY_METHOD_CREATE_TITLE }).click();
@@ -59,10 +71,10 @@ test("manage the Transportes", async ({ page, db }) => {
 
     let currentName = deliveryMethod.name;
     for (const name of [`${deliveryMethod.name} editado`, deliveryMethod.name]) {
-      await (await findTableRowByText(tableDeliveryMethod, currentName)).getByTestId("button-edit").click();
+      await (await findTableRowByText(tableDeliveryMethod, currentName)).getByTestId(BUTTON_EDIT_TEST_ID).click();
       await assertFormLoaded(dialogCreateEditDeliveryMethod);
       await getFormInputByLabel(dialogCreateEditDeliveryMethod, NAME_LABEL).fill(name);
-      await dialogCreateEditDeliveryMethod.getByTestId("button-submit").click();
+      await dialogCreateEditDeliveryMethod.getByTestId(BUTTON_SUBMIT_TEST_ID).click();
       await expect(dialogCreateEditDeliveryMethod).not.toBeVisible();
       await expectSingleSuccessToast(page, DELIVERY_METHOD_EDITED_MESSAGE);
 
@@ -92,7 +104,7 @@ test("manage the Transportes", async ({ page, db }) => {
       items: activeDeliveryMethods,
       form: dialogCreateEditDeliveryMethod,
       openEdit: async (deliveryMethod) =>
-        (await findTableRowByText(tableDeliveryMethod, deliveryMethod.name)).getByTestId("button-edit").click(),
+        (await findTableRowByText(tableDeliveryMethod, deliveryMethod.name)).getByTestId(BUTTON_EDIT_TEST_ID).click(),
       closeEdit: async () => closeDialog(dialogCreateEditDeliveryMethod),
       getName: async (id) => (await db.query.dbTableDeliveryMethod.findFirst({ where: { id } }))?.name,
       table: dbTableDeliveryMethod,
@@ -112,14 +124,14 @@ test("manage the Transportes", async ({ page, db }) => {
     ).toBe(true);
 
     const deletedDeliveryMethodIds = new Set<number>();
-    const dialogCreateEditDeliveryNote = page.getByTestId("dialog-create-edit-delivery-note");
+    const dialogCreateEditDeliveryNote = page.getByTestId(DIALOG_CREATE_EDIT_DELIVERY_NOTE_TEST_ID);
 
     for (const deliveryMethod of activeDeliveryMethods) {
       await page.goto(MAINTENANCE_DELIVERY_METHOD_URL);
       await openAndConfirmAlertDialog(
         page,
-        (await findTableRowByText(tableDeliveryMethod, deliveryMethod.name)).getByTestId("button-delete"),
-        "dialog-delete-model-content",
+        (await findTableRowByText(tableDeliveryMethod, deliveryMethod.name)).getByTestId(BUTTON_DELETE_TEST_ID),
+        DIALOG_DELETE_MODEL_CONTENT_TEST_ID,
       );
       await expectSingleSuccessToast(page, DELIVERY_METHOD_DELETED_MESSAGE);
       deletedDeliveryMethodIds.add(deliveryMethod.id);
@@ -165,11 +177,11 @@ test("manage the Transportes", async ({ page, db }) => {
           InputElementType.Combobox,
         );
         await assertComboboxValue(comboboxDeliveryMethod, String(deliveryMethod.id));
-        await expect(comboboxDeliveryMethod.getByTestId("button-trigger")).toHaveText(deliveryMethod.name);
-        await comboboxDeliveryMethod.getByTestId("tooltip-deleted").hover();
+        await expect(comboboxDeliveryMethod.getByTestId(BUTTON_TRIGGER_TEST_ID)).toHaveText(deliveryMethod.name);
+        await comboboxDeliveryMethod.getByTestId(TOOLTIP_DELETED_TEST_ID).hover();
         const popoverDeleted = getPopoverContent(page);
         await expect(popoverDeleted).toContainText(STATUS_DELETED_LABEL);
-        await popoverDeleted.getByTestId("button-link-delivery-methods").click();
+        await popoverDeleted.getByTestId(BUTTON_LINK_DELIVERY_METHODS_TEST_ID).click();
         await expect(page).toHaveURL(/\/maintenance\?tab=deliveryMethod/);
         await expect(tableDeliveryMethod).toBeVisible();
         await page.goBack();
@@ -213,7 +225,7 @@ test("manage the Transportes", async ({ page, db }) => {
 
 const DELETED_DELIVERY_METHOD_FILTER_PARAMS = {
   url: MAINTENANCE_DELIVERY_METHOD_URL,
-  tableTestId: "table-delivery-method",
+  tableTestId: TABLE_DELIVERY_METHOD_TEST_ID,
   filterLabel: SHOW_DELETED_DELIVERY_METHODS_LABEL,
   getDeletedAt: async (id: number) => (await db.query.dbTableDeliveryMethod.findFirst({ where: { id } }))?.deletedAt,
 };

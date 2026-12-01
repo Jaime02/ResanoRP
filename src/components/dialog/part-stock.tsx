@@ -10,6 +10,11 @@ import { FormContextProvider } from "@/form";
 import FieldLabel from "@/form/components/field-label";
 import FieldLayoutContainer from "@/form/components/field-layout-container";
 import useCreatePartStockForm from "@/form/hooks/use-create-part-stock";
+import {
+  DIALOG_CREATE_PART_STOCK_QUANTITY_TEST_ID,
+  DIALOG_PART_STOCK_TEST_ID,
+  DIALOG_PART_STOCK_TRIGGER_TEST_ID,
+} from "@/lib/test-ids";
 import { DATE_LABEL, UNKNOWN_LABEL, UPDATE_LABEL } from "@/messages/common";
 import { PART_STOCK_CURRENT_LABEL, PART_STOCK_UPDATE_QUANTITY_LABEL } from "@/messages/part";
 import type { TPartForm, TPartStockRecord } from "@/queries/part";
@@ -21,7 +26,7 @@ interface DialogPartStockProps extends React.ComponentProps<typeof Dialog> {
 }
 
 export default function DialogPartStock({
-  testId = "dialog-part-stock",
+  testId = DIALOG_PART_STOCK_TEST_ID,
   part,
   partStockTransactions,
   ...props
@@ -37,7 +42,7 @@ export default function DialogPartStock({
 
   return (
     <Dialog {...props} open={isOpen} onOpenChange={setIsOpen}>
-      <DialogTrigger data-testid="dialog-part-stock-trigger" variant="secondary" size="icon">
+      <DialogTrigger data-testid={DIALOG_PART_STOCK_TRIGGER_TEST_ID} variant="secondary" size="icon">
         <PackageOpenIcon />
       </DialogTrigger>
       <DialogContent data-testid={testId} isLoading={isLoading}>
@@ -77,7 +82,10 @@ export default function DialogPartStock({
               <form.AppField
                 name="quantity"
                 children={(field) => (
-                  <field.NumberInput id="dialog-create-part-stock-quantity" label={PART_STOCK_UPDATE_QUANTITY_LABEL} />
+                  <field.NumberInput
+                    id={DIALOG_CREATE_PART_STOCK_QUANTITY_TEST_ID}
+                    label={PART_STOCK_UPDATE_QUANTITY_LABEL}
+                  />
                 )}
               />
             </div>

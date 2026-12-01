@@ -12,6 +12,7 @@ import {
 import { TableCellClientName } from "@/components/table/table-cell-client-name";
 import ButtonLink from "@/components/ui/button-link";
 import { formatDate } from "@/lib/formatters";
+import { TABLE_PART_PRODUCTION_HISTORY_TEST_ID } from "@/lib/test-ids";
 import { CLIENT_LABEL, DATE_LABEL, MACHINE_LABEL, QUANTITY_LABEL } from "@/messages/common";
 import { PRODUCTION_ORDER_LABEL } from "@/messages/production-order";
 import { SELL_ORDER_LABEL } from "@/messages/sell-order";
@@ -87,7 +88,7 @@ const columns = [
 ];
 
 export default function TablePartProductionHistory({
-  testId = "table-part-production-history",
+  testId = TABLE_PART_PRODUCTION_HISTORY_TEST_ID,
   partId,
   skipQueries,
   ...props

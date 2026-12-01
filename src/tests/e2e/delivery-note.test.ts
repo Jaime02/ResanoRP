@@ -13,6 +13,36 @@ import { sortDeliveryNoteLinesBySellOrder } from "@/lib/delivery-note-line";
 import { formatDate, formatPrice } from "@/lib/formatters";
 import { getTagClientText, PartTagSource } from "@/lib/part-tag";
 import { formatCents, getLineTotalInCents, getLinesTotalInCents } from "@/lib/prices";
+import {
+  BUTTON_CLEAR_FILTERS_TEST_ID,
+  BUTTON_CLEAR_TEST_ID,
+  BUTTON_EXPANDER_TEST_ID,
+  BUTTON_PRINT_TAG_TEST_ID,
+  BUTTON_SUBMIT_TEST_ID,
+  BUTTON_SUCCESS_TEST_ID,
+  BUTTON_TRIGGER_TEST_ID,
+  CARD_PART_PRICES_TEST_ID,
+  CARD_TABLE_DELIVERY_NOTE_LINE_TEST_ID,
+  CHECKBOX_CUSTOM_LINE_TEST_ID,
+  COMBOBOX_FILTER_CLIENT_TEST_ID,
+  DIALOG_CREATE_DELIVERY_NOTE_LINE_TEST_ID,
+  DIALOG_CREATE_EDIT_DELIVERY_NOTE_TEST_ID,
+  DIALOG_ERROR_GET_DELIVERY_NOTE_BY_ID_QUERY_TEST_ID,
+  DIV_PART_REFERENCE_ROW_TEST_ID,
+  INPUT_PICKER_PART_PRICE_TEST_ID,
+  PICKER_PART_TEST_ID,
+  POPOVER_DELIVERY_NOTE_FILTERS_TEST_ID,
+  POPOVER_PART_FILTERS_TEST_ID,
+  POPOVER_TRIGGER_TEST_ID,
+  RADIO_TABLE_PART_PRICES_TEST_ID,
+  SPAN_DELIVERY_NOTE_LINES_TOTAL_TEST_ID,
+  TABLE_DELIVERY_NOTE_LINE_TEST_ID,
+  TABLE_DELIVERY_NOTE_TEST_ID,
+  TABLE_PICKER_PART_PRICES_TEST_ID,
+  TOOLTIP_DELETED_TEST_ID,
+  getButtonSortTestId,
+  getInputFilterTestId,
+} from "@/lib/test-ids";
 import { LogMessages } from "@/logging/types";
 import { SELECT_PART_PLACEHOLDER } from "@/messages/combobox";
 import {
@@ -111,9 +141,9 @@ let dialogCreateEditDeliveryNote: Locator;
 let dialogCreateDeliveryNoteLine: Locator;
 
 test.beforeEach(({ page }) => {
-  tableDeliveryNotes = page.getByTestId("table-delivery-note");
-  dialogCreateEditDeliveryNote = page.getByTestId("dialog-create-edit-delivery-note");
-  dialogCreateDeliveryNoteLine = page.getByTestId("dialog-create-delivery-note-line");
+  tableDeliveryNotes = page.getByTestId(TABLE_DELIVERY_NOTE_TEST_ID);
+  dialogCreateEditDeliveryNote = page.getByTestId(DIALOG_CREATE_EDIT_DELIVERY_NOTE_TEST_ID);
+  dialogCreateDeliveryNoteLine = page.getByTestId(DIALOG_CREATE_DELIVERY_NOTE_LINE_TEST_ID);
 });
 
 test("manage the delivery notes", { annotation: TestAnnotations.ResetTags }, async ({ page, db }) => {
@@ -121,7 +151,7 @@ test("manage the delivery notes", { annotation: TestAnnotations.ResetTags }, asy
     await page.goto(`/delivery-note?editDeliveryNoteId=${mockDeliveryNotes.length + 1}`);
 
     await expect(dialogCreateEditDeliveryNote).not.toBeVisible();
-    const dialogGetDeliveryNoteByIdQueryError = page.getByTestId("dialog-error-get-delivery-note-by-id-query");
+    const dialogGetDeliveryNoteByIdQueryError = page.getByTestId(DIALOG_ERROR_GET_DELIVERY_NOTE_BY_ID_QUERY_TEST_ID);
     await expect(dialogGetDeliveryNoteByIdQueryError).toBeVisible();
     await closeDialog(dialogGetDeliveryNoteByIdQueryError);
     await expect(page).toHaveURL("/delivery-note");
@@ -130,7 +160,7 @@ test("manage the delivery notes", { annotation: TestAnnotations.ResetTags }, asy
   await test.step("show query error dialog when opening the page of an unexisting delivery note", async () => {
     await page.goto(`/delivery-note/${mockDeliveryNotes.length + 1}`);
 
-    const dialogGetDeliveryNoteByIdQueryError = page.getByTestId("dialog-error-get-delivery-note-by-id-query");
+    const dialogGetDeliveryNoteByIdQueryError = page.getByTestId(DIALOG_ERROR_GET_DELIVERY_NOTE_BY_ID_QUERY_TEST_ID);
     await expect(dialogGetDeliveryNoteByIdQueryError).toBeVisible();
     await closeDialog(dialogGetDeliveryNoteByIdQueryError);
     await expect(page).toHaveURL("/delivery-note");
@@ -156,7 +186,7 @@ test("manage the delivery notes", { annotation: TestAnnotations.ResetTags }, asy
       await expect(rowDeliveryNote.getByTestId("linesCount")).toHaveText(String(deliveryNoteLines.length));
       await expect(rowDeliveryNote.getByTestId("deliveryDate")).toHaveText(formatDate(deliveryNote.deliveryDate)!);
 
-      await rowDeliveryNote.getByTestId("button-expander").click();
+      await rowDeliveryNote.getByTestId(BUTTON_EXPANDER_TEST_ID).click();
 
       const subrow = getTableSubrowById(tableDeliveryNotes, deliveryNote.id);
       await expect(subrow).toBeVisible();
@@ -182,7 +212,7 @@ test("manage the delivery notes", { annotation: TestAnnotations.ResetTags }, asy
         await expect(comboboxDeliveryMethod).toHaveText(deliveryNoteDeliveryMethod.name);
       }
 
-      const tableDeliveryNoteLines = subrow.getByTestId("table-delivery-note-line");
+      const tableDeliveryNoteLines = subrow.getByTestId(TABLE_DELIVERY_NOTE_LINE_TEST_ID);
       await expect(tableDeliveryNoteLines).toBeVisible();
 
       for (const line of deliveryNoteLines) {
@@ -214,7 +244,7 @@ test("manage the delivery notes", { annotation: TestAnnotations.ResetTags }, asy
           formatCents(getLineTotalInCents(line)),
         );
       }
-      await expect(subrow.getByTestId("span-delivery-note-lines-total")).toHaveText(
+      await expect(subrow.getByTestId(SPAN_DELIVERY_NOTE_LINES_TOTAL_TEST_ID)).toHaveText(
         `Total sin IVA: ${formatCents(getLinesTotalInCents(pricedLines))}`,
       );
     });
@@ -224,12 +254,12 @@ test("manage the delivery notes", { annotation: TestAnnotations.ResetTags }, asy
     await page.goto("/delivery-note");
     await expect(tableDeliveryNotes).toBeVisible();
 
-    const popoverTableDeliveryNotesFilters = tableDeliveryNotes.getByTestId("popover-delivery-note-filters");
+    const popoverTableDeliveryNotesFilters = tableDeliveryNotes.getByTestId(POPOVER_DELIVERY_NOTE_FILTERS_TEST_ID);
 
     for (const part of mockParts.filter((p) => !p.deletedAt)) {
       const expectedDeliveryNotes = getMockDeliveryNotesOfPart(part.id);
 
-      await popoverTableDeliveryNotesFilters.getByTestId("popover-trigger").click();
+      await popoverTableDeliveryNotesFilters.getByTestId(POPOVER_TRIGGER_TEST_ID).click();
 
       const popoverContentTableDeliveryNotesFilters = getPopoverContent(page);
       await expect(popoverContentTableDeliveryNotesFilters).toBeVisible();
@@ -245,7 +275,7 @@ test("manage the delivery notes", { annotation: TestAnnotations.ResetTags }, asy
 
       const partRow = getTableRowByTestId(tablePickerPart, part.id);
       await expect(partRow).toBeVisible();
-      const buttonSelectPart = partRow.getByTestId("button-success");
+      const buttonSelectPart = partRow.getByTestId(BUTTON_SUCCESS_TEST_ID);
       await buttonSelectPart.click();
       await expect(dialogPickerPartContent).not.toBeVisible();
 
@@ -261,7 +291,7 @@ test("manage the delivery notes", { annotation: TestAnnotations.ResetTags }, asy
         }
       }
 
-      await popoverTableDeliveryNotesFilters.getByTestId("button-clear-filters").click();
+      await popoverTableDeliveryNotesFilters.getByTestId(BUTTON_CLEAR_FILTERS_TEST_ID).click();
     }
   });
 
@@ -270,10 +300,10 @@ test("manage the delivery notes", { annotation: TestAnnotations.ResetTags }, asy
     await expect(tableDeliveryNotes).toBeVisible();
     await assertTableRowCount(tableDeliveryNotes, mockDeliveryNotes.length);
 
-    const comboboxFilterClient = tableDeliveryNotes.getByTestId("combobox-filter-client");
+    const comboboxFilterClient = tableDeliveryNotes.getByTestId(COMBOBOX_FILTER_CLIENT_TEST_ID);
     await assertComboboxValue(comboboxFilterClient, null);
     // Without a Cliente the trigger only holds its icon, so it is as wide as it is tall
-    const emptyTriggerBox = await comboboxFilterClient.getByTestId("button-trigger").boundingBox();
+    const emptyTriggerBox = await comboboxFilterClient.getByTestId(BUTTON_TRIGGER_TEST_ID).boundingBox();
     expect(emptyTriggerBox).not.toBeNull();
     expect(emptyTriggerBox!.width).toBeCloseTo(emptyTriggerBox!.height, 0);
 
@@ -289,7 +319,7 @@ test("manage the delivery notes", { annotation: TestAnnotations.ResetTags }, asy
       for (const expectedDeliveryNote of expectedDeliveryNotes) {
         await expect(getTableRowByTestId(tableDeliveryNotes, expectedDeliveryNote.id)).toBeVisible();
       }
-      const tableState = new URL(page.url()).searchParams.get("table-delivery-note");
+      const tableState = new URL(page.url()).searchParams.get(TABLE_DELIVERY_NOTE_TEST_ID);
       expect((JSON.parse(tableState!) as TTableDeliveryNoteState).filters).toEqual([
         { id: "clientId", value: client.id },
       ]);
@@ -304,16 +334,16 @@ test("manage the delivery notes", { annotation: TestAnnotations.ResetTags }, asy
     await page.goto("/delivery-note");
     await expect(tableDeliveryNotes).toBeVisible();
     const getTableState = () => {
-      const tableState = new URL(page.url()).searchParams.get("table-delivery-note");
+      const tableState = new URL(page.url()).searchParams.get(TABLE_DELIVERY_NOTE_TEST_ID);
       return tableState !== null ? (JSON.parse(tableState) as TTableDeliveryNoteState) : undefined;
     };
-    const popoverFilters = tableDeliveryNotes.getByTestId("popover-delivery-note-filters");
-    const buttonClearFilters = popoverFilters.getByTestId("button-clear-filters");
+    const popoverFilters = tableDeliveryNotes.getByTestId(POPOVER_DELIVERY_NOTE_FILTERS_TEST_ID);
+    const buttonClearFilters = popoverFilters.getByTestId(BUTTON_CLEAR_FILTERS_TEST_ID);
     const pickerPart = getFormInputByLabel(getPopoverContent(page), PART_LABEL, InputElementType.Picker);
     const pickPartFilter = async (partId: number) => {
-      await openPopover(popoverFilters.getByTestId("popover-trigger"));
+      await openPopover(popoverFilters.getByTestId(POPOVER_TRIGGER_TEST_ID));
       const { dialogPickerPartContent, tablePickerPart } = await openPartPicker(page, pickerPart);
-      await getTableRowByTestId(tablePickerPart, partId).getByTestId("button-success").click();
+      await getTableRowByTestId(tablePickerPart, partId).getByTestId(BUTTON_SUCCESS_TEST_ID).click();
       await expect(dialogPickerPartContent).not.toBeVisible();
     };
     const assertDeliveryNotesOfPart = async (partId: number) => {
@@ -325,12 +355,12 @@ test("manage the delivery notes", { annotation: TestAnnotations.ResetTags }, asy
       }
     };
 
-    await tableDeliveryNotes.getByTestId("button-sort-client").click();
+    await tableDeliveryNotes.getByTestId(getButtonSortTestId("client")).click();
     await expect.poll(() => getTableState()?.sorts?.[0]?.id).toBe("client");
     const sorts = getTableState()!.sorts;
 
     // The button only clears the Artículo, so other filters do not show it
-    const inputFilterId = tableDeliveryNotes.getByTestId("input-filter-id");
+    const inputFilterId = tableDeliveryNotes.getByTestId(getInputFilterTestId("id"));
     for (const deliveryNote of mockDeliveryNotes) {
       await inputFilterId.clear();
       await inputFilterId.pressSequentially(String(deliveryNote.id));
@@ -356,8 +386,8 @@ test("manage the delivery notes", { annotation: TestAnnotations.ResetTags }, asy
     const secondPart = partsWithDeliveryNotes.at(-1)!;
 
     // Reopening the filters shows the active Artículo, and clearing the picker removes it but keeps the sorting
-    await closePopover(page, popoverFilters.getByTestId("popover-trigger"));
-    await openPopover(popoverFilters.getByTestId("popover-trigger"));
+    await closePopover(page, popoverFilters.getByTestId(POPOVER_TRIGGER_TEST_ID));
+    await openPopover(popoverFilters.getByTestId(POPOVER_TRIGGER_TEST_ID));
     await expect(pickerPart).toHaveAttribute("data-value", String(secondPart.id));
     await clearPicker(pickerPart);
     await expect(buttonClearFilters).toHaveCount(0);
@@ -372,10 +402,10 @@ test("manage the delivery notes", { annotation: TestAnnotations.ResetTags }, asy
 
     // A link with the Artículo filter opens with it applied and shown in the picker
     const linkedState: TTableDeliveryNoteState = { filters: [{ id: "partId", value: secondPart.id }] };
-    await page.goto(`/delivery-note?table-delivery-note=${encodeURIComponent(JSON.stringify(linkedState))}`);
+    await page.goto(`/delivery-note?${TABLE_DELIVERY_NOTE_TEST_ID}=${encodeURIComponent(JSON.stringify(linkedState))}`);
     await assertDeliveryNotesOfPart(secondPart.id);
     await expect(buttonClearFilters).toBeVisible();
-    await popoverFilters.getByTestId("popover-trigger").click();
+    await popoverFilters.getByTestId(POPOVER_TRIGGER_TEST_ID).click();
     await expect(pickerPart).toHaveAttribute("data-value", String(secondPart.id));
   });
 
@@ -383,7 +413,10 @@ test("manage the delivery notes", { annotation: TestAnnotations.ResetTags }, asy
     await page.goto("/delivery-note");
     await expect(tableDeliveryNotes).toBeVisible();
 
-    await tableDeliveryNotes.getByTestId("popover-delivery-note-filters").getByTestId("popover-trigger").click();
+    await tableDeliveryNotes
+      .getByTestId(POPOVER_DELIVERY_NOTE_FILTERS_TEST_ID)
+      .getByTestId(POPOVER_TRIGGER_TEST_ID)
+      .click();
     const pickerPart = getFormInputByLabel(getPopoverContent(page), PART_LABEL, InputElementType.Picker);
     const { dialogPickerPartContent, tablePickerPart } = await openPartPicker(page, pickerPart);
 
@@ -391,7 +424,7 @@ test("manage the delivery notes", { annotation: TestAnnotations.ResetTags }, asy
     const firstPartById = [...activeParts].sort((a, b) => a.id - b.id)[0];
     await expect(getTableRows(tablePickerPart).first()).toHaveAttribute("data-testid", String(firstPartById.id));
 
-    const inputFilterDescription = tablePickerPart.getByTestId("input-filter-description");
+    const inputFilterDescription = tablePickerPart.getByTestId(getInputFilterTestId("description"));
     const partToFilter = activeParts.at(-1)!;
     await inputFilterDescription.fill(partToFilter.description);
     await assertTableRowCount(tablePickerPart, 1);
@@ -420,13 +453,13 @@ test("manage the delivery notes", { annotation: TestAnnotations.ResetTags }, asy
 
     for (const filterClient of filterClients) {
       // Without a Cliente the picker shows every Artículo, picking one in its filters keeps the default filters
-      const popoverPartFilters = tablePickerPart.getByTestId("popover-part-filters");
-      const buttonClearPartFilters = popoverPartFilters.getByTestId("button-clear-filters");
+      const popoverPartFilters = tablePickerPart.getByTestId(POPOVER_PART_FILTERS_TEST_ID);
+      const buttonClearPartFilters = popoverPartFilters.getByTestId(BUTTON_CLEAR_FILTERS_TEST_ID);
       const selectFilterClient = async () => {
-        const popoverTriggerPartFilters = popoverPartFilters.getByTestId("popover-trigger");
+        const popoverTriggerPartFilters = popoverPartFilters.getByTestId(POPOVER_TRIGGER_TEST_ID);
         await popoverTriggerPartFilters.click();
         // Scoped to the popover, as the Cliente column of the delivery notes table has its own client filter
-        const comboboxFilterClient = getPopoverContent(page).getByTestId("combobox-filter-client");
+        const comboboxFilterClient = getPopoverContent(page).getByTestId(COMBOBOX_FILTER_CLIENT_TEST_ID);
         await selectComboboxOption(page, comboboxFilterClient, filterClient.name);
         // The popover stays open when the filter changes, so more filters can be set in a row
         await assertComboboxValue(comboboxFilterClient, String(filterClient.id));
@@ -468,24 +501,24 @@ test("manage the delivery notes", { annotation: TestAnnotations.ResetTags }, asy
     for (const deliveryNote of pendingDeliveryNotes) {
       await workflowOpenEditDeliveryNote(page, deliveryNote.id);
 
-      const tableDeliveryNoteLines = dialogCreateEditDeliveryNote.getByTestId("table-delivery-note-line");
+      const tableDeliveryNoteLines = dialogCreateEditDeliveryNote.getByTestId(TABLE_DELIVERY_NOTE_LINE_TEST_ID);
       await expect(tableDeliveryNoteLines).toBeVisible();
       await expect(tableDeliveryNoteLines.getByRole("cell", { name: PRICE_LABEL })).not.toBeVisible();
-      await expect(dialogCreateEditDeliveryNote.getByTestId("span-delivery-note-lines-total")).toHaveCount(0);
+      await expect(dialogCreateEditDeliveryNote.getByTestId(SPAN_DELIVERY_NOTE_LINES_TOTAL_TEST_ID)).toHaveCount(0);
 
       await workflowOpenCreateDeliveryNoteLine(page);
 
       await expect(dialogCreateDeliveryNoteLine.getByLabel(PRICE_LABEL)).not.toBeVisible();
-      await expect(dialogCreateDeliveryNoteLine.getByTestId("radio-table-part-prices")).toHaveCount(0);
+      await expect(dialogCreateDeliveryNoteLine.getByTestId(RADIO_TABLE_PART_PRICES_TEST_ID)).toHaveCount(0);
 
       // A user can still add a Línea, which is left without price for the Administrador to set before invoicing it
       const partReference = getMockPartReferences({ clientId: deliveryNote.clientId }).at(0)!;
-      const pickerPart = dialogCreateDeliveryNoteLine.getByTestId("picker-part");
+      const pickerPart = dialogCreateDeliveryNoteLine.getByTestId(PICKER_PART_TEST_ID);
       const { dialogPickerPartContent, tablePickerPart } = await openPartPicker(page, pickerPart);
       await getTableRowByTestId(tablePickerPart, partReference.partId)
-        .getByTestId("div-part-reference-row")
+        .getByTestId(DIV_PART_REFERENCE_ROW_TEST_ID)
         .filter({ hasText: partReference.reference })
-        .getByTestId("button-success")
+        .getByTestId(BUTTON_SUCCESS_TEST_ID)
         .click();
       // The closing picker gives the focus back to its trigger, which would swallow the typed quantity
       await expect(dialogPickerPartContent).not.toBeVisible();
@@ -494,7 +527,7 @@ test("manage the delivery notes", { annotation: TestAnnotations.ResetTags }, asy
         QUANTITY_LABEL,
         InputElementType.Number,
       ).pressSequentially("3");
-      await dialogCreateDeliveryNoteLine.getByTestId("button-submit").click();
+      await dialogCreateDeliveryNoteLine.getByTestId(BUTTON_SUBMIT_TEST_ID).click();
       await expect(dialogCreateDeliveryNoteLine).not.toBeVisible();
       await expectSingleSuccessToast(page, DELIVERY_NOTE_LINE_CREATED_MESSAGE);
 
@@ -549,7 +582,7 @@ test("manage the delivery notes", { annotation: TestAnnotations.ResetTags }, asy
     await workflowOpenEditDeliveryNote(page, deliveryNote.id);
     const inputUnitPrice = getPartPriceInput(
       getTableRowByTestId(
-        dialogCreateEditDeliveryNote.getByTestId("table-delivery-note-line"),
+        dialogCreateEditDeliveryNote.getByTestId(TABLE_DELIVERY_NOTE_LINE_TEST_ID),
         userDeliveryNoteLine.id,
       ),
       "unitPrice",
@@ -588,7 +621,7 @@ test("manage the delivery notes", { annotation: TestAnnotations.ResetTags }, asy
       const newUnitPrice = "12.5";
 
       await workflowOpenEditDeliveryNote(page, deliveryNote.id);
-      const tableDeliveryNoteLines = dialogCreateEditDeliveryNote.getByTestId("table-delivery-note-line");
+      const tableDeliveryNoteLines = dialogCreateEditDeliveryNote.getByTestId(TABLE_DELIVERY_NOTE_LINE_TEST_ID);
 
       // A Línea from a Pedido de venta takes its price until it is given its own, like the one agreed on delivery
       for (const linkedDeliveryNoteLine of getMockDeliveryNoteLines(deliveryNote.id).filter(
@@ -678,16 +711,16 @@ test("manage the delivery notes", { annotation: TestAnnotations.ResetTags }, asy
 
     await workflowOpenEditDeliveryNote(page, pricedPartLine.deliveryNoteId);
     const rowPricedPartLine = getTableRowByTestId(
-      dialogCreateEditDeliveryNote.getByTestId("table-delivery-note-line"),
+      dialogCreateEditDeliveryNote.getByTestId(TABLE_DELIVERY_NOTE_LINE_TEST_ID),
       pricedPartLine.id,
     );
-    const pickerPartPrice = rowPricedPartLine.getByTestId("unitPrice").getByTestId("input-picker-part-price");
+    const pickerPartPrice = rowPricedPartLine.getByTestId("unitPrice").getByTestId(INPUT_PICKER_PART_PRICE_TEST_ID);
     await expect(pickerPartPrice).toBeVisible();
     await openPicker(pickerPartPrice);
-    const dialogPickerPartPriceContent = getPickerDialogContent(page, "input-picker-part-price");
-    const tablePickerPartPrice = dialogPickerPartPriceContent.getByTestId("table-picker-part-prices");
+    const dialogPickerPartPriceContent = getPickerDialogContent(page, INPUT_PICKER_PART_PRICE_TEST_ID);
+    const tablePickerPartPrice = dialogPickerPartPriceContent.getByTestId(TABLE_PICKER_PART_PRICES_TEST_ID);
     await expect(getTableSkeletonRows(tablePickerPartPrice)).toHaveCount(0);
-    await getTableRowByTestId(tablePickerPartPrice, pickedPartPrice.id).getByTestId("button-success").click();
+    await getTableRowByTestId(tablePickerPartPrice, pickedPartPrice.id).getByTestId(BUTTON_SUCCESS_TEST_ID).click();
     await expect(dialogPickerPartPriceContent).not.toBeVisible();
 
     await expectSingleSuccessToast(page, DELIVERY_NOTE_LINE_PRICE_EDITED_MESSAGE);
@@ -698,7 +731,7 @@ test("manage the delivery notes", { annotation: TestAnnotations.ResetTags }, asy
       formatPrice(pickedPartPrice.price, { replaceNBSP: true }),
     );
     // A price can be changed but not removed, see the step above
-    await expect(pickerPartPrice.getByTestId("button-clear")).not.toBeAttached();
+    await expect(pickerPartPrice.getByTestId(BUTTON_CLEAR_TEST_ID)).not.toBeAttached();
   });
 
   await test.step("changing the price of a line of an invoiced delivery note marks its invoice to be sent again", async () => {
@@ -719,7 +752,10 @@ test("manage the delivery notes", { annotation: TestAnnotations.ResetTags }, asy
 
       await workflowOpenEditDeliveryNote(page, invoicedDeliveryNote.id);
       const inputUnitPrice = getPartPriceInput(
-        getTableRowByTestId(dialogCreateEditDeliveryNote.getByTestId("table-delivery-note-line"), unpricedMockLine.id),
+        getTableRowByTestId(
+          dialogCreateEditDeliveryNote.getByTestId(TABLE_DELIVERY_NOTE_LINE_TEST_ID),
+          unpricedMockLine.id,
+        ),
         "unitPrice",
       );
       await inputUnitPrice.pressSequentially(String(unitPrice));
@@ -738,7 +774,7 @@ test("manage the delivery notes", { annotation: TestAnnotations.ResetTags }, asy
       const deliveryNoteLines = mockDeliveryNoteLines.filter((l) => l.deliveryNoteId === deliveryNote.id);
 
       await workflowOpenEditDeliveryNote(page, deliveryNote.id);
-      await expect(dialogCreateEditDeliveryNote.getByTestId("button-submit")).toBeDisabled();
+      await expect(dialogCreateEditDeliveryNote.getByTestId(BUTTON_SUBMIT_TEST_ID)).toBeDisabled();
 
       await expect(
         getFormInputByLabel(dialogCreateEditDeliveryNote, DELIVERY_NOTE_NUMBER_LABEL, InputElementType.Number),
@@ -763,9 +799,9 @@ test("manage the delivery notes", { annotation: TestAnnotations.ResetTags }, asy
         comboboxDeliveryMethod,
         deliveryNote.deliveryMethodId === null ? null : String(deliveryNote.deliveryMethodId),
       );
-      await expect(comboboxDeliveryMethod.getByTestId("tooltip-deleted")).toHaveCount(0);
+      await expect(comboboxDeliveryMethod.getByTestId(TOOLTIP_DELETED_TEST_ID)).toHaveCount(0);
 
-      const tableDeliveryNoteLines = dialogCreateEditDeliveryNote.getByTestId("table-delivery-note-line");
+      const tableDeliveryNoteLines = dialogCreateEditDeliveryNote.getByTestId(TABLE_DELIVERY_NOTE_LINE_TEST_ID);
       await expect(tableDeliveryNoteLines).toBeVisible();
       // A previous step added a Línea to every pending Albarán
       const dbDeliveryNoteLines = await getDeliveryNoteLinesByDeliveryNoteId(deliveryNote.id);
@@ -854,14 +890,14 @@ test("manage the delivery notes", { annotation: TestAnnotations.ResetTags }, asy
 
         await workflowOpenEditDeliveryNote(page, deliveryNote.id);
 
-        const tableDeliveryNoteLines = dialogCreateEditDeliveryNote.getByTestId("table-delivery-note-line");
+        const tableDeliveryNoteLines = dialogCreateEditDeliveryNote.getByTestId(TABLE_DELIVERY_NOTE_LINE_TEST_ID);
         const existingDbLineIds = (await getDeliveryNoteLinesByDeliveryNoteId(deliveryNote.id)).map((line) => line.id);
         await expect(tableDeliveryNoteLines).toBeVisible();
         await assertTableRowCount(tableDeliveryNoteLines, existingDbLineIds.length);
 
         await workflowOpenCreateDeliveryNoteLine(page);
 
-        const pickerPart = dialogCreateDeliveryNoteLine.getByTestId("picker-part");
+        const pickerPart = dialogCreateDeliveryNoteLine.getByTestId(PICKER_PART_TEST_ID);
         const { dialogPickerPartContent, tablePickerPart } = await openPartPicker(page, pickerPart);
         expect(await getPickerValue(pickerPart)).toBeNull();
 
@@ -877,10 +913,10 @@ test("manage the delivery notes", { annotation: TestAnnotations.ResetTags }, asy
 
         // An Artículo may have several Referencias of the Cliente, each one is picked from its own row
         const pickedReferenceRow = getTableRowByTestId(tablePickerPart, partToBeAdded.id)
-          .getByTestId("div-part-reference-row")
+          .getByTestId(DIV_PART_REFERENCE_ROW_TEST_ID)
           .filter({ hasText: pickedPartReference.reference });
         await expect(pickedReferenceRow).toBeVisible();
-        await pickedReferenceRow.getByTestId("button-success").click();
+        await pickedReferenceRow.getByTestId(BUTTON_SUCCESS_TEST_ID).click();
         await expect(dialogPickerPartContent).not.toBeVisible();
 
         expect(await getPickerValue(pickerPart)).toBe(String(partToBeAdded.id));
@@ -893,7 +929,7 @@ test("manage the delivery notes", { annotation: TestAnnotations.ResetTags }, asy
 
         await openPicker(pickerPart);
         await expect(dialogPickerPartContent).toBeVisible();
-        await pickedReferenceRow.getByTestId("button-success").click();
+        await pickedReferenceRow.getByTestId(BUTTON_SUCCESS_TEST_ID).click();
         await expect(dialogPickerPartContent).not.toBeVisible();
 
         expect(await getPickerValue(pickerPart)).toBe(String(partToBeAdded.id));
@@ -919,10 +955,13 @@ test("manage the delivery notes", { annotation: TestAnnotations.ResetTags }, asy
           getFormInputByLabel(dialogCreateDeliveryNoteLine, PRICE_LABEL, InputElementType.Number),
         ).toHaveValue(formatPrice(clientPartPrice.price, { replaceNBSP: true }));
         await expect(
-          getTableRowByTestId(dialogCreateDeliveryNoteLine.getByTestId("radio-table-part-prices"), clientPartPrice.id),
+          getTableRowByTestId(
+            dialogCreateDeliveryNoteLine.getByTestId(RADIO_TABLE_PART_PRICES_TEST_ID),
+            clientPartPrice.id,
+          ),
         ).toBeVisible();
 
-        await dialogCreateDeliveryNoteLine.getByTestId("button-submit").click();
+        await dialogCreateDeliveryNoteLine.getByTestId(BUTTON_SUBMIT_TEST_ID).click();
 
         await expect(dialogCreateDeliveryNoteLine).not.toBeVisible();
         await expectSingleSuccessToast(page, DELIVERY_NOTE_LINE_CREATED_MESSAGE);
@@ -939,7 +978,7 @@ test("manage the delivery notes", { annotation: TestAnnotations.ResetTags }, asy
 
         // A line added by hand belongs to no Pedido de venta and can still be tagged
         const addedDeliveryNoteLineRow = getTableRowByTestId(tableDeliveryNoteLines, newDbLines[0].id);
-        await expect(addedDeliveryNoteLineRow.getByTestId("button-print-tag")).toBeVisible();
+        await expect(addedDeliveryNoteLineRow.getByTestId(BUTTON_PRINT_TAG_TEST_ID)).toBeVisible();
 
         await page.goto(`/delivery-note?editDeliveryNoteId=${deliveryNote.id}&createDeliveryNoteLine=true`);
         await expect(dialogCreateDeliveryNoteLine).toBeVisible();
@@ -973,22 +1012,25 @@ test("manage the delivery notes", { annotation: TestAnnotations.ResetTags }, asy
       const quantity = 1234;
 
       await workflowOpenEditDeliveryNote(page, deliveryNote.id);
-      const tableDeliveryNoteLines = dialogCreateEditDeliveryNote.getByTestId("table-delivery-note-line");
+      const tableDeliveryNoteLines = dialogCreateEditDeliveryNote.getByTestId(TABLE_DELIVERY_NOTE_LINE_TEST_ID);
       const existingDbLineIds = (await getDeliveryNoteLinesByDeliveryNoteId(deliveryNote.id)).map((line) => line.id);
 
       await workflowOpenCreateDeliveryNoteLine(page);
 
-      const pickerPart = dialogCreateDeliveryNoteLine.getByTestId("picker-part");
+      const pickerPart = dialogCreateDeliveryNoteLine.getByTestId(PICKER_PART_TEST_ID);
       const { dialogPickerPartContent, tablePickerPart } = await openPartPicker(page, pickerPart);
       // The Cliente is fixed by the Albarán, so the picker has no part filters to change
-      await expect(tablePickerPart.getByTestId("popover-part-filters")).toHaveCount(0);
+      await expect(tablePickerPart.getByTestId(POPOVER_PART_FILTERS_TEST_ID)).toHaveCount(0);
 
       // Only the reference without Cliente can be picked, the one of the other Cliente is just shown
-      const referenceRows = getTableRowByTestId(tablePickerPart, part.id).getByTestId("div-part-reference-row");
+      const referenceRows = getTableRowByTestId(tablePickerPart, part.id).getByTestId(DIV_PART_REFERENCE_ROW_TEST_ID);
       const otherClientReferenceRow = referenceRows.filter({ hasText: otherClientPartReference.reference });
       await expect(otherClientReferenceRow).toBeVisible();
-      await expect(otherClientReferenceRow.getByTestId("button-success")).toHaveCount(0);
-      await referenceRows.filter({ hasText: nullClientPartReference.reference }).getByTestId("button-success").click();
+      await expect(otherClientReferenceRow.getByTestId(BUTTON_SUCCESS_TEST_ID)).toHaveCount(0);
+      await referenceRows
+        .filter({ hasText: nullClientPartReference.reference })
+        .getByTestId(BUTTON_SUCCESS_TEST_ID)
+        .click();
 
       await expect(dialogPickerPartContent).not.toBeVisible();
       expect(await getPickerValue(pickerPart)).toBe(String(part.id));
@@ -1005,7 +1047,7 @@ test("manage the delivery notes", { annotation: TestAnnotations.ResetTags }, asy
       const inputQuantity = getFormInputByLabel(dialogCreateDeliveryNoteLine, QUANTITY_LABEL, InputElementType.Number);
       await inputQuantity.clear();
       await inputQuantity.pressSequentially(String(quantity));
-      await dialogCreateDeliveryNoteLine.getByTestId("button-submit").click();
+      await dialogCreateDeliveryNoteLine.getByTestId(BUTTON_SUBMIT_TEST_ID).click();
       await expect(dialogCreateDeliveryNoteLine).not.toBeVisible();
 
       const newDbLines = (await getDeliveryNoteLinesByDeliveryNoteId(deliveryNote.id)).filter(
@@ -1034,21 +1076,23 @@ test("manage the delivery notes", { annotation: TestAnnotations.ResetTags }, asy
       const customLine = { description: "Portes", quantity: 2, unitPrice: "15.5" };
 
       await workflowOpenEditDeliveryNote(page, deliveryNote.id);
-      const tableDeliveryNoteLines = dialogCreateEditDeliveryNote.getByTestId("table-delivery-note-line");
+      const tableDeliveryNoteLines = dialogCreateEditDeliveryNote.getByTestId(TABLE_DELIVERY_NOTE_LINE_TEST_ID);
       const existingDbLineIds = (await getDeliveryNoteLinesByDeliveryNoteId(deliveryNote.id)).map((line) => line.id);
 
       await workflowOpenCreateDeliveryNoteLine(page);
-      const checkboxCustomLine = dialogCreateDeliveryNoteLine.getByTestId("checkbox-custom-line");
-      const pickerPart = dialogCreateDeliveryNoteLine.getByTestId("picker-part");
+      const checkboxCustomLine = dialogCreateDeliveryNoteLine.getByTestId(CHECKBOX_CUSTOM_LINE_TEST_ID);
+      const pickerPart = dialogCreateDeliveryNoteLine.getByTestId(PICKER_PART_TEST_ID);
       const inputDescription = getFormInputByLabel(dialogCreateDeliveryNoteLine, DESCRIPTION_LABEL);
-      const buttonSubmit = dialogCreateDeliveryNoteLine.getByTestId("button-submit");
+      const buttonSubmit = dialogCreateDeliveryNoteLine.getByTestId(BUTTON_SUBMIT_TEST_ID);
       const invalidFields = getInvalidFields(dialogCreateDeliveryNoteLine);
 
       await checkboxCustomLine.click();
       await expect(checkboxCustomLine).toBeChecked();
       await expect(pickerPart).toHaveCount(0);
       // Without an Artículo there are no prices to pick from
-      await expect(getDivDisabledMessage(dialogCreateDeliveryNoteLine.getByTestId("card-part-prices"))).toBeVisible();
+      await expect(
+        getDivDisabledMessage(dialogCreateDeliveryNoteLine.getByTestId(CARD_PART_PRICES_TEST_ID)),
+      ).toBeVisible();
 
       // The description and the price are typed by hand, and they are dropped when switching to a line with Artículo
       const inputUnitPrice = getFormInputByLabel(dialogCreateDeliveryNoteLine, PRICE_LABEL, InputElementType.Number);
@@ -1118,7 +1162,7 @@ test("manage the delivery notes", { annotation: TestAnnotations.ResetTags }, asy
       )!;
       await workflowOpenEditDeliveryNote(page, deliveryNote.id);
 
-      const tableDeliveryNoteLines = dialogCreateEditDeliveryNote.getByTestId("table-delivery-note-line");
+      const tableDeliveryNoteLines = dialogCreateEditDeliveryNote.getByTestId(TABLE_DELIVERY_NOTE_LINE_TEST_ID);
       await expect(tableDeliveryNoteLines).toBeVisible();
 
       await workflowPrintTag(
@@ -1145,10 +1189,12 @@ test("manage the delivery notes", { annotation: TestAnnotations.ResetTags }, asy
       // The dialog reopened after creating it must not take the new Albarán for a missing one while it syncs
       const countGetDeliveryNoteByIdQueryErrors = await countTestIdInsertions(
         page,
-        "dialog-error-get-delivery-note-by-id-query",
+        DIALOG_ERROR_GET_DELIVERY_NOTE_BY_ID_QUERY_TEST_ID,
       );
 
-      const cardTableDeliveryNoteLines = dialogCreateEditDeliveryNote.getByTestId("card-table-delivery-note-line");
+      const cardTableDeliveryNoteLines = dialogCreateEditDeliveryNote.getByTestId(
+        CARD_TABLE_DELIVERY_NOTE_LINE_TEST_ID,
+      );
       await expect(getDivDisabledMessage(cardTableDeliveryNoteLines)).toBeVisible();
       await expect(cardTableDeliveryNoteLines).toHaveAttribute("inert");
 
@@ -1188,7 +1234,7 @@ test("manage the delivery notes", { annotation: TestAnnotations.ResetTags }, asy
 
       await selectComboboxOption(page, deliveryMethodCombobox, deliveryMethod.name, String(deliveryMethod.id));
 
-      await dialogCreateEditDeliveryNote.getByTestId("button-submit").click();
+      await dialogCreateEditDeliveryNote.getByTestId(BUTTON_SUBMIT_TEST_ID).click();
 
       await expect(page).toHaveURL(`/delivery-note?editDeliveryNoteId=${newDeliveryNoteId}`);
       await expect(inputDeliveryNoteId).toHaveValue(String(newDeliveryNoteId));

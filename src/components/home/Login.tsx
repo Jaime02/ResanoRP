@@ -14,6 +14,12 @@ import { resetForm } from "@/form/utils";
 import { AdminLoginResult } from "@/lib/admin-login";
 import { loginAdminFn } from "@/lib/admin-session-fns";
 import { forgetPowerSyncToken } from "@/lib/powersync";
+import {
+  ADMIN_PASSWORD_TEST_ID,
+  FORM_ADMIN_PASSWORD_TEST_ID,
+  FORM_LOGIN_TEST_ID,
+  FORM_MACHINE_SELECTION_TEST_ID,
+} from "@/lib/test-ids";
 import log from "@/logging/log";
 import { LogMessages, LoggerLevels } from "@/logging/types";
 import { NO_MACHINES_MESSAGE } from "@/messages/combobox";
@@ -46,7 +52,7 @@ function MachineSelection() {
   }
 
   return (
-    <Card data-testid="form-machine-selection">
+    <Card data-testid={FORM_MACHINE_SELECTION_TEST_ID}>
       <CardTitle>{SELECT_MACHINE_TITLE}</CardTitle>
       {machines.length === 0 ? (
         <span>{NO_MACHINES_MESSAGE}</span>
@@ -112,7 +118,7 @@ export default function Login({ children }: { children: ReactNode }) {
     content = isLoadingUserModeMachine ? <LoadingSpinner className="size-16" /> : <MachineSelection />;
   } else if (isAdminLogin) {
     content = (
-      <Card data-testid="form-admin-password">
+      <Card data-testid={FORM_ADMIN_PASSWORD_TEST_ID}>
         <CardTitle>{ADMIN_ACCESS_TITLE}</CardTitle>
         <FormContextProvider form={formAdminPassword} validationSchema={adminPasswordSchema} className="w-full">
           <form
@@ -127,7 +133,7 @@ export default function Login({ children }: { children: ReactNode }) {
               name="password"
               children={(field) => (
                 <field.TextInput
-                  id="admin-password"
+                  id={ADMIN_PASSWORD_TEST_ID}
                   label={ENTER_PASSWORD_LABEL}
                   type="password"
                   autoComplete="current-password"
@@ -154,7 +160,7 @@ export default function Login({ children }: { children: ReactNode }) {
     );
   } else {
     content = (
-      <Card data-testid="form-login">
+      <Card data-testid={FORM_LOGIN_TEST_ID}>
         <CardTitle>{SELECT_USER_TYPE_TITLE}</CardTitle>
         {Object.values(UserMode).map((mode) => (
           <Button

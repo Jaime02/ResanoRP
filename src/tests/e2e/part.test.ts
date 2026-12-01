@@ -30,6 +30,79 @@ import {
 } from "@/db/schema";
 import { getBlueprintPath } from "@/files/blueprint";
 import { formatPrice } from "@/lib/formatters";
+import {
+  BADGE_PART_DELETED_TEST_ID,
+  BADGE_PART_SET_NODE_DELETED_TEST_ID,
+  BUTTON_ADD_BLUEPRINT_TEST_ID,
+  BUTTON_ADD_REFERENCE_TEST_ID,
+  BUTTON_CLEAR_FILTERS_TEST_ID,
+  BUTTON_CLEAR_TEST_ID,
+  BUTTON_CREATE_PART_COMPONENT_TEST_ID,
+  BUTTON_CREATE_PART_FEATURE_TEST_ID,
+  BUTTON_CREATE_PART_TEST_ID,
+  BUTTON_DELETE_TEST_ID,
+  BUTTON_EDIT_TEST_ID,
+  BUTTON_LINK_CALCULATE_PRICE_TEST_ID,
+  BUTTON_LINK_PART_SET_NODE_TEST_ID,
+  BUTTON_NEXT_FILE_TEST_ID,
+  BUTTON_OPEN_BLUEPRINTS_TEST_ID,
+  BUTTON_PART_SET_NODE_BLUEPRINTS_TEST_ID,
+  BUTTON_RESTORE_TEST_ID,
+  BUTTON_SUBMIT_TEST_ID,
+  BUTTON_SUCCESS_TEST_ID,
+  CARD_CREATE_PART_PRICE_TEST_ID,
+  CHECKBOX_FILTER_DELETED_PARTS_TEST_ID,
+  COMBOBOX_CLIENT_TEST_ID,
+  COMBOBOX_FILTER_COATING_TEST_ID,
+  COMBOBOX_FILTER_MATERIAL_RAW_MATERIAL_TEST_ID,
+  COMBOBOX_FILTER_MATERIAL_SHAPE_TEST_ID,
+  COMBOBOX_RAW_MATERIAL_TEST_ID,
+  COMBOBOX_SHAPE_TEST_ID,
+  DIALOG_CREATE_BLUEPRINT_TEST_ID,
+  DIALOG_CREATE_EDIT_PART_REFERENCE_TEST_ID,
+  DIALOG_CREATE_PART_COMPONENT_TEST_ID,
+  DIALOG_CREATE_PART_FEATURE_TEST_ID,
+  DIALOG_DELETE_MODEL_CONTENT_TEST_ID,
+  DIALOG_EDIT_BLUEPRINT_TEST_ID,
+  DIALOG_EDIT_PART_PRICE_TEST_ID,
+  DIALOG_ERROR_GET_PART_BY_ID_QUERY_TEST_ID,
+  DIALOG_PART_COMPONENT_BLUEPRINTS_TEST_ID,
+  DIALOG_PART_SET_BLUEPRINTS_TEST_ID,
+  DIALOG_PART_STOCK_TEST_ID,
+  DIALOG_PART_STOCK_TRIGGER_TEST_ID,
+  DIALOG_RESTORE_MODEL_CONTENT_TEST_ID,
+  EDITABLE_CELL_INPUT_TEST_ID,
+  FORM_PART_TEST_ID,
+  FORM_SELL_ORDER_TEST_ID,
+  INPUT_CREATE_PART_COMPONENT_QUANTITY_TEST_ID,
+  INPUT_FILTER_MATERIAL_WIDTH_TEST_ID,
+  INPUT_LENGTH_TEST_ID,
+  INPUT_MAX_VALUE_TEST_ID,
+  INPUT_MIN_VALUE_TEST_ID,
+  INPUT_WIDTH_TEST_ID,
+  PART_SET_NODE_LABEL_TEST_ID,
+  PART_SET_NODE_ROW_TEST_ID,
+  PART_SET_TREE_TEST_ID,
+  PICKER_CREATE_PART_COMPONENT_TEST_ID,
+  POPOVER_PART_FILTERS_TEST_ID,
+  POPOVER_PART_MATERIAL_FILTERS_TEST_ID,
+  POPOVER_TRIGGER_TEST_ID,
+  TABLE_COMPATIBLE_PART_MATERIALS_TEST_ID,
+  TABLE_DELIVERY_NOTE_LINE_TEST_ID,
+  TABLE_PART_COMPONENTS_TEST_ID,
+  TABLE_PART_FEATURES_TEST_ID,
+  TABLE_PART_MATERIALS_TEST_ID,
+  TABLE_PART_PRICES_TEST_ID,
+  TABLE_PART_PRODUCTION_HISTORY_TEST_ID,
+  TABLE_PART_REFERENCES_TEST_ID,
+  TABLE_PART_TEST_ID,
+  TABLE_PRODUCTION_ORDER_TEST_ID,
+  TABLE_SELL_ORDER_LINE_TEST_ID,
+  TOOLTIP_DELETED_TEST_ID,
+  TOOLTIP_PART_SET_TEST_ID,
+  getCardBlueprintTestId,
+  getInputFilterTestId,
+} from "@/lib/test-ids";
 import { translatedEnums } from "@/lib/translations";
 import {
   BLUEPRINTS_TITLE,
@@ -181,7 +254,6 @@ import { workflowOpenSellOrderLinePartPicker } from "@/tests/workflows/sell-orde
 import type { BaseMaterial } from "@/types/material";
 import { COMPATIBLE_MATERIALS_PAGE_SIZE } from "@/types/material";
 import type { BasePart } from "@/types/part";
-import { CREATE_PART_BUTTON_TEST_ID } from "@/types/part";
 import { PART_PRODUCTION_HISTORY_PAGE_SIZE } from "@/types/part-production";
 import { ToastType } from "@/types/toast";
 
@@ -222,14 +294,14 @@ let tablePartPrices: Locator;
 let tablePartReferences: Locator;
 
 test.beforeEach(({ page }) => {
-  tablePart = page.getByTestId("table-part");
-  formPart = page.getByTestId("form-part");
-  dialogEditPartPrice = page.getByTestId("dialog-edit-part-price");
-  dialogCreateEditPartReference = page.getByTestId("dialog-create-edit-part-reference");
-  tablePartMaterials = formPart.getByTestId("table-part-materials");
-  tableCompatiblePartMaterials = formPart.getByTestId("table-compatible-part-materials");
-  tablePartPrices = formPart.getByTestId("table-part-prices");
-  tablePartReferences = formPart.getByTestId("table-part-references");
+  tablePart = page.getByTestId(TABLE_PART_TEST_ID);
+  formPart = page.getByTestId(FORM_PART_TEST_ID);
+  dialogEditPartPrice = page.getByTestId(DIALOG_EDIT_PART_PRICE_TEST_ID);
+  dialogCreateEditPartReference = page.getByTestId(DIALOG_CREATE_EDIT_PART_REFERENCE_TEST_ID);
+  tablePartMaterials = formPart.getByTestId(TABLE_PART_MATERIALS_TEST_ID);
+  tableCompatiblePartMaterials = formPart.getByTestId(TABLE_COMPATIBLE_PART_MATERIALS_TEST_ID);
+  tablePartPrices = formPart.getByTestId(TABLE_PART_PRICES_TEST_ID);
+  tablePartReferences = formPart.getByTestId(TABLE_PART_REFERENCES_TEST_ID);
 });
 
 // The Pedido de venta whose Lines can be added, so its part picker can be opened
@@ -279,7 +351,7 @@ test("manage the parts", { annotation: TestAnnotations.ResetBlueprints }, async 
   await test.step("show query error dialog when navigating to unexisting part", async () => {
     await page.goto(`/part/${NEW_PART_ID}`);
 
-    const dialogGetPartByIdQueryError = page.getByTestId("dialog-error-get-part-by-id-query");
+    const dialogGetPartByIdQueryError = page.getByTestId(DIALOG_ERROR_GET_PART_BY_ID_QUERY_TEST_ID);
     await expect(dialogGetPartByIdQueryError).toBeVisible();
     await closeDialog(dialogGetPartByIdQueryError);
     await expect(page).toHaveURL("/part");
@@ -290,7 +362,7 @@ test("manage the parts", { annotation: TestAnnotations.ResetBlueprints }, async 
     // Deleted Artículos are not listed
     await expectVisibleParts(activeParts.map((part) => part.id));
 
-    const inputDescriptionFilter = tablePart.getByTestId("input-filter-description");
+    const inputDescriptionFilter = tablePart.getByTestId(getInputFilterTestId("description"));
     for (const part of activeParts) {
       await inputDescriptionFilter.fill(part.description);
       await expectVisibleParts(
@@ -319,21 +391,25 @@ test("manage the parts", { annotation: TestAnnotations.ResetBlueprints }, async 
     ).toBe(true);
 
     await page.goto("/part");
-    const popoverMaterialFilters = tablePart.getByTestId("popover-part-material-filters");
-    const comboboxCoatingFilter = tablePart.getByTestId("combobox-filter-coating");
+    const popoverMaterialFilters = tablePart.getByTestId(POPOVER_PART_MATERIAL_FILTERS_TEST_ID);
+    const comboboxCoatingFilter = tablePart.getByTestId(COMBOBOX_FILTER_COATING_TEST_ID);
 
     for (const material of mockMaterials.filter((mockMaterial) => mockMaterial.deletedAt === null)) {
       const rawMaterialName = mockRawMaterials.find((rawMaterial) => rawMaterial.id === material.rawMaterialId)!.name;
       const shapeName = mockShapes.find((shape) => shape.id === material.shapeId)!.name;
 
-      await popoverMaterialFilters.getByTestId("popover-trigger").click();
+      await popoverMaterialFilters.getByTestId(POPOVER_TRIGGER_TEST_ID).click();
 
-      await selectComboboxOption(page, page.getByTestId("combobox-filter-material-raw-material"), rawMaterialName);
+      await selectComboboxOption(
+        page,
+        page.getByTestId(COMBOBOX_FILTER_MATERIAL_RAW_MATERIAL_TEST_ID),
+        rawMaterialName,
+      );
       await expectVisibleParts(
         getPartIdsWithMaterial((partMaterial) => partMaterial.rawMaterialId === material.rawMaterialId),
       );
 
-      await page.getByTestId("input-filter-material-width").pressSequentially(material.width);
+      await page.getByTestId(INPUT_FILTER_MATERIAL_WIDTH_TEST_ID).pressSequentially(material.width);
       await expectVisibleParts(
         getPartIdsWithMaterial(
           (partMaterial) =>
@@ -342,7 +418,7 @@ test("manage the parts", { annotation: TestAnnotations.ResetBlueprints }, async 
         ),
       );
 
-      await selectComboboxOption(page, page.getByTestId("combobox-filter-material-shape"), shapeName);
+      await selectComboboxOption(page, page.getByTestId(COMBOBOX_FILTER_MATERIAL_SHAPE_TEST_ID), shapeName);
       const materialPartIds = getPartIdsWithMaterial((partMaterial) => partMaterial.id === material.id);
       await expectVisibleParts(materialPartIds);
 
@@ -359,7 +435,7 @@ test("manage the parts", { annotation: TestAnnotations.ResetBlueprints }, async 
         await getClearComboboxButton(comboboxCoatingFilter).click();
       }
 
-      await popoverMaterialFilters.getByTestId("button-clear-filters").click();
+      await popoverMaterialFilters.getByTestId(BUTTON_CLEAR_FILTERS_TEST_ID).click();
       await expectVisibleParts(activeParts.map((part) => part.id));
       await expect(page).toHaveURL("/part");
     }
@@ -378,7 +454,7 @@ test("manage the parts", { annotation: TestAnnotations.ResetBlueprints }, async 
       await page.goto(`/part/${part.id}?tab=prices`);
       await assertFormLoaded(formPart);
 
-      await formPart.getByTestId("button-link-calculate-price").click();
+      await formPart.getByTestId(BUTTON_LINK_CALCULATE_PRICE_TEST_ID).click();
       await expect(page).toHaveURL(`/price-calculator/${part.id}`);
     }
   });
@@ -448,10 +524,10 @@ test("manage the parts", { annotation: TestAnnotations.ResetBlueprints }, async 
       await inputDescription.fill(unsavedDescription);
 
       await page.getByRole("tab", { name: BLUEPRINTS_TITLE }).click();
-      await formPart.getByTestId("button-create-part-feature").click();
-      const dialogCreatePartFeature = page.getByTestId("dialog-create-part-feature");
+      await formPart.getByTestId(BUTTON_CREATE_PART_FEATURE_TEST_ID).click();
+      const dialogCreatePartFeature = page.getByTestId(DIALOG_CREATE_PART_FEATURE_TEST_ID);
       await getFormInputByLabel(dialogCreatePartFeature, PART_FEATURE_FORM_LABEL).fill("Característica sin guardar");
-      await dialogCreatePartFeature.getByTestId("button-submit").click();
+      await dialogCreatePartFeature.getByTestId(BUTTON_SUBMIT_TEST_ID).click();
       await expect(dialogCreatePartFeature).toBeHidden();
       await expectSingleSuccessToast(page, PART_FEATURE_CREATED_MESSAGE);
 
@@ -480,14 +556,14 @@ test("manage the parts", { annotation: TestAnnotations.ResetBlueprints }, async 
       await inputDescription.fill(updatedDescription);
       await expect(inputDescription).toHaveValue(updatedDescription);
 
-      await formPart.getByTestId("input-width").pressSequentially(updatedWidth);
+      await formPart.getByTestId(INPUT_WIDTH_TEST_ID).pressSequentially(updatedWidth);
 
-      const comboboxShape = formPart.getByTestId("combobox-shape");
+      const comboboxShape = formPart.getByTestId(COMBOBOX_SHAPE_TEST_ID);
       await assertComboboxValue(comboboxShape, part.shapeId === null ? null : String(part.shapeId));
       await selectComboboxOption(page, comboboxShape, newShape.name);
 
       await clearToasts(page);
-      await formPart.getByTestId("button-submit").click();
+      await formPart.getByTestId(BUTTON_SUBMIT_TEST_ID).click();
 
       await expectSingleSuccessToast(page, PART_EDITED_MESSAGE);
 
@@ -504,7 +580,7 @@ test("manage the parts", { annotation: TestAnnotations.ResetBlueprints }, async 
       const newPartId = Math.max(...(await db.query.dbTablePart.findMany()).map((dbPart) => dbPart.id)) + 1;
       await page.goto("/part?createPart=true");
       // The page opened after creating it must not take the new Artículo for a missing one while it syncs
-      const countGetPartByIdQueryErrors = await countTestIdInsertions(page, "dialog-error-get-part-by-id-query");
+      const countGetPartByIdQueryErrors = await countTestIdInsertions(page, DIALOG_ERROR_GET_PART_BY_ID_QUERY_TEST_ID);
       await assertFormLoaded(formPart);
 
       // The required fields are marked from the start, but their error only shows once they are touched
@@ -520,7 +596,7 @@ test("manage the parts", { annotation: TestAnnotations.ResetBlueprints }, async 
         await expect(requiredField).toHaveCount(1);
       }
       await expect(formPart.getByText(REQUIRED_FIELD_MESSAGE)).toHaveCount(0);
-      await expect(formPart.getByTestId("button-submit")).toBeDisabled();
+      await expect(formPart.getByTestId(BUTTON_SUBMIT_TEST_ID)).toBeDisabled();
 
       const newReference = `REF-12345-${index}`;
       const newClientDescription = `${newReference} Client description`;
@@ -533,16 +609,16 @@ test("manage the parts", { annotation: TestAnnotations.ResetBlueprints }, async 
       await getFormInputByLabel(formPart, CLIENT_REFERENCE_DESCRIPTION_LABEL).fill(newClientDescription);
       await expect(getFormInputByLabel(formPart, DESCRIPTION_LABEL)).toHaveValue(newClientDescription);
 
-      const clientReferenceCombobox = formPart.getByTestId("combobox-client");
+      const clientReferenceCombobox = formPart.getByTestId(COMBOBOX_CLIENT_TEST_ID);
       await selectComboboxOption(page, clientReferenceCombobox, client.name);
 
       await getFormInputByLabel(formPart, DESCRIPTION_LABEL).fill(newDescription);
       await getFormInputByLabel(formPart, NOTES_LABEL, InputElementType.Textarea).fill(newNotes);
-      await formPart.getByTestId("input-width").pressSequentially(newWidth);
-      await formPart.getByTestId("input-length").pressSequentially(newLength);
+      await formPart.getByTestId(INPUT_WIDTH_TEST_ID).pressSequentially(newWidth);
+      await formPart.getByTestId(INPUT_LENGTH_TEST_ID).pressSequentially(newLength);
 
       await expect(invalidFields).toHaveCount(0);
-      await formPart.getByTestId("button-submit").click();
+      await formPart.getByTestId(BUTTON_SUBMIT_TEST_ID).click();
 
       await expect(page).toHaveURL(`/part/${newPartId}`);
       await expect(getFormInputByLabel(formPart, DESCRIPTION_LABEL)).toHaveValue(newDescription);
@@ -584,9 +660,9 @@ test("manage the parts", { annotation: TestAnnotations.ResetBlueprints }, async 
       );
       await expect(getFormInputByLabel(formPart, DESCRIPTION_LABEL)).toHaveValue(newDescription);
 
-      await selectComboboxOption(page, formPart.getByTestId("combobox-client"), client.name);
+      await selectComboboxOption(page, formPart.getByTestId(COMBOBOX_CLIENT_TEST_ID), client.name);
 
-      await formPart.getByTestId("button-submit").click();
+      await formPart.getByTestId(BUTTON_SUBMIT_TEST_ID).click();
 
       await expect(page).toHaveURL(`/part/${newPartId}`);
 
@@ -612,12 +688,12 @@ test("edit, delete and create the prices of every part", async ({ page }) => {
       const newClient = activeClients.find((client) => client.id !== partPrice.clientId)!;
       const rowPartPrice = getTableRowByTestId(tablePartPrices, partPrice.id);
 
-      await rowPartPrice.getByTestId("button-edit").click();
+      await rowPartPrice.getByTestId(BUTTON_EDIT_TEST_ID).click();
       await expect(dialogEditPartPrice).toBeVisible();
       await assertFormLoaded(dialogEditPartPrice);
 
       const inputPrice = getFormInputByLabel(dialogEditPartPrice, PRICE_LABEL, InputElementType.Number);
-      const comboboxClient = dialogEditPartPrice.getByTestId("combobox-client");
+      const comboboxClient = dialogEditPartPrice.getByTestId(COMBOBOX_CLIENT_TEST_ID);
       await expect(inputPrice).toHaveValue(formatPrice(partPrice.price, { replaceNBSP: true }));
       await expect(getFormInputByLabel(dialogEditPartPrice, QUANTITY_LABEL, InputElementType.Number)).toHaveValue(
         String(partPrice.quantity),
@@ -630,7 +706,7 @@ test("edit, delete and create the prices of every part", async ({ page }) => {
       await expect(inputPrice).toHaveValue(formatPrice(newPrice, { replaceNBSP: true }));
       await assertComboboxValue(comboboxClient, String(newClient.id));
 
-      await dialogEditPartPrice.getByTestId("button-submit").click();
+      await dialogEditPartPrice.getByTestId(BUTTON_SUBMIT_TEST_ID).click();
       await expect(dialogEditPartPrice).not.toBeVisible();
 
       await expect(tablePartPricesRows).toHaveCount(partPrices.length);
@@ -645,7 +721,11 @@ test("edit, delete and create the prices of every part", async ({ page }) => {
       const rowPartPrice = getTableRowByTestId(tablePartPrices, partPrice.id);
       await expect(rowPartPrice.getByRole("cell", { exact: true, name: String(partPrice.quantity) })).toBeVisible();
 
-      await openAndConfirmAlertDialog(page, rowPartPrice.getByTestId("button-delete"), "dialog-delete-model-content");
+      await openAndConfirmAlertDialog(
+        page,
+        rowPartPrice.getByTestId(BUTTON_DELETE_TEST_ID),
+        DIALOG_DELETE_MODEL_CONTENT_TEST_ID,
+      );
 
       await expect(rowPartPrice).not.toBeVisible();
       await assertTableRowCount(tablePartPrices, partPrices.length - index - 1);
@@ -653,7 +733,7 @@ test("edit, delete and create the prices of every part", async ({ page }) => {
       await expectSingleSuccessToast(page, PART_PRICE_DELETED_MESSAGE);
     }
 
-    const cardCreatePartPrice = formPart.getByTestId("card-create-part-price");
+    const cardCreatePartPrice = formPart.getByTestId(CARD_CREATE_PART_PRICE_TEST_ID);
     for (const [index, client] of activeClients.entries()) {
       const newQuantity = String(55 + index);
       const newPrice = "12.34";
@@ -664,9 +744,9 @@ test("edit, delete and create the prices of every part", async ({ page }) => {
       const inputPrice = getFormInputByLabel(cardCreatePartPrice, PRICE_LABEL, InputElementType.Number);
       await inputPrice.clear();
       await inputPrice.pressSequentially(newPrice);
-      await selectComboboxOption(page, cardCreatePartPrice.getByTestId("combobox-client"), client.name);
+      await selectComboboxOption(page, cardCreatePartPrice.getByTestId(COMBOBOX_CLIENT_TEST_ID), client.name);
 
-      const buttonSubmit = cardCreatePartPrice.getByTestId("button-submit");
+      const buttonSubmit = cardCreatePartPrice.getByTestId(BUTTON_SUBMIT_TEST_ID);
       await expect(buttonSubmit).toBeEnabled();
       await buttonSubmit.click();
 
@@ -698,13 +778,13 @@ test("keep the unsaved changes of a price while its client changes, but reload i
 
   await page.goto(`/part/${partPrice.partId}?tab=prices`);
   await assertFormLoaded(formPart);
-  await getTableRowByTestId(tablePartPrices, partPrice.id).getByTestId("button-edit").click();
+  await getTableRowByTestId(tablePartPrices, partPrice.id).getByTestId(BUTTON_EDIT_TEST_ID).click();
   await expect(dialogEditPartPrice).toBeVisible();
   await assertFormLoaded(dialogEditPartPrice);
 
   const inputPrice = getFormInputByLabel(dialogEditPartPrice, PRICE_LABEL, InputElementType.Number);
   const inputQuantity = getFormInputByLabel(dialogEditPartPrice, QUANTITY_LABEL, InputElementType.Number);
-  const comboboxClient = dialogEditPartPrice.getByTestId("combobox-client");
+  const comboboxClient = dialogEditPartPrice.getByTestId(COMBOBOX_CLIENT_TEST_ID);
   await inputPrice.clear();
   await inputPrice.pressSequentially(unsavedPrice);
 
@@ -754,8 +834,8 @@ test("remove every material of every part and add the compatible ones back", asy
     for (const material of getMockPartMaterials(part)) {
       await openAndConfirmAlertDialog(
         page,
-        getTableRowByTestId(tablePartMaterials, material.id).getByTestId("button-delete"),
-        "dialog-delete-model-content",
+        getTableRowByTestId(tablePartMaterials, material.id).getByTestId(BUTTON_DELETE_TEST_ID),
+        DIALOG_DELETE_MODEL_CONTENT_TEST_ID,
       );
       await expectSingleSuccessToast(page, MATERIAL_DELETED_MESSAGE);
       assignedMaterialIds.delete(material.id);
@@ -763,7 +843,7 @@ test("remove every material of every part and add the compatible ones back", asy
     }
 
     for (const material of getCompatibleMaterials(part, assignedMaterialIds)) {
-      await getTableRowByTestId(tableCompatiblePartMaterials, material.id).getByTestId("button-success").click();
+      await getTableRowByTestId(tableCompatiblePartMaterials, material.id).getByTestId(BUTTON_SUCCESS_TEST_ID).click();
       await expectSingleSuccessToast(page, PART_MATERIAL_ASSIGNED_MESSAGE);
       assignedMaterialIds.add(material.id);
       await assertPartMaterials();
@@ -782,8 +862,8 @@ test("keep a material when its delete dialog is dismissed, and list every materi
 
     await page.goto(`/part/${part.id}?tab=materials`);
     await assertFormLoaded(formPart);
-    await getTableRowByTestId(tablePartMaterials, material.id).getByTestId("button-delete").click();
-    const dialog = page.getByTestId("dialog-delete-model-content");
+    await getTableRowByTestId(tablePartMaterials, material.id).getByTestId(BUTTON_DELETE_TEST_ID).click();
+    const dialog = page.getByTestId(DIALOG_DELETE_MODEL_CONTENT_TEST_ID);
     await expect(dialog).toBeVisible();
     await page.keyboard.press("Escape");
     await expect(dialog).not.toBeVisible();
@@ -845,7 +925,7 @@ test("add stock to every part without an existing part stock", async ({ page, db
   }
   expect(partsWithoutStock.length, "Wrong test set up: Some Artículo should have no stock").toBeGreaterThan(0);
 
-  const dialogPartStock = page.getByTestId("dialog-part-stock");
+  const dialogPartStock = page.getByTestId(DIALOG_PART_STOCK_TEST_ID);
   for (const [index, part] of partsWithoutStock.entries()) {
     const newQuantity = String(1234 + index);
 
@@ -853,7 +933,7 @@ test("add stock to every part without an existing part stock", async ({ page, db
     const partRow = getTableRowByTestId(tablePart, part.id);
     await expect(partRow.getByTestId("partStockQuantity")).toHaveText("");
 
-    await partRow.getByTestId("dialog-part-stock-trigger").click();
+    await partRow.getByTestId(DIALOG_PART_STOCK_TRIGGER_TEST_ID).click();
     await expect(dialogPartStock).toBeVisible();
     await assertFormLoaded(dialogPartStock);
 
@@ -866,7 +946,7 @@ test("add stock to every part without an existing part stock", async ({ page, db
     await inputQuantity.pressSequentially(newQuantity);
     await expect(inputQuantity).toHaveValue(newQuantity);
 
-    const buttonSubmit = dialogPartStock.getByTestId("button-submit");
+    const buttonSubmit = dialogPartStock.getByTestId(BUTTON_SUBMIT_TEST_ID);
     await expect(buttonSubmit).toBeEnabled();
     await buttonSubmit.click();
 
@@ -880,8 +960,8 @@ test("add stock to every part without an existing part stock", async ({ page, db
 });
 
 test("list, create, edit and delete the features of every part", async ({ page, db }) => {
-  const tablePartFeatures = formPart.getByTestId("table-part-features");
-  const dialogCreatePartFeature = page.getByTestId("dialog-create-part-feature");
+  const tablePartFeatures = formPart.getByTestId(TABLE_PART_FEATURES_TEST_ID);
+  const dialogCreatePartFeature = page.getByTestId(DIALOG_CREATE_PART_FEATURE_TEST_ID);
 
   for (const part of activeParts) {
     const partFeatures = mockPartFeatures.filter((partFeature) => partFeature.partId === part.id);
@@ -897,14 +977,14 @@ test("list, create, edit and delete the features of every part", async ({ page, 
     }
 
     const newFeature = `Característica nueva de ${part.id}`;
-    await formPart.getByTestId("button-create-part-feature").click();
+    await formPart.getByTestId(BUTTON_CREATE_PART_FEATURE_TEST_ID).click();
     await expect(dialogCreatePartFeature).toBeVisible();
     // The form is validated as it opens, so the missing Característica is marked before anything is typed
     await expect(getFormInputByLabel(getInvalidFields(dialogCreatePartFeature), PART_FEATURE_FORM_LABEL)).toHaveCount(
       1,
     );
     await getFormInputByLabel(dialogCreatePartFeature, PART_FEATURE_FORM_LABEL).fill(newFeature);
-    await dialogCreatePartFeature.getByTestId("button-submit").click();
+    await dialogCreatePartFeature.getByTestId(BUTTON_SUBMIT_TEST_ID).click();
     await expect(dialogCreatePartFeature).toBeHidden();
     await expectSingleSuccessToast(page, PART_FEATURE_CREATED_MESSAGE);
     expect((await db.query.dbTablePartFeature.findFirst({ where: { feature: newFeature } }))?.partId).toBe(part.id);
@@ -931,8 +1011,8 @@ test("list, create, edit and delete the features of every part", async ({ page, 
       await clearToasts(page);
       await openAndConfirmAlertDialog(
         page,
-        getTableRowByTestId(tablePartFeatures, partFeature.id).getByTestId("button-delete"),
-        "dialog-delete-model-content",
+        getTableRowByTestId(tablePartFeatures, partFeature.id).getByTestId(BUTTON_DELETE_TEST_ID),
+        DIALOG_DELETE_MODEL_CONTENT_TEST_ID,
       );
 
       if (isChecked) {
@@ -959,8 +1039,8 @@ test("list, create, edit and delete the features of every part", async ({ page, 
 });
 
 test("a part cannot have two features with the same name, but different parts can", async ({ page, db }) => {
-  const tablePartFeatures = formPart.getByTestId("table-part-features");
-  const dialogCreatePartFeature = page.getByTestId("dialog-create-part-feature");
+  const tablePartFeatures = formPart.getByTestId(TABLE_PART_FEATURES_TEST_ID);
+  const dialogCreatePartFeature = page.getByTestId(DIALOG_CREATE_PART_FEATURE_TEST_ID);
   const duplicatedErrorMessage = "El Artículo ya tiene una Característica con ese nombre";
   const getPartFeatures = (partId: number) => mockPartFeatures.filter((partFeature) => partFeature.partId === partId);
   const part = activeParts.find((activePart) => getPartFeatures(activePart.id).length >= 2)!;
@@ -976,9 +1056,9 @@ test("a part cannot have two features with the same name, but different parts ca
       duplicatedErrorMessage,
     );
   const createPartFeature = async (feature: string) => {
-    await formPart.getByTestId("button-create-part-feature").click();
+    await formPart.getByTestId(BUTTON_CREATE_PART_FEATURE_TEST_ID).click();
     await getFormInputByLabel(dialogCreatePartFeature, PART_FEATURE_FORM_LABEL).fill(feature);
-    await dialogCreatePartFeature.getByTestId("button-submit").click();
+    await dialogCreatePartFeature.getByTestId(BUTTON_SUBMIT_TEST_ID).click();
   };
 
   await page.goto(`/part/${part.id}?tab=blueprints`);
@@ -1016,17 +1096,17 @@ test("a part cannot have two features with the same name, but different parts ca
 });
 
 test("a feature can have a range of up to 2 decimals whose minimum cannot exceed its maximum", async ({ page, db }) => {
-  const tablePartFeatures = formPart.getByTestId("table-part-features");
-  const dialogCreatePartFeature = page.getByTestId("dialog-create-part-feature");
-  const inputMinValue = dialogCreatePartFeature.getByTestId("input-min-value");
-  const inputMaxValue = dialogCreatePartFeature.getByTestId("input-max-value");
-  const buttonSubmit = dialogCreatePartFeature.getByTestId("button-submit");
+  const tablePartFeatures = formPart.getByTestId(TABLE_PART_FEATURES_TEST_ID);
+  const dialogCreatePartFeature = page.getByTestId(DIALOG_CREATE_PART_FEATURE_TEST_ID);
+  const inputMinValue = dialogCreatePartFeature.getByTestId(INPUT_MIN_VALUE_TEST_ID);
+  const inputMaxValue = dialogCreatePartFeature.getByTestId(INPUT_MAX_VALUE_TEST_ID);
+  const buttonSubmit = dialogCreatePartFeature.getByTestId(BUTTON_SUBMIT_TEST_ID);
   const part = activeParts[0];
   const feature = "Diámetro con tolerancia";
 
   await page.goto(`/part/${part.id}?tab=blueprints`);
   await assertFormLoaded(formPart);
-  await formPart.getByTestId("button-create-part-feature").click();
+  await formPart.getByTestId(BUTTON_CREATE_PART_FEATURE_TEST_ID).click();
   await getFormInputByLabel(dialogCreatePartFeature, PART_FEATURE_FORM_LABEL).fill(feature);
   await inputMinValue.fill("5,5");
   await inputMaxValue.fill("5");
@@ -1059,7 +1139,7 @@ test("the range of a feature that has quality checks cannot change but its name 
 
   await page.goto(`/part/${checkedFeature.partId}?tab=blueprints`);
   await assertFormLoaded(formPart);
-  const row = getTableRowByTestId(formPart.getByTestId("table-part-features"), checkedFeature.id);
+  const row = getTableRowByTestId(formPart.getByTestId(TABLE_PART_FEATURES_TEST_ID), checkedFeature.id);
   const inputMin = getEditableCellById(row, "minValue");
   const inputMax = getEditableCellById(row, "maxValue");
 
@@ -1099,7 +1179,7 @@ test("the range of a feature that has quality checks cannot change but its name 
   )!;
   expect(uncheckedFeature, "Wrong test set up: Some ranged Característica of the part has no checks").toBeDefined();
   const inputUncheckedMax = getEditableCellById(
-    getTableRowByTestId(formPart.getByTestId("table-part-features"), uncheckedFeature.id),
+    getTableRowByTestId(formPart.getByTestId(TABLE_PART_FEATURES_TEST_ID), uncheckedFeature.id),
     "maxValue",
   );
   // The cell only holds the edited value, so the page validates it against the stored minimum
@@ -1132,43 +1212,43 @@ test(
     )!;
     const mockBlueprint = mockBlueprints.find((blueprint) => blueprint.partId === part.id)!;
     const url = `/part/${part.id}?tab=blueprints`;
-    const dialogCreateBlueprint = page.getByTestId("dialog-create-blueprint");
-    const dialogEditBlueprint = page.getByTestId("dialog-edit-blueprint");
+    const dialogCreateBlueprint = page.getByTestId(DIALOG_CREATE_BLUEPRINT_TEST_ID);
+    const dialogEditBlueprint = page.getByTestId(DIALOG_EDIT_BLUEPRINT_TEST_ID);
 
     const otherPage = await openPage({ userMode: UserMode.Admin });
     await otherPage.goto(url);
-    const otherFormPart = otherPage.getByTestId("form-part");
+    const otherFormPart = otherPage.getByTestId(FORM_PART_TEST_ID);
     await assertFormLoaded(otherFormPart);
     await page.goto(url);
     await assertFormLoaded(formPart);
 
     const newBlueprintName = `NewBlueprint-${part.id}`;
-    await formPart.getByTestId("button-add-blueprint").click();
+    await formPart.getByTestId(BUTTON_ADD_BLUEPRINT_TEST_ID).click();
     await setInputFiles(
       page,
       getFormInputByLabel(dialogCreateBlueprint, BLUEPRINT_LABEL, InputElementType.File),
       path.join(MOCK_DATA_PATH, "sample.pdf"),
     );
     await getFormInputByLabel(dialogCreateBlueprint, NAME_LABEL).fill(newBlueprintName);
-    await dialogCreateBlueprint.getByTestId("button-submit").click();
+    await dialogCreateBlueprint.getByTestId(BUTTON_SUBMIT_TEST_ID).click();
     await expect(dialogCreateBlueprint).not.toBeVisible();
     const newBlueprint = (await getBlueprintsByPartId(part.id)).find(
       (blueprint) => blueprint.fileName === newBlueprintName,
     )!;
-    const otherCardNew = otherFormPart.getByTestId(`card-blueprint-${newBlueprint.id}`);
+    const otherCardNew = otherFormPart.getByTestId(getCardBlueprintTestId(newBlueprint.id));
     await expect(otherCardNew).toContainText(newBlueprintName);
 
     const renamedName = `Renamed-${mockBlueprint.id}`;
-    await formPart.getByTestId(`card-blueprint-${mockBlueprint.id}`).getByTestId("button-edit").click();
+    await formPart.getByTestId(getCardBlueprintTestId(mockBlueprint.id)).getByTestId(BUTTON_EDIT_TEST_ID).click();
     await getFormInputByLabel(dialogEditBlueprint, NAME_LABEL).fill(renamedName);
-    await dialogEditBlueprint.getByTestId("button-submit").click();
+    await dialogEditBlueprint.getByTestId(BUTTON_SUBMIT_TEST_ID).click();
     await expect(dialogEditBlueprint).not.toBeVisible();
-    await expect(otherFormPart.getByTestId(`card-blueprint-${mockBlueprint.id}`)).toContainText(renamedName);
+    await expect(otherFormPart.getByTestId(getCardBlueprintTestId(mockBlueprint.id))).toContainText(renamedName);
 
     await openAndConfirmAlertDialog(
       page,
-      formPart.getByTestId(`card-blueprint-${newBlueprint.id}`).getByTestId("button-delete"),
-      "dialog-delete-model-content",
+      formPart.getByTestId(getCardBlueprintTestId(newBlueprint.id)).getByTestId(BUTTON_DELETE_TEST_ID),
+      DIALOG_DELETE_MODEL_CONTENT_TEST_ID,
     );
     await expect(otherCardNew).not.toBeVisible();
   },
@@ -1179,8 +1259,8 @@ test(
   { annotation: TestAnnotations.ResetBlueprints },
   async ({ page }) => {
     const newBlueprintFilePath = path.join(MOCK_DATA_PATH, "sample.pdf");
-    const dialogCreateBlueprint = page.getByTestId("dialog-create-blueprint");
-    const dialogEditBlueprint = page.getByTestId("dialog-edit-blueprint");
+    const dialogCreateBlueprint = page.getByTestId(DIALOG_CREATE_BLUEPRINT_TEST_ID);
+    const dialogEditBlueprint = page.getByTestId(DIALOG_EDIT_BLUEPRINT_TEST_ID);
 
     for (const part of activeParts) {
       const mockPartBlueprints = mockBlueprints.filter((blueprint) => blueprint.partId === part.id);
@@ -1190,7 +1270,7 @@ test(
       await assertFormLoaded(formPart);
 
       // Its folder is created if it has none yet
-      await formPart.getByTestId("button-add-blueprint").click();
+      await formPart.getByTestId(BUTTON_ADD_BLUEPRINT_TEST_ID).click();
       await expect(dialogCreateBlueprint).toBeVisible();
       const inputFilename = getFormInputByLabel(dialogCreateBlueprint, NAME_LABEL);
       await expect(inputFilename).toHaveValue("");
@@ -1202,7 +1282,7 @@ test(
       await expect(inputFilename).toHaveValue(path.parse(newBlueprintFilePath).name);
       const newBlueprintName = `NewBlueprint-${part.id}`;
       await inputFilename.fill(newBlueprintName);
-      await dialogCreateBlueprint.getByTestId("button-submit").click();
+      await dialogCreateBlueprint.getByTestId(BUTTON_SUBMIT_TEST_ID).click();
       await expect(dialogCreateBlueprint).not.toBeVisible();
 
       const dbBlueprints = await getBlueprintsByPartId(part.id);
@@ -1215,18 +1295,18 @@ test(
       expect(
         await getBlueprintPath({ checkIfFileExists: true, fileName: newBlueprintName, partId: part.id }),
       ).toBeTruthy();
-      await expect(formPart.getByTestId(`card-blueprint-${newDbBlueprint!.id}`)).toBeVisible();
+      await expect(formPart.getByTestId(getCardBlueprintTestId(newDbBlueprint!.id))).toBeVisible();
 
       for (const blueprint of dbBlueprints) {
         const renamedBlueprintName = `Renamed-${blueprint.id}`;
-        const cardBlueprint = formPart.getByTestId(`card-blueprint-${blueprint.id}`);
-        await cardBlueprint.getByTestId("button-edit").click();
+        const cardBlueprint = formPart.getByTestId(getCardBlueprintTestId(blueprint.id));
+        await cardBlueprint.getByTestId(BUTTON_EDIT_TEST_ID).click();
         await expect(dialogEditBlueprint).toBeVisible();
 
         const inputEditFilename = getFormInputByLabel(dialogEditBlueprint, NAME_LABEL);
         await expect(inputEditFilename).toHaveValue(blueprint.fileName);
         await inputEditFilename.fill(`${renamedBlueprintName}.pdf`);
-        await dialogEditBlueprint.getByTestId("button-submit").click();
+        await dialogEditBlueprint.getByTestId(BUTTON_SUBMIT_TEST_ID).click();
         await expect(dialogEditBlueprint).not.toBeVisible();
 
         expect(await getBlueprintById(blueprint.id)).toMatchObject({ fileName: renamedBlueprintName, partId: part.id });
@@ -1236,7 +1316,7 @@ test(
       }
 
       // A Plano cannot take the name of another one, which would replace its file
-      await formPart.getByTestId("button-add-blueprint").click();
+      await formPart.getByTestId(BUTTON_ADD_BLUEPRINT_TEST_ID).click();
       await expect(dialogCreateBlueprint).toBeVisible();
       await setInputFiles(
         page,
@@ -1245,7 +1325,7 @@ test(
       );
       const takenBlueprintName = `Renamed-${dbBlueprints[0].id}`;
       await getFormInputByLabel(dialogCreateBlueprint, NAME_LABEL).fill(takenBlueprintName);
-      await dialogCreateBlueprint.getByTestId("button-submit").click();
+      await dialogCreateBlueprint.getByTestId(BUTTON_SUBMIT_TEST_ID).click();
       await expectSingleToast(page, BLUEPRINT_FILE_NAME_TAKEN_MESSAGE(takenBlueprintName));
       expectRejectedMutation({
         code: "CONFLICT",
@@ -1259,12 +1339,12 @@ test(
         const fileName = `Renamed-${blueprint.id}`;
         const blueprintPath = await getBlueprintPath({ checkIfFileExists: true, fileName, partId: part.id });
         expect(blueprintPath).toBeTruthy();
-        const cardBlueprint = formPart.getByTestId(`card-blueprint-${blueprint.id}`);
+        const cardBlueprint = formPart.getByTestId(getCardBlueprintTestId(blueprint.id));
 
         await openAndConfirmAlertDialog(
           page,
-          cardBlueprint.getByTestId("button-delete"),
-          "dialog-delete-model-content",
+          cardBlueprint.getByTestId(BUTTON_DELETE_TEST_ID),
+          DIALOG_DELETE_MODEL_CONTENT_TEST_ID,
         );
 
         await expectSingleToast(page, {
@@ -1332,8 +1412,8 @@ test(
       }
 
       // Deleted Artículos are only listed when asked for, and restoring one does not bring its Planos back
-      await tablePart.getByTestId("popover-part-filters").getByTestId("popover-trigger").click();
-      const checkboxDeletedParts = getPopoverContent(page).getByTestId("checkbox-filter-deleted-parts");
+      await tablePart.getByTestId(POPOVER_PART_FILTERS_TEST_ID).getByTestId(POPOVER_TRIGGER_TEST_ID).click();
+      const checkboxDeletedParts = getPopoverContent(page).getByTestId(CHECKBOX_FILTER_DELETED_PARTS_TEST_ID);
       await expect(checkboxDeletedParts).not.toBeChecked();
       await checkboxDeletedParts.click();
       await expect(tableRowPart).toBeVisible();
@@ -1342,12 +1422,16 @@ test(
       await page.keyboard.press("Escape");
       await expect(getPopoverContent(page)).toBeHidden();
 
-      await expect(tableRowPart.getByTestId("button-delete")).toHaveCount(0);
-      await openAndConfirmAlertDialog(page, tableRowPart.getByTestId("button-restore"), "dialog-restore-model-content");
+      await expect(tableRowPart.getByTestId(BUTTON_DELETE_TEST_ID)).toHaveCount(0);
+      await openAndConfirmAlertDialog(
+        page,
+        tableRowPart.getByTestId(BUTTON_RESTORE_TEST_ID),
+        DIALOG_RESTORE_MODEL_CONTENT_TEST_ID,
+      );
 
       await expectSingleSuccessToast(page, PART_RESTORED_MESSAGE);
-      await expect(tableRowPart.getByTestId("button-restore")).toHaveCount(0);
-      await expect(tableRowPart.getByTestId("button-delete")).toBeVisible();
+      await expect(tableRowPart.getByTestId(BUTTON_RESTORE_TEST_ID)).toHaveCount(0);
+      await expect(tableRowPart.getByTestId(BUTTON_DELETE_TEST_ID)).toBeVisible();
       expect((await getPartById(part.id))?.deletedAt).toBeNull();
       expect(await getBlueprintsByPartId(part.id)).toHaveLength(0);
     }
@@ -1390,7 +1474,10 @@ for (const part of activeParts) {
       expect(await dbGetProductionOrderStatus((await getProductionOrderById(productionOrder.id))!)).toBe(
         productionOrderStatuses[index],
       );
-      const rowProductionOrder = getTableRowByTestId(page.getByTestId("table-production-order"), productionOrder.id);
+      const rowProductionOrder = getTableRowByTestId(
+        page.getByTestId(TABLE_PRODUCTION_ORDER_TEST_ID),
+        productionOrder.id,
+      );
       await expect(rowProductionOrder.getByTestId("status")).toHaveText(
         translatedEnums.ProductionOrderStatus[productionOrderStatuses[index]],
       );
@@ -1411,13 +1498,13 @@ for (const part of activeParts) {
     }
 
     // The Pedidos de venta and Albaranes that used it keep showing it
-    const formSellOrder = page.getByTestId("form-sell-order");
+    const formSellOrder = page.getByTestId(FORM_SELL_ORDER_TEST_ID);
     for (const sellOrderId of new Set(sellOrderLines.map((line) => line.sellOrderId))) {
       await page.goto(`/sell-order/${sellOrderId}`);
       await assertFormLoaded(formSellOrder);
       for (const sellOrderLine of sellOrderLines.filter((line) => line.sellOrderId === sellOrderId)) {
         const rowSellOrderLine = getTableRowByTestId(
-          formSellOrder.getByTestId("table-sell-order-line"),
+          formSellOrder.getByTestId(TABLE_SELL_ORDER_LINE_TEST_ID),
           sellOrderLine.id,
         );
         await expect(rowSellOrderLine.getByTestId("part")).toContainText(
@@ -1434,7 +1521,7 @@ for (const part of activeParts) {
       )) {
         await expect(
           getTableRowByTestId(
-            dialogCreateEditDeliveryNote.getByTestId("table-delivery-note-line"),
+            dialogCreateEditDeliveryNote.getByTestId(TABLE_DELIVERY_NOTE_LINE_TEST_ID),
             deliveryNoteLine.id,
           ).getByTestId("partReference"),
         ).toHaveText(getPartReference(deliveryNoteLine.partReferenceId)!.reference);
@@ -1460,13 +1547,17 @@ for (const part of activeParts) {
     // Its page shows it read only until it is restored
     await page.goto(`/part/${part.id}`);
     await assertFormLoaded(formPart);
-    await expect(formPart.getByTestId("badge-part-deleted")).toBeVisible();
-    await expect(formPart.getByTestId("button-submit")).toHaveCount(0);
+    await expect(formPart.getByTestId(BADGE_PART_DELETED_TEST_ID)).toBeVisible();
+    await expect(formPart.getByTestId(BUTTON_SUBMIT_TEST_ID)).toHaveCount(0);
 
-    await openAndConfirmAlertDialog(page, formPart.getByTestId("button-restore"), "dialog-restore-model-content");
+    await openAndConfirmAlertDialog(
+      page,
+      formPart.getByTestId(BUTTON_RESTORE_TEST_ID),
+      DIALOG_RESTORE_MODEL_CONTENT_TEST_ID,
+    );
 
-    await expect(formPart.getByTestId("badge-part-deleted")).not.toBeVisible();
-    await expect(formPart.getByTestId("button-submit")).toBeVisible();
+    await expect(formPart.getByTestId(BADGE_PART_DELETED_TEST_ID)).not.toBeVisible();
+    await expect(formPart.getByTestId(BUTTON_SUBMIT_TEST_ID)).toBeVisible();
     expect((await getPartById(part.id))?.deletedAt).toBeNull();
   });
 }
@@ -1509,15 +1600,19 @@ for (const partReference of activePartReferences) {
 
     await page.goto(`/part/${partReference.partId}`);
     await assertFormLoaded(formPart);
-    await expect(rowPartReference.getByTestId("tooltip-deleted")).toHaveCount(0);
-    await openAndConfirmAlertDialog(page, rowPartReference.getByTestId("button-delete"), "dialog-delete-model-content");
+    await expect(rowPartReference.getByTestId(TOOLTIP_DELETED_TEST_ID)).toHaveCount(0);
+    await openAndConfirmAlertDialog(
+      page,
+      rowPartReference.getByTestId(BUTTON_DELETE_TEST_ID),
+      DIALOG_DELETE_MODEL_CONTENT_TEST_ID,
+    );
 
     // The form keeps listing it, marked as deleted, so it can be restored
-    await expect(rowPartReference.getByTestId("tooltip-deleted")).toBeVisible();
-    await rowPartReference.getByTestId("tooltip-deleted").hover();
+    await expect(rowPartReference.getByTestId(TOOLTIP_DELETED_TEST_ID)).toBeVisible();
+    await rowPartReference.getByTestId(TOOLTIP_DELETED_TEST_ID).hover();
     await expect(page.getByText(PART_REFERENCE_DELETED_TOOLTIP_MESSAGE)).toBeVisible();
-    await expect(rowPartReference.getByTestId("button-delete")).toHaveCount(0);
-    await expect(rowPartReference.getByTestId("button-edit")).toHaveCount(0);
+    await expect(rowPartReference.getByTestId(BUTTON_DELETE_TEST_ID)).toHaveCount(0);
+    await expect(rowPartReference.getByTestId(BUTTON_EDIT_TEST_ID)).toHaveCount(0);
     await assertTableRowCount(tablePartReferences, getFormPartReferences(partReference.partId).length);
     expect((await getPartReferenceById(partReference.id))?.deletedAt).toBeInstanceOf(Date);
 
@@ -1527,12 +1622,14 @@ for (const partReference of activePartReferences) {
     );
 
     // The Pedidos de venta that used it keep showing it
-    const formSellOrder = page.getByTestId("form-sell-order");
+    const formSellOrder = page.getByTestId(FORM_SELL_ORDER_TEST_ID);
     for (const sellOrderLine of sellOrderLines) {
       await page.goto(`/sell-order/${sellOrderLine.sellOrderId}`);
       await assertFormLoaded(formSellOrder);
       await expect(
-        getTableRowByTestId(formSellOrder.getByTestId("table-sell-order-line"), sellOrderLine.id).getByTestId("part"),
+        getTableRowByTestId(formSellOrder.getByTestId(TABLE_SELL_ORDER_LINE_TEST_ID), sellOrderLine.id).getByTestId(
+          "part",
+        ),
       ).toContainText(partReference.reference);
     }
 
@@ -1543,12 +1640,12 @@ for (const partReference of activePartReferences) {
     await assertFormLoaded(formPart);
     await openAndConfirmAlertDialog(
       page,
-      rowPartReference.getByTestId("button-restore"),
-      "dialog-restore-model-content",
+      rowPartReference.getByTestId(BUTTON_RESTORE_TEST_ID),
+      DIALOG_RESTORE_MODEL_CONTENT_TEST_ID,
     );
-    await expect(rowPartReference.getByTestId("tooltip-deleted")).toHaveCount(0);
-    await expect(rowPartReference.getByTestId("button-restore")).toHaveCount(0);
-    await expect(rowPartReference.getByTestId("button-delete")).toBeVisible();
+    await expect(rowPartReference.getByTestId(TOOLTIP_DELETED_TEST_ID)).toHaveCount(0);
+    await expect(rowPartReference.getByTestId(BUTTON_RESTORE_TEST_ID)).toHaveCount(0);
+    await expect(rowPartReference.getByTestId(BUTTON_DELETE_TEST_ID)).toBeVisible();
     await assertTableRowCount(tablePartReferences, getFormPartReferences(partReference.partId).length);
     expect((await getPartReferenceById(partReference.id))?.deletedAt).toBeNull();
 
@@ -1579,17 +1676,17 @@ test("update every part reference", async ({ page, db }) => {
 
     const rowPartReference = getTableRowByTestId(tablePartReferences, partReference.id);
     await expect(rowPartReference).toContainText(partReference.reference);
-    await rowPartReference.getByTestId("button-edit").click();
+    await rowPartReference.getByTestId(BUTTON_EDIT_TEST_ID).click();
     await expect(dialogCreateEditPartReference).toBeVisible();
     await assertFormLoaded(dialogCreateEditPartReference);
 
     await getFormInputByLabel(dialogCreateEditPartReference, REFERENCE_LABEL).fill(newReference);
     await getFormInputByLabel(dialogCreateEditPartReference, CLIENT_REFERENCE_DESCRIPTION_LABEL).fill(newDescription);
-    const clientCombobox = dialogCreateEditPartReference.getByTestId("combobox-client");
+    const clientCombobox = dialogCreateEditPartReference.getByTestId(COMBOBOX_CLIENT_TEST_ID);
     await selectComboboxOption(page, clientCombobox, newClient.name);
     await assertComboboxValue(clientCombobox, String(newClient.id));
 
-    await dialogCreateEditPartReference.getByTestId("button-submit").click();
+    await dialogCreateEditPartReference.getByTestId(BUTTON_SUBMIT_TEST_ID).click();
     await expect(dialogCreateEditPartReference).not.toBeVisible();
 
     await expect(rowPartReference).toContainText(newReference);
@@ -1610,15 +1707,15 @@ test("create a part reference for every part, unique for each client", async ({ 
   expect(activeClients.length, "Wrong test set up: Some Clientes should be active").toBeGreaterThan(1);
   const [newClient, ...otherClients] = activeClients;
   const tablePartReferencesRows = getTableRows(tablePartReferences);
-  const clientCombobox = dialogCreateEditPartReference.getByTestId("combobox-client");
+  const clientCombobox = dialogCreateEditPartReference.getByTestId(COMBOBOX_CLIENT_TEST_ID);
 
   const submitPartReference = async (reference: string, clientName: string, description = "Client Description") => {
-    await formPart.getByTestId("button-add-reference").click();
+    await formPart.getByTestId(BUTTON_ADD_REFERENCE_TEST_ID).click();
     await expect(dialogCreateEditPartReference).toBeVisible();
     await getFormInputByLabel(dialogCreateEditPartReference, REFERENCE_LABEL).fill(reference);
     await getFormInputByLabel(dialogCreateEditPartReference, CLIENT_REFERENCE_DESCRIPTION_LABEL).fill(description);
     await selectComboboxOption(page, clientCombobox, clientName);
-    await dialogCreateEditPartReference.getByTestId("button-submit").click();
+    await dialogCreateEditPartReference.getByTestId(BUTTON_SUBMIT_TEST_ID).click();
   };
 
   for (const part of activeParts) {
@@ -1676,11 +1773,11 @@ test("create a part reference for every part, unique for each client", async ({ 
       const rowOtherClientReference = getTableRowByTestId(tablePartReferences, otherClientReference!.id);
       await openAndConfirmAlertDialog(
         page,
-        rowOtherClientReference.getByTestId("button-delete"),
-        "dialog-delete-model-content",
+        rowOtherClientReference.getByTestId(BUTTON_DELETE_TEST_ID),
+        DIALOG_DELETE_MODEL_CONTENT_TEST_ID,
       );
       await expectSingleSuccessToast(page, PART_REFERENCE_DELETED_MESSAGE);
-      await expect(rowOtherClientReference.getByTestId("tooltip-deleted")).toBeVisible();
+      await expect(rowOtherClientReference.getByTestId(TOOLTIP_DELETED_TEST_ID)).toBeVisible();
       await expect(tablePartReferencesRows).toHaveCount(partReferencesCount + index * 2 + 2);
 
       await submitPartReference(newReference, otherClient.name);
@@ -1698,12 +1795,12 @@ test("create a part reference for every part, unique for each client", async ({ 
       );
       await openAndConfirmAlertDialog(
         page,
-        rowOtherClientReference.getByTestId("button-restore"),
-        "dialog-restore-model-content",
+        rowOtherClientReference.getByTestId(BUTTON_RESTORE_TEST_ID),
+        DIALOG_RESTORE_MODEL_CONTENT_TEST_ID,
       );
       await expectSingleToast(page, REFERENCE_TAKEN_MESSAGE);
       expectReferenceTaken(otherClient.id, newReference);
-      await expect(rowOtherClientReference.getByTestId("tooltip-deleted")).toBeVisible();
+      await expect(rowOtherClientReference.getByTestId(TOOLTIP_DELETED_TEST_ID)).toBeVisible();
       expect((await getPartReferenceById(otherClientReference!.id))?.deletedAt).toBeInstanceOf(Date);
     }
   }
@@ -1831,10 +1928,10 @@ test("list, page, filter and keep up to date the compatible materials of a part"
     await expectCompatibleMaterialsPage(2, 2);
     await expect(buttonNextPage).toBeDisabled();
     await expectCompatibleMaterialIds(getIds(lastPageMaterials), { paged: true });
-    expect(page.url()).not.toContain("table-compatible-part-materials");
+    expect(page.url()).not.toContain(TABLE_COMPATIBLE_PART_MATERIALS_TEST_ID);
 
     for (const material of lastPageMaterials) {
-      await getTableRowByTestId(tableCompatiblePartMaterials, material.id).getByTestId("button-success").click();
+      await getTableRowByTestId(tableCompatiblePartMaterials, material.id).getByTestId(BUTTON_SUCCESS_TEST_ID).click();
       await expectSingleSuccessToast(page, PART_MATERIAL_ASSIGNED_MESSAGE);
       await expect(getTableRowByTestId(tablePartMaterials, material.id)).toBeVisible();
     }
@@ -1851,8 +1948,8 @@ test("list, page, filter and keep up to date the compatible materials of a part"
     const pagedMaterials = (await insertMaterials(pagedRawMaterial.id, TWO_PAGES_OF_WIDTHS)).sort(byWidth);
     const [singleMaterial] = await insertMaterials(singleRawMaterial.id, ["15"]);
     const allMaterials = [...pagedMaterials, singleMaterial].sort(byWidth);
-    const comboboxRawMaterial = tableCompatiblePartMaterials.getByTestId("combobox-raw-material");
-    const buttonClearRawMaterial = comboboxRawMaterial.getByTestId("button-clear");
+    const comboboxRawMaterial = tableCompatiblePartMaterials.getByTestId(COMBOBOX_RAW_MATERIAL_TEST_ID);
+    const buttonClearRawMaterial = comboboxRawMaterial.getByTestId(BUTTON_CLEAR_TEST_ID);
     const buttonNextPage = getTablePagerButton(tableCompatiblePartMaterials, NEXT_PAGE_LABEL);
 
     await gotoPartMaterials();
@@ -1886,8 +1983,8 @@ test("list, page, filter and keep up to date the compatible materials of a part"
     await test.step(`ask for the ${missingField} of a part before listing its compatible materials`, async () => {
       const { insertMaterials, rawMaterials, shape } = await seedShape(`Missing ${missingField} materials`, 1);
       const materials = (await insertMaterials(rawMaterials[0].id, TWO_PAGES_OF_WIDTHS)).sort(byWidth);
-      const inputWidth = formPart.getByTestId("input-width");
-      const comboboxShape = formPart.getByTestId("combobox-shape");
+      const inputWidth = formPart.getByTestId(INPUT_WIDTH_TEST_ID);
+      const comboboxShape = formPart.getByTestId(COMBOBOX_SHAPE_TEST_ID);
 
       // The Forma and Medida are edited in the General tab, and the unsaved values carry over to the Materiales tab
       await page.goto(`/part/${part.id}`);
@@ -1946,7 +2043,7 @@ test("page through the production history of a part, without storing its page in
       PART_PRODUCTION_HISTORY_PAGE_SIZE,
   );
 
-  const tablePartProductionHistory = page.getByTestId("table-part-production-history");
+  const tablePartProductionHistory = page.getByTestId(TABLE_PART_PRODUCTION_HISTORY_TEST_ID);
   const tablePager = tablePartProductionHistory.locator("xpath=preceding-sibling::div[1]");
 
   async function expectPartProductions(expectedPartProductions: typeof partProductions) {
@@ -1981,7 +2078,7 @@ test("page through the production history of a part, without storing its page in
 for (const userMode of [UserMode.Admin, UserMode.User]) {
   test(`as ${userMode}, only an admin can edit a part and see its prices`, async ({ page }) => {
     const isAdmin = userMode === UserMode.Admin;
-    const tablePartFeatures = formPart.getByTestId("table-part-features");
+    const tablePartFeatures = formPart.getByTestId(TABLE_PART_FEATURES_TEST_ID);
 
     async function expectShown(locator: Locator, shown: boolean) {
       await (shown ? expect(locator.first()).toBeVisible() : expect(locator).toHaveCount(0));
@@ -1999,7 +2096,7 @@ for (const userMode of [UserMode.Admin, UserMode.User]) {
       await page.goto(`/part/${part.id}`);
       await assertFormLoaded(formPart);
       await assertTableRowCount(tablePartReferences, formPartReferences.length);
-      await expect(tablePartReferences.getByTestId("tooltip-deleted")).toHaveCount(deletedPartReferencesCount);
+      await expect(tablePartReferences.getByTestId(TOOLTIP_DELETED_TEST_ID)).toHaveCount(deletedPartReferencesCount);
       for (const { id, clientId } of formPartReferences) {
         const client = clientId === null ? undefined : getMockClientById(clientId);
         const linkClient = getTableRowByTestId(tablePartReferences, id).getByRole("link", {
@@ -2013,43 +2110,49 @@ for (const userMode of [UserMode.Admin, UserMode.User]) {
       await (isAdmin
         ? expect(getFormInputByLabel(formPart, DESCRIPTION_LABEL)).toBeEditable()
         : expect(getFormInputByLabel(formPart, DESCRIPTION_LABEL)).not.toBeEditable());
-      await expectShown(page.getByTestId(CREATE_PART_BUTTON_TEST_ID), isAdmin);
-      await expectShown(formPart.getByTestId("button-submit"), isAdmin);
-      await expectShown(formPart.getByTestId("button-add-reference"), isAdmin);
-      await expectShown(tablePartReferences.getByTestId("button-edit"), isAdmin && partReferencesCount > 0);
-      await expectShown(tablePartReferences.getByTestId("button-delete"), isAdmin && partReferencesCount > 0);
-      await expectShown(tablePartReferences.getByTestId("button-restore"), isAdmin && deletedPartReferencesCount > 0);
+      await expectShown(page.getByTestId(BUTTON_CREATE_PART_TEST_ID), isAdmin);
+      await expectShown(formPart.getByTestId(BUTTON_SUBMIT_TEST_ID), isAdmin);
+      await expectShown(formPart.getByTestId(BUTTON_ADD_REFERENCE_TEST_ID), isAdmin);
+      await expectShown(tablePartReferences.getByTestId(BUTTON_EDIT_TEST_ID), isAdmin && partReferencesCount > 0);
+      await expectShown(tablePartReferences.getByTestId(BUTTON_DELETE_TEST_ID), isAdmin && partReferencesCount > 0);
+      await expectShown(
+        tablePartReferences.getByTestId(BUTTON_RESTORE_TEST_ID),
+        isAdmin && deletedPartReferencesCount > 0,
+      );
       await expectShown(page.getByRole("tab", { name: PRICES_TITLE }), isAdmin);
 
       await page.goto(`/part/${part.id}?tab=blueprints`);
       await assertFormLoaded(formPart);
       await assertTableRowCount(tablePartFeatures, partFeaturesCount);
-      await expectShown(formPart.getByTestId("button-add-blueprint"), isAdmin);
-      await expectShown(formPart.getByTestId("button-create-part-feature"), isAdmin);
-      await expectShown(tablePartFeatures.getByTestId("button-delete"), isAdmin && partFeaturesCount > 0);
+      await expectShown(formPart.getByTestId(BUTTON_ADD_BLUEPRINT_TEST_ID), isAdmin);
+      await expectShown(formPart.getByTestId(BUTTON_CREATE_PART_FEATURE_TEST_ID), isAdmin);
+      await expectShown(tablePartFeatures.getByTestId(BUTTON_DELETE_TEST_ID), isAdmin && partFeaturesCount > 0);
 
       await page.goto(`/part/${part.id}?tab=materials`);
       await assertFormLoaded(formPart);
       await assertTableRowCount(tablePartMaterials, partMaterialsCount);
-      await expectShown(tablePartMaterials.getByTestId("button-delete"), isAdmin && partMaterialsCount > 0);
+      await expectShown(tablePartMaterials.getByTestId(BUTTON_DELETE_TEST_ID), isAdmin && partMaterialsCount > 0);
       await expectShown(tablePartMaterials.getByRole("columnheader", { name: ACTIONS_LABEL }), isAdmin);
       await expectShown(tableCompatiblePartMaterials, isAdmin);
 
       const partComponentsCount = getMockPartComponentsOfPart(part.id).length;
       const tablePartComponents = await gotoPartComponents(page, part.id);
       await assertTableRowCount(tablePartComponents, partComponentsCount);
-      await expectShown(formPart.getByTestId("button-create-part-component"), isAdmin);
-      await expectShown(tablePartComponents.getByTestId("button-delete"), isAdmin && partComponentsCount > 0);
-      await expectShown(tablePartComponents.getByTestId("editable-cell-input"), isAdmin && partComponentsCount > 0);
+      await expectShown(formPart.getByTestId(BUTTON_CREATE_PART_COMPONENT_TEST_ID), isAdmin);
+      await expectShown(tablePartComponents.getByTestId(BUTTON_DELETE_TEST_ID), isAdmin && partComponentsCount > 0);
+      await expectShown(
+        tablePartComponents.getByTestId(EDITABLE_CELL_INPUT_TEST_ID),
+        isAdmin && partComponentsCount > 0,
+      );
       // Anyone can look at the blueprints of the components
-      await expectShown(tablePartComponents.getByTestId("button-open-blueprints"), partComponentsCount > 0);
+      await expectShown(tablePartComponents.getByTestId(BUTTON_OPEN_BLUEPRINTS_TEST_ID), partComponentsCount > 0);
     }
 
     for (const deletedPart of deletedParts) {
       await page.goto(`/part/${deletedPart.id}`);
       await assertFormLoaded(formPart);
-      await expect(formPart.getByTestId("badge-part-deleted")).toBeVisible();
-      await expectShown(formPart.getByTestId("button-restore"), isAdmin);
+      await expect(formPart.getByTestId(BADGE_PART_DELETED_TEST_ID)).toBeVisible();
+      await expectShown(formPart.getByTestId(BUTTON_RESTORE_TEST_ID), isAdmin);
     }
   });
 }
@@ -2064,8 +2167,8 @@ test("a deleted part cannot get new prices", async ({ page }) => {
       tablePartPrices,
       mockPartPrices.filter((partPrice) => partPrice.partId === deletedPart.id).length,
     );
-    await expect(formPart.getByTestId("card-create-part-price")).toHaveCount(0);
-    await expect(formPart.getByTestId("button-link-calculate-price")).toHaveCount(0);
+    await expect(formPart.getByTestId(CARD_CREATE_PART_PRICE_TEST_ID)).toHaveCount(0);
+    await expect(formPart.getByTestId(BUTTON_LINK_CALCULATE_PRICE_TEST_ID)).toHaveCount(0);
   }
 });
 
@@ -2083,8 +2186,8 @@ test(
       await getFormInputByLabel(formPart, REFERENCE_LABEL).fill("628000450");
       await getFormInputByLabel(formPart, DESCRIPTION_LABEL).fill(description);
       await getFormInputByLabel(formPart, CLIENT_REFERENCE_DESCRIPTION_LABEL).fill(description);
-      await selectComboboxOption(page, formPart.getByTestId("combobox-client"), activeClients[0].name);
-      await formPart.getByTestId("button-submit").click();
+      await selectComboboxOption(page, formPart.getByTestId(COMBOBOX_CLIENT_TEST_ID), activeClients[0].name);
+      await formPart.getByTestId(BUTTON_SUBMIT_TEST_ID).click();
       await expect(page).toHaveURL(`/part/${partId}`);
 
       expect(
@@ -2095,8 +2198,8 @@ test(
     await test.step("upload the blueprint, which its card shows", async () => {
       await page.goto(`/part/${partId}?tab=blueprints`);
       await assertFormLoaded(formPart);
-      await formPart.getByTestId("button-add-blueprint").click();
-      const dialogCreateBlueprint = page.getByTestId("dialog-create-blueprint");
+      await formPart.getByTestId(BUTTON_ADD_BLUEPRINT_TEST_ID).click();
+      const dialogCreateBlueprint = page.getByTestId(DIALOG_CREATE_BLUEPRINT_TEST_ID);
       const inputBlueprintFile = getFormInputByLabel(dialogCreateBlueprint, BLUEPRINT_LABEL, InputElementType.File);
 
       // A file that is not a PDF is not picked
@@ -2109,7 +2212,7 @@ test(
 
       await setInputFiles(page, inputBlueprintFile, path.join(MOCK_DATA_PATH, "sample.pdf"));
       await getFormInputByLabel(dialogCreateBlueprint, NAME_LABEL).fill(blueprintFileName);
-      await dialogCreateBlueprint.getByTestId("button-submit").click();
+      await dialogCreateBlueprint.getByTestId(BUTTON_SUBMIT_TEST_ID).click();
       await expect(dialogCreateBlueprint).not.toBeVisible();
       await expectSingleSuccessToast(page, BLUEPRINT_CREATED_MESSAGE);
 
@@ -2120,23 +2223,23 @@ test(
       expect(fs.readFileSync(blueprintPath!).equals(fs.readFileSync(path.join(MOCK_DATA_PATH, "sample.pdf")))).toBe(
         true,
       );
-      await expect(formPart.getByTestId(`card-blueprint-${blueprint.id}`)).toContainText(blueprintFileName);
+      await expect(formPart.getByTestId(getCardBlueprintTestId(blueprint.id))).toContainText(blueprintFileName);
     });
 
     await test.step("filter the parts by the description from the url", async () => {
       const descriptionFilter = "Ø64,5 x Ø38";
       const getDescriptionFilters = () =>
-        (JSON.parse(new URL(page.url()).searchParams.get("table-part") ?? "{}") as TTablePartState).filters;
+        (JSON.parse(new URL(page.url()).searchParams.get(TABLE_PART_TEST_ID) ?? "{}") as TTablePartState).filters;
 
       await page.goto("/part");
-      await tablePart.getByTestId("input-filter-description").fill(descriptionFilter);
+      await tablePart.getByTestId(getInputFilterTestId("description")).fill(descriptionFilter);
       await assertTableRowCount(tablePart, 1);
       await expect(getTableRowByTestId(tablePart, partId)).toBeVisible();
       await expect.poll(getDescriptionFilters).toEqual([{ id: "description", value: descriptionFilter }]);
 
       // Loading the url renders the filtered table on the server
       await page.goto(page.url());
-      await expect(tablePart.getByTestId("input-filter-description")).toHaveValue(descriptionFilter);
+      await expect(tablePart.getByTestId(getInputFilterTestId("description"))).toHaveValue(descriptionFilter);
       await assertTableRowCount(tablePart, 1);
       await expect(getTableRowByTestId(tablePart, partId)).toBeVisible();
     });
@@ -2151,7 +2254,7 @@ test("create a part with its blueprint", { annotation: TestAnnotations.ResetBlue
   await getFormInputByLabel(formPart, REFERENCE_LABEL).fill("REF-BLUEPRINT");
   await getFormInputByLabel(formPart, DESCRIPTION_LABEL).fill("Part with blueprint");
   await getFormInputByLabel(formPart, CLIENT_REFERENCE_DESCRIPTION_LABEL).fill("Part with blueprint");
-  await selectComboboxOption(page, formPart.getByTestId("combobox-client"), activeClients[0].name);
+  await selectComboboxOption(page, formPart.getByTestId(COMBOBOX_CLIENT_TEST_ID), activeClients[0].name);
 
   const inputFileName = getFormInputByLabel(formPart, NAME_LABEL);
   const inputBlueprintFile = getFormInputByLabel(formPart, BLUEPRINT_LABEL, InputElementType.File);
@@ -2160,7 +2263,7 @@ test("create a part with its blueprint", { annotation: TestAnnotations.ResetBlue
   await expect(inputFileName).toHaveValue("sample");
 
   // Clearing the Plano clears its name too
-  await inputBlueprintFile.getByTestId("button-clear").click();
+  await inputBlueprintFile.getByTestId(BUTTON_CLEAR_TEST_ID).click();
   await expect(inputBlueprintFile).toHaveText(DROP_FILE_PLACEHOLDER);
   await expect(inputFileName).toHaveValue("");
   await setInputFiles(page, inputBlueprintFile, blueprintPath);
@@ -2169,12 +2272,12 @@ test("create a part with its blueprint", { annotation: TestAnnotations.ResetBlue
   // A Plano without a name is not created, and neither is its Artículo
   await inputFileName.clear();
   await expect(formPart.getByText(FILE_NAME_EMPTY_MESSAGE)).toBeVisible();
-  await expect(formPart.getByTestId("button-submit")).toBeDisabled();
+  await expect(formPart.getByTestId(BUTTON_SUBMIT_TEST_ID)).toBeDisabled();
   await expect(page).toHaveURL("/part?createPart=true");
   expect(await getPartById(partId)).toBeUndefined();
 
   await inputFileName.fill(`${blueprintFileName}.pdf`);
-  await formPart.getByTestId("button-submit").click();
+  await formPart.getByTestId(BUTTON_SUBMIT_TEST_ID).click();
   await expect(page).toHaveURL(`/part/${partId}`);
 
   const [blueprint] = await getBlueprintsByPartId(partId);
@@ -2182,7 +2285,7 @@ test("create a part with its blueprint", { annotation: TestAnnotations.ResetBlue
   expect(await getBlueprintPath({ checkIfFileExists: true, fileName: blueprintFileName, partId })).toBeTruthy();
 
   await page.goto(`/part/${partId}?tab=blueprints`);
-  await expect(formPart.getByTestId(`card-blueprint-${blueprint.id}`)).toContainText(blueprintFileName);
+  await expect(formPart.getByTestId(getCardBlueprintTestId(blueprint.id))).toContainText(blueprintFileName);
 });
 
 test("manage multi-level part sets", { annotation: TestAnnotations.ResetBlueprints }, async ({ page, db }) => {
@@ -2230,27 +2333,30 @@ test("manage multi-level part sets", { annotation: TestAnnotations.ResetBlueprin
     "Wrong test set up: Some Artículo should be shared by several Conjuntos",
   ).toBe(true);
 
-  const getTooltipPartSet = (partId: number) => getTableRowByTestId(tablePart, partId).getByTestId("tooltip-part-set");
-  const dialogCreatePartComponent = page.getByTestId("dialog-create-part-component");
+  const getTooltipPartSet = (partId: number) =>
+    getTableRowByTestId(tablePart, partId).getByTestId(TOOLTIP_PART_SET_TEST_ID);
+  const dialogCreatePartComponent = page.getByTestId(DIALOG_CREATE_PART_COMPONENT_TEST_ID);
 
   async function expectPartSetTooltip(partId: number) {
     await page.goto("/part");
     await getTooltipPartSet(partId).hover();
     const popoverPartSet = getPopoverContent(page);
     const expectedTree = getExpectedTree(partId);
-    const nodeLabels = popoverPartSet.getByTestId("part-set-node-label");
+    const nodeLabels = popoverPartSet.getByTestId(PART_SET_NODE_LABEL_TEST_ID);
     await expect(nodeLabels).toHaveText(expectedTree.map((node) => node.label));
     // Shared components are listed under each of their sets, not at the top level
-    await expect(popoverPartSet.getByTestId("part-set-tree").first().locator(":scope > li")).toHaveCount(
+    await expect(popoverPartSet.getByTestId(PART_SET_TREE_TEST_ID).first().locator(":scope > li")).toHaveCount(
       partComponents.filter((partComponent) => partComponent.parentPartId === partId).length,
     );
     for (const [index, { part }] of expectedTree.entries()) {
-      const nodeRow = popoverPartSet.getByTestId("part-set-node-row").nth(index);
+      const nodeRow = popoverPartSet.getByTestId(PART_SET_NODE_ROW_TEST_ID).nth(index);
       await expect(nodeRow.getByRole("link")).toHaveAttribute("href", `/part/${part.id}`);
       await (getMockPartBlueprints(part.id).length > 0
-        ? expect(nodeRow.getByTestId("button-part-set-node-blueprints")).toBeEnabled()
-        : expect(nodeRow.getByTestId("button-part-set-node-blueprints")).toBeDisabled());
-      await expect(nodeRow.getByTestId("badge-part-set-node-deleted")).toHaveCount(part.deletedAt !== null ? 1 : 0);
+        ? expect(nodeRow.getByTestId(BUTTON_PART_SET_NODE_BLUEPRINTS_TEST_ID)).toBeEnabled()
+        : expect(nodeRow.getByTestId(BUTTON_PART_SET_NODE_BLUEPRINTS_TEST_ID)).toBeDisabled());
+      await expect(nodeRow.getByTestId(BADGE_PART_SET_NODE_DELETED_TEST_ID)).toHaveCount(
+        part.deletedAt !== null ? 1 : 0,
+      );
     }
     await page.mouse.move(0, 0);
     await expect(popoverPartSet).toBeHidden();
@@ -2270,12 +2376,12 @@ test("manage multi-level part sets", { annotation: TestAnnotations.ResetBlueprin
         await (part.deletedAt === null
           ? expect(getEditableCellById(rowPartComponent, "quantity")).toHaveValue(String(partComponent.quantity))
           : expect(rowPartComponent.getByTestId("quantity")).toHaveText(String(partComponent.quantity)));
-        await expect(rowPartComponent.getByTestId("tooltip-deleted")).toHaveCount(
+        await expect(rowPartComponent.getByTestId(TOOLTIP_DELETED_TEST_ID)).toHaveCount(
           getMockPart(partComponent.componentPartId).deletedAt !== null ? 1 : 0,
         );
         await (getMockPartBlueprints(partComponent.componentPartId).length > 0
-          ? expect(rowPartComponent.getByTestId("button-open-blueprints")).toBeEnabled()
-          : expect(rowPartComponent.getByTestId("button-open-blueprints")).toBeDisabled());
+          ? expect(rowPartComponent.getByTestId(BUTTON_OPEN_BLUEPRINTS_TEST_ID)).toBeEnabled()
+          : expect(rowPartComponent.getByTestId(BUTTON_OPEN_BLUEPRINTS_TEST_ID)).toBeDisabled());
       }
     }
 
@@ -2284,14 +2390,14 @@ test("manage multi-level part sets", { annotation: TestAnnotations.ResetBlueprin
     )!;
     const tablePartComponents = await gotoPartComponents(page, componentWithBlueprints.parentPartId);
     await getTableRowByTestId(tablePartComponents, componentWithBlueprints.componentPartId)
-      .getByTestId("button-open-blueprints")
+      .getByTestId(BUTTON_OPEN_BLUEPRINTS_TEST_ID)
       .click();
-    const dialogBlueprints = page.getByTestId("dialog-part-component-blueprints");
+    const dialogBlueprints = page.getByTestId(DIALOG_PART_COMPONENT_BLUEPRINTS_TEST_ID);
     await expect(dialogBlueprints).toContainText(getMockPart(componentWithBlueprints.componentPartId).description);
     // The blueprints are stacked, so only one is shown at a time
     for (const [index, blueprint] of getMockPartBlueprints(componentWithBlueprints.componentPartId).entries()) {
-      if (index > 0) await dialogBlueprints.getByTestId("button-next-file").click();
-      await expect(dialogBlueprints.getByTestId(`card-blueprint-${blueprint.id}`)).toBeVisible();
+      if (index > 0) await dialogBlueprints.getByTestId(BUTTON_NEXT_FILE_TEST_ID).click();
+      await expect(dialogBlueprints.getByTestId(getCardBlueprintTestId(blueprint.id))).toBeVisible();
     }
     await page.keyboard.press("Escape");
     await expect(dialogBlueprints).toBeHidden();
@@ -2311,20 +2417,20 @@ test("manage multi-level part sets", { annotation: TestAnnotations.ResetBlueprin
     )!;
     const popoverPartSet = getPopoverContent(page);
     const nodeRow = popoverPartSet
-      .getByTestId("part-set-node-row")
+      .getByTestId(PART_SET_NODE_ROW_TEST_ID)
       .filter({ hasText: nodeWithBlueprints.label })
       .first();
-    const dialogBlueprints = page.getByTestId("dialog-part-set-blueprints");
+    const dialogBlueprints = page.getByTestId(DIALOG_PART_SET_BLUEPRINTS_TEST_ID);
 
     await page.goto("/part");
     await getTooltipPartSet(setPart.id).hover();
-    await nodeRow.getByTestId("button-part-set-node-blueprints").click();
+    await nodeRow.getByTestId(BUTTON_PART_SET_NODE_BLUEPRINTS_TEST_ID).click();
     await expect(dialogBlueprints).toBeVisible();
     await expect(dialogBlueprints).toContainText(nodeWithBlueprints.part.description);
     // The blueprints are stacked, so only one is shown at a time
     for (const [index, blueprint] of getMockPartBlueprints(nodeWithBlueprints.part.id).entries()) {
-      if (index > 0) await dialogBlueprints.getByTestId("button-next-file").click();
-      await expect(dialogBlueprints.getByTestId(`card-blueprint-${blueprint.id}`)).toBeVisible();
+      if (index > 0) await dialogBlueprints.getByTestId(BUTTON_NEXT_FILE_TEST_ID).click();
+      await expect(dialogBlueprints.getByTestId(getCardBlueprintTestId(blueprint.id))).toBeVisible();
     }
     await expect(popoverPartSet).toBeHidden();
     await expect(page).toHaveURL("/part");
@@ -2336,7 +2442,7 @@ test("manage multi-level part sets", { annotation: TestAnnotations.ResetBlueprin
     await expect(popoverPartSet).toBeVisible();
     await expect(page).toHaveURL("/part");
 
-    await nodeRow.getByTestId("button-part-set-node-blueprints").click();
+    await nodeRow.getByTestId(BUTTON_PART_SET_NODE_BLUEPRINTS_TEST_ID).click();
     await expect(dialogBlueprints).toBeVisible();
     await closeDialog(dialogBlueprints);
     await expect(popoverPartSet).toBeVisible();
@@ -2345,27 +2451,27 @@ test("manage multi-level part sets", { annotation: TestAnnotations.ResetBlueprin
     await expect(popoverPartSet).toBeHidden();
 
     await getTooltipPartSet(setPart.id).hover();
-    await nodeRow.getByTestId("button-link-part-set-node").click();
+    await nodeRow.getByTestId(BUTTON_LINK_PART_SET_NODE_TEST_ID).click();
     await expect(page).toHaveURL(`/part/${nodeWithBlueprints.part.id}`);
     await assertFormLoaded(formPart);
   });
 
   await test.step("a component needs a part and a positive quantity", async () => {
     await gotoPartComponents(page, setPart.id);
-    await formPart.getByTestId("button-create-part-component").click();
+    await formPart.getByTestId(BUTTON_CREATE_PART_COMPONENT_TEST_ID).click();
     await expect(dialogCreatePartComponent).toBeVisible();
-    const buttonSubmit = dialogCreatePartComponent.getByTestId("button-submit");
-    const inputQuantity = dialogCreatePartComponent.getByTestId("input-create-part-component-quantity");
+    const buttonSubmit = dialogCreatePartComponent.getByTestId(BUTTON_SUBMIT_TEST_ID);
+    const inputQuantity = dialogCreatePartComponent.getByTestId(INPUT_CREATE_PART_COMPONENT_QUANTITY_TEST_ID);
 
     await inputQuantity.pressSequentially("3");
     await expect(buttonSubmit).toBeDisabled();
     const { dialogPickerPartContent, tablePickerPart } = await openPartPicker(
       page,
-      dialogCreatePartComponent.getByTestId("picker-create-part-component"),
+      dialogCreatePartComponent.getByTestId(PICKER_CREATE_PART_COMPONENT_TEST_ID),
     );
     // Deleted Artículos cannot be picked as components
     await expect(getTableRowByTestId(tablePickerPart, deletedSetPart.id)).toHaveCount(0);
-    await getTableRowByTestId(tablePickerPart, leafPart.id).getByTestId("button-success").click();
+    await getTableRowByTestId(tablePickerPart, leafPart.id).getByTestId(BUTTON_SUCCESS_TEST_ID).click();
     await expect(dialogPickerPartContent).not.toBeVisible();
     await expect(buttonSubmit).toBeEnabled();
     await inputQuantity.clear();
@@ -2417,10 +2523,10 @@ test("manage multi-level part sets", { annotation: TestAnnotations.ResetBlueprin
     await page.goto(`/part/${deletedSetPart.id}?tab=components&createPartComponent=true`);
     await assertFormLoaded(formPart);
     await assertTableRowCount(
-      formPart.getByTestId("table-part-components"),
+      formPart.getByTestId(TABLE_PART_COMPONENTS_TEST_ID),
       getMockPartComponentsOfPart(deletedSetPart.id).length,
     );
-    await expect(formPart.getByTestId("button-create-part-component")).toHaveCount(0);
+    await expect(formPart.getByTestId(BUTTON_CREATE_PART_COMPONENT_TEST_ID)).toHaveCount(0);
     await expect(dialogCreatePartComponent).toBeHidden();
 
     await expectUniqueViolation(
@@ -2458,8 +2564,8 @@ test("manage multi-level part sets", { annotation: TestAnnotations.ResetBlueprin
 
   await test.step("dismissing the removal keeps the component, removing the last one makes it a plain part", async () => {
     const tablePartComponents = await gotoPartComponents(page, subSetPart.id);
-    await getTableRowByTestId(tablePartComponents, leafPart.id).getByTestId("button-delete").click();
-    const dialogDeleteModel = page.getByTestId("dialog-delete-model-content");
+    await getTableRowByTestId(tablePartComponents, leafPart.id).getByTestId(BUTTON_DELETE_TEST_ID).click();
+    const dialogDeleteModel = page.getByTestId(DIALOG_DELETE_MODEL_CONTENT_TEST_ID);
     await expect(dialogDeleteModel).toBeVisible();
     await page.keyboard.press("Escape");
     await expect(dialogDeleteModel).not.toBeVisible();
@@ -2481,7 +2587,11 @@ test("manage multi-level part sets", { annotation: TestAnnotations.ResetBlueprin
 
     await page.goto(`/part/${deletedSetPart.id}`);
     await assertFormLoaded(formPart);
-    await openAndConfirmAlertDialog(page, formPart.getByTestId("button-restore"), "dialog-restore-model-content");
+    await openAndConfirmAlertDialog(
+      page,
+      formPart.getByTestId(BUTTON_RESTORE_TEST_ID),
+      DIALOG_RESTORE_MODEL_CONTENT_TEST_ID,
+    );
     await expectSingleSuccessToast(page, PART_RESTORED_MESSAGE);
 
     const tablePartComponents = await gotoPartComponents(page, deletedSetPart.id);

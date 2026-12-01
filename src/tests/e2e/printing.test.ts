@@ -18,6 +18,34 @@ import {
 } from "@/files/printer/ipp";
 import { INTERMEC_IMAGE_NAME, LABEL_DPI } from "@/files/printer/label";
 import { PartTagSource } from "@/lib/part-tag";
+import {
+  BUTTON_DOWNLOAD_DELIVERY_NOTE_TEST_ID,
+  BUTTON_PRINT_BLUEPRINT_TEST_ID,
+  BUTTON_PRINT_DELIVERY_NOTE_ONCE_TEST_ID,
+  BUTTON_PRINT_DELIVERY_NOTE_TEST_ID,
+  BUTTON_PRINT_DELIVERY_NOTE_TWICE_TEST_ID,
+  BUTTON_PRINT_DELIVERY_NOTE_WITH_PRICES_TEST_ID,
+  BUTTON_PRINT_DELIVERY_NOTE_WITHOUT_PRICES_TEST_ID,
+  BUTTON_PRINT_INVOICE_ONCE_TEST_ID,
+  BUTTON_PRINT_INVOICE_TEST_ID,
+  BUTTON_PRINT_PENDING_SELL_ORDERS_ONCE_TEST_ID,
+  BUTTON_PRINT_PENDING_SELL_ORDERS_TEST_ID,
+  BUTTON_PRINT_PENDING_SELL_ORDERS_WITH_CHECKBOXES_TEST_ID,
+  BUTTON_PRINT_SELL_ORDER_FILE_TEST_ID,
+  BUTTON_PRINT_TAG_TEST_ID,
+  BUTTON_SELL_ORDER_FILE_TEST_ID,
+  BUTTON_SUBMIT_TEST_ID,
+  COMBOBOX_LIST_TEST_ID,
+  DIALOG_PRINT_DELIVERY_NOTE_CONTENT_TEST_ID,
+  DIALOG_PRINT_INVOICE_CONTENT_TEST_ID,
+  DIALOG_PRINT_PENDING_SELL_ORDERS_CONTENT_TEST_ID,
+  DIALOG_TAG_PRINT_CONTENT_TEST_ID,
+  FORM_PART_TEST_ID,
+  TABLE_DELIVERY_NOTE_LINE_TEST_ID,
+  TABLE_INVOICE_TEST_ID,
+  TABLE_SELL_ORDER_TEST_ID,
+  getCardBlueprintTestId,
+} from "@/lib/test-ids";
 import { LoggerLevels, LogMessages } from "@/logging/types";
 import { PRICE_LABEL } from "@/messages/common";
 import { BROWSER_PRINTER_LABEL, PRINTER_UNREACHABLE_MESSAGE, SENT_TO_PRINTER_MESSAGE } from "@/messages/printer";
@@ -115,14 +143,17 @@ async function getPrinterId(db: TDatabase, name: string) {
 // An admin chooses whether to print with prices, a user (null) prints without them straight away
 async function workflowOpenPrintDeliveryNote(
   page: Page,
-  adminChoice: "with-prices" | "without-prices" | null = "without-prices",
+  adminChoice:
+    | typeof BUTTON_PRINT_DELIVERY_NOTE_WITH_PRICES_TEST_ID
+    | typeof BUTTON_PRINT_DELIVERY_NOTE_WITHOUT_PRICES_TEST_ID
+    | null = BUTTON_PRINT_DELIVERY_NOTE_WITHOUT_PRICES_TEST_ID,
 ) {
   await page.goto(`/delivery-note/${deliveryNote.id}`);
-  await page.getByTestId("button-print-delivery-note").click();
+  await page.getByTestId(BUTTON_PRINT_DELIVERY_NOTE_TEST_ID).click();
   if (adminChoice !== null) {
-    await page.getByTestId(`button-print-delivery-note-${adminChoice}`).click();
+    await page.getByTestId(adminChoice).click();
   }
-  const dialog = page.getByTestId("dialog-print-delivery-note-content");
+  const dialog = page.getByTestId(DIALOG_PRINT_DELIVERY_NOTE_CONTENT_TEST_ID);
   await expect(dialog).toBeVisible();
   return dialog;
 }
@@ -174,15 +205,15 @@ test("print the documents on the Impresoras of the server or with the browser", 
     await openCombobox(getComboboxPrinter(dialog));
     await assertComboboxOptionsCount(page, 1);
     await dialog.getByRole("heading").click();
-    await expectPrintedByBrowser(page, dialog.getByTestId("button-print-delivery-note-once"));
+    await expectPrintedByBrowser(page, dialog.getByTestId(BUTTON_PRINT_DELIVERY_NOTE_ONCE_TEST_ID));
   });
 
   await test.step("the Impresoras created meanwhile show up in the open dialog, the first one selected", async () => {
-    const dialog = page.getByTestId("dialog-print-delivery-note-content");
+    const dialog = page.getByTestId(DIALOG_PRINT_DELIVERY_NOTE_CONTENT_TEST_ID);
     await inAnotherTab(page, createPrinters);
     await assertSelectedPrinter(dialog, PRINTERS.accepting.name);
     await openCombobox(getComboboxPrinter(dialog));
-    await expect(page.getByTestId("combobox-list").locator("[role='option']")).toHaveText([
+    await expect(page.getByTestId(COMBOBOX_LIST_TEST_ID).locator("[role='option']")).toHaveText([
       PRINTERS.accepting.name,
       PRINTERS.offline.name,
       PRINTERS.rejecting.name,
@@ -192,9 +223,9 @@ test("print the documents on the Impresoras of the server or with the browser", 
   });
 
   await test.step("the Albarán is sent to the Impresora once or twice, and the dialog waits for it", async () => {
-    const dialog = page.getByTestId("dialog-print-delivery-note-content");
-    const buttonOnce = dialog.getByTestId("button-print-delivery-note-once");
-    const buttonTwice = dialog.getByTestId("button-print-delivery-note-twice");
+    const dialog = page.getByTestId(DIALOG_PRINT_DELIVERY_NOTE_CONTENT_TEST_ID);
+    const buttonOnce = dialog.getByTestId(BUTTON_PRINT_DELIVERY_NOTE_ONCE_TEST_ID);
+    const buttonTwice = dialog.getByTestId(BUTTON_PRINT_DELIVERY_NOTE_TWICE_TEST_ID);
 
     let previousJobsCount = readPrintJobs().length;
     await holdRequestWhile({
@@ -219,7 +250,7 @@ test("print the documents on the Impresoras of the server or with the browser", 
   });
 
   await test.step("an Impresora that refuses the job or does not answer shows an error and prints nothing", async () => {
-    const dialog = page.getByTestId("dialog-print-delivery-note-content");
+    const dialog = page.getByTestId(DIALOG_PRINT_DELIVERY_NOTE_CONTENT_TEST_ID);
     const previousJobsCount = readPrintJobs().length;
     for (const printer of [PRINTERS.rejecting, PRINTERS.offline]) {
       const message = PRINTER_UNREACHABLE_MESSAGE(printer.name);
@@ -238,14 +269,14 @@ test("print the documents on the Impresoras of the server or with the browser", 
         }),
       );
       await workflowSelectPrinter(page, dialog, printer.name);
-      await dialog.getByTestId("button-print-delivery-note-once").click();
+      await dialog.getByTestId(BUTTON_PRINT_DELIVERY_NOTE_ONCE_TEST_ID).click();
       await expectSingleToast(page, message);
     }
     expect(readPrintJobs()).toHaveLength(previousJobsCount);
   });
 
   await test.step("the selected Impresora follows its changes in another tab", async () => {
-    const dialog = page.getByTestId("dialog-print-delivery-note-content");
+    const dialog = page.getByTestId(DIALOG_PRINT_DELIVERY_NOTE_CONTENT_TEST_ID);
     await workflowSelectPrinter(page, dialog, PRINTERS.rejecting.name);
 
     const renamedPrinter = { ...PRINTERS.rejecting, name: "Taller nuevo" };
@@ -264,7 +295,7 @@ test("print the documents on the Impresoras of the server or with the browser", 
   });
 
   await test.step("an Impresora shared by a Windows computer or a label printer on the network gets the Albarán in its own language", async () => {
-    const dialog = page.getByTestId("dialog-print-delivery-note-content");
+    const dialog = page.getByTestId(DIALOG_PRINT_DELIVERY_NOTE_CONTENT_TEST_ID);
     const credentials = getMockPrinterShareCredentials();
     const labelPrinter = {
       ...credentials,
@@ -299,7 +330,7 @@ test("print the documents on the Impresoras of the server or with the browser", 
 
     // Each page becomes a label, an image of the size of its labels at the resolution of the printer head
     await workflowSelectPrinter(page, dialog, labelPrinter.name);
-    await dialog.getByTestId("button-print-delivery-note-once").click();
+    await dialog.getByTestId(BUTTON_PRINT_DELIVERY_NOTE_ONCE_TEST_ID).click();
     await expectSingleSuccessToast(page, SENT_TO_PRINTER_MESSAGE(labelPrinter.name));
     await expect.poll(() => readShareJobs().length).toBe(1);
     const labelJob = readShareJobs()[0];
@@ -314,7 +345,7 @@ test("print the documents on the Impresoras of the server or with the browser", 
     );
 
     await workflowSelectPrinter(page, dialog, laserPrinter.name);
-    await dialog.getByTestId("button-print-delivery-note-once").click();
+    await dialog.getByTestId(BUTTON_PRINT_DELIVERY_NOTE_ONCE_TEST_ID).click();
     await expectSingleSuccessToast(page, SENT_TO_PRINTER_MESSAGE(laserPrinter.name));
     await expect.poll(() => readShareJobs().length).toBe(2);
     const laserJob = readShareJobs()[1];
@@ -323,7 +354,7 @@ test("print the documents on the Impresoras of the server or with the browser", 
 
     // A label printer on the network gets the same labels as TSPL bitmaps on its raw port
     await workflowSelectPrinter(page, dialog, networkLabelPrinter.name);
-    await dialog.getByTestId("button-print-delivery-note-once").click();
+    await dialog.getByTestId(BUTTON_PRINT_DELIVERY_NOTE_ONCE_TEST_ID).click();
     await expectSingleSuccessToast(page, SENT_TO_PRINTER_MESSAGE(networkLabelPrinter.name));
     await expect.poll(() => readRawJobs().length).toBe(1);
     expect(parseTsplJob(readRawJobs()[0])).toEqual(
@@ -336,24 +367,24 @@ test("print the documents on the Impresoras of the server or with the browser", 
   });
 
   await test.step("Otra prints the Albarán with the browser", async () => {
-    const dialog = page.getByTestId("dialog-print-delivery-note-content");
+    const dialog = page.getByTestId(DIALOG_PRINT_DELIVERY_NOTE_CONTENT_TEST_ID);
     await workflowSelectPrinter(page, dialog, BROWSER_PRINTER_LABEL);
-    await expectPrintedByBrowser(page, dialog.getByTestId("button-print-delivery-note-once"));
+    await expectPrintedByBrowser(page, dialog.getByTestId(BUTTON_PRINT_DELIVERY_NOTE_ONCE_TEST_ID));
     await page.keyboard.press("Escape");
     await expect(dialog).not.toBeVisible();
   });
 
   await test.step("a Factura is sent to the Impresora", async () => {
     await page.goto("/invoicing");
-    await getTableRowByTestId(page.getByTestId("table-invoice"), invoice.id)
-      .getByTestId("button-print-invoice")
+    await getTableRowByTestId(page.getByTestId(TABLE_INVOICE_TEST_ID), invoice.id)
+      .getByTestId(BUTTON_PRINT_INVOICE_TEST_ID)
       .click();
-    const dialog = page.getByTestId("dialog-print-invoice-content");
+    const dialog = page.getByTestId(DIALOG_PRINT_INVOICE_CONTENT_TEST_ID);
     await expect(dialog).toBeVisible();
     await assertSelectedPrinter(dialog, PRINTERS.accepting.name);
     const previousJobsCount = await printOnPrinter(
       page,
-      dialog.getByTestId("button-print-invoice-once"),
+      dialog.getByTestId(BUTTON_PRINT_INVOICE_ONCE_TEST_ID),
       PRINTERS.accepting.name,
     );
     await expectPrintJob(previousJobsCount, { host: PRINTERS.accepting.address });
@@ -368,13 +399,13 @@ test("print the documents on the Impresoras of the server or with the browser", 
     expect(clientWithPendingLines, "Wrong test set up: Some Cliente should have pending lines").toBeDefined();
 
     await workflowOpenCreateDeliveryNoteForClient(page, clientWithPendingLines!);
-    await page.getByTestId("button-print-pending-sell-orders").click();
-    await page.getByTestId("button-print-pending-sell-orders-with-checkboxes").click();
-    const dialog = page.getByTestId("dialog-print-pending-sell-orders-content");
+    await page.getByTestId(BUTTON_PRINT_PENDING_SELL_ORDERS_TEST_ID).click();
+    await page.getByTestId(BUTTON_PRINT_PENDING_SELL_ORDERS_WITH_CHECKBOXES_TEST_ID).click();
+    const dialog = page.getByTestId(DIALOG_PRINT_PENDING_SELL_ORDERS_CONTENT_TEST_ID);
     await expect(dialog).toBeVisible();
     const previousJobsCount = await printOnPrinter(
       page,
-      dialog.getByTestId("button-print-pending-sell-orders-once"),
+      dialog.getByTestId(BUTTON_PRINT_PENDING_SELL_ORDERS_ONCE_TEST_ID),
       PRINTERS.accepting.name,
     );
     await expectPrintJob(previousJobsCount, { host: PRINTERS.accepting.address });
@@ -384,13 +415,13 @@ test("print the documents on the Impresoras of the server or with the browser", 
     await page.goto("/sell-order");
     const dialog = await workflowOpenSellOrderFile(
       page,
-      getTableRowByTestId(page.getByTestId("table-sell-order"), sellOrderWithFile.id).getByTestId(
-        "button-sell-order-file",
+      getTableRowByTestId(page.getByTestId(TABLE_SELL_ORDER_TEST_ID), sellOrderWithFile.id).getByTestId(
+        BUTTON_SELL_ORDER_FILE_TEST_ID,
       ),
     );
     const previousJobsCount = await printOnPrinter(
       page,
-      dialog.getByTestId("button-print-sell-order-file"),
+      dialog.getByTestId(BUTTON_PRINT_SELL_ORDER_FILE_TEST_ID),
       PRINTERS.accepting.name,
     );
     await expectPrintJob(previousJobsCount, { host: PRINTERS.accepting.address });
@@ -401,17 +432,17 @@ test("print the documents on the Impresoras of the server or with the browser", 
       mockParts.some((part) => part.id === mockBlueprint.partId && part.deletedAt === null),
     )!;
     await page.goto(`/part/${blueprint.partId}?tab=blueprints`);
-    const cardBlueprint = page.getByTestId("form-part").getByTestId(`card-blueprint-${blueprint.id}`);
+    const cardBlueprint = page.getByTestId(FORM_PART_TEST_ID).getByTestId(getCardBlueprintTestId(blueprint.id));
     await assertSelectedPrinter(cardBlueprint, PRINTERS.accepting.name);
     const previousJobsCount = await printOnPrinter(
       page,
-      cardBlueprint.getByTestId("button-print-blueprint"),
+      cardBlueprint.getByTestId(BUTTON_PRINT_BLUEPRINT_TEST_ID),
       PRINTERS.accepting.name,
     );
     await expectPrintJob(previousJobsCount, { host: PRINTERS.accepting.address });
 
     await workflowSelectPrinter(page, cardBlueprint, BROWSER_PRINTER_LABEL);
-    await expectPrintedByBrowser(page, cardBlueprint.getByTestId("button-print-blueprint"));
+    await expectPrintedByBrowser(page, cardBlueprint.getByTestId(BUTTON_PRINT_BLUEPRINT_TEST_ID));
   });
 
   await test.step("an Impresora for tags only prints tags, rendered at the size of its labels", async () => {
@@ -430,18 +461,18 @@ test("print the documents on the Impresoras of the server or with the browser", 
 
     const dialogDeliveryNote = await workflowOpenPrintDeliveryNote(page);
     await openCombobox(getComboboxPrinter(dialogDeliveryNote));
-    await expect(page.getByTestId("combobox-list").getByText(tagPrinter.name)).toHaveCount(0);
+    await expect(page.getByTestId(COMBOBOX_LIST_TEST_ID).getByText(tagPrinter.name)).toHaveCount(0);
     await page.keyboard.press("Escape");
     await page.keyboard.press("Escape");
 
     const deliveryNoteLine = getMockDeliveryNoteLines(deliveryNote.id)[0];
-    await getTableRowByTestId(page.getByTestId("table-delivery-note-line"), deliveryNoteLine.id)
-      .getByTestId("button-print-tag")
+    await getTableRowByTestId(page.getByTestId(TABLE_DELIVERY_NOTE_LINE_TEST_ID), deliveryNoteLine.id)
+      .getByTestId(BUTTON_PRINT_TAG_TEST_ID)
       .click();
-    const dialogTag = page.getByTestId("dialog-tag-print-content");
+    const dialogTag = page.getByTestId(DIALOG_TAG_PRINT_CONTENT_TEST_ID);
     await assertSelectedPrinter(dialogTag, tagPrinter.name);
     const previousRawJobsCount = readRawJobs().length;
-    await dialogTag.getByTestId("button-submit").click();
+    await dialogTag.getByTestId(BUTTON_SUBMIT_TEST_ID).click();
     // The tag is rendered when it is printed, so the printer gets it later than a file that was already generated
     await expect.poll(() => readRawJobs().length, { timeout: TAG_RENDER_TIMEOUT_MS }).toBe(previousRawJobsCount + 1);
     await expectSingleSuccessToast(page, SENT_TO_PRINTER_MESSAGE(tagPrinter.name));
@@ -462,7 +493,7 @@ test("print the documents on the Impresoras of the server or with the browser", 
 // The download is the file the preview shows
 async function downloadPrintedDeliveryNote(page: Page, dialog: Locator) {
   const downloadPromise = page.waitForEvent("download");
-  await dialog.getByTestId("button-download-delivery-note").click();
+  await dialog.getByTestId(BUTTON_DOWNLOAD_DELIVERY_NOTE_TEST_ID).click();
   const download = await downloadPromise;
   return { texts: await readPdfPagesTexts(await fs.promises.readFile(await download.path())), url: download.url() };
 }
@@ -472,7 +503,7 @@ test("an Albarán with prices is a file apart, which only the Administrador open
   openPage,
 }) => {
   const userPage = await openPage({ userMode: UserMode.User });
-  const dialog = await workflowOpenPrintDeliveryNote(page, "with-prices");
+  const dialog = await workflowOpenPrintDeliveryNote(page, BUTTON_PRINT_DELIVERY_NOTE_WITH_PRICES_TEST_ID);
 
   await test.step("a user prints the same Albarán meanwhile, without prices", async () => {
     const userDialog = await workflowOpenPrintDeliveryNote(userPage, null);
@@ -532,7 +563,7 @@ test("an Albarán with prices is a file apart, which only the Administrador open
     await assertSelectedPrinter(userDialog, PRINTERS.accepting.name);
     const previousJobsCount = await printOnPrinter(
       userPage,
-      userDialog.getByTestId("button-print-delivery-note-once"),
+      userDialog.getByTestId(BUTTON_PRINT_DELIVERY_NOTE_ONCE_TEST_ID),
       PRINTERS.accepting.name,
     );
     await expectPrintJob(previousJobsCount, { host: PRINTERS.accepting.address });

@@ -10,13 +10,14 @@ import {
   DialogTitle,
   DialogTrigger,
 } from "@/components/ui/dialog";
+import { BUTTON_ACTION_TEST_ID } from "@/lib/test-ids";
 
 function AlertDialog({ ...props }: React.ComponentProps<typeof BaseAlertDialog.Root>) {
   return <BaseAlertDialog.Root {...props} />;
 }
 
 function AlertDialogAction({
-  testId = "button-action",
+  testId = BUTTON_ACTION_TEST_ID,
   variant = "destructive",
   ...props
 }: React.ComponentProps<typeof BaseAlertDialog.Close> & React.ComponentProps<typeof Button>) {

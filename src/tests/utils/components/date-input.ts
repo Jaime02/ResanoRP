@@ -2,6 +2,7 @@ import { expect } from "@playwright/test";
 import type { Locator, Page } from "@playwright/test";
 
 import { formatAppDate, startOfAppDay } from "@/lib/dates";
+import { POPOVER_TRIGGER_TEST_ID } from "@/lib/test-ids";
 import { getPopoverContent } from "@/tests/utils/components/popover";
 
 export async function getDateInputValue(dateInput: Locator): Promise<Date | null> {
@@ -14,7 +15,7 @@ function getCalendarDay(date: Date): string {
 }
 
 export async function selectDateInputDate(page: Page, dateInput: Locator, date: Date) {
-  await dateInput.getByTestId("popover-trigger").click();
+  await dateInput.getByTestId(POPOVER_TRIGGER_TEST_ID).click();
   const popoverContent = getPopoverContent(page);
   await expect(popoverContent).toBeVisible();
 

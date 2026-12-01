@@ -6,6 +6,7 @@ import { Calendar } from "@/components/ui/calendar";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { APP_TIME_ZONE, startOfAppDay } from "@/lib/dates";
 import { formatDate } from "@/lib/formatters";
+import { BUTTON_CLEAR_TEST_ID } from "@/lib/test-ids";
 import { cn } from "@/lib/utils";
 import { SELECT_DATE_MESSAGE } from "@/messages/common";
 
@@ -70,7 +71,12 @@ export default function DateInput({
         </PopoverContent>
       </Popover>
       {nullable && date && !disabled && (
-        <Button data-testid="button-clear" size="icon" variant="destructive" onClick={() => onValueChange?.(null)}>
+        <Button
+          data-testid={BUTTON_CLEAR_TEST_ID}
+          size="icon"
+          variant="destructive"
+          onClick={() => onValueChange?.(null)}
+        >
           <XIcon />
         </Button>
       )}

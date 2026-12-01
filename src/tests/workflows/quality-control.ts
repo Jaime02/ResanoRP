@@ -2,6 +2,20 @@ import { expect } from "@playwright/test";
 import type { Page } from "@playwright/test";
 
 import { getProductionOrderById } from "@/db/functions/production-order";
+import {
+  BUTTON_CONFIRM_QUALITY_CHECK_TEST_ID,
+  BUTTON_QUALITY_CHECK_CREATE_TEST_ID,
+  BUTTON_SUBMIT_TEST_ID,
+  DIALOG_QUALITY_CHECK_CREATE_TEST_ID,
+  FORM_PRODUCTION_ORDER_QUALITY_CONTROL_TEST_ID,
+  INPUT_QUALITY_CHECK_QUANTITY_TEST_ID,
+  QUALITY_CHECK_VALUE_TEST_ID,
+  TABLE_QUALITY_CONTROL_TEST_ID,
+  TOOLTIP_QUALITY_CHECK_ISSUE_TEST_ID,
+  getCheckboxQualityCheckTestId,
+  getInputQualityCheckNotesTestId,
+  getInputQualityCheckValueTestId,
+} from "@/lib/test-ids";
 import { PRODUCTION_ORDER_EDITED_MESSAGE, QUALITY_CHECK_SAVED_MESSAGE } from "@/messages/production-order";
 import {
   mockMachineProductionOrderQueues,
@@ -67,13 +81,13 @@ export function groupChecksByDate(checks: Array<BaseQualityCheck>) {
 }
 
 export function getQualityControlLocators(page: Page) {
-  const table = page.getByTestId("table-quality-control");
-  const dialogCreate = page.getByTestId("dialog-quality-check-create");
+  const table = page.getByTestId(TABLE_QUALITY_CONTROL_TEST_ID);
+  const dialogCreate = page.getByTestId(DIALOG_QUALITY_CHECK_CREATE_TEST_ID);
   return {
-    buttonConfirm: dialogCreate.getByTestId("button-confirm-quality-check"),
-    buttonCreate: page.getByTestId("button-quality-check-create"),
+    buttonConfirm: dialogCreate.getByTestId(BUTTON_CONFIRM_QUALITY_CHECK_TEST_ID),
+    buttonCreate: page.getByTestId(BUTTON_QUALITY_CHECK_CREATE_TEST_ID),
     dialogCreate,
-    inputQuantity: dialogCreate.getByTestId("input-quality-check-quantity"),
+    inputQuantity: dialogCreate.getByTestId(INPUT_QUALITY_CHECK_QUANTITY_TEST_ID),
     table,
   };
 }
@@ -107,12 +121,12 @@ export async function assertQualityControlTable(
       const result = batch.results.get(feature.id);
       const hasValue = result?.value != null;
       const hasNotes = result?.notes != null;
-      await expect(cell.getByTestId("quality-check-value")).toHaveCount(hasValue ? 1 : 0);
+      await expect(cell.getByTestId(QUALITY_CHECK_VALUE_TEST_ID)).toHaveCount(hasValue ? 1 : 0);
       if (hasValue) {
-        await expect(cell.getByTestId("quality-check-value")).toHaveText(result.value!);
+        await expect(cell.getByTestId(QUALITY_CHECK_VALUE_TEST_ID)).toHaveText(result.value!);
       }
       await expect(cell.getByRole("checkbox")).toHaveCount(result !== undefined && !hasValue && !hasNotes ? 1 : 0);
-      await expect(cell.getByTestId("tooltip-quality-check-issue")).toHaveCount(hasNotes ? 1 : 0);
+      await expect(cell.getByTestId(TOOLTIP_QUALITY_CHECK_ISSUE_TEST_ID)).toHaveCount(hasNotes ? 1 : 0);
       if (result !== undefined && !hasValue && !hasNotes) {
         await (result.ok
           ? expect(cell.getByRole("checkbox")).toBeChecked()
@@ -123,12 +137,13 @@ export async function assertQualityControlTable(
   await expect(buttonCreate).toHaveCount(editable ? 1 : 0);
 }
 
-export const getQualityControlCheckbox = (page: Page) => page.getByTestId("form-production-order-quality-control");
+export const getQualityControlCheckbox = (page: Page) =>
+  page.getByTestId(FORM_PRODUCTION_ORDER_QUALITY_CONTROL_TEST_ID);
 
 export async function workflowSetQualityControl(page: Page, productionOrderId: number, qualityControl: boolean) {
   await page.goto(`/production-order/${productionOrderId}`);
   const checkbox = getQualityControlCheckbox(page);
-  const buttonSubmit = page.getByTestId("button-submit");
+  const buttonSubmit = page.getByTestId(BUTTON_SUBMIT_TEST_ID);
   await expect(checkbox).toBeVisible();
   await expect(checkbox).toBeChecked({ checked: !qualityControl });
   await expect(buttonSubmit).toBeDisabled();
@@ -156,13 +171,13 @@ export async function workflowFillQualityCheck(
   await inputQuantity.fill(String(producedQuantity));
   await expect(inputQuantity).toHaveValue(String(producedQuantity));
   for (const [id, value] of Object.entries(values)) {
-    await dialogCreate.getByTestId(`input-quality-check-value-${id}`).fill(value.replace(".", ","));
+    await dialogCreate.getByTestId(getInputQualityCheckValueTestId(id)).fill(value.replace(".", ","));
   }
   for (const [id, note] of Object.entries(notes)) {
-    await dialogCreate.getByTestId(`input-quality-check-notes-${id}`).fill(note);
+    await dialogCreate.getByTestId(getInputQualityCheckNotesTestId(id)).fill(note);
   }
   for (const id of failedFeatureIds) {
-    await dialogCreate.getByTestId(`checkbox-quality-check-${id}`).click();
+    await dialogCreate.getByTestId(getCheckboxQualityCheckTestId(id)).click();
   }
 }
 

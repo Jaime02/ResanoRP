@@ -20,6 +20,11 @@ import FormDeliveryNote from "@/form/forms/delivery-note";
 import useDeliveryNoteForm from "@/form/hooks/use-delivery-note";
 import { formatDate } from "@/lib/formatters";
 import { serializeDeliveryNote } from "@/lib/serializers";
+import {
+  COMBOBOX_FILTER_CLIENT_TEST_ID,
+  POPOVER_DELIVERY_NOTE_FILTERS_TEST_ID,
+  TABLE_DELIVERY_NOTE_TEST_ID,
+} from "@/lib/test-ids";
 import { ACTIONS_LABEL, CLIENT_LABEL, DATE_LABEL, NUMBER_LABEL, PARTS_LABEL } from "@/messages/common";
 import {
   DELIVERY_NOTE_DELETE_MESSAGE,
@@ -48,7 +53,7 @@ interface TableMaintenanceDeliveryNoteProps extends PublicBaseTableProps<TDelive
 const columnHelper = createTableColumnHelper<TDeliveryNote>();
 
 export default function TableDeliveryNote({
-  testId = "table-delivery-note",
+  testId = TABLE_DELIVERY_NOTE_TEST_ID,
   tableMode,
   state,
   createDeliveryNote,
@@ -94,7 +99,7 @@ export default function TableDeliveryNote({
           dataType: CellDataType.Combobox,
           renderFilter: ({ value, onChange }) => (
             <ComboboxClient
-              testId="combobox-filter-client"
+              testId={COMBOBOX_FILTER_CLIENT_TEST_ID}
               activeItemId={value}
               onValueChange={(client) => onChange(client?.id ?? null)}
               placeholder={<FunnelIcon />}
@@ -170,7 +175,7 @@ export default function TableDeliveryNote({
         renderSubRows={renderSubRows}
         customFiltersComponent={
           <PopoverPartPickerFilter
-            testId="popover-delivery-note-filters"
+            testId={POPOVER_DELIVERY_NOTE_FILTERS_TEST_ID}
             filters={state?.filters}
             tableName={testId}
             defaultState={DEFAULT_STATE}

@@ -9,6 +9,13 @@ import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "
 import { Separator } from "@/components/ui/separator";
 import { useAppContext } from "@/contexts/app-context";
 import { downloadUrl } from "@/lib/print";
+import {
+  BUTTON_DELETE_SELL_ORDER_FILE_TEST_ID,
+  BUTTON_DOWNLOAD_SELL_ORDER_FILE_TEST_ID,
+  BUTTON_PRINT_SELL_ORDER_FILE_TEST_ID,
+  BUTTON_SELL_ORDER_FILE_TEST_ID,
+  DIALOG_SELL_ORDER_FILE_CONTENT_TEST_ID,
+} from "@/lib/test-ids";
 import { DOWNLOAD_LABEL, PRINT_LABEL } from "@/messages/common";
 import {
   DELETE_SELL_ORDER_FILE_MESSAGE,
@@ -41,7 +48,7 @@ export default function DialogSellOrderFile({ sellOrder, iconOnly = false }: Dia
   return (
     <>
       <Button
-        testId="button-sell-order-file"
+        testId={BUTTON_SELL_ORDER_FILE_TEST_ID}
         size={iconOnly ? "icon" : undefined}
         disabled={fileUploadedAt === null}
         onClick={() => {
@@ -60,14 +67,14 @@ export default function DialogSellOrderFile({ sellOrder, iconOnly = false }: Dia
           }
         }}
       >
-        <DialogContent data-testid="dialog-sell-order-file-content">
+        <DialogContent data-testid={DIALOG_SELL_ORDER_FILE_CONTENT_TEST_ID}>
           <DialogHeader>
             <DialogTitle>Pedido de venta {sellOrderId}</DialogTitle>
           </DialogHeader>
           <PDFViewer url={previewUrl} />
           <DialogFooter>
             <ButtonDeleteModel
-              dialogTriggerTestId="button-delete-sell-order-file"
+              dialogTriggerTestId={BUTTON_DELETE_SELL_ORDER_FILE_TEST_ID}
               dialogTitle={DELETE_SELL_ORDER_FILE_TITLE}
               dialogDescription={DELETE_SELL_ORDER_FILE_MESSAGE}
               onConfirm={async () => {
@@ -81,7 +88,7 @@ export default function DialogSellOrderFile({ sellOrder, iconOnly = false }: Dia
               }}
             />
             <Button
-              testId="button-download-sell-order-file"
+              testId={BUTTON_DOWNLOAD_SELL_ORDER_FILE_TEST_ID}
               variant="secondary"
               onClick={() => {
                 if (previewUrl === undefined) return;
@@ -95,7 +102,7 @@ export default function DialogSellOrderFile({ sellOrder, iconOnly = false }: Dia
             <PrintControls>
               {(printPdf, isPrinting) => (
                 <Button
-                  testId="button-print-sell-order-file"
+                  testId={BUTTON_PRINT_SELL_ORDER_FILE_TEST_ID}
                   disabled={isPrinting}
                   onClick={async () => printPdf(previewUrl)}
                 >

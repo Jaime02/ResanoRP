@@ -2,6 +2,14 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { Label } from "@/components/ui/label";
 import { useFormContext } from "@/form";
 import FormPartPriceFields from "@/form/forms/part-price-fields";
+import {
+  CHECKBOX_CUSTOM_LINE_TEST_ID,
+  DIALOG_CREATE_SELL_ORDER_LINE_DESCRIPTION_TEST_ID,
+  DIALOG_CREATE_SELL_ORDER_LINE_NOTES_TEST_ID,
+  DIALOG_CREATE_SELL_ORDER_LINE_PART_TEST_ID,
+  DIALOG_CREATE_SELL_ORDER_LINE_REQUESTED_DELIVERY_DATE_TEST_ID,
+  DIALOG_CREATE_SELL_ORDER_LINE_TEST_ID,
+} from "@/lib/test-ids";
 import { DESCRIPTION_LABEL, NOTES_LABEL } from "@/messages/common";
 import { LINE_WITHOUT_REFERENCE_LABEL, REQUESTED_DELIVERY_DATE_LABEL } from "@/messages/sell-order";
 import { TablePartPickerMode } from "@/types";
@@ -25,7 +33,7 @@ export default function FormSellOrderLine({
     <>
       <Label className="flex flex-row items-center gap-2">
         <Checkbox
-          testId="checkbox-custom-line"
+          testId={CHECKBOX_CUSTOM_LINE_TEST_ID}
           checked={isCustomLine}
           onCheckedChange={changeIsCustomLine}
           disabled={isLoading}
@@ -36,7 +44,7 @@ export default function FormSellOrderLine({
         <form.AppField
           name="description"
           children={(field) => (
-            <field.TextInput id="dialog-create-sell-order-line-description" label={DESCRIPTION_LABEL} />
+            <field.TextInput id={DIALOG_CREATE_SELL_ORDER_LINE_DESCRIPTION_TEST_ID} label={DESCRIPTION_LABEL} />
           )}
         />
       ) : (
@@ -44,7 +52,7 @@ export default function FormSellOrderLine({
           name="partReferenceId"
           children={(field) => (
             <field.PickerPart
-              id="dialog-create-sell-order-line-part"
+              id={DIALOG_CREATE_SELL_ORDER_LINE_PART_TEST_ID}
               currentClientId={currentClientId}
               pickerMode={TablePartPickerMode.PickReferences}
               onRowSelect={(params) => {
@@ -56,7 +64,7 @@ export default function FormSellOrderLine({
         />
       )}
       <FormPartPriceFields
-        idPrefix="dialog-create-sell-order-line"
+        idPrefix={DIALOG_CREATE_SELL_ORDER_LINE_TEST_ID}
         priceFieldName="partPrice"
         currentClientId={currentClientId}
         editPartPriceId={editPartPriceId}
@@ -66,7 +74,7 @@ export default function FormSellOrderLine({
         name="requestedDeliveryDate"
         children={(field) => (
           <field.DateInput
-            id="dialog-create-sell-order-line-requested-delivery-date"
+            id={DIALOG_CREATE_SELL_ORDER_LINE_REQUESTED_DELIVERY_DATE_TEST_ID}
             label={REQUESTED_DELIVERY_DATE_LABEL}
             disabled={isLoading}
           />
@@ -74,7 +82,9 @@ export default function FormSellOrderLine({
       />
       <form.AppField
         name="notes"
-        children={(field) => <field.TextareaInput id="dialog-create-sell-order-line-notes" label={NOTES_LABEL} />}
+        children={(field) => (
+          <field.TextareaInput id={DIALOG_CREATE_SELL_ORDER_LINE_NOTES_TEST_ID} label={NOTES_LABEL} />
+        )}
       />
     </>
   );

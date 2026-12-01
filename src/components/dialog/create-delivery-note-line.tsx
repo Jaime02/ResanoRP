@@ -4,6 +4,7 @@ import { useCallback } from "react";
 import MaintenanceDialog from "@/components/dialog/maintenance-dialog";
 import FormDeliveryNoteLine from "@/form/forms/delivery-note-line";
 import useCreateDeliveryNoteLineForm from "@/form/hooks/use-create-delivery-note-line";
+import { DIALOG_CREATE_DELIVERY_NOTE_LINE_TEST_ID } from "@/lib/test-ids";
 import { DELIVERY_NOTE_LINE_CREATE_TITLE } from "@/messages/delivery-note";
 
 interface CreateDeliveryNoteLineDialogProps {
@@ -36,7 +37,7 @@ export default function CreateDeliveryNoteLineDialog({
 
   return (
     <MaintenanceDialog
-      testId="dialog-create-delivery-note-line"
+      testId={DIALOG_CREATE_DELIVERY_NOTE_LINE_TEST_ID}
       open={open}
       title={DELIVERY_NOTE_LINE_CREATE_TITLE}
       form={form}

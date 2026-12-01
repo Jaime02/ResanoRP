@@ -14,6 +14,7 @@ import ButtonLink from "@/components/ui/button-link";
 import { ModelActions } from "@/components/ui/model-actions";
 import { useAppContext } from "@/contexts/app-context";
 import { serializePartReference } from "@/lib/serializers";
+import { BUTTON_ADD_REFERENCE_TEST_ID, TABLE_PART_REFERENCES_TEST_ID } from "@/lib/test-ids";
 import { ACTIONS_LABEL, CLIENT_LABEL, REFERENCE_LABEL } from "@/messages/common";
 import {
   CLIENT_REFERENCE_DESCRIPTION_LABEL,
@@ -138,14 +139,14 @@ export default function PartReferencesTable({
   return (
     <>
       <BaseTable
-        testId="table-part-references"
+        testId={TABLE_PART_REFERENCES_TEST_ID}
         columns={columns}
         rows={partReferences}
         defaultState={DEFAULT_STATE}
         headerExtraComponents={
           tableMode === TableMode.Editable ? (
             <ButtonLink
-              testId="button-add-reference"
+              testId={BUTTON_ADD_REFERENCE_TEST_ID}
               variant="success"
               to="."
               search={(prev) => ({ ...prev, createPartReference: true })}

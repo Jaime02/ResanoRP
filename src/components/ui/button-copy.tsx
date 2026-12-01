@@ -3,6 +3,7 @@ import { useCallback, useEffect, useState } from "react";
 
 import { Button } from "@/components/ui/button";
 import { useAppContext } from "@/contexts/app-context";
+import { BUTTON_COPY_TEST_ID } from "@/lib/test-ids";
 import log from "@/logging/log";
 import { LogMessages, LoggerLevels } from "@/logging/types";
 
@@ -51,7 +52,7 @@ export default function ButtonCopy({ value, html, copiedTitle, ...props }: Butto
 
   return (
     <Button
-      testId="button-copy"
+      testId={BUTTON_COPY_TEST_ID}
       variant={hasCopied ? "success" : "secondary"}
       size="icon"
       onClick={async () => handleCopy()}

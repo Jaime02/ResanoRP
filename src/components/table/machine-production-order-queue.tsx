@@ -11,6 +11,11 @@ import { Button } from "@/components/ui/button";
 import { ModelActions } from "@/components/ui/model-actions";
 import { useAppContext } from "@/contexts/app-context";
 import { formatDate, formatPartDimension } from "@/lib/formatters";
+import {
+  BUTTON_MOVE_PRODUCTION_ORDER_TO_QUEUE_START_TEST_ID,
+  BUTTON_START_PRODUCTION_ORDER_TEST_ID,
+  TABLE_MACHINE_PRODUCTION_ORDER_QUEUE_TEST_ID,
+} from "@/lib/test-ids";
 import log from "@/logging/log";
 import { LoggerLevels } from "@/logging/types";
 import { BLUEPRINTS_OF_PART_TITLE } from "@/messages/blueprint";
@@ -146,7 +151,7 @@ export default function TableMachineProductionOrderQueue({
                   blueprints={row.original.part?.blueprints}
                 />
                 <Button
-                  testId="button-move-production-order-to-queue-start"
+                  testId={BUTTON_MOVE_PRODUCTION_ORDER_TO_QUEUE_START_TEST_ID}
                   size="icon"
                   disabled={row.original.id === productionOrdersQueue?.at(0)?.id}
                   onClick={async () => {
@@ -165,7 +170,7 @@ export default function TableMachineProductionOrderQueue({
                   <ArrowUpToLineIcon />
                 </Button>
                 <Button
-                  testId="button-start-production-order"
+                  testId={BUTTON_START_PRODUCTION_ORDER_TEST_ID}
                   size="icon"
                   variant={row.original.id === activeProductionOrderId ? "default" : "success"}
                   onClick={async () => onAssignProductionOrderButtonClick(row.original.id)}
@@ -194,7 +199,7 @@ export default function TableMachineProductionOrderQueue({
 
   return (
     <BaseTable
-      testId="table-machine-production-order-queue"
+      testId={TABLE_MACHINE_PRODUCTION_ORDER_QUEUE_TEST_ID}
       rows={productionOrdersQueue}
       columns={columns}
       skeletonRowsCount={3}

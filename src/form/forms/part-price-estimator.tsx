@@ -20,6 +20,30 @@ import {
   getEstimation,
   getEstimatorCalculatedMaterialCost,
 } from "@/lib/part-price-estimator";
+import {
+  CARD_PART_PRICE_ESTIMATOR_TEST_ID,
+  COMBOBOX_CLIENT_TEST_ID,
+  COMBOBOX_ESTIMATOR_MATERIAL_TEST_ID,
+  CUSTOM_TEST_ID,
+  FORM_PART_PRICE_ESTIMATOR_TEST_ID,
+  INPUT_ESTIMATOR_CLIENT_TEST_ID,
+  INPUT_ESTIMATOR_COATING_COST_TEST_ID,
+  INPUT_ESTIMATOR_MATERIAL_COST_TEST_ID,
+  INPUT_ESTIMATOR_MATERIAL_TEST_ID,
+  INPUT_ESTIMATOR_OTHER_COST_TEST_ID,
+  INPUT_ESTIMATOR_PARTS_PER_HOUR_TEST_ID,
+  INPUT_ESTIMATOR_PART_LENGTH_TEST_ID,
+  INPUT_ESTIMATOR_PRICE_PER_HOUR_TEST_ID,
+  INPUT_ESTIMATOR_QUANTITY_TEST_ID,
+  INPUT_ESTIMATOR_SECOND_OPERATION_COST_TEST_ID,
+  INPUT_ESTIMATOR_SETUP_TIME_TEST_ID,
+  INPUT_ESTIMATOR_TRANSPORT_PERCENTAGE_TEST_ID,
+  INPUT_ESTIMATOR_UNEXPECTED_PERCENTAGE_TEST_ID,
+  INPUT_ESTIMATOR_WASTE_PERCENTAGE_TEST_ID,
+  TABLE_ESTIMATOR_MATERIAL_TEST_ID,
+  TABLE_ESTIMATOR_PENDING_PART_PRICES_TEST_ID,
+  TABLE_ESTIMATOR_SALE_PRICES_TEST_ID,
+} from "@/lib/test-ids";
 import { SELECT_MATERIAL_PLACEHOLDER } from "@/messages/combobox";
 import {
   CLIENT_LABEL,
@@ -106,13 +130,13 @@ export default function FormPartPriceEstimator({
   return (
     <FormContextProvider
       form={form}
-      testId="form-part-price-estimator"
+      testId={FORM_PART_PRICE_ESTIMATOR_TEST_ID}
       formMode={FormMode.Update}
       isLoading={isLoading}
       validationSchema={validationSchema}
       className="items-center"
     >
-      <Card data-testid="card-part-price-estimator" className="w-full gap-3">
+      <Card data-testid={CARD_PART_PRICE_ESTIMATOR_TEST_ID} className="w-full gap-3">
         <section className="flex flex-wrap items-start gap-x-3 gap-y-2">
           <CardTitle level={3} className="basis-full">
             {MATERIAL_LABEL}
@@ -123,8 +147,8 @@ export default function FormPartPriceEstimator({
               children={(field) => (
                 <FieldLayout>
                   <Combobox
-                    id="input-estimator-material"
-                    testId="combobox-estimator-material"
+                    id={INPUT_ESTIMATOR_MATERIAL_TEST_ID}
+                    testId={COMBOBOX_ESTIMATOR_MATERIAL_TEST_ID}
                     items={
                       part?.materials.filter((partMaterial) => formatInactiveMaterialMessage(partMaterial) === null) ??
                       []
@@ -141,7 +165,7 @@ export default function FormPartPriceEstimator({
                 </FieldLayout>
               )}
             />
-            <Table testId="table-estimator-material" className="w-fit max-w-full">
+            <Table testId={TABLE_ESTIMATOR_MATERIAL_TEST_ID} className="w-fit max-w-full">
               <TableHead>
                 <TableRow>
                   <TableHeader>{RAW_MATERIAL_LABEL}</TableHeader>
@@ -171,7 +195,7 @@ export default function FormPartPriceEstimator({
               name="partLength"
               children={(field) => (
                 <field.DecimalInput
-                  id="input-estimator-part-length"
+                  id={INPUT_ESTIMATOR_PART_LENGTH_TEST_ID}
                   label={ESTIMATOR_PART_LENGTH_LABEL}
                   suffix=" mm"
                   className="w-full"
@@ -183,7 +207,7 @@ export default function FormPartPriceEstimator({
               name="wastePercentage"
               children={(field) => (
                 <field.DecimalInput
-                  id="input-estimator-waste-percentage"
+                  id={INPUT_ESTIMATOR_WASTE_PERCENTAGE_TEST_ID}
                   max={99}
                   label={ESTIMATOR_WASTE_LABEL}
                   suffix=" %"
@@ -195,9 +219,9 @@ export default function FormPartPriceEstimator({
             <form.AppField
               name="materialCost"
               children={(field) => (
-                <FieldLayout label={ESTIMATOR_MATERIAL_COST_LABEL} labelFor="input-estimator-material-cost">
+                <FieldLayout label={ESTIMATOR_MATERIAL_COST_LABEL} labelFor={INPUT_ESTIMATOR_MATERIAL_COST_TEST_ID}>
                   <PriceInput
-                    id="input-estimator-material-cost"
+                    id={INPUT_ESTIMATOR_MATERIAL_COST_TEST_ID}
                     className="w-full"
                     value={
                       field.state.value ?? (calculatedMaterialCost !== null ? calculatedMaterialCost.toFixed(3) : null)
@@ -221,7 +245,7 @@ export default function FormPartPriceEstimator({
             name="machineSetupTimeMinutes"
             children={(field) => (
               <field.NumberInput
-                id="input-estimator-setup-time"
+                id={INPUT_ESTIMATOR_SETUP_TIME_TEST_ID}
                 label={ESTIMATOR_MACHINE_SETUP_LABEL}
                 suffix=" min"
                 className="w-full"
@@ -232,7 +256,7 @@ export default function FormPartPriceEstimator({
             name="partsPerHour"
             children={(field) => (
               <field.NumberInput
-                id="input-estimator-parts-per-hour"
+                id={INPUT_ESTIMATOR_PARTS_PER_HOUR_TEST_ID}
                 label={ESTIMATOR_PARTS_PER_HOUR_LABEL}
                 className="w-full"
               />
@@ -242,7 +266,7 @@ export default function FormPartPriceEstimator({
             name="machinePricePerHour"
             children={(field) => (
               <field.NumberInput
-                id="input-estimator-price-per-hour"
+                id={INPUT_ESTIMATOR_PRICE_PER_HOUR_TEST_ID}
                 label={ESTIMATOR_HOURLY_PRICE_LABEL}
                 suffix=" €"
                 className="w-full"
@@ -253,7 +277,7 @@ export default function FormPartPriceEstimator({
             name="unexpectedPercentage"
             children={(field) => (
               <field.DecimalInput
-                id="input-estimator-unexpected-percentage"
+                id={INPUT_ESTIMATOR_UNEXPECTED_PERCENTAGE_TEST_ID}
                 max={99}
                 label={ESTIMATOR_CONTINGENCY_LABEL}
                 suffix=" %"
@@ -266,7 +290,7 @@ export default function FormPartPriceEstimator({
             name="transportPercentage"
             children={(field) => (
               <field.DecimalInput
-                id="input-estimator-transport-percentage"
+                id={INPUT_ESTIMATOR_TRANSPORT_PERCENTAGE_TEST_ID}
                 max={99}
                 label={ESTIMATOR_TRANSPORT_LABEL}
                 suffix=" %"
@@ -291,14 +315,18 @@ export default function FormPartPriceEstimator({
           <form.AppField
             name="coatingCost"
             children={(field) => (
-              <field.PriceInput id="input-estimator-coating-cost" label={ESTIMATOR_COATING_LABEL} className="w-full" />
+              <field.PriceInput
+                id={INPUT_ESTIMATOR_COATING_COST_TEST_ID}
+                label={ESTIMATOR_COATING_LABEL}
+                className="w-full"
+              />
             )}
           />
           <form.AppField
             name="secondOperationCost"
             children={(field) => (
               <field.PriceInput
-                id="input-estimator-second-operation-cost"
+                id={INPUT_ESTIMATOR_SECOND_OPERATION_COST_TEST_ID}
                 label={ESTIMATOR_SECOND_OPERATION_LABEL}
                 className="w-full"
               />
@@ -307,14 +335,18 @@ export default function FormPartPriceEstimator({
           <form.AppField
             name="otherCost"
             children={(field) => (
-              <field.PriceInput id="input-estimator-other-cost" label={ESTIMATOR_OTHERS_LABEL} className="w-full" />
+              <field.PriceInput
+                id={INPUT_ESTIMATOR_OTHER_COST_TEST_ID}
+                label={ESTIMATOR_OTHERS_LABEL}
+                className="w-full"
+              />
             )}
           />
         </section>
         <div className="flex flex-row flex-wrap items-start gap-4">
           <div className="flex min-w-0 flex-col gap-2">
             <CardTitle level={3}>{SALE_PRICE_TITLE}</CardTitle>
-            <Table testId="table-estimator-sale-prices">
+            <Table testId={TABLE_ESTIMATOR_SALE_PRICES_TEST_ID}>
               <TableHead>
                 <TableRow>
                   <TableHeader>{PIECES_LABEL}</TableHeader>
@@ -330,7 +362,7 @@ export default function FormPartPriceEstimator({
               </TableHead>
               <TableBody>
                 {estimationRows.map(({ quantity, estimation, isCustom }) => (
-                  <TableRow key={isCustom ? "custom" : quantity} testId={isCustom ? "custom" : String(quantity)}>
+                  <TableRow key={isCustom ? "custom" : quantity} testId={isCustom ? CUSTOM_TEST_ID : String(quantity)}>
                     <TableCell>
                       {isCustom ? (
                         <form.AppField
@@ -348,7 +380,7 @@ export default function FormPartPriceEstimator({
                           }}
                           children={(field) => (
                             <field.NumberInput
-                              id="input-estimator-quantity"
+                              id={INPUT_ESTIMATOR_QUANTITY_TEST_ID}
                               placeholder={PIECES_LABEL}
                               className="w-[calc(7ch+1.5rem+2px)]"
                             />
@@ -379,7 +411,7 @@ export default function FormPartPriceEstimator({
             </Table>
           </div>
           <BaseTable
-            testId="table-estimator-pending-part-prices"
+            testId={TABLE_ESTIMATOR_PENDING_PART_PRICES_TEST_ID}
             title={PENDING_PRICES_TITLE}
             tableMode={TableMode.Radio}
             columns={pendingPartPriceColumns}
@@ -397,7 +429,9 @@ export default function FormPartPriceEstimator({
         <div className="flex flex-row items-end justify-between gap-2">
           <form.AppField
             name="clientId"
-            children={(field) => <field.ClientCombobox testId="combobox-client" id="input-estimator-client" nullable />}
+            children={(field) => (
+              <field.ClientCombobox testId={COMBOBOX_CLIENT_TEST_ID} id={INPUT_ESTIMATOR_CLIENT_TEST_ID} nullable />
+            )}
           />
           <form.ButtonSubmit
             customText={values.partPriceId !== null ? SAVE_PENDING_PRICE_LABEL : SAVE_NEW_PRICE_LABEL}

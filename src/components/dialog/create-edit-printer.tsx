@@ -6,6 +6,7 @@ import DialogQueryError from "@/components/dialog/query-error";
 import FormPrinter from "@/form/forms/printer";
 import useFormMode from "@/form/hooks/use-form-mode";
 import usePrinterForm from "@/form/hooks/use-printer";
+import { DIALOG_CREATE_EDIT_PRINTER_TEST_ID, DIALOG_ERROR_GET_PRINTER_BY_ID_QUERY_TEST_ID } from "@/lib/test-ids";
 import {
   PRINTER_CREATE_TITLE,
   PRINTER_EDIT_ERROR_TITLE,
@@ -46,7 +47,7 @@ export default function CreateEditPrinterDialog({ createPrinter, editPrinterId }
   if (getPrinterByIdError) {
     return (
       <DialogQueryError
-        testId="dialog-error-get-printer-by-id-query"
+        testId={DIALOG_ERROR_GET_PRINTER_BY_ID_QUERY_TEST_ID}
         title={PRINTER_EDIT_ERROR_TITLE}
         errorMessage={PRINTER_FETCH_ERROR_MESSAGE}
         onClose={onClose}
@@ -56,7 +57,7 @@ export default function CreateEditPrinterDialog({ createPrinter, editPrinterId }
 
   return (
     <MaintenanceDialog
-      testId="dialog-create-edit-printer"
+      testId={DIALOG_CREATE_EDIT_PRINTER_TEST_ID}
       open={createPrinter === true || editPrinterId !== undefined}
       form={form}
       formMode={formMode}

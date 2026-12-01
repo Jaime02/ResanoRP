@@ -3,6 +3,13 @@ import { Label } from "@/components/ui/label";
 import { useAppContext } from "@/contexts/app-context";
 import { useFormContext } from "@/form";
 import FormPartPriceFields from "@/form/forms/part-price-fields";
+import {
+  CHECKBOX_CUSTOM_LINE_TEST_ID,
+  DIALOG_CREATE_DELIVERY_NOTE_LINE_DESCRIPTION_TEST_ID,
+  DIALOG_CREATE_DELIVERY_NOTE_LINE_PART_TEST_ID,
+  DIALOG_CREATE_DELIVERY_NOTE_LINE_QUANTITY_TEST_ID,
+  DIALOG_CREATE_DELIVERY_NOTE_LINE_TEST_ID,
+} from "@/lib/test-ids";
 import { DESCRIPTION_LABEL, QUANTITY_LABEL } from "@/messages/common";
 import { CLIENT_REFERENCE_DESCRIPTION_LABEL } from "@/messages/part";
 import { LINE_WITHOUT_REFERENCE_LABEL } from "@/messages/sell-order";
@@ -25,7 +32,7 @@ export default function FormDeliveryNoteLine({
     <>
       <Label className="flex flex-row items-center gap-2">
         <Checkbox
-          testId="checkbox-custom-line"
+          testId={CHECKBOX_CUSTOM_LINE_TEST_ID}
           checked={isCustomLine}
           onCheckedChange={changeIsCustomLine}
           disabled={isLoading}
@@ -37,7 +44,7 @@ export default function FormDeliveryNoteLine({
           name="partReferenceId"
           children={(field) => (
             <field.PickerPart
-              id="dialog-create-delivery-note-line-part"
+              id={DIALOG_CREATE_DELIVERY_NOTE_LINE_PART_TEST_ID}
               currentClientId={currentClientId}
               pickerMode={TablePartPickerMode.PickReferences}
               onRowSelect={(params) => {
@@ -54,14 +61,14 @@ export default function FormDeliveryNoteLine({
         name="description"
         children={(field) => (
           <field.TextInput
-            id="dialog-create-delivery-note-line-description"
+            id={DIALOG_CREATE_DELIVERY_NOTE_LINE_DESCRIPTION_TEST_ID}
             label={isCustomLine ? DESCRIPTION_LABEL : CLIENT_REFERENCE_DESCRIPTION_LABEL}
           />
         )}
       />
       {isAdmin ? (
         <FormPartPriceFields
-          idPrefix="dialog-create-delivery-note-line"
+          idPrefix={DIALOG_CREATE_DELIVERY_NOTE_LINE_TEST_ID}
           priceFieldName="unitPrice"
           currentClientId={currentClientId}
           isCustomLine={isCustomLine}
@@ -70,7 +77,11 @@ export default function FormDeliveryNoteLine({
         <form.AppField
           name="quantity"
           children={(field) => (
-            <field.NumberInput id="dialog-create-delivery-note-line-quantity" label={QUANTITY_LABEL} min={-Infinity} />
+            <field.NumberInput
+              id={DIALOG_CREATE_DELIVERY_NOTE_LINE_QUANTITY_TEST_ID}
+              label={QUANTITY_LABEL}
+              min={-Infinity}
+            />
           )}
         />
       )}

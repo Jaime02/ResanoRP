@@ -20,6 +20,20 @@ import FieldLayoutContainer from "@/form/components/field-layout-container";
 import useMaterialLotForm from "@/form/hooks/use-material-lot";
 import { formatDate } from "@/lib/formatters";
 import { serializeMaterialLot } from "@/lib/serializers";
+import {
+  BUTTON_CREATE_MATERIAL_LOT_TEST_ID,
+  BUTTON_MATERIAL_LOT_MOVEMENTS_TEST_ID,
+  CHECKBOX_SHOW_USED_UP_MATERIAL_LOTS_TEST_ID,
+  DIALOG_CREATE_EDIT_MATERIAL_LOT_TEST_ID,
+  DIALOG_MATERIAL_LOTS_TEST_ID,
+  DIALOG_MATERIAL_LOT_HEAT_TEST_ID,
+  DIALOG_MATERIAL_LOT_MOVEMENTS_TEST_ID,
+  DIALOG_MATERIAL_LOT_RECEIVED_AT_TEST_ID,
+  DIALOG_MATERIAL_LOT_RECEIVED_QUANTITY_TEST_ID,
+  DIALOG_MATERIAL_LOT_UNIT_TEST_ID,
+  DROPZONE_MATERIAL_LOT_CERTIFICATE_TEST_ID,
+  TABLE_MATERIAL_LOTS_TEST_ID,
+} from "@/lib/test-ids";
 import { ACTIONS_LABEL } from "@/messages/common";
 import {
   HEAT_LABEL,
@@ -72,7 +86,7 @@ function DialogMaterialLotForm({
 
   return (
     <MaintenanceDialog
-      testId="dialog-create-edit-material-lot"
+      testId={DIALOG_CREATE_EDIT_MATERIAL_LOT_TEST_ID}
       open={open}
       form={form}
       formMode={formMode}
@@ -85,29 +99,32 @@ function DialogMaterialLotForm({
     >
       <form.AppField
         name="heat"
-        children={(field) => <field.TextInput id="dialog-material-lot-heat" label={HEAT_LABEL} />}
+        children={(field) => <field.TextInput id={DIALOG_MATERIAL_LOT_HEAT_TEST_ID} label={HEAT_LABEL} />}
       />
       <form.AppField
         name="unit"
-        children={(field) => <field.MaterialLotUnitCombobox id="dialog-material-lot-unit" />}
+        children={(field) => <field.MaterialLotUnitCombobox id={DIALOG_MATERIAL_LOT_UNIT_TEST_ID} />}
       />
       <form.AppField
         name="receivedQuantity"
         children={(field) => (
-          <field.NumberInput id="dialog-material-lot-received-quantity" label={MATERIAL_LOT_RECEIVED_QUANTITY_LABEL} />
+          <field.NumberInput
+            id={DIALOG_MATERIAL_LOT_RECEIVED_QUANTITY_TEST_ID}
+            label={MATERIAL_LOT_RECEIVED_QUANTITY_LABEL}
+          />
         )}
       />
       <form.AppField
         name="receivedAt"
         children={(field) => (
-          <field.DateInput id="dialog-material-lot-received-at" label={MATERIAL_LOT_RECEIVED_AT_LABEL} />
+          <field.DateInput id={DIALOG_MATERIAL_LOT_RECEIVED_AT_TEST_ID} label={MATERIAL_LOT_RECEIVED_AT_LABEL} />
         )}
       />
       <FieldLayoutContainer>
         <FieldLabel labelFor={certificateInputId}>{MATERIAL_LOT_CERTIFICATE_LABEL}</FieldLabel>
         <Dropzone
           id={certificateInputId}
-          testId="dropzone-material-lot-certificate"
+          testId={DROPZONE_MATERIAL_LOT_CERTIFICATE_TEST_ID}
           filterFieldName="certificate"
           accept={{ "application/pdf": [] }}
           src={certificate}
@@ -131,7 +148,7 @@ function DialogMaterialLotMovements({
 
   return (
     <Dialog open={materialLot !== undefined} onOpenChange={(open) => !open && onClose()}>
-      <DialogContent data-testid="dialog-material-lot-movements">
+      <DialogContent data-testid={DIALOG_MATERIAL_LOT_MOVEMENTS_TEST_ID}>
         <DialogHeader>
           <DialogTitle>
             {MATERIAL_LOT_MOVEMENTS_TITLE} {materialLot?.heat}
@@ -191,7 +208,7 @@ export default function DialogMaterialLots({ material, onClose }: DialogMaterial
             extraComponentsStart={
               <>
                 <Button
-                  testId="button-material-lot-movements"
+                  testId={BUTTON_MATERIAL_LOT_MOVEMENTS_TEST_ID}
                   size="icon"
                   variant="secondary"
                   onClick={() => setMovementsMaterialLotId(row.original.id)}
@@ -242,7 +259,7 @@ export default function DialogMaterialLots({ material, onClose }: DialogMaterial
 
   return (
     <Dialog open={material !== undefined} onOpenChange={(open) => !open && onClose()}>
-      <DialogContent data-testid="dialog-material-lots">
+      <DialogContent data-testid={DIALOG_MATERIAL_LOTS_TEST_ID}>
         <DialogHeader>
           <DialogTitle className="inline-flex items-center gap-1">
             {MATERIAL_LOTS_TITLE} <ShapeIcon shapeName={material?.shapeName} /> {material?.name}
@@ -251,7 +268,7 @@ export default function DialogMaterialLots({ material, onClose }: DialogMaterial
         {material !== undefined && (
           <>
             <BaseTable
-              testId="table-material-lots"
+              testId={TABLE_MATERIAL_LOTS_TEST_ID}
               columns={columns}
               rows={visibleMaterialLots}
               isLoading={isLoading}
@@ -261,14 +278,14 @@ export default function DialogMaterialLots({ material, onClose }: DialogMaterial
                   <FieldLayoutContainer className="flex-row items-center gap-2">
                     <Checkbox
                       id={showUsedUpCheckboxId}
-                      testId="checkbox-show-used-up-material-lots"
+                      testId={CHECKBOX_SHOW_USED_UP_MATERIAL_LOTS_TEST_ID}
                       checked={showUsedUp}
                       onCheckedChange={setShowUsedUp}
                     />
                     <FieldLabel labelFor={showUsedUpCheckboxId}>{SHOW_USED_UP_MATERIAL_LOTS_LABEL}</FieldLabel>
                   </FieldLayoutContainer>
                   <Button
-                    testId="button-create-material-lot"
+                    testId={BUTTON_CREATE_MATERIAL_LOT_TEST_ID}
                     variant="success"
                     onClick={() => setFormMaterialLot(null)}
                   >

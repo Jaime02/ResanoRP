@@ -16,6 +16,16 @@ import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "
 import { Separator } from "@/components/ui/separator";
 import { useAppContext } from "@/contexts/app-context";
 import { downloadUrl } from "@/lib/print";
+import {
+  BUTTON_DOWNLOAD_DELIVERY_NOTE_TEST_ID,
+  BUTTON_PRINT_DELIVERY_NOTE_ONCE_TEST_ID,
+  BUTTON_PRINT_DELIVERY_NOTE_TEST_ID,
+  BUTTON_PRINT_DELIVERY_NOTE_TWICE_TEST_ID,
+  BUTTON_PRINT_DELIVERY_NOTE_WITHOUT_PRICES_TEST_ID,
+  BUTTON_PRINT_DELIVERY_NOTE_WITH_PRICES_TEST_ID,
+  DIALOG_DELIVERY_NOTE_PRICES_CONTENT_TEST_ID,
+  DIALOG_PRINT_DELIVERY_NOTE_CONTENT_TEST_ID,
+} from "@/lib/test-ids";
 import { DOWNLOAD_LABEL, PRINT_LABEL } from "@/messages/common";
 import {
   PRINT_DELIVERY_NOTE_MESSAGE,
@@ -73,7 +83,7 @@ export default function DialogPrintDeliveryNote({ deliveryNoteId, iconOnly = fal
   return (
     <>
       <Button
-        testId="button-print-delivery-note"
+        testId={BUTTON_PRINT_DELIVERY_NOTE_TEST_ID}
         size={iconOnly ? "icon" : undefined}
         onClick={() => {
           if (!isAdmin) return void openPreview(false);
@@ -86,21 +96,21 @@ export default function DialogPrintDeliveryNote({ deliveryNoteId, iconOnly = fal
       </Button>
       <AlertDialog open={isAskingForPrices} onOpenChange={setIsAskingForPrices}>
         <AlertDialogContent
-          data-testid="dialog-delivery-note-prices-content"
+          data-testid={DIALOG_DELIVERY_NOTE_PRICES_CONTENT_TEST_ID}
           finalFocus={() => !isOpeningPreviewRef.current}
         >
           <AlertDialogTitle>{PRINT_DELIVERY_NOTE_TITLE}</AlertDialogTitle>
           <AlertDialogDescription>{PRINT_DELIVERY_NOTE_MESSAGE}</AlertDialogDescription>
           <AlertDialogFooter>
             <AlertDialogAction
-              testId="button-print-delivery-note-without-prices"
+              testId={BUTTON_PRINT_DELIVERY_NOTE_WITHOUT_PRICES_TEST_ID}
               variant="secondary"
               onClick={() => void openPreview(false)}
             >
               {WITHOUT_PRICES_LABEL}
             </AlertDialogAction>
             <AlertDialogAction
-              testId="button-print-delivery-note-with-prices"
+              testId={BUTTON_PRINT_DELIVERY_NOTE_WITH_PRICES_TEST_ID}
               variant="success"
               onClick={() => void openPreview(true)}
             >
@@ -110,14 +120,14 @@ export default function DialogPrintDeliveryNote({ deliveryNoteId, iconOnly = fal
         </AlertDialogContent>
       </AlertDialog>
       <Dialog open={previewUrl !== undefined} onOpenChange={(open) => !open && setPreviewUrl(undefined)}>
-        <DialogContent data-testid="dialog-print-delivery-note-content" isLoading={isLoading}>
+        <DialogContent data-testid={DIALOG_PRINT_DELIVERY_NOTE_CONTENT_TEST_ID} isLoading={isLoading}>
           <DialogHeader>
             <DialogTitle>Albarán {deliveryNoteId}</DialogTitle>
           </DialogHeader>
           <PDFViewer url={previewUrl} />
           <DialogFooter>
             <Button
-              testId="button-download-delivery-note"
+              testId={BUTTON_DOWNLOAD_DELIVERY_NOTE_TEST_ID}
               variant="secondary"
               onClick={() => previewUrl !== undefined && downloadUrl(previewUrl, `albaran-${deliveryNoteId}.pdf`)}
             >
@@ -129,7 +139,7 @@ export default function DialogPrintDeliveryNote({ deliveryNoteId, iconOnly = fal
               {(printPdf, isPrinting) => (
                 <>
                   <Button
-                    testId="button-print-delivery-note-once"
+                    testId={BUTTON_PRINT_DELIVERY_NOTE_ONCE_TEST_ID}
                     disabled={isPrinting}
                     onClick={() => void printPdf(previewUrl)}
                   >
@@ -137,7 +147,7 @@ export default function DialogPrintDeliveryNote({ deliveryNoteId, iconOnly = fal
                     {PRINT_LABEL}
                   </Button>
                   <Button
-                    testId="button-print-delivery-note-twice"
+                    testId={BUTTON_PRINT_DELIVERY_NOTE_TWICE_TEST_ID}
                     disabled={isPrinting}
                     onClick={async () => printPdf(await generate(withPrices, 2))}
                   >

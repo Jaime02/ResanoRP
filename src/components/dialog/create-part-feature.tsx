@@ -4,6 +4,15 @@ import { useCallback } from "react";
 import MaintenanceDialog from "@/components/dialog/maintenance-dialog";
 import useCreatePartFeatureForm from "@/form/hooks/use-create-part-feature";
 import {
+  DIALOG_CREATE_PART_FEATURE_TEST_ID,
+  INPUT_FEATURE_CREATE_PART_FEATURE_DIALOG_TEST_ID,
+  INPUT_FEATURE_TEST_ID,
+  INPUT_MAX_VALUE_CREATE_PART_FEATURE_DIALOG_TEST_ID,
+  INPUT_MAX_VALUE_TEST_ID,
+  INPUT_MIN_VALUE_CREATE_PART_FEATURE_DIALOG_TEST_ID,
+  INPUT_MIN_VALUE_TEST_ID,
+} from "@/lib/test-ids";
+import {
   PART_FEATURE_CREATE_TITLE,
   PART_FEATURE_FORM_LABEL,
   PART_FEATURE_MAX_VALUE_LABEL,
@@ -27,7 +36,7 @@ export default function DialogCreatePartFeature({ open, partId }: DialogCreatePa
 
   return (
     <MaintenanceDialog
-      testId="dialog-create-part-feature"
+      testId={DIALOG_CREATE_PART_FEATURE_TEST_ID}
       form={form}
       formMode={formMode}
       open={open === true && partId !== undefined}
@@ -40,8 +49,8 @@ export default function DialogCreatePartFeature({ open, partId }: DialogCreatePa
         name="feature"
         children={(field) => (
           <field.TextInput
-            id="input-feature-create-part-feature-dialog"
-            testId="input-feature"
+            id={INPUT_FEATURE_CREATE_PART_FEATURE_DIALOG_TEST_ID}
+            testId={INPUT_FEATURE_TEST_ID}
             label={PART_FEATURE_FORM_LABEL}
           />
         )}
@@ -50,8 +59,8 @@ export default function DialogCreatePartFeature({ open, partId }: DialogCreatePa
         name="minValue"
         children={(field) => (
           <field.DecimalInput
-            id="input-min-value-create-part-feature-dialog"
-            testId="input-min-value"
+            id={INPUT_MIN_VALUE_CREATE_PART_FEATURE_DIALOG_TEST_ID}
+            testId={INPUT_MIN_VALUE_TEST_ID}
             label={PART_FEATURE_MIN_VALUE_LABEL}
             min={-Infinity}
             decimalScale={2}
@@ -62,8 +71,8 @@ export default function DialogCreatePartFeature({ open, partId }: DialogCreatePa
         name="maxValue"
         children={(field) => (
           <field.DecimalInput
-            id="input-max-value-create-part-feature-dialog"
-            testId="input-max-value"
+            id={INPUT_MAX_VALUE_CREATE_PART_FEATURE_DIALOG_TEST_ID}
+            testId={INPUT_MAX_VALUE_TEST_ID}
             label={PART_FEATURE_MAX_VALUE_LABEL}
             min={-Infinity}
             decimalScale={2}

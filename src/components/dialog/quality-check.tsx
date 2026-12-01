@@ -7,6 +7,16 @@ import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle, DialogT
 import { FormContextProvider } from "@/form";
 import useCreateQualityCheckForm from "@/form/hooks/use-create-quality-check";
 import { resetForm } from "@/form/utils";
+import {
+  BUTTON_CONFIRM_QUALITY_CHECK_TEST_ID,
+  BUTTON_QUALITY_CHECK_CREATE_TEST_ID,
+  DIALOG_QUALITY_CHECK_CREATE_TEST_ID,
+  INPUT_QUALITY_CHECK_QUANTITY_TEST_ID,
+  TABLE_QUALITY_CHECK_FEATURES_TEST_ID,
+  getCheckboxQualityCheckTestId,
+  getInputQualityCheckNotesTestId,
+  getInputQualityCheckValueTestId,
+} from "@/lib/test-ids";
 import { NOTES_LABEL, SAVE_LABEL } from "@/messages/common";
 import { PART_FEATURE_LABEL, PART_FEATURE_MAX_VALUE_LABEL, PART_FEATURE_MIN_VALUE_LABEL } from "@/messages/part";
 import {
@@ -56,8 +66,8 @@ export default function DialogQualityCheck({ productionOrderId, partFeatures }: 
               name={`results[${index}].value`}
               children={(field) => (
                 <field.DecimalInput
-                  id={`input-quality-check-value-${original.id}`}
-                  testId={`input-quality-check-value-${original.id}`}
+                  id={getInputQualityCheckValueTestId(original.id)}
+                  testId={getInputQualityCheckValueTestId(original.id)}
                   decimalScale={2}
                   min={-Infinity}
                 />
@@ -66,7 +76,7 @@ export default function DialogQualityCheck({ productionOrderId, partFeatures }: 
           ) : (
             <form.AppField
               name={`results[${index}].ok`}
-              children={(field) => <field.Checkbox id={`checkbox-quality-check-${original.id}`} showUncheckedIcon />}
+              children={(field) => <field.Checkbox id={getCheckboxQualityCheckTestId(original.id)} showUncheckedIcon />}
             />
           ),
         header: QUALITY_CHECK_MEASUREMENT_LABEL,
@@ -78,8 +88,8 @@ export default function DialogQualityCheck({ productionOrderId, partFeatures }: 
             name={`results[${index}].notes`}
             children={(field) => (
               <field.TextInput
-                id={`input-quality-check-notes-${original.id}`}
-                testId={`input-quality-check-notes-${original.id}`}
+                id={getInputQualityCheckNotesTestId(original.id)}
+                testId={getInputQualityCheckNotesTestId(original.id)}
               />
             )}
           />
@@ -93,10 +103,14 @@ export default function DialogQualityCheck({ productionOrderId, partFeatures }: 
 
   return (
     <Dialog open={isOpen} onOpenChange={onOpenChange}>
-      <DialogTrigger data-testid="button-quality-check-create" variant="success" disabled={partFeatures.length === 0}>
+      <DialogTrigger
+        data-testid={BUTTON_QUALITY_CHECK_CREATE_TEST_ID}
+        variant="success"
+        disabled={partFeatures.length === 0}
+      >
         <PlusIcon /> {REGISTER_QUALITY_CHECK_LABEL}
       </DialogTrigger>
-      <DialogContent data-testid="dialog-quality-check-create" isLoading={isLoading}>
+      <DialogContent data-testid={DIALOG_QUALITY_CHECK_CREATE_TEST_ID} isLoading={isLoading}>
         <FormContextProvider
           form={form as any}
           formMode={formMode}
@@ -110,15 +124,15 @@ export default function DialogQualityCheck({ productionOrderId, partFeatures }: 
             name="producedQuantity"
             children={(field) => (
               <field.NumberInput
-                id="input-quality-check-quantity"
-                testId="input-quality-check-quantity"
+                id={INPUT_QUALITY_CHECK_QUANTITY_TEST_ID}
+                testId={INPUT_QUALITY_CHECK_QUANTITY_TEST_ID}
                 label={UNITS_PRODUCED_LABEL}
               />
             )}
           />
-          <BaseTable testId="table-quality-check-features" title={null} columns={columns} rows={partFeatures} />
+          <BaseTable testId={TABLE_QUALITY_CHECK_FEATURES_TEST_ID} title={null} columns={columns} rows={partFeatures} />
           <DialogFooter>
-            <form.ButtonSubmit testId="button-confirm-quality-check" customText={SAVE_LABEL} />
+            <form.ButtonSubmit testId={BUTTON_CONFIRM_QUALITY_CHECK_TEST_ID} customText={SAVE_LABEL} />
           </DialogFooter>
         </FormContextProvider>
       </DialogContent>

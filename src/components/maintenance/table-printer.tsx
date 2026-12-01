@@ -16,6 +16,7 @@ import { useAppContext } from "@/contexts/app-context";
 import type { TPrinterForm } from "@/form/hooks/use-printer";
 import { formatPrinterAddress } from "@/lib/formatters";
 import { serializePrinter } from "@/lib/serializers";
+import { BUTTON_PING_PRINTER_TEST_ID, CHECKBOX_PRINTER_FOR_TAGS_TEST_ID, TABLE_PRINTER_TEST_ID } from "@/lib/test-ids";
 import { ACTIONS_LABEL, NAME_LABEL } from "@/messages/common";
 import {
   PRINTER_ADDRESS_LABEL,
@@ -48,7 +49,7 @@ function ButtonPingPrinter({ printerId, printerName }: { printerId: number; prin
 
   return (
     <Button
-      testId="button-ping-printer"
+      testId={BUTTON_PING_PRINTER_TEST_ID}
       size="icon"
       variant="secondary"
       disabled={isPinging}
@@ -96,7 +97,7 @@ export default function TableMaintenancePrinter({ editPrinterId, createPrinter, 
       }),
       columnHelper.accessor("forTags", {
         cell: (info) => (
-          <Checkbox testId="checkbox-printer-for-tags" className="mx-auto" checked={info.getValue()} readOnly />
+          <Checkbox testId={CHECKBOX_PRINTER_FOR_TAGS_TEST_ID} className="mx-auto" checked={info.getValue()} readOnly />
         ),
         header: PRINTER_FOR_TAGS_LABEL,
         id: "forTags",
@@ -138,7 +139,7 @@ export default function TableMaintenancePrinter({ editPrinterId, createPrinter, 
   return (
     <>
       <BaseTable
-        testId="table-printer"
+        testId={TABLE_PRINTER_TEST_ID}
         columns={columns}
         rows={printers}
         isLoading={props.isLoading === true || isLoadingPrinters}

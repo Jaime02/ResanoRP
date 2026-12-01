@@ -7,6 +7,7 @@ import type { TBaseTableFeatures } from "@/components/table/base-table";
 import { TableHeadFilter } from "@/components/table/head-filter";
 import { Button } from "@/components/ui/button";
 import { TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { getButtonResizeTestId, getButtonSortTestId, getInputFilterTestId } from "@/lib/test-ids";
 import type { TBaseModel, TTableState } from "@/schemas";
 
 interface BaseTableHeadProps<TRow extends TBaseModel = TBaseModel> {
@@ -55,7 +56,7 @@ export default function BaseTableHead<TRow extends TBaseModel = TBaseModel>({
                     <div className="flex w-full items-center gap-1">
                       {canBeSorted && (
                         <Button
-                          testId={`button-sort-${String(header.column.id)}`}
+                          testId={getButtonSortTestId(String(header.column.id))}
                           className="shrink-0"
                           size="icon"
                           variant="secondary"
@@ -72,7 +73,7 @@ export default function BaseTableHead<TRow extends TBaseModel = TBaseModel>({
                       )}
                       {canBeFiltered && (
                         <TableHeadFilter
-                          testId={`input-filter-${String(header.column.id)}`}
+                          testId={getInputFilterTestId(String(header.column.id))}
                           table={table}
                           header={header}
                           onStateChange={onStateChange}
@@ -83,7 +84,7 @@ export default function BaseTableHead<TRow extends TBaseModel = TBaseModel>({
                 </div>
                 {canBeResized && (
                   <Button
-                    testId={`button-resize-${String(header.column.id)}`}
+                    testId={getButtonResizeTestId(String(header.column.id))}
                     size="unstyled"
                     variant="secondary"
                     className="absolute top-1/2 right-0 z-10 flex h-[calc(100%-8px)] w-5 translate-x-1/2 -translate-y-1/2 transform cursor-col-resize items-center justify-center"

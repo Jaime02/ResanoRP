@@ -9,6 +9,22 @@ import { USER_IP_CONSTRAINT, dbTableUser } from "@/db/schema";
 import { getAuditDocumentLabel, getAuditLogRange } from "@/lib/backoffice";
 import { addAppDays, startOfAppMonth } from "@/lib/dates";
 import { DateFormat, formatDate } from "@/lib/formatters";
+import {
+  BUTTON_ACTION_TEST_ID,
+  BUTTON_CLEAR_ERRORS_LOG_TEST_ID,
+  BUTTON_DELETE_TEST_ID,
+  BUTTON_EDIT_TEST_ID,
+  BUTTON_LINK_BACKOFFICE_TEST_ID,
+  BUTTON_SUBMIT_TEST_ID,
+  DIALOG_CLEAR_LOG_CONTENT_TEST_ID,
+  DIALOG_CREATE_EDIT_USER_TEST_ID,
+  DIALOG_DELETE_MODEL_CONTENT_TEST_ID,
+  FORM_CONFIGURATION_TEST_ID,
+  LIST_ERRORS_LOG_TEST_ID,
+  SPAN_CURRENT_USER_NAME_TEST_ID,
+  TABLE_AUDIT_LOG_TEST_ID,
+  TABLE_USER_TEST_ID,
+} from "@/lib/test-ids";
 import { errorsLogFilePath } from "@/logging/logger";
 import {
   AUDIT_ADMIN_LABEL,
@@ -52,12 +68,12 @@ const EDITED_VAT_PERCENTAGES = [10, 11];
 const LONG_AGO = new Date("2000-01-01");
 
 async function editVatPercentage(page: Page, vatPercentage: number) {
-  const formConfiguration = page.getByTestId("form-configuration");
+  const formConfiguration = page.getByTestId(FORM_CONFIGURATION_TEST_ID);
   await assertFormLoaded(formConfiguration);
   await getFormInputByLabel(formConfiguration, VAT_PERCENTAGE_LABEL, InputElementType.Number).fill(
     String(vatPercentage),
   );
-  await formConfiguration.getByTestId("button-submit").click();
+  await formConfiguration.getByTestId(BUTTON_SUBMIT_TEST_ID).click();
   await expectSingleSuccessToast(page, CONFIGURATION_EDITED_MESSAGE);
 }
 
@@ -72,7 +88,7 @@ test("the Backoffice shows the audit log in a readable way and clears the errors
   openPage,
   baseURL,
 }) => {
-  const tableAuditLog = page.getByTestId("table-audit-log");
+  const tableAuditLog = page.getByTestId(TABLE_AUDIT_LOG_TEST_ID);
 
   const [firstVatPercentage, otherBrowserVatPercentage] = EDITED_VAT_PERCENTAGES;
 
@@ -80,7 +96,7 @@ test("the Backoffice shows the audit log in a readable way and clears the errors
     await page.goto("/maintenance?tab=configuration");
     await editVatPercentage(page, firstVatPercentage);
 
-    await page.getByTestId("button-link-backoffice").click();
+    await page.getByTestId(BUTTON_LINK_BACKOFFICE_TEST_ID).click();
     await expect(page).toHaveURL((url) => url.pathname === "/backoffice");
     await assertTableRowCount(tableAuditLog, 1);
   });
@@ -111,7 +127,7 @@ test("the Backoffice shows the audit log in a readable way and clears the errors
 
   await test.step("the audit log is paged, newest first", async () => {
     const state: TTableAuditLogState = { pagination: { pageSize: 1 } };
-    await page.goto(`/backoffice?${new URLSearchParams({ "table-audit-log": JSON.stringify(state) })}`);
+    await page.goto(`/backoffice?${new URLSearchParams({ [TABLE_AUDIT_LOG_TEST_ID]: JSON.stringify(state) })}`);
     await assertTableRowCount(tableAuditLog, EDITED_VAT_PERCENTAGES.length);
     await expect(getTableRows(tableAuditLog)).toHaveCount(1);
     const newestInput = await getTableRows(tableAuditLog).first().getByTestId("input").innerText();
@@ -155,7 +171,7 @@ test("the Backoffice shows the audit log in a readable way and clears the errors
       { rowCount: 0, state: { filters: [{ id: "timestamp", value: { endDate: addAppDays(loggedDay, -1) } }] } },
     );
     for (const { state, rowCount } of filteredStates) {
-      await page.goto(`/backoffice?${new URLSearchParams({ "table-audit-log": JSON.stringify(state) })}`);
+      await page.goto(`/backoffice?${new URLSearchParams({ [TABLE_AUDIT_LOG_TEST_ID]: JSON.stringify(state) })}`);
       await assertTableRowCount(tableAuditLog, rowCount);
     }
   });
@@ -182,11 +198,11 @@ test("the Backoffice shows the audit log in a readable way and clears the errors
     );
     await page.goto("/backoffice");
     await page.getByRole("tab", { name: ERRORS_LOG_LABEL }).click();
-    const listErrors = page.getByTestId("list-errors-log");
+    const listErrors = page.getByTestId(LIST_ERRORS_LOG_TEST_ID);
     await expect(listErrors).toContainText(errorMessage);
 
-    await page.getByTestId("button-clear-errors-log").click();
-    await page.getByTestId("dialog-clear-log-content").getByTestId("button-action").click();
+    await page.getByTestId(BUTTON_CLEAR_ERRORS_LOG_TEST_ID).click();
+    await page.getByTestId(DIALOG_CLEAR_LOG_CONTENT_TEST_ID).getByTestId(BUTTON_ACTION_TEST_ID).click();
     await expectSingleSuccessToast(page, LOG_CLEARED_MESSAGE);
     await expect(listErrors).toHaveCount(0);
     await expect(page.getByRole("tabpanel").getByText(NO_DATA_MESSAGE)).toBeVisible();
@@ -203,7 +219,7 @@ test("the Backoffice shows the audit log in a readable way and clears the errors
 
     const loggedDay = (await readAuditLog())[0].timestamp;
     const state: TTableAuditLogState = { filters: [{ id: "timestamp", value: { startDate: loggedDay } }] };
-    await page.goto(`/backoffice?${new URLSearchParams({ "table-audit-log": JSON.stringify(state) })}`);
+    await page.goto(`/backoffice?${new URLSearchParams({ [TABLE_AUDIT_LOG_TEST_ID]: JSON.stringify(state) })}`);
     await expect(page.getByText(getAuditLogStartNote(String(formatDate(loggedDay))))).toBeVisible();
     await assertTableRowCount(tableAuditLog, EDITED_VAT_PERCENTAGES.length);
   });
@@ -213,7 +229,7 @@ test(
   "the audit log names the document a change was made to",
   { annotation: TestAnnotations.ResetSellOrders },
   async ({ page }) => {
-    const tableAuditLog = page.getByTestId("table-audit-log");
+    const tableAuditLog = page.getByTestId(TABLE_AUDIT_LOG_TEST_ID);
     const sellOrder = mockSellOrders[0];
     const sellOrderLine = getMockSellOrderLines(sellOrder.id)[0];
     const lineDeletePath = "sellOrderLine.delete";
@@ -236,7 +252,7 @@ test(
         { rowCount: 0, state: { filters: [{ id: "document", value: `${sellOrderLabel}0` }] } },
       ];
       for (const { state, rowCount } of filteredStates) {
-        await page.goto(`/backoffice?${new URLSearchParams({ "table-audit-log": JSON.stringify(state) })}`);
+        await page.goto(`/backoffice?${new URLSearchParams({ [TABLE_AUDIT_LOG_TEST_ID]: JSON.stringify(state) })}`);
         await assertTableRowCount(tableAuditLog, rowCount);
       }
     });
@@ -244,13 +260,13 @@ test(
 );
 
 test("the Usuarios of the Backoffice name an IP in the header and in the audit log", async ({ page, db }) => {
-  const tableUser = page.getByTestId("table-user");
-  const tableAuditLog = page.getByTestId("table-audit-log");
-  const dialogCreateEditUser = page.getByTestId("dialog-create-edit-user");
-  const spanCurrentUserName = page.getByTestId("span-current-user-name");
+  const tableUser = page.getByTestId(TABLE_USER_TEST_ID);
+  const tableAuditLog = page.getByTestId(TABLE_AUDIT_LOG_TEST_ID);
+  const dialogCreateEditUser = page.getByTestId(DIALOG_CREATE_EDIT_USER_TEST_ID);
+  const spanCurrentUserName = page.getByTestId(SPAN_CURRENT_USER_NAME_TEST_ID);
   const userName = "Juan";
   const otherIp = "10.0.0.1";
-  const buttonSubmitUser = dialogCreateEditUser.getByTestId("button-submit");
+  const buttonSubmitUser = dialogCreateEditUser.getByTestId(BUTTON_SUBMIT_TEST_ID);
   const fillUser = async (name: string, ip: string) => {
     await getFormInputByLabel(dialogCreateEditUser, NAME_LABEL).fill(name);
     await getFormInputByLabel(dialogCreateEditUser, IP_LABEL).fill(ip);
@@ -284,7 +300,7 @@ test("the Usuarios of the Backoffice name an IP in the header and in the audit l
   const browserIp = (await readAuditLog())[0].ip!;
 
   await test.step("the IP of this browser shows its name at once in the header and in the audit log", async () => {
-    await (await findTableRowByText(tableUser, userName)).getByTestId("button-edit").click();
+    await (await findTableRowByText(tableUser, userName)).getByTestId(BUTTON_EDIT_TEST_ID).click();
     await assertFormLoaded(dialogCreateEditUser);
     await submitUser(userName, browserIp);
     await expectSingleSuccessToast(page, USER_EDITED_MESSAGE);
@@ -295,7 +311,7 @@ test("the Usuarios of the Backoffice name an IP in the header and in the audit l
       getAuditUserNameLabel(userName, AUDIT_ADMIN_LABEL),
     );
     const state: TTableAuditLogState = { filters: [{ id: "user", value: userName.toLowerCase() }] };
-    await page.goto(`/backoffice?${new URLSearchParams({ "table-audit-log": JSON.stringify(state) })}`);
+    await page.goto(`/backoffice?${new URLSearchParams({ [TABLE_AUDIT_LOG_TEST_ID]: JSON.stringify(state) })}`);
     await assertTableRowCount(tableAuditLog, (await readAuditLog()).length);
   });
 
@@ -314,8 +330,8 @@ test("the Usuarios of the Backoffice name an IP in the header and in the audit l
   await test.step("deleting the Usuario takes its name out of the header", async () => {
     await openAndConfirmAlertDialog(
       page,
-      (await findTableRowByText(tableUser, userName)).getByTestId("button-delete"),
-      "dialog-delete-model-content",
+      (await findTableRowByText(tableUser, userName)).getByTestId(BUTTON_DELETE_TEST_ID),
+      DIALOG_DELETE_MODEL_CONTENT_TEST_ID,
     );
     await expectSingleSuccessToast(page, USER_DELETED_MESSAGE);
     await expect(spanCurrentUserName).toHaveCount(0);

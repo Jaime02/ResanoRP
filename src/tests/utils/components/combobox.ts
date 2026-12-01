@@ -1,28 +1,35 @@
 import { expect } from "@playwright/test";
 import type { Locator, Page } from "@playwright/test";
 
+import {
+  BUTTON_CLEAR_TEST_ID,
+  BUTTON_TRIGGER_TEST_ID,
+  COMBOBOX_INPUT_FILTER_TEST_ID,
+  COMBOBOX_LIST_TEST_ID,
+} from "@/lib/test-ids";
+
 export async function openCombobox(combobox: Locator) {
-  await combobox.getByTestId("button-trigger").click();
+  await combobox.getByTestId(BUTTON_TRIGGER_TEST_ID).click();
 }
 
 export async function fillComboboxFilter(page: Page, value: string) {
-  await page.getByTestId("combobox-input-filter").fill(value);
+  await page.getByTestId(COMBOBOX_INPUT_FILTER_TEST_ID).fill(value);
 }
 
 export async function assertComboboxOptionsCount(page: Page, expectedCount: number) {
-  await expect(page.getByTestId("combobox-list").locator("[role='option']")).toHaveCount(expectedCount);
+  await expect(page.getByTestId(COMBOBOX_LIST_TEST_ID).locator("[role='option']")).toHaveCount(expectedCount);
 }
 
 export async function assertComboboxOptionTexts(page: Page, expectedTexts: Array<string>) {
-  await expect(page.getByTestId("combobox-list").locator("[role='option']")).toHaveText(expectedTexts);
+  await expect(page.getByTestId(COMBOBOX_LIST_TEST_ID).locator("[role='option']")).toHaveText(expectedTexts);
 }
 
 export async function clickInComboboxOption(page: Page, optionText: string) {
-  await page.getByTestId("combobox-list").locator("[role='option']", { hasText: optionText }).click();
+  await page.getByTestId(COMBOBOX_LIST_TEST_ID).locator("[role='option']", { hasText: optionText }).click();
 }
 
 export function getClearComboboxButton(combobox: Locator): Locator {
-  return combobox.getByTestId("button-clear");
+  return combobox.getByTestId(BUTTON_CLEAR_TEST_ID);
 }
 
 export async function assertComboboxValue(combobox: Locator, expectedValue: string | null) {

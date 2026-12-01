@@ -4,6 +4,7 @@ import { useDropzone } from "react-dropzone";
 import type { DropEvent, DropzoneOptions, FileRejection } from "react-dropzone";
 
 import { Button } from "@/components/ui/button";
+import { BUTTON_CLEAR_TEST_ID, INPUT_HIDDEN_TEST_ID, INPUT_VISIBLE_TEST_ID } from "@/lib/test-ids";
 import { cn } from "@/lib/utils";
 import { CLEAR_SELECTION_LABEL, DROP_FILE_PLACEHOLDER, getDropFilesPlaceholder } from "@/messages/common";
 
@@ -91,18 +92,18 @@ export function Dropzone({
                   : getDropFilesPlaceholder(maxFiles)}
             </span>
             <input
-              data-testid="input-hidden"
+              data-testid={INPUT_HIDDEN_TEST_ID}
               type="file"
               name={filterFieldName}
               required={required}
               className="hidden"
               ref={hiddenInputRef}
             />
-            <input data-testid="input-visible" {...getInputProps()} />
+            <input data-testid={INPUT_VISIBLE_TEST_ID} {...getInputProps()} />
           </Button>
           {onClear && files.length > 0 && (
             <Button
-              testId="button-clear"
+              testId={BUTTON_CLEAR_TEST_ID}
               aria-label={CLEAR_SELECTION_LABEL}
               size="icon"
               variant="destructive"

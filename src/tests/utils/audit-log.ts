@@ -14,6 +14,7 @@ import { getTableName } from "drizzle-orm";
 
 import { dbTableAuditLog } from "@/db/schema";
 import { ADMIN_SESSION_COOKIE_NAME, isAdminSession } from "@/lib/admin-session";
+import { TOAST_ROOT_TEST_ID, TOAST_TITLE_TEST_ID } from "@/lib/test-ids";
 import type { AuditEntry } from "@/logging/audit";
 import { getAuditDocumentId, getAuditInputKey, getAuditResultId, redactAuditInput } from "@/logging/audit";
 import { MUTATION_MESSAGES } from "@/messages/mutations";
@@ -156,7 +157,12 @@ export async function trackAuditedMutations(context: BrowserContext) {
   await context.exposeFunction(TOAST_BINDING, (title: string) => {
     successToastTitles.push(title);
   });
-  await context.addInitScript(observeSuccessToasts, { binding: TOAST_BINDING, type: ToastType.Success });
+  await context.addInitScript(observeSuccessToasts, {
+    binding: TOAST_BINDING,
+    type: ToastType.Success,
+    rootTestId: TOAST_ROOT_TEST_ID,
+    titleTestId: TOAST_TITLE_TEST_ID,
+  });
   context.on("request", (request) => {
     if (request.method() === "POST" && new URL(request.url()).pathname.startsWith(`${TRPC_URL}/`)) {
       unansweredMutations.add(request);
@@ -177,11 +183,21 @@ export async function trackAuditedMutations(context: BrowserContext) {
 const TOAST_BINDING = "recordSuccessToast";
 
 // Runs in the browser, so it cannot use anything of the module
-function observeSuccessToasts({ binding, type }: { binding: string; type: string }) {
+function observeSuccessToasts({
+  binding,
+  type,
+  rootTestId,
+  titleTestId,
+}: {
+  binding: string;
+  type: string;
+  rootTestId: string;
+  titleTestId: string;
+}) {
   const seen = new WeakSet<Element>();
   new MutationObserver(() => {
-    for (const toast of document.querySelectorAll(`[data-testid="toast-root"][data-type="${type}"]`)) {
-      const title = toast.querySelector('[data-testid="toast-title"]')?.textContent;
+    for (const toast of document.querySelectorAll(`[data-testid="${rootTestId}"][data-type="${type}"]`)) {
+      const title = toast.querySelector(`[data-testid="${titleTestId}"]`)?.textContent;
       if (title !== undefined && title !== "" && !seen.has(toast)) {
         seen.add(toast);
         void (window as unknown as Record<string, (title: string) => Promise<void>>)[binding](title);

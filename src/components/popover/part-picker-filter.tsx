@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import FieldLabel from "@/form/components/field-label";
 import FieldLayoutContainer from "@/form/components/field-layout-container";
+import { BUTTON_CLEAR_FILTERS_TEST_ID } from "@/lib/test-ids";
 import { useTableStateSearch } from "@/lib/use-table-state-search";
 import { PART_LABEL } from "@/messages/common";
 import type { TTableState } from "@/schemas";
@@ -70,7 +71,7 @@ export default function PopoverPartPickerFilter({
         </PopoverContent>
       </Popover>
       {partId != null && (
-        <Button testId="button-clear-filters" size="icon" variant="destructive" onClick={() => setPartId(null)}>
+        <Button testId={BUTTON_CLEAR_FILTERS_TEST_ID} size="icon" variant="destructive" onClick={() => setPartId(null)}>
           <XIcon />
         </Button>
       )}

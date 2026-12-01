@@ -14,6 +14,15 @@ import {
 import { getMaterialCertificatePath } from "@/files/material-certificate";
 import { startOfAppDay } from "@/lib/dates";
 import { formatDate, formatUsedMaterialLot } from "@/lib/formatters";
+import {
+  BUTTON_SUBMIT_TEST_ID,
+  CONTAINER_PRODUCTION_TEST_ID,
+  LINK_MATERIAL_CERTIFICATE_TEST_ID,
+  MATERIAL_LOT_TEST_ID,
+  USED_MATERIAL_LOT_TEST_ID_PREFIX,
+  getButtonLinkProductionOrderTestId,
+  getUsedMaterialLotTestId,
+} from "@/lib/test-ids";
 import { LogMessages, LoggerLevels } from "@/logging/types";
 import { QUANTITY_LABEL } from "@/messages/common";
 import {
@@ -123,7 +132,7 @@ async function assertCertificateServed(page: Page, materialLot: BaseMaterialLot,
     .context()
     .waitForEvent("response", (response) => new URL(response.url()).pathname === getCertificateUrl(materialLot.id));
   const popupPromise = page.waitForEvent("popup");
-  await row.getByTestId("link-material-certificate").click();
+  await row.getByTestId(LINK_MATERIAL_CERTIFICATE_TEST_ID).click();
   const response = await responsePromise;
   expect(response.status()).toBe(200);
   expect(response.headers()["content-type"]).toBe("application/pdf");
@@ -227,7 +236,7 @@ test(
         certificatePath: SAMPLE_PDF_PATH,
         heat: `  ${lotWithCertificate.heat}  `,
       });
-      await dialogMaterialLotForm.getByTestId("button-submit").click();
+      await dialogMaterialLotForm.getByTestId(BUTTON_SUBMIT_TEST_ID).click();
       await expectSingleSuccessToast(page, MATERIAL_LOT_CREATED_MESSAGE);
 
       const newMaterialLot = (await getNewDbMaterialLots(db))[1];
@@ -266,7 +275,7 @@ test(
         certificatePath: SAMPLE_PDF_PATH,
         receivedAt: editedReceivedAt,
       });
-      await dialogMaterialLotForm.getByTestId("button-submit").click();
+      await dialogMaterialLotForm.getByTestId(BUTTON_SUBMIT_TEST_ID).click();
       await expectSingleSuccessToast(page, MATERIAL_LOT_EDITED_MESSAGE);
 
       newMaterialLots[0] = {
@@ -368,7 +377,7 @@ test(
 
       const toast = getToasts(page);
       for (const productionOrderId of productionOrderIds) {
-        const link = toast.getByTestId(`button-link-production-order-${productionOrderId}`);
+        const link = toast.getByTestId(getButtonLinkProductionOrderTestId(productionOrderId));
         await expect(link).toHaveText(`${PRODUCTION_ORDER_LABEL} ${productionOrderId}`);
         const popupPromise = page.waitForEvent("popup");
         await link.click();
@@ -510,9 +519,9 @@ test("take and return the stock of a Lote without an Orden de producción", asyn
     const dialog = await workflowOpenMaterialMovement(page, row, MaterialLotMovementMode.Take);
     // The Lote of the row is shown, not picked, and nothing hints at recording a use
     await expect(getMaterialMovementLotCombobox(dialog)).toHaveCount(0);
-    await expect(dialog.getByTestId("material-lot")).toHaveText(getMaterialLotOptionText(materialLot, remaining));
+    await expect(dialog.getByTestId(MATERIAL_LOT_TEST_ID)).toHaveText(getMaterialLotOptionText(materialLot, remaining));
     await expect(getFieldLabelTooltip(dialog, QUANTITY_LABEL)).toHaveCount(0);
-    await expect(dialog.getByTestId("button-submit")).toBeDisabled();
+    await expect(dialog.getByTestId(BUTTON_SUBMIT_TEST_ID)).toBeDisabled();
     await getMaterialMovementQuantityInput(dialog).fill("0");
     await assertFormSchemaErrors(dialog, takeSchema, { materialLotId: materialLot.id, quantity: 0 });
     await workflowCloseDialog(dialog);
@@ -629,7 +638,7 @@ test(
     );
     const getOptionText = (materialLot: BaseMaterialLot) =>
       getMaterialLotOptionText(materialLot, remainingOf.get(materialLot.id)!);
-    const container = page.getByTestId("container-production");
+    const container = page.getByTestId(CONTAINER_PRODUCTION_TEST_ID);
     const takenMaterial = getPartMaterial(container, takenMaterialId);
     const usedMaterial = getPartMaterial(container, usedMaterialId);
     const assertRemaining = async () => {
@@ -672,16 +681,16 @@ test(
       await expectSingleSuccessToast(page, MATERIAL_TAKEN_MESSAGE);
       remainingOf.set(takenMaterialLot.id, remainingOf.get(takenMaterialLot.id)! - 1);
       await assertRemaining();
-      await expect(takenMaterial.getByTestId(`used-material-lot-${takenMaterialLot.id}`)).toHaveText(
+      await expect(takenMaterial.getByTestId(getUsedMaterialLotTestId(takenMaterialLot.id))).toHaveText(
         formatUsedMaterialLot(takenMaterialLot, 1),
       );
-      await expect(usedMaterial.getByTestId(/^used-material-lot-/)).toHaveCount(0);
+      await expect(usedMaterial.getByTestId(new RegExp(`^${USED_MATERIAL_LOT_TEST_ID_PREFIX}`))).toHaveCount(0);
 
       // An empty quantity is the same as 0
       await workflowMoveMaterial(page, usedMaterial, { mode: MaterialLotMovementMode.Take, quantity: null });
       await expectSingleSuccessToast(page, MATERIAL_TAKEN_MESSAGE);
       await assertRemaining();
-      await expect(usedMaterial.getByTestId(`used-material-lot-${usedMaterialLot.id}`)).toHaveText(
+      await expect(usedMaterial.getByTestId(getUsedMaterialLotTestId(usedMaterialLot.id))).toHaveText(
         formatUsedMaterialLot(usedMaterialLot, 0),
       );
 
@@ -768,7 +777,7 @@ test(
       productionOrderWithoutStock,
       "Wrong test set up: A pending Orden de producción should have no stock of its Materiales",
     ).toBeDefined();
-    const container = page.getByTestId("container-production");
+    const container = page.getByTestId(CONTAINER_PRODUCTION_TEST_ID);
 
     await test.step("no Material means nothing to take", async () => {
       await workflowStartProductionOrderFromQueue(page, machineWithoutMaterials!, productionOrderWithoutMaterials!.id);

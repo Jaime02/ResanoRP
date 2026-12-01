@@ -7,6 +7,7 @@ import { useAppContext } from "@/contexts/app-context";
 import FormPart from "@/form/forms/part";
 import usePartForm from "@/form/hooks/use-part";
 import { preloadLiveQueries } from "@/lib/preload-live-queries";
+import { TABLE_PART_TEST_ID } from "@/lib/test-ids";
 import { PARTS_LABEL } from "@/messages/common";
 import { PART_CREATE_TITLE } from "@/messages/part";
 import { partTableQueries } from "@/queries/part";
@@ -16,14 +17,14 @@ import type { BasePartSerialized } from "@/types/part";
 
 const routeSearchSchema = z.object({
   createPart: z.boolean().optional().catch(undefined),
-  "table-part": tablePartStateSchema.optional().catch(undefined),
+  [TABLE_PART_TEST_ID]: tablePartStateSchema.optional().catch(undefined),
 });
 
 export const Route = createFileRoute("/part/")({
   beforeLoad: ({ search }) => ({
     title: search.createPart === true ? PART_CREATE_TITLE : PARTS_LABEL,
   }),
-  loaderDeps: ({ search }) => ({ createPart: search.createPart, tablePartState: search["table-part"] }),
+  loaderDeps: ({ search }) => ({ createPart: search.createPart, tablePartState: search[TABLE_PART_TEST_ID] }),
   loader: async ({ context, deps }) => {
     if (deps.createPart !== true) {
       const { count, parts } = partTableQueries(deps.tablePartState);
@@ -35,7 +36,7 @@ export const Route = createFileRoute("/part/")({
 });
 
 function RouteComponent() {
-  const { createPart, "table-part": tablePartState } = Route.useSearch();
+  const { createPart, [TABLE_PART_TEST_ID]: tablePartState } = Route.useSearch();
   const { isAdmin } = useAppContext();
   const navigate = useNavigate();
 

@@ -4,6 +4,7 @@ import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Label } from "@/components/ui/label";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import { getButtonClearFilterTestId, getCheckboxFilterTestId, getPopupEnumFilterTestId } from "@/lib/test-ids";
 import { translatedEnums } from "@/lib/translations";
 
 interface PopupEnumFilterProps {
@@ -22,7 +23,7 @@ export default function PopupEnumFilter({
   const enumTranslated = translatedEnums[enumName];
 
   return (
-    <div data-testid={`popup-enum-filter-${filterFieldName}`} className="flex flex-row gap-1">
+    <div data-testid={getPopupEnumFilterTestId(filterFieldName)} className="flex flex-row gap-1">
       <Popover>
         <PopoverTrigger variant="secondary" size="icon">
           <FunnelIcon />
@@ -31,7 +32,7 @@ export default function PopupEnumFilter({
           {Object.entries(enumTranslated).map(([value, label], index) => (
             <Label key={index}>
               <Checkbox
-                testId={`checkbox-filter-${filterFieldName}-${value}`}
+                testId={getCheckboxFilterTestId(filterFieldName, value)}
                 checked={activeEnumValues ? activeEnumValues.includes(value) : false}
                 onCheckedChange={(checked) => {
                   let newValues = activeEnumValues ? [...activeEnumValues] : [];
@@ -54,7 +55,7 @@ export default function PopupEnumFilter({
         activeEnumValues.length !== 0 &&
         activeEnumValues.length !== Object.keys(enumTranslated).length && (
           <Button
-            testId={`button-clear-filter-${filterFieldName}`}
+            testId={getButtonClearFilterTestId(filterFieldName)}
             size="icon"
             variant="destructive"
             onClick={() => handleChange(null)}

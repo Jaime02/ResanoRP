@@ -4,6 +4,7 @@ import { useCallback } from "react";
 import MaintenanceDialog from "@/components/dialog/maintenance-dialog";
 import { FormCreateBlueprint } from "@/form/forms/blueprint";
 import useCreateBlueprintForm from "@/form/hooks/use-create-blueprint";
+import { DIALOG_CREATE_BLUEPRINT_TEST_ID } from "@/lib/test-ids";
 import { CREATE_BLUEPRINT_TITLE } from "@/messages/blueprint";
 import { FormMode } from "@/types";
 
@@ -31,7 +32,7 @@ export default function DialogCreateBlueprint({ open, partId }: DialogCreateBlue
 
   return (
     <MaintenanceDialog
-      testId="dialog-create-blueprint"
+      testId={DIALOG_CREATE_BLUEPRINT_TEST_ID}
       open={open === true}
       /* @ts-ignore File variable is causing a type error here */
       form={form}

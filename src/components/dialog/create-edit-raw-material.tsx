@@ -7,6 +7,10 @@ import FormRawMaterial from "@/form/forms/raw-material";
 import useFormMode from "@/form/hooks/use-form-mode";
 import useRawMaterialForm from "@/form/hooks/use-raw-material";
 import {
+  DIALOG_CREATE_EDIT_RAW_MATERIAL_TEST_ID,
+  DIALOG_ERROR_GET_RAW_MATERIAL_BY_ID_QUERY_TEST_ID,
+} from "@/lib/test-ids";
+import {
   RAW_MATERIAL_CREATE_TITLE,
   RAW_MATERIAL_EDIT_ERROR_TITLE,
   RAW_MATERIAL_EDIT_TITLE,
@@ -47,7 +51,7 @@ export default function CreateEditRawMaterialDialog({
   if (getRawMaterialByIdError) {
     return (
       <DialogQueryError
-        testId="dialog-error-get-raw-material-by-id-query"
+        testId={DIALOG_ERROR_GET_RAW_MATERIAL_BY_ID_QUERY_TEST_ID}
         title={RAW_MATERIAL_EDIT_ERROR_TITLE}
         errorMessage={RAW_MATERIAL_FETCH_ERROR_MESSAGE}
         onClose={onClose}
@@ -57,7 +61,7 @@ export default function CreateEditRawMaterialDialog({
 
   return (
     <MaintenanceDialog
-      testId="dialog-create-edit-raw-material"
+      testId={DIALOG_CREATE_EDIT_RAW_MATERIAL_TEST_ID}
       open={createRawMaterial === true || editRawMaterialId !== undefined}
       form={form}
       formMode={formMode}

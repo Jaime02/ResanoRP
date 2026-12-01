@@ -1,6 +1,17 @@
 import { useSelector } from "@tanstack/react-store";
 
 import { useFormContext } from "@/form";
+import {
+  DIALOG_CREATE_EDIT_PRINTER_ADDRESS_TEST_ID,
+  DIALOG_CREATE_EDIT_PRINTER_FOR_TAGS_TEST_ID,
+  DIALOG_CREATE_EDIT_PRINTER_KIND_TEST_ID,
+  DIALOG_CREATE_EDIT_PRINTER_LABEL_LENGTH_TEST_ID,
+  DIALOG_CREATE_EDIT_PRINTER_LABEL_WIDTH_TEST_ID,
+  DIALOG_CREATE_EDIT_PRINTER_NAME_TEST_ID,
+  DIALOG_CREATE_EDIT_PRINTER_PASSWORD_TEST_ID,
+  DIALOG_CREATE_EDIT_PRINTER_SHARE_NAME_TEST_ID,
+  DIALOG_CREATE_EDIT_PRINTER_USERNAME_TEST_ID,
+} from "@/lib/test-ids";
 import { NAME_LABEL } from "@/messages/common";
 import {
   MILLIMETERS_SUFFIX,
@@ -25,33 +36,37 @@ export default function FormPrinter() {
     <>
       <form.AppField
         name="name"
-        children={(field) => <field.TextInput id="dialog-create-edit-printer-name" label={NAME_LABEL} />}
+        children={(field) => <field.TextInput id={DIALOG_CREATE_EDIT_PRINTER_NAME_TEST_ID} label={NAME_LABEL} />}
       />
       <form.AppField
         name="kind"
-        children={(field) => <field.PrinterKindCombobox id="dialog-create-edit-printer-kind" />}
+        children={(field) => <field.PrinterKindCombobox id={DIALOG_CREATE_EDIT_PRINTER_KIND_TEST_ID} />}
       />
       <form.AppField
         name="address"
-        children={(field) => <field.TextInput id="dialog-create-edit-printer-address" label={PRINTER_ADDRESS_LABEL} />}
+        children={(field) => (
+          <field.TextInput id={DIALOG_CREATE_EDIT_PRINTER_ADDRESS_TEST_ID} label={PRINTER_ADDRESS_LABEL} />
+        )}
       />
       <form.AppField
         name="forTags"
-        children={(field) => <field.Checkbox id="dialog-create-edit-printer-for-tags" label={PRINTER_FOR_TAGS_LABEL} />}
+        children={(field) => (
+          <field.Checkbox id={DIALOG_CREATE_EDIT_PRINTER_FOR_TAGS_TEST_ID} label={PRINTER_FOR_TAGS_LABEL} />
+        )}
       />
       {isSharePrinterKind(kind) && (
         <>
           <form.AppField
             name="shareName"
             children={(field) => (
-              <field.TextInput id="dialog-create-edit-printer-share-name" label={PRINTER_SHARE_NAME_LABEL} />
+              <field.TextInput id={DIALOG_CREATE_EDIT_PRINTER_SHARE_NAME_TEST_ID} label={PRINTER_SHARE_NAME_LABEL} />
             )}
           />
           <form.AppField
             name="username"
             children={(field) => (
               <field.TextInput
-                id="dialog-create-edit-printer-username"
+                id={DIALOG_CREATE_EDIT_PRINTER_USERNAME_TEST_ID}
                 label={PRINTER_USERNAME_LABEL}
                 autoComplete="off"
               />
@@ -61,7 +76,7 @@ export default function FormPrinter() {
             name="password"
             children={(field) => (
               <field.TextInput
-                id="dialog-create-edit-printer-password"
+                id={DIALOG_CREATE_EDIT_PRINTER_PASSWORD_TEST_ID}
                 label={PRINTER_PASSWORD_LABEL}
                 type="password"
                 autoComplete="new-password"
@@ -77,7 +92,7 @@ export default function FormPrinter() {
             name="labelWidthMm"
             children={(field) => (
               <field.NumberInput
-                id="dialog-create-edit-printer-label-width"
+                id={DIALOG_CREATE_EDIT_PRINTER_LABEL_WIDTH_TEST_ID}
                 label={PRINTER_LABEL_WIDTH_LABEL}
                 suffix={MILLIMETERS_SUFFIX}
               />
@@ -87,7 +102,7 @@ export default function FormPrinter() {
             name="labelLengthMm"
             children={(field) => (
               <field.NumberInput
-                id="dialog-create-edit-printer-label-length"
+                id={DIALOG_CREATE_EDIT_PRINTER_LABEL_LENGTH_TEST_ID}
                 label={PRINTER_LABEL_LENGTH_LABEL}
                 suffix={MILLIMETERS_SUFFIX}
               />

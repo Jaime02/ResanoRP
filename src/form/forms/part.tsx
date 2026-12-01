@@ -21,6 +21,27 @@ import { FormContextProvider } from "@/form";
 import { FormCreateBlueprint } from "@/form/forms/blueprint";
 import type usePartForm from "@/form/hooks/use-part";
 import { serializePart } from "@/lib/serializers";
+import {
+  BADGE_PART_DELETED_TEST_ID,
+  BUTTON_ADD_BLUEPRINT_TEST_ID,
+  COMBOBOX_CLIENT_TEST_ID,
+  COMBOBOX_COATING_TEST_ID,
+  COMBOBOX_SHAPE_TEST_ID,
+  DIALOG_CREATE_EDIT_PART_COATING_TEST_ID,
+  DIALOG_CREATE_EDIT_PART_DESCRIPTION_TEST_ID,
+  DIALOG_CREATE_EDIT_PART_NOTES_TEST_ID,
+  DIALOG_CREATE_EDIT_PART_REFERENCE_CLIENT_DESCRIPTION_TEST_ID,
+  DIALOG_CREATE_EDIT_PART_REFERENCE_CLIENT_ID_TEST_ID,
+  DIALOG_CREATE_EDIT_PART_REFERENCE_REFERENCE_TEST_ID,
+  DIALOG_CREATE_EDIT_PART_SHAPE_TEST_ID,
+  FORM_PART_TEST_ID,
+  INPUT_LENGTH_CREATE_EDIT_PART_DIALOG_TEST_ID,
+  INPUT_LENGTH_TEST_ID,
+  INPUT_WIDTH_CREATE_EDIT_PART_DIALOG_TEST_ID,
+  INPUT_WIDTH_TEST_ID,
+  TABLE_PART_DELIVERY_NOTE_CONSUMPTIONS_TEST_ID,
+  TABLE_PART_PRICES_TEST_ID,
+} from "@/lib/test-ids";
 import { ADD_BLUEPRINT_LABEL, BLUEPRINTS_TITLE } from "@/messages/blueprint";
 import { DESCRIPTION_LABEL, HISTORY_LABEL, NOTES_LABEL, REFERENCE_LABEL, RESTORE_LABEL } from "@/messages/common";
 import { MATERIALS_LABEL } from "@/messages/material";
@@ -73,7 +94,7 @@ interface FormPartProps extends Pick<
 const defaultTab = "info";
 
 export default function FormPart({
-  testId = "form-part",
+  testId = FORM_PART_TEST_ID,
   formMode,
   tab = defaultTab,
   showCreatePartPrice = true,
@@ -125,7 +146,7 @@ export default function FormPart({
               <form.AppField
                 name="reference.reference"
                 children={(field) => (
-                  <field.TextInput id="dialog-create-edit-part-reference-reference" label={REFERENCE_LABEL} />
+                  <field.TextInput id={DIALOG_CREATE_EDIT_PART_REFERENCE_REFERENCE_TEST_ID} label={REFERENCE_LABEL} />
                 )}
               />
               <form.AppField
@@ -142,7 +163,7 @@ export default function FormPart({
                 }}
                 children={(field) => (
                   <field.TextInput
-                    id="dialog-create-edit-part-reference-client-description"
+                    id={DIALOG_CREATE_EDIT_PART_REFERENCE_CLIENT_DESCRIPTION_TEST_ID}
                     label={CLIENT_REFERENCE_DESCRIPTION_LABEL}
                   />
                 )}
@@ -151,8 +172,8 @@ export default function FormPart({
                 name="reference.clientId"
                 children={(field) => (
                   <field.ClientCombobox
-                    testId="combobox-client"
-                    id="dialog-create-edit-part-reference-client-id"
+                    testId={COMBOBOX_CLIENT_TEST_ID}
+                    id={DIALOG_CREATE_EDIT_PART_REFERENCE_CLIENT_ID_TEST_ID}
                     nullable
                   />
                 )}
@@ -163,31 +184,41 @@ export default function FormPart({
             <form.AppField
               name="description"
               children={(field) => (
-                <field.TextInput id="dialog-create-edit-part-description" label={DESCRIPTION_LABEL} />
+                <field.TextInput id={DIALOG_CREATE_EDIT_PART_DESCRIPTION_TEST_ID} label={DESCRIPTION_LABEL} />
               )}
             />
             <form.AppField
               name="notes"
-              children={(field) => <field.TextareaInput id="dialog-create-edit-part-notes" label={NOTES_LABEL} />}
+              children={(field) => (
+                <field.TextareaInput id={DIALOG_CREATE_EDIT_PART_NOTES_TEST_ID} label={NOTES_LABEL} />
+              )}
             />
             <form.AppField
               name="shapeId"
               children={(field) => (
-                <field.ShapeCombobox testId="combobox-shape" id="dialog-create-edit-part-shape" nullable />
+                <field.ShapeCombobox
+                  testId={COMBOBOX_SHAPE_TEST_ID}
+                  id={DIALOG_CREATE_EDIT_PART_SHAPE_TEST_ID}
+                  nullable
+                />
               )}
             />
             <form.AppField
               name="coatingId"
               children={(field) => (
-                <field.CoatingCombobox testId="combobox-coating" id="dialog-create-edit-part-coating" nullable />
+                <field.CoatingCombobox
+                  testId={COMBOBOX_COATING_TEST_ID}
+                  id={DIALOG_CREATE_EDIT_PART_COATING_TEST_ID}
+                  nullable
+                />
               )}
             />
             <form.AppField
               name="width"
               children={(field) => (
                 <field.WidthInput
-                  id="input-width-create-edit-part-dialog"
-                  testId="input-width"
+                  id={INPUT_WIDTH_CREATE_EDIT_PART_DIALOG_TEST_ID}
+                  testId={INPUT_WIDTH_TEST_ID}
                   layoutClassName="justify-self-end"
                 />
               )}
@@ -196,8 +227,8 @@ export default function FormPart({
               name="length"
               children={(field) => (
                 <field.DecimalInput
-                  id="input-length-create-edit-part-dialog"
-                  testId="input-length"
+                  id={INPUT_LENGTH_CREATE_EDIT_PART_DIALOG_TEST_ID}
+                  testId={INPUT_LENGTH_TEST_ID}
                   label={PART_LENGTH_LABEL}
                   suffix=" mm"
                   decimalScale={2}
@@ -235,7 +266,7 @@ export default function FormPart({
                   <LayoutBlueprint blueprints={part?.blueprints} />
                   {formMode !== FormMode.ReadOnly && (
                     <ButtonLink
-                      testId="button-add-blueprint"
+                      testId={BUTTON_ADD_BLUEPRINT_TEST_ID}
                       variant="success"
                       to="."
                       search={(prev) => ({ ...prev, createBlueprint: true })}
@@ -264,7 +295,7 @@ export default function FormPart({
                 {
                   content: (
                     <TablePartPrice
-                      testId="table-part-prices"
+                      testId={TABLE_PART_PRICES_TEST_ID}
                       tableMode={formModeToTableModeMap[formMode]}
                       partId={part?.id}
                       partPrices={part?.prices}
@@ -323,7 +354,7 @@ export default function FormPart({
                   skipQueries={isLoading}
                 />
                 <TablePartTransactions
-                  testId="table-part-delivery-note-consumptions"
+                  testId={TABLE_PART_DELIVERY_NOTE_CONSUMPTIONS_TEST_ID}
                   title={PART_TRANSACTIONS_TITLE}
                   partId={part?.id}
                   rows={part?.stockTransactions}
@@ -347,7 +378,7 @@ export default function FormPart({
     >
       {part?.deletedAt && (
         <div className="flex flex-row items-center gap-2">
-          <Badge variant="destructive" size="lg" testId="badge-part-deleted">
+          <Badge variant="destructive" size="lg" testId={BADGE_PART_DELETED_TEST_ID}>
             <TriangleAlertIcon className="size-icon" />
             {PART_DELETED_MESSAGE}
           </Badge>

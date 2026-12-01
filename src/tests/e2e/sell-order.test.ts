@@ -23,6 +23,47 @@ import { getSellOrderPath, getSellOrderRootPath } from "@/files/sell-order";
 import { isSameAppDay } from "@/lib/dates";
 import { formatPrice } from "@/lib/formatters";
 import { clampPendingQuantity } from "@/lib/sell-order-line";
+import {
+  BADGE_SELL_ORDER_STATUS_TEST_ID,
+  BUTTON_CLEAR_FILTERS_TEST_ID,
+  BUTTON_CLEAR_TEST_ID,
+  BUTTON_CREATE_PRODUCTION_ORDER_TEST_ID,
+  BUTTON_DELETE_SELL_ORDER_FILE_TEST_ID,
+  BUTTON_DELETE_SELL_ORDER_TEST_ID,
+  BUTTON_DELETE_TEST_ID,
+  BUTTON_EDIT_TEST_ID,
+  BUTTON_EXPANDER_TEST_ID,
+  BUTTON_RESTORE_SELL_ORDER_TEST_ID,
+  BUTTON_RESTORE_TEST_ID,
+  BUTTON_SELL_ORDER_FILE_TEST_ID,
+  BUTTON_SUBMIT_FORM_SELL_ORDER_TEST_ID,
+  BUTTON_SUBMIT_TEST_ID,
+  BUTTON_SUCCESS_TEST_ID,
+  BUTTON_TOGGLE_CREATE_PART_PRICE_TEST_ID,
+  BUTTON_TRIGGER_TEST_ID,
+  CARD_CREATE_PART_PRICE_TEST_ID,
+  CARD_PART_PRICES_TEST_ID,
+  CHECKBOX_CUSTOM_LINE_TEST_ID,
+  COMBOBOX_CLIENT_TEST_ID,
+  DIALOG_CREATE_SELL_ORDER_LINE_TEST_ID,
+  DIALOG_DELETE_MODEL_CONTENT_TEST_ID,
+  DIALOG_RESTORE_MODEL_CONTENT_TEST_ID,
+  DIV_PART_REFERENCE_ROW_TEST_ID,
+  FORM_SELL_ORDER_TEST_ID,
+  INPUT_PART_PRICE_TEST_ID,
+  INPUT_PICKER_PART_PRICE_TEST_ID,
+  PICKER_PART_TEST_ID,
+  POPOVER_PART_FILTERS_TEST_ID,
+  POPOVER_SELL_ORDER_FILTERS_TEST_ID,
+  POPOVER_TRIGGER_TEST_ID,
+  RADIO_TABLE_PART_PRICES_TEST_ID,
+  TABLE_PICKER_PART_PRICES_TEST_ID,
+  TABLE_PRODUCTION_ORDER_TEST_ID,
+  TABLE_SELL_ORDER_LINE_TEST_ID,
+  TABLE_SELL_ORDER_TEST_ID,
+  getInputFilterTestId,
+  getPartPriceFieldTotalTestId,
+} from "@/lib/test-ids";
 import { LogMessages } from "@/logging/types";
 import { SELECT_PART_PLACEHOLDER } from "@/messages/combobox";
 import {
@@ -202,7 +243,7 @@ test("manage the sell orders", { annotation: TestAnnotations.ResetSellOrders }, 
     const inputNotes = getFormInputByLabel(page, NOTES_LABEL, InputElementType.Textarea);
     await inputNotes.fill(newSellOrder.notes!);
 
-    const buttonSubmit = page.getByTestId("button-submit-form-sell-order");
+    const buttonSubmit = page.getByTestId(BUTTON_SUBMIT_FORM_SELL_ORDER_TEST_ID);
     await expect(buttonSubmit).toBeEnabled();
 
     // Holding the request keeps the form saving long enough to check that the Cliente can not change meanwhile
@@ -210,7 +251,7 @@ test("manage the sell orders", { annotation: TestAnnotations.ResetSellOrders }, 
       page,
       procedurePath: "sellOrder.create",
       send: async () => buttonSubmit.click(),
-      meanwhile: async () => expect(comboboxClient.getByTestId("button-trigger")).toBeDisabled(),
+      meanwhile: async () => expect(comboboxClient.getByTestId(BUTTON_TRIGGER_TEST_ID)).toBeDisabled(),
     });
 
     await expect(page).toHaveURL(`/sell-order/${newSellOrder.id}`);
@@ -243,9 +284,9 @@ test("manage the sell orders", { annotation: TestAnnotations.ResetSellOrders }, 
     const paymentMethod = mockPaymentMethods[0];
 
     await page.goto(`/sell-order/${sellOrder.id}`);
-    const formSellOrder = page.getByTestId("form-sell-order");
+    const formSellOrder = page.getByTestId(FORM_SELL_ORDER_TEST_ID);
     await assertFormLoaded(formSellOrder);
-    const buttonSubmit = formSellOrder.getByTestId("button-submit-form-sell-order");
+    const buttonSubmit = formSellOrder.getByTestId(BUTTON_SUBMIT_FORM_SELL_ORDER_TEST_ID);
     const comboboxPaymentMethod = getFormInputByLabel(formSellOrder, PAYMENT_METHOD_LABEL, InputElementType.Combobox);
 
     await getFormInputByLabel(formSellOrder, CLIENT_REFERENCE_LABEL).clear();
@@ -301,11 +342,11 @@ test("manage the sell orders", { annotation: TestAnnotations.ResetSellOrders }, 
 
     const dialogCreateSellOrderLine = await workflowOpenCreateSellOrderLine(page, sellOrder.id);
 
-    const tablePartPrices = dialogCreateSellOrderLine.getByTestId("radio-table-part-prices");
+    const tablePartPrices = dialogCreateSellOrderLine.getByTestId(RADIO_TABLE_PART_PRICES_TEST_ID);
     await expect(tablePartPrices).toBeVisible();
     await expect(getDivDisabledMessage(tablePartPrices)).toBeVisible();
 
-    const pickerPart = dialogCreateSellOrderLine.getByTestId("picker-part");
+    const pickerPart = dialogCreateSellOrderLine.getByTestId(PICKER_PART_TEST_ID);
     await expect(pickerPart).toBeVisible();
     expect(await getPickerValue(pickerPart)).toBeNull();
 
@@ -325,10 +366,9 @@ test("manage the sell orders", { annotation: TestAnnotations.ResetSellOrders }, 
     await expect(pickedReferenceRow).toBeVisible();
     // Find the matched subrow that contains the pickedPartReference.reference text
     await pickedReferenceRow
-      .locator('[data-testid="div-part-reference-row"]', {
-        has: page.getByText(pickedPartReference.reference),
-      })
-      .getByTestId("button-success")
+      .getByTestId(DIV_PART_REFERENCE_ROW_TEST_ID)
+      .filter({ has: page.getByText(pickedPartReference.reference) })
+      .getByTestId(BUTTON_SUCCESS_TEST_ID)
       .click();
 
     await expect(dialogPickerPartContent).not.toBeVisible();
@@ -352,7 +392,7 @@ test("manage the sell orders", { annotation: TestAnnotations.ResetSellOrders }, 
       newSellOrderLine.notes!,
     );
 
-    const buttonSubmit = dialogCreateSellOrderLine.getByTestId("button-submit");
+    const buttonSubmit = dialogCreateSellOrderLine.getByTestId(BUTTON_SUBMIT_TEST_ID);
     await expect(buttonSubmit).toBeEnabled();
     await buttonSubmit.click();
 
@@ -388,23 +428,23 @@ test("manage the sell orders", { annotation: TestAnnotations.ResetSellOrders }, 
     const partPrice = "4.5";
 
     const dialogCreateSellOrderLine = await workflowOpenCreateSellOrderLine(page, sellOrder.id);
-    const formSellOrder = page.getByTestId("form-sell-order");
-    const tablePartPrices = dialogCreateSellOrderLine.getByTestId("radio-table-part-prices");
+    const formSellOrder = page.getByTestId(FORM_SELL_ORDER_TEST_ID);
+    const tablePartPrices = dialogCreateSellOrderLine.getByTestId(RADIO_TABLE_PART_PRICES_TEST_ID);
     await expect(getDivDisabledMessage(tablePartPrices)).toBeVisible();
 
-    const pickerPart = dialogCreateSellOrderLine.getByTestId("picker-part");
+    const pickerPart = dialogCreateSellOrderLine.getByTestId(PICKER_PART_TEST_ID);
     const { dialogPickerPartContent, tablePickerPart } = await openPartPicker(page, pickerPart);
     // The Cliente is fixed by the Pedido de venta, so the picker has no part filters to change
-    await expect(tablePickerPart.getByTestId("popover-part-filters")).toHaveCount(0);
+    await expect(tablePickerPart.getByTestId(POPOVER_PART_FILTERS_TEST_ID)).toHaveCount(0);
 
     // Only the references of the Cliente and the ones without Cliente can be picked
     const getReferenceRow = (partReference: { partId: number; reference: string }) =>
-      getTableRowByTestId(tablePickerPart, partReference.partId).getByTestId("div-part-reference-row").filter({
+      getTableRowByTestId(tablePickerPart, partReference.partId).getByTestId(DIV_PART_REFERENCE_ROW_TEST_ID).filter({
         hasText: partReference.reference,
       });
     await expect(getReferenceRow(otherClientPartReference)).toBeVisible();
-    await expect(getReferenceRow(otherClientPartReference).getByTestId("button-success")).toHaveCount(0);
-    await getReferenceRow(nullClientPartReference).getByTestId("button-success").click();
+    await expect(getReferenceRow(otherClientPartReference).getByTestId(BUTTON_SUCCESS_TEST_ID)).toHaveCount(0);
+    await getReferenceRow(nullClientPartReference).getByTestId(BUTTON_SUCCESS_TEST_ID).click();
 
     await expect(dialogPickerPartContent).not.toBeVisible();
     expect(await getPickerValue(pickerPart)).toBe(String(nullClientPartReference.partId));
@@ -417,7 +457,7 @@ test("manage the sell orders", { annotation: TestAnnotations.ResetSellOrders }, 
     await getFormInputByLabel(dialogCreateSellOrderLine, PRICE_LABEL, InputElementType.Number).pressSequentially(
       partPrice,
     );
-    await dialogCreateSellOrderLine.getByTestId("button-submit").click();
+    await dialogCreateSellOrderLine.getByTestId(BUTTON_SUBMIT_TEST_ID).click();
     await expect(dialogCreateSellOrderLine).not.toBeVisible();
     await expectSingleSuccessToast(page, SELL_ORDER_LINE_CREATED_MESSAGE);
 
@@ -434,7 +474,7 @@ test("manage the sell orders", { annotation: TestAnnotations.ResetSellOrders }, 
     });
 
     const rowSellOrderLine = getTableRowByTestId(
-      formSellOrder.getByTestId("table-sell-order-line"),
+      formSellOrder.getByTestId(TABLE_SELL_ORDER_LINE_TEST_ID),
       newDbSellOrderLine.id,
     );
     await expect(rowSellOrderLine.getByTestId("part")).toContainText(nullClientPartReference.reference);
@@ -468,26 +508,26 @@ test("manage the sell orders", { annotation: TestAnnotations.ResetSellOrders }, 
     await page.goto(`/sell-order/${sellOrder.id}`);
 
     // Expect every form field to be disabled
-    const formSellOrder = page.getByTestId("form-sell-order");
+    const formSellOrder = page.getByTestId(FORM_SELL_ORDER_TEST_ID);
     await expect(formSellOrder).toBeVisible();
     await assertFormLoaded(formSellOrder);
 
     const inputReceptionDate = getFormInputByLabel(formSellOrder, RECEPTION_DATE_LABEL, InputElementType.Date);
-    await expect(inputReceptionDate.getByTestId("popover-trigger")).toBeDisabled();
+    await expect(inputReceptionDate.getByTestId(POPOVER_TRIGGER_TEST_ID)).toBeDisabled();
 
     const comboboxClient = getFormInputByLabel(formSellOrder, CLIENT_LABEL, InputElementType.Combobox);
-    await expect(comboboxClient.getByTestId("button-trigger")).toBeDisabled();
+    await expect(comboboxClient.getByTestId(BUTTON_TRIGGER_TEST_ID)).toBeDisabled();
 
     const inputClientReference = getFormInputByLabel(formSellOrder, CLIENT_REFERENCE_LABEL, InputElementType.Input);
     await expect(inputClientReference).toHaveAttribute("readonly");
 
     const comboboxPaymentMethod = getFormInputByLabel(formSellOrder, PAYMENT_METHOD_LABEL, InputElementType.Combobox);
-    await expect(comboboxPaymentMethod.getByTestId("button-trigger")).toBeDisabled();
+    await expect(comboboxPaymentMethod.getByTestId(BUTTON_TRIGGER_TEST_ID)).toBeDisabled();
 
     const inputNotes = getFormInputByLabel(formSellOrder, NOTES_LABEL, InputElementType.Textarea);
     await expect(inputNotes).toHaveAttribute("readonly");
 
-    const tableSellOrderLine = formSellOrder.getByTestId("table-sell-order-line");
+    const tableSellOrderLine = formSellOrder.getByTestId(TABLE_SELL_ORDER_LINE_TEST_ID);
     // From the database, so the Líneas added by the previous steps are checked too
     const dbSellOrderLines = (await getSellOrderLinesBySellOrderId(sellOrder.id)).filter(
       (line) => line.deletedAt === null,
@@ -507,25 +547,25 @@ test("manage the sell orders", { annotation: TestAnnotations.ResetSellOrders }, 
       ],
     };
     await page.goto(
-      `/production-order?${new URLSearchParams({ "table-production-order": JSON.stringify(productionOrderState) })}`,
+      `/production-order?${new URLSearchParams({ [TABLE_PRODUCTION_ORDER_TEST_ID]: JSON.stringify(productionOrderState) })}`,
     );
     const rowProductionOrder = getTableRowByTestId(
-      page.getByTestId("table-production-order"),
+      page.getByTestId(TABLE_PRODUCTION_ORDER_TEST_ID),
       queuedProductionOrder.productionOrderId,
     );
     const actionsProductionOrder = rowProductionOrder.getByTestId("actions");
     await expect(rowProductionOrder.getByTestId("status")).toHaveText(SELL_ORDER_LINE_ORDER_DELETED_LABEL);
-    await expect(actionsProductionOrder.getByTestId("button-edit")).toBeVisible();
-    await expect(actionsProductionOrder.getByTestId("button-restore")).not.toBeAttached();
+    await expect(actionsProductionOrder.getByTestId(BUTTON_EDIT_TEST_ID)).toBeVisible();
+    await expect(actionsProductionOrder.getByTestId(BUTTON_RESTORE_TEST_ID)).not.toBeAttached();
 
     await openAndConfirmAlertDialog(
       page,
-      actionsProductionOrder.getByTestId("button-delete"),
-      "dialog-delete-model-content",
+      actionsProductionOrder.getByTestId(BUTTON_DELETE_TEST_ID),
+      DIALOG_DELETE_MODEL_CONTENT_TEST_ID,
     );
     await expectSingleSuccessToast(page, PRODUCTION_ORDER_DELETED_MESSAGE);
     await expect(rowProductionOrder.getByTestId("status")).toHaveText(STATUS_DELETED_LABEL);
-    await expect(actionsProductionOrder.getByTestId("button-delete")).not.toBeAttached();
+    await expect(actionsProductionOrder.getByTestId(BUTTON_DELETE_TEST_ID)).not.toBeAttached();
     expect(
       await dbGetProductionOrderStatus((await getProductionOrderById(queuedProductionOrder.productionOrderId))!),
     ).toBe(ProductionOrderStatus.Deleted);
@@ -533,39 +573,39 @@ test("manage the sell orders", { annotation: TestAnnotations.ResetSellOrders }, 
     // Restoring it on its own leaves it deleted along with its Pedido de venta
     await openAndConfirmAlertDialog(
       page,
-      actionsProductionOrder.getByTestId("button-restore"),
-      "dialog-restore-model-content",
+      actionsProductionOrder.getByTestId(BUTTON_RESTORE_TEST_ID),
+      DIALOG_RESTORE_MODEL_CONTENT_TEST_ID,
     );
     await expectSingleSuccessToast(page, PRODUCTION_ORDER_RESTORED_MESSAGE);
     await expect(rowProductionOrder.getByTestId("status")).toHaveText(SELL_ORDER_LINE_ORDER_DELETED_LABEL);
-    await expect(actionsProductionOrder.getByTestId("button-restore")).not.toBeAttached();
+    await expect(actionsProductionOrder.getByTestId(BUTTON_RESTORE_TEST_ID)).not.toBeAttached();
     expect(
       await dbGetProductionOrderStatus((await getProductionOrderById(queuedProductionOrder.productionOrderId))!),
     ).toBe(ProductionOrderStatus.SellOrderDeleted);
 
     // In the table, a deleted Pedido de venta can only be restored, and its subrow has no actions of its own
-    const tableSellOrder = page.getByTestId("table-sell-order");
+    const tableSellOrder = page.getByTestId(TABLE_SELL_ORDER_TEST_ID);
     const tableState = { filters: [{ id: "id", value: sellOrder.id }] };
-    await page.goto(`/sell-order?${new URLSearchParams({ "table-sell-order": JSON.stringify(tableState) })}`);
+    await page.goto(`/sell-order?${new URLSearchParams({ [TABLE_SELL_ORDER_TEST_ID]: JSON.stringify(tableState) })}`);
     const rowSellOrder = getTableRowByTestId(tableSellOrder, sellOrder.id);
     const actionsSellOrder = rowSellOrder.getByTestId("actions");
-    await expect(actionsSellOrder.getByTestId("button-delete")).not.toBeAttached();
-    await expect(actionsSellOrder.getByTestId("button-restore")).toBeEnabled();
+    await expect(actionsSellOrder.getByTestId(BUTTON_DELETE_TEST_ID)).not.toBeAttached();
+    await expect(actionsSellOrder.getByTestId(BUTTON_RESTORE_TEST_ID)).toBeEnabled();
 
-    await rowSellOrder.getByTestId("button-expander").click();
+    await rowSellOrder.getByTestId(BUTTON_EXPANDER_TEST_ID).click();
     const subrowSellOrder = getTableSubrowById(tableSellOrder, sellOrder.id);
     await assertFormLoaded(subrowSellOrder);
-    await expect(subrowSellOrder.getByTestId("button-restore-sell-order")).not.toBeAttached();
-    await expect(subrowSellOrder.getByTestId("button-delete-sell-order")).not.toBeAttached();
+    await expect(subrowSellOrder.getByTestId(BUTTON_RESTORE_SELL_ORDER_TEST_ID)).not.toBeAttached();
+    await expect(subrowSellOrder.getByTestId(BUTTON_DELETE_SELL_ORDER_TEST_ID)).not.toBeAttached();
 
     // Restoring it brings it back, but its Órdenes de producción are not queued again
     await openAndConfirmAlertDialog(
       page,
-      actionsSellOrder.getByTestId("button-restore"),
-      "dialog-restore-model-content",
+      actionsSellOrder.getByTestId(BUTTON_RESTORE_TEST_ID),
+      DIALOG_RESTORE_MODEL_CONTENT_TEST_ID,
     );
-    await expect(actionsSellOrder.getByTestId("button-delete")).toBeEnabled();
-    await expect(actionsSellOrder.getByTestId("button-restore")).not.toBeAttached();
+    await expect(actionsSellOrder.getByTestId(BUTTON_DELETE_TEST_ID)).toBeEnabled();
+    await expect(actionsSellOrder.getByTestId(BUTTON_RESTORE_TEST_ID)).not.toBeAttached();
     expect((await getSellOrderById(sellOrder.id))?.deletedAt).toBeNull();
     expect(
       await dbGetProductionOrderStatus((await getProductionOrderById(queuedProductionOrder.productionOrderId))!),
@@ -588,9 +628,9 @@ test("manage the sell orders", { annotation: TestAnnotations.ResetSellOrders }, 
 
     await page.goto(`/sell-order/${sellOrder.id}`);
 
-    await assertFormLoaded(page.getByTestId("form-sell-order"));
+    await assertFormLoaded(page.getByTestId(FORM_SELL_ORDER_TEST_ID));
 
-    const sellOrderLinesTable = page.getByTestId("table-sell-order-line");
+    const sellOrderLinesTable = page.getByTestId(TABLE_SELL_ORDER_LINE_TEST_ID);
     const rowSellOrderLine = getTableRowByTestId(sellOrderLinesTable, sellOrderLineToBeUpdated.id);
     await expect(rowSellOrderLine).toBeVisible();
 
@@ -629,8 +669,8 @@ test("manage the sell orders", { annotation: TestAnnotations.ResetSellOrders }, 
     expect((await getSellOrderLineById(sellOrderLineWithNotes.id))?.notes).toBeNull();
 
     const cellInputPartPicker = rowSellOrderLine.getByTestId("partPrice");
-    const inputPickerPartPrice = cellInputPartPicker.getByTestId("input-picker-part-price");
-    const inputPartPrice = cellInputPartPicker.getByTestId("input-part-price");
+    const inputPickerPartPrice = cellInputPartPicker.getByTestId(INPUT_PICKER_PART_PRICE_TEST_ID);
+    const inputPartPrice = cellInputPartPicker.getByTestId(INPUT_PART_PRICE_TEST_ID);
 
     // Sell order lines store only the price, not the part price it was picked from
     await expect(inputPickerPartPrice).toBeVisible();
@@ -639,9 +679,9 @@ test("manage the sell orders", { annotation: TestAnnotations.ResetSellOrders }, 
     // Update the part price through the picker
     await openPicker(inputPickerPartPrice);
 
-    const dialogPickerPartPriceContent = getPickerDialogContent(page, "input-picker-part-price");
+    const dialogPickerPartPriceContent = getPickerDialogContent(page, INPUT_PICKER_PART_PRICE_TEST_ID);
     await expect(dialogPickerPartPriceContent).toBeVisible();
-    const tablePickerPartPrice = dialogPickerPartPriceContent.getByTestId("table-picker-part-prices");
+    const tablePickerPartPrice = dialogPickerPartPriceContent.getByTestId(TABLE_PICKER_PART_PRICES_TEST_ID);
 
     await expect(tablePickerPartPrice).toBeVisible();
     await expect(getTableSkeletonRows(tablePickerPartPrice)).toHaveCount(0);
@@ -662,7 +702,7 @@ test("manage the sell orders", { annotation: TestAnnotations.ResetSellOrders }, 
 
     const pickedPartPriceRow = getTableRowByTestId(tablePickerPartPrice, pickedPartPrice.id);
     await expect(pickedPartPriceRow).toBeVisible();
-    const buttonRowSelectPickedPartPrice = pickedPartPriceRow.getByTestId("button-success");
+    const buttonRowSelectPickedPartPrice = pickedPartPriceRow.getByTestId(BUTTON_SUCCESS_TEST_ID);
     await expect(buttonRowSelectPickedPartPrice).toBeVisible();
     await expect(buttonRowSelectPickedPartPrice).toBeEnabled();
     await buttonRowSelectPickedPartPrice.click();
@@ -691,9 +731,9 @@ test("manage the sell orders", { annotation: TestAnnotations.ResetSellOrders }, 
       sellOrderLinesTable,
       sellOrderLineWithoutPrice.id,
     ).getByTestId("partPrice");
-    const pickerPartPriceWithoutPrice = cellPartPriceWithoutPrice.getByTestId("input-picker-part-price");
-    const inputPartPriceWithoutPrice = cellPartPriceWithoutPrice.getByTestId("input-part-price");
-    const buttonClearPartPrice = pickerPartPriceWithoutPrice.getByTestId("button-clear");
+    const pickerPartPriceWithoutPrice = cellPartPriceWithoutPrice.getByTestId(INPUT_PICKER_PART_PRICE_TEST_ID);
+    const inputPartPriceWithoutPrice = cellPartPriceWithoutPrice.getByTestId(INPUT_PART_PRICE_TEST_ID);
+    const buttonClearPartPrice = pickerPartPriceWithoutPrice.getByTestId(BUTTON_CLEAR_TEST_ID);
     await expect(buttonClearPartPrice).not.toBeAttached();
 
     // The clear button follows prices typed in the price input
@@ -717,22 +757,22 @@ test("manage the sell orders", { annotation: TestAnnotations.ResetSellOrders }, 
 
     await page.goto(`/sell-order/${sellOrder.id}`);
 
-    await assertFormLoaded(page.getByTestId("form-sell-order"));
+    await assertFormLoaded(page.getByTestId(FORM_SELL_ORDER_TEST_ID));
 
     const rowSellOrderLine = await workflowDeleteSellOrderLine(page, sellOrderLineToBeDeleted.id);
 
     await expect(rowSellOrderLine).toBeVisible();
     await expect(getEditableCellById(rowSellOrderLine, "quantity")).toHaveAttribute("readonly");
     const partPriceCell = rowSellOrderLine.getByTestId("partPrice");
-    await expect(partPriceCell.getByTestId("input-picker-part-price")).not.toBeAttached();
+    await expect(partPriceCell.getByTestId(INPUT_PICKER_PART_PRICE_TEST_ID)).not.toBeAttached();
 
     const requestedDeliveryDateCell = rowSellOrderLine.getByTestId("requestedDeliveryDate");
-    await expect(requestedDeliveryDateCell.getByTestId("popover-trigger")).toBeDisabled();
-    await expect(requestedDeliveryDateCell.getByTestId("button-clear")).not.toBeAttached();
+    await expect(requestedDeliveryDateCell.getByTestId(POPOVER_TRIGGER_TEST_ID)).toBeDisabled();
+    await expect(requestedDeliveryDateCell.getByTestId(BUTTON_CLEAR_TEST_ID)).not.toBeAttached();
 
     const actionsCell = rowSellOrderLine.getByTestId("actions");
-    await expect(actionsCell.getByTestId("button-delete")).not.toBeAttached();
-    await expect(actionsCell.getByTestId("button-restore")).toBeEnabled();
+    await expect(actionsCell.getByTestId(BUTTON_DELETE_TEST_ID)).not.toBeAttached();
+    await expect(actionsCell.getByTestId(BUTTON_RESTORE_TEST_ID)).toBeEnabled();
   });
 
   await test.step("deleting the last pending line of a sell order completes it and stops its production", async () => {
@@ -748,9 +788,9 @@ test("manage the sell orders", { annotation: TestAnnotations.ResetSellOrders }, 
     ]);
 
     await page.goto(`/sell-order/${sellOrderLine.sellOrderId}`);
-    const formSellOrder = page.getByTestId("form-sell-order");
+    const formSellOrder = page.getByTestId(FORM_SELL_ORDER_TEST_ID);
     await assertFormLoaded(formSellOrder);
-    const badgeSellOrderStatus = formSellOrder.getByTestId("badge-sell-order-status");
+    const badgeSellOrderStatus = formSellOrder.getByTestId(BADGE_SELL_ORDER_STATUS_TEST_ID);
     await expect(badgeSellOrderStatus).toContainText(STATUS_PENDING_LABEL);
 
     const rowSellOrderLine = await workflowDeleteSellOrderLine(page, sellOrderLine.id);
@@ -773,11 +813,11 @@ test("manage the sell orders", { annotation: TestAnnotations.ResetSellOrders }, 
     expect(await dbGetProductionOrderStatus((await getProductionOrderById(productionOrder.id))!)).toBe(
       ProductionOrderStatus.SellOrderLineDeleted,
     );
-    const tableProductionOrder = page.getByTestId("table-production-order");
+    const tableProductionOrder = page.getByTestId(TABLE_PRODUCTION_ORDER_TEST_ID);
     const gotoProductionOrdersOfSellOrderWithStatus = async (status: ProductionOrderStatus) =>
       page.goto(
         `/production-order?${new URLSearchParams({
-          "table-production-order": JSON.stringify({
+          [TABLE_PRODUCTION_ORDER_TEST_ID]: JSON.stringify({
             filters: [
               { id: "statuses", value: [status] },
               { id: "sellOrderId", value: sellOrderLine.sellOrderId },
@@ -802,8 +842,8 @@ test("manage the sell orders", { annotation: TestAnnotations.ResetSellOrders }, 
     // Restoring the Línea makes it pending again, but its Orden de producción is not queued again
     await openAndConfirmAlertDialog(
       page,
-      rowSellOrderLine.getByTestId("actions").getByTestId("button-restore"),
-      "dialog-restore-model-content",
+      rowSellOrderLine.getByTestId("actions").getByTestId(BUTTON_RESTORE_TEST_ID),
+      DIALOG_RESTORE_MODEL_CONTENT_TEST_ID,
     );
     await expectSingleSuccessToast(page, SELL_ORDER_LINE_RESTORED_MESSAGE);
     await expect(badgeSellOrderStatus).toContainText(STATUS_PENDING_LABEL);
@@ -830,7 +870,7 @@ test("manage the sell orders", { annotation: TestAnnotations.ResetSellOrders }, 
     const comboboxClient = getFormInputByLabel(page, CLIENT_LABEL, InputElementType.Combobox);
     const buttonClearComboboxClient = getClearComboboxButton(comboboxClient);
     const inputClientReference = getFormInputByLabel(page, CLIENT_REFERENCE_LABEL);
-    const buttonSubmit = page.getByTestId("button-submit-form-sell-order");
+    const buttonSubmit = page.getByTestId(BUTTON_SUBMIT_FORM_SELL_ORDER_TEST_ID);
 
     // Another Cliente can use the same reference
     await page.goto("/create-sell-order");
@@ -882,8 +922,8 @@ test("manage the sell orders", { annotation: TestAnnotations.ResetSellOrders }, 
     await page.goto(`/sell-order/${existingSellOrder.id}`);
     await openAndConfirmAlertDialog(
       page,
-      page.getByTestId("button-restore-sell-order"),
-      "dialog-restore-model-content",
+      page.getByTestId(BUTTON_RESTORE_SELL_ORDER_TEST_ID),
+      DIALOG_RESTORE_MODEL_CONTENT_TEST_ID,
     );
 
     await expectSingleToast(page, SELL_ORDER_REFERENCE_TAKEN_MESSAGE);
@@ -971,7 +1011,7 @@ test(
       getFormInputByLabel(page, FILE_LABEL, InputElementType.File),
       path.join(MOCK_DATA_PATH, "sample.pdf"),
     );
-    await page.getByTestId("button-submit-form-sell-order").click();
+    await page.getByTestId(BUTTON_SUBMIT_FORM_SELL_ORDER_TEST_ID).click();
 
     await expectSingleSuccessToast(page, SELL_ORDER_CREATED_MESSAGE);
 
@@ -985,15 +1025,15 @@ test(
 
 test("manage the sell order lines without part", async ({ page, db }) => {
   const sellOrder = mockSellOrders[0];
-  const formSellOrder = page.getByTestId("form-sell-order");
-  const tableSellOrderLine = formSellOrder.getByTestId("table-sell-order-line");
-  const dialogCreateSellOrderLine = page.getByTestId("dialog-create-sell-order-line");
-  const checkboxCustomLine = dialogCreateSellOrderLine.getByTestId("checkbox-custom-line");
-  const pickerPart = dialogCreateSellOrderLine.getByTestId("picker-part");
+  const formSellOrder = page.getByTestId(FORM_SELL_ORDER_TEST_ID);
+  const tableSellOrderLine = formSellOrder.getByTestId(TABLE_SELL_ORDER_LINE_TEST_ID);
+  const dialogCreateSellOrderLine = page.getByTestId(DIALOG_CREATE_SELL_ORDER_LINE_TEST_ID);
+  const checkboxCustomLine = dialogCreateSellOrderLine.getByTestId(CHECKBOX_CUSTOM_LINE_TEST_ID);
+  const pickerPart = dialogCreateSellOrderLine.getByTestId(PICKER_PART_TEST_ID);
   const inputDescription = getFormInputByLabel(dialogCreateSellOrderLine, DESCRIPTION_LABEL);
   const inputQuantity = getFormInputByLabel(dialogCreateSellOrderLine, QUANTITY_LABEL, InputElementType.Number);
   const inputPartPrice = getFormInputByLabel(dialogCreateSellOrderLine, PRICE_LABEL, InputElementType.Number);
-  const buttonSubmit = dialogCreateSellOrderLine.getByTestId("button-submit");
+  const buttonSubmit = dialogCreateSellOrderLine.getByTestId(BUTTON_SUBMIT_TEST_ID);
   const invalidFields = getInvalidFields(dialogCreateSellOrderLine);
   const customLine = { description: "Portes", quantity: 3 };
   const customLinePartPrice = "12.5";
@@ -1056,7 +1096,7 @@ test("manage the sell order lines without part", async ({ page, db }) => {
     await checkboxCustomLine.click();
     await expect(checkboxCustomLine).toBeChecked();
     await expect(pickerPart).toHaveCount(0);
-    await expect(getDivDisabledMessage(dialogCreateSellOrderLine.getByTestId("card-part-prices"))).toBeVisible();
+    await expect(getDivDisabledMessage(dialogCreateSellOrderLine.getByTestId(CARD_PART_PRICES_TEST_ID))).toBeVisible();
     await expect(invalidFields).toHaveCount(1);
     await expect(getFormInputByLabel(invalidFields, DESCRIPTION_LABEL)).toHaveCount(1);
     await expect(buttonSubmit).toBeDisabled();
@@ -1114,9 +1154,9 @@ test("manage the sell order lines without part", async ({ page, db }) => {
     const cellPartPrice = rowSellOrderLine.getByTestId("partPrice");
 
     // There are no prices of a part to pick from
-    await expect(cellPartPrice.getByTestId("input-picker-part-price")).toHaveCount(0);
+    await expect(cellPartPrice.getByTestId(INPUT_PICKER_PART_PRICE_TEST_ID)).toHaveCount(0);
 
-    const inputRowPartPrice = cellPartPrice.getByTestId("input-part-price");
+    const inputRowPartPrice = cellPartPrice.getByTestId(INPUT_PART_PRICE_TEST_ID);
     await expect(inputRowPartPrice).toHaveValue("");
     await workflowEditSellOrderLineCell(page, inputRowPartPrice, customLinePartPrice);
     expect((await getSellOrderLineById(customSellOrderLineId))?.partPrice).toBe(customLinePartPrice);
@@ -1128,19 +1168,21 @@ test("manage the sell order lines without part", async ({ page, db }) => {
 
 test("manage the returns of a sell order", async ({ page }) => {
   const sellOrder = mockSellOrders[0];
-  const formSellOrder = page.getByTestId("form-sell-order");
-  const tableSellOrderLine = formSellOrder.getByTestId("table-sell-order-line");
-  const dialogCreateSellOrderLine = page.getByTestId("dialog-create-sell-order-line");
+  const formSellOrder = page.getByTestId(FORM_SELL_ORDER_TEST_ID);
+  const tableSellOrderLine = formSellOrder.getByTestId(TABLE_SELL_ORDER_LINE_TEST_ID);
+  const dialogCreateSellOrderLine = page.getByTestId(DIALOG_CREATE_SELL_ORDER_LINE_TEST_ID);
   const inputQuantity = getFormInputByLabel(dialogCreateSellOrderLine, QUANTITY_LABEL, InputElementType.Number);
   const inputPartPrice = getFormInputByLabel(dialogCreateSellOrderLine, PRICE_LABEL, InputElementType.Number);
-  const inputTotal = dialogCreateSellOrderLine.locator("#dialog-create-sell-order-line-total");
-  const buttonSubmit = dialogCreateSellOrderLine.getByTestId("button-submit");
+  const inputTotal = dialogCreateSellOrderLine.locator(
+    `#${getPartPriceFieldTotalTestId(DIALOG_CREATE_SELL_ORDER_LINE_TEST_ID)}`,
+  );
+  const buttonSubmit = dialogCreateSellOrderLine.getByTestId(BUTTON_SUBMIT_TEST_ID);
   const returnLine = { description: "Devolución pieza", quantity: -170 };
   let returnSellOrderLineId: number;
 
   await test.step("a line can not have a quantity of 0", async () => {
     await workflowOpenCreateSellOrderLine(page, sellOrder.id);
-    await dialogCreateSellOrderLine.getByTestId("checkbox-custom-line").click();
+    await dialogCreateSellOrderLine.getByTestId(CHECKBOX_CUSTOM_LINE_TEST_ID).click();
     await getFormInputByLabel(dialogCreateSellOrderLine, DESCRIPTION_LABEL).fill(returnLine.description);
     await inputQuantity.pressSequentially("0");
     await inputQuantity.blur();
@@ -1173,7 +1215,7 @@ test("manage the returns of a sell order", async ({ page }) => {
     const rowSellOrderLine = getTableRowByTestId(tableSellOrderLine, returnSellOrderLineId);
     await expect(rowSellOrderLine.getByTestId("status")).toHaveText(STATUS_PENDING_LABEL);
     // A return is delivered back without being produced
-    await expect(rowSellOrderLine.getByTestId("button-create-production-order")).toHaveCount(0);
+    await expect(rowSellOrderLine.getByTestId(BUTTON_CREATE_PRODUCTION_ORDER_TEST_ID)).toHaveCount(0);
   });
 
   await test.step("the pending quantity can not be typed, it moves with the quantity", async () => {
@@ -1219,19 +1261,20 @@ test("create the part prices of a sell order for its client", async ({ page }) =
   );
   expect(pickedPartReference, "Wrong test set up values").toBeDefined();
 
-  const formSellOrder = page.getByTestId("form-sell-order");
-  const dialogCreateSellOrderLine = page.getByTestId("dialog-create-sell-order-line");
-  const pickerPart = dialogCreateSellOrderLine.getByTestId("picker-part");
-  const tablePartPrices = dialogCreateSellOrderLine.getByTestId("radio-table-part-prices");
-  const cardCreatePartPrice = dialogCreateSellOrderLine.getByTestId("card-create-part-price");
-  const buttonToggleCreatePartPrice = cardCreatePartPrice.getByTestId("button-toggle-create-part-price");
+  const formSellOrder = page.getByTestId(FORM_SELL_ORDER_TEST_ID);
+  const dialogCreateSellOrderLine = page.getByTestId(DIALOG_CREATE_SELL_ORDER_LINE_TEST_ID);
+  const pickerPart = dialogCreateSellOrderLine.getByTestId(PICKER_PART_TEST_ID);
+  const tablePartPrices = dialogCreateSellOrderLine.getByTestId(RADIO_TABLE_PART_PRICES_TEST_ID);
+  const cardCreatePartPrice = dialogCreateSellOrderLine.getByTestId(CARD_CREATE_PART_PRICE_TEST_ID);
+  const buttonToggleCreatePartPrice = cardCreatePartPrice.getByTestId(BUTTON_TOGGLE_CREATE_PART_PRICE_TEST_ID);
   const inputCreatePartPrice = getFormInputByLabel(cardCreatePartPrice, PRICE_LABEL, InputElementType.Number);
 
   const pickPart = async () => {
     const { dialogPickerPartContent, tablePickerPart } = await openPartPicker(page, pickerPart);
     await getTableRowByTestId(tablePickerPart, pickedPartReference!.partId)
-      .locator('[data-testid="div-part-reference-row"]', { has: page.getByText(pickedPartReference!.reference) })
-      .getByTestId("button-success")
+      .getByTestId(DIV_PART_REFERENCE_ROW_TEST_ID)
+      .filter({ has: page.getByText(pickedPartReference!.reference) })
+      .getByTestId(BUTTON_SUCCESS_TEST_ID)
       .click();
     await expect(dialogPickerPartContent).not.toBeVisible();
     await expect(pickerPart).toHaveAttribute("data-value", String(pickedPartReference!.partId));
@@ -1242,10 +1285,10 @@ test("create the part prices of a sell order for its client", async ({ page }) =
     const price = "9.87";
 
     // The price is for the client of the sell order, so it is not asked
-    await expect(card.getByTestId("combobox-client")).toHaveCount(0);
+    await expect(card.getByTestId(COMBOBOX_CLIENT_TEST_ID)).toHaveCount(0);
     await getFormInputByLabel(card, QUANTITY_LABEL, InputElementType.Number).pressSequentially(String(quantity));
     await getFormInputByLabel(card, PRICE_LABEL, InputElementType.Number).pressSequentially(price);
-    await card.getByTestId("button-submit").click();
+    await card.getByTestId(BUTTON_SUBMIT_TEST_ID).click();
     await expectSingleSuccessToast(page, PART_PRICE_CREATED_MESSAGE);
 
     const newPartPrice = (await getPartPricesByPartId(partId)).find(
@@ -1283,11 +1326,11 @@ test("create the part prices of a sell order for its client", async ({ page }) =
     await buttonToggleCreatePartPrice.click();
     await expect(inputCreatePartPrice).toBeVisible();
 
-    await dialogCreateSellOrderLine.getByTestId("checkbox-custom-line").click();
+    await dialogCreateSellOrderLine.getByTestId(CHECKBOX_CUSTOM_LINE_TEST_ID).click();
     await expect(buttonToggleCreatePartPrice).toBeDisabled();
     await expect(inputCreatePartPrice).not.toBeVisible();
     // Only the message of the custom line is shown, not the one asking for a part
-    await expect(getDivDisabledMessage(dialogCreateSellOrderLine.getByTestId("card-part-prices"))).toBeVisible();
+    await expect(getDivDisabledMessage(dialogCreateSellOrderLine.getByTestId(CARD_PART_PRICES_TEST_ID))).toBeVisible();
     await expect(getDivDisabledMessage(tablePartPrices)).not.toBeVisible();
   });
 
@@ -1301,28 +1344,28 @@ test("create the part prices of a sell order for its client", async ({ page }) =
     await page.goto(`/sell-order/${sellOrder.id}`);
     await assertFormLoaded(formSellOrder);
     await openPicker(
-      getTableRowByTestId(formSellOrder.getByTestId("table-sell-order-line"), sellOrderLine!.id)
+      getTableRowByTestId(formSellOrder.getByTestId(TABLE_SELL_ORDER_LINE_TEST_ID), sellOrderLine!.id)
         .getByTestId("partPrice")
-        .getByTestId("input-picker-part-price"),
+        .getByTestId(INPUT_PICKER_PART_PRICE_TEST_ID),
     );
-    const dialogPickerPartPriceContent = getPickerDialogContent(page, "input-picker-part-price");
-    const cardPickerCreatePartPrice = dialogPickerPartPriceContent.getByTestId("card-create-part-price");
-    await cardPickerCreatePartPrice.getByTestId("button-toggle-create-part-price").click();
+    const dialogPickerPartPriceContent = getPickerDialogContent(page, INPUT_PICKER_PART_PRICE_TEST_ID);
+    const cardPickerCreatePartPrice = dialogPickerPartPriceContent.getByTestId(CARD_CREATE_PART_PRICE_TEST_ID);
+    await cardPickerCreatePartPrice.getByTestId(BUTTON_TOGGLE_CREATE_PART_PRICE_TEST_ID).click();
 
     const newPartPrice = await createPartPrice(cardPickerCreatePartPrice, partId!, 778);
     await expect(
-      getTableRowByTestId(dialogPickerPartPriceContent.getByTestId("table-picker-part-prices"), newPartPrice.id),
+      getTableRowByTestId(dialogPickerPartPriceContent.getByTestId(TABLE_PICKER_PART_PRICES_TEST_ID), newPartPrice.id),
     ).toContainText(sellOrderClient!.name);
   });
 });
 
 test("filter the sell orders by part", async ({ page }) => {
-  const tableSellOrder = page.getByTestId("table-sell-order");
-  const popoverFilters = tableSellOrder.getByTestId("popover-sell-order-filters");
-  const buttonClearFilters = popoverFilters.getByTestId("button-clear-filters");
+  const tableSellOrder = page.getByTestId(TABLE_SELL_ORDER_TEST_ID);
+  const popoverFilters = tableSellOrder.getByTestId(POPOVER_SELL_ORDER_FILTERS_TEST_ID);
+  const buttonClearFilters = popoverFilters.getByTestId(BUTTON_CLEAR_FILTERS_TEST_ID);
   const pickerPart = getFormInputByLabel(getPopoverContent(page), PART_LABEL, InputElementType.Picker);
   const getTableState = () => {
-    const tableState = new URL(page.url()).searchParams.get("table-sell-order");
+    const tableState = new URL(page.url()).searchParams.get(TABLE_SELL_ORDER_TEST_ID);
     return tableState !== null ? (JSON.parse(tableState) as TTableSellOrderState) : undefined;
   };
   const assertSellOrdersOfPart = async (partId: number) => {
@@ -1342,9 +1385,9 @@ test("filter the sell orders by part", async ({ page }) => {
     await assertTableRowCount(tableSellOrder, mockSellOrders.length);
 
     for (const part of mockParts.filter((p) => p.deletedAt === null)) {
-      await popoverFilters.getByTestId("popover-trigger").click();
+      await popoverFilters.getByTestId(POPOVER_TRIGGER_TEST_ID).click();
       const { dialogPickerPartContent, tablePickerPart } = await openPartPicker(page, pickerPart);
-      await getTableRowByTestId(tablePickerPart, part.id).getByTestId("button-success").click();
+      await getTableRowByTestId(tablePickerPart, part.id).getByTestId(BUTTON_SUCCESS_TEST_ID).click();
       await expect(dialogPickerPartContent).not.toBeVisible();
 
       await assertSellOrdersOfPart(part.id);
@@ -1370,19 +1413,19 @@ test("filter the sell orders by part", async ({ page }) => {
       filters: [{ id: "partId", value: part!.id }],
       pagination: { pageSize: expectedSellOrders.length },
     };
-    await page.goto(`/sell-order?${new URLSearchParams({ "table-sell-order": JSON.stringify(tableState) })}`);
+    await page.goto(`/sell-order?${new URLSearchParams({ [TABLE_SELL_ORDER_TEST_ID]: JSON.stringify(tableState) })}`);
     await assertSellOrdersOfPart(part!.id);
     await expect(page.getByText(/^Página \d+ de \d+$/)).toHaveCount(0);
 
     // The filter of the link is shown in the picker
     await expect(buttonClearFilters).toBeVisible();
-    await popoverFilters.getByTestId("popover-trigger").click();
+    await popoverFilters.getByTestId(POPOVER_TRIGGER_TEST_ID).click();
     await expect(pickerPart).toHaveAttribute("data-value", String(part!.id));
   });
 
   await test.step("filter by the client reference of each sell order", async () => {
     await page.goto("/sell-order");
-    const inputFilterClientReference = tableSellOrder.getByTestId("input-filter-clientReference");
+    const inputFilterClientReference = tableSellOrder.getByTestId(getInputFilterTestId("clientReference"));
     for (const sellOrder of mockSellOrders.filter((mockSellOrder) => mockSellOrder.clientReference !== null)) {
       await inputFilterClientReference.fill(sellOrder.clientReference!);
       const expectedSellOrders = mockSellOrders.filter((mockSellOrder) =>
@@ -1426,7 +1469,7 @@ async function getDeletedSellOrderFilePaths(sellOrderId: number) {
     .map((fileName) => path.join(clientFolder, fileName));
 }
 
-const getButtonFile = (container: Locator) => container.getByTestId("button-sell-order-file");
+const getButtonFile = (container: Locator) => container.getByTestId(BUTTON_SELL_ORDER_FILE_TEST_ID);
 
 test(
   "view, delete, upload and replace the files of the sell orders",
@@ -1443,7 +1486,7 @@ test(
 
       await test.step("in the table", async () => {
         await page.goto("/sell-order");
-        const tableSellOrder = page.getByTestId("table-sell-order");
+        const tableSellOrder = page.getByTestId(TABLE_SELL_ORDER_TEST_ID);
         for (const sellOrder of mockSellOrders.filter((mockSellOrder) => mockSellOrder.deletedAt === null)) {
           await expect(
             getButtonFile(getTableRowByTestId(tableSellOrder, sellOrder.id)),
@@ -1461,7 +1504,7 @@ test(
       await test.step("in the form, where the same file keeps its URL so the browser can cache it", async () => {
         const buttonFile = getButtonFile(await workflowOpenSellOrder(page, sellOrderWithFile.id));
         const dialogFile = await workflowOpenSellOrderFile(page, buttonFile);
-        await expect(dialogFile.getByTestId("button-delete-sell-order-file")).toBeVisible();
+        await expect(dialogFile.getByTestId(BUTTON_DELETE_SELL_ORDER_FILE_TEST_ID)).toBeVisible();
         const url = await workflowDownloadSellOrderFile(page, dialogFile, sellOrderWithFile.id);
         await page.keyboard.press("Escape");
         await expect(dialogFile).not.toBeVisible();
@@ -1488,14 +1531,14 @@ test(
     const tablePage = await openPage({ userMode: UserMode.Admin });
     await tablePage.goto("/sell-order");
     const getTableButtonFile = (sellOrderId: number) =>
-      getButtonFile(getTableRowByTestId(tablePage.getByTestId("table-sell-order"), sellOrderId));
+      getButtonFile(getTableRowByTestId(tablePage.getByTestId(TABLE_SELL_ORDER_TEST_ID), sellOrderId));
 
     const buttonFile = getButtonFile(await workflowOpenSellOrder(page, sellOrderWithFile.id));
     const dialogFile = await workflowOpenSellOrderFile(page, buttonFile);
 
     await test.step("cancelling the deletion keeps the file", async () => {
-      const dialogDelete = page.getByTestId("dialog-delete-model-content");
-      await dialogFile.getByTestId("button-delete-sell-order-file").click();
+      const dialogDelete = page.getByTestId(DIALOG_DELETE_MODEL_CONTENT_TEST_ID);
+      await dialogFile.getByTestId(BUTTON_DELETE_SELL_ORDER_FILE_TEST_ID).click();
       await expect(dialogDelete).toBeVisible();
       await page.keyboard.press("Escape");
       await expect(dialogDelete).not.toBeVisible();
@@ -1523,14 +1566,14 @@ test(
 
     await test.step("only a PDF can be picked, and it can be cleared before saving", async () => {
       const inputSellOrderFile = getFormInputByLabel(page, FILE_LABEL, InputElementType.File);
-      const buttonClearFile = inputSellOrderFile.getByTestId("button-clear");
+      const buttonClearFile = inputSellOrderFile.getByTestId(BUTTON_CLEAR_TEST_ID);
       await expect(inputSellOrderFile).toHaveText(DROP_FILE_PLACEHOLDER);
       await expect(buttonClearFile).toHaveCount(0);
 
       await setInputFiles(page, inputSellOrderFile, NOT_A_PDF_FILE);
       await expect(inputSellOrderFile).toHaveText(DROP_FILE_PLACEHOLDER);
       await expect(buttonClearFile).toHaveCount(0);
-      await expect(page.getByTestId("button-submit-form-sell-order")).toBeDisabled();
+      await expect(page.getByTestId(BUTTON_SUBMIT_FORM_SELL_ORDER_TEST_ID)).toBeDisabled();
 
       await setInputFiles(page, inputSellOrderFile, SAMPLE_PDF_PATH);
       await expect(inputSellOrderFile).toContainText(path.basename(SAMPLE_PDF_PATH));

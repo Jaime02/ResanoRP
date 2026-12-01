@@ -14,6 +14,7 @@ import { ModelActions } from "@/components/ui/model-actions";
 import { useAppContext } from "@/contexts/app-context";
 import type { TMachineForm } from "@/form/hooks/use-machine";
 import { serializeMachine } from "@/lib/serializers";
+import { TABLE_MACHINE_TEST_ID } from "@/lib/test-ids";
 import { ACTIONS_LABEL, NAME_LABEL } from "@/messages/common";
 import {
   MACHINE_DELETE_MESSAGE,
@@ -111,7 +112,7 @@ export default function TableMaintenanceMachine({ createMachine, ...props }: Tab
   return (
     <>
       <BaseTable
-        testId="table-machine"
+        testId={TABLE_MACHINE_TEST_ID}
         columns={columns}
         rows={machines}
         isLoading={props.isLoading === true || isLoadingMachines}
@@ -119,7 +120,7 @@ export default function TableMaintenanceMachine({ createMachine, ...props }: Tab
           <PopoverDeletedFilter
             label={SHOW_DELETED_MACHINES_LABEL}
             filters={props.state?.filters}
-            tableName="table-machine"
+            tableName={TABLE_MACHINE_TEST_ID}
             defaultState={props.defaultState ?? DEFAULT_STATE}
             onStateChange={props.onStateChange}
           />

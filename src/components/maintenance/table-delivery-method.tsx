@@ -14,6 +14,7 @@ import { ModelActions } from "@/components/ui/model-actions";
 import { useAppContext } from "@/contexts/app-context";
 import type { TDeliveryMethodForm } from "@/form/hooks/use-delivery-method";
 import { serializeDeliveryMethod } from "@/lib/serializers";
+import { TABLE_DELIVERY_METHOD_TEST_ID } from "@/lib/test-ids";
 import { ACTIONS_LABEL, NAME_LABEL } from "@/messages/common";
 import {
   DELIVERY_METHOD_DELETE_MESSAGE,
@@ -110,7 +111,7 @@ export default function TableMaintenanceDeliveryMethod({
   return (
     <>
       <BaseTable
-        testId="table-delivery-method"
+        testId={TABLE_DELIVERY_METHOD_TEST_ID}
         columns={columns}
         rows={deliveryMethods}
         isLoading={props.isLoading === true || isLoadingDeliveryMethods}
@@ -118,7 +119,7 @@ export default function TableMaintenanceDeliveryMethod({
           <PopoverDeletedFilter
             label={SHOW_DELETED_DELIVERY_METHODS_LABEL}
             filters={props.state?.filters}
-            tableName="table-delivery-method"
+            tableName={TABLE_DELIVERY_METHOD_TEST_ID}
             defaultState={props.defaultState ?? DEFAULT_STATE}
             onStateChange={props.onStateChange}
           />

@@ -1,6 +1,16 @@
 import { expect } from "@playwright/test";
 import type { Locator, Page } from "@playwright/test";
 
+import {
+  BUTTON_DELETE_TEST_ID,
+  BUTTON_EDIT_TEST_ID,
+  BUTTON_RESTORE_TEST_ID,
+  CHECKBOX_FILTER_DELETED_TEST_ID,
+  DIALOG_DELETE_MODEL_CONTENT_TEST_ID,
+  DIALOG_RESTORE_MODEL_CONTENT_TEST_ID,
+  POPOVER_DELETED_FILTER_TEST_ID,
+  POPOVER_TRIGGER_TEST_ID,
+} from "@/lib/test-ids";
 import { closeDialog, openAndConfirmAlertDialog } from "@/tests/utils/components/alert-dialog";
 import { getPopoverContent } from "@/tests/utils/components/popover";
 import { assertTableRowCount, findTableRow, getTableRowByTestId, getTableRows } from "@/tests/utils/components/table";
@@ -13,13 +23,13 @@ export enum EditButtonVisibility {
   Never = "never",
 }
 
-enum RowAction {
-  Delete = "button-delete",
-  Restore = "button-restore",
-  Edit = "button-edit",
-}
+const RowAction = {
+  Delete: BUTTON_DELETE_TEST_ID,
+  Restore: BUTTON_RESTORE_TEST_ID,
+  Edit: BUTTON_EDIT_TEST_ID,
+} as const;
 
-type TRowActions = Record<RowAction, number>;
+type TRowActions = Record<(typeof RowAction)[keyof typeof RowAction], number>;
 
 // A single call reads the actions of every row, as one assertion per row and action made the loops of the tests slow
 async function readRowActions(table: Locator): Promise<Record<string, TRowActions>> {
@@ -65,10 +75,10 @@ interface WorkflowRestoreTakenParams extends DeletedFilterTableParams, WorkflowR
 }
 
 async function openDeletedFilter(page: Page, table: Locator, filterLabel: string, isChecked: boolean) {
-  await table.getByTestId("popover-deleted-filter").getByTestId("popover-trigger").click();
+  await table.getByTestId(POPOVER_DELETED_FILTER_TEST_ID).getByTestId(POPOVER_TRIGGER_TEST_ID).click();
   const popoverContent = getPopoverContent(page);
   await expect(popoverContent).toContainText(filterLabel);
-  const checkbox = popoverContent.getByTestId("checkbox-filter-deleted");
+  const checkbox = popoverContent.getByTestId(CHECKBOX_FILTER_DELETED_TEST_ID);
   await (isChecked ? expect(checkbox).toBeChecked() : expect(checkbox).not.toBeChecked());
   return checkbox;
 }
@@ -135,7 +145,7 @@ export async function workflowDeletedFilterAndRestore({
     await page.goto(url);
     await assertRows(false);
 
-    await openAndConfirmAlertDialog(page, row.getByTestId(RowAction.Delete), "dialog-delete-model-content");
+    await openAndConfirmAlertDialog(page, row.getByTestId(RowAction.Delete), DIALOG_DELETE_MODEL_CONTENT_TEST_ID);
     await expectSingleSuccessToast(page, deletedToastTitle);
     deletedIds.add(id);
     await assertRows(false);
@@ -152,20 +162,20 @@ export async function workflowDeletedFilterAndRestore({
 
     // Cancelling the restore keeps it deleted
     await row.getByTestId(RowAction.Restore).click();
-    const dialogRestore = page.getByTestId("dialog-restore-model-content");
+    const dialogRestore = page.getByTestId(DIALOG_RESTORE_MODEL_CONTENT_TEST_ID);
     await expect(dialogRestore).toBeVisible();
     await closeDialog(dialogRestore);
     await assertRows(true);
     expect(await getDeletedAt(id)).toBeInstanceOf(Date);
 
-    await openAndConfirmAlertDialog(page, row.getByTestId(RowAction.Restore), "dialog-restore-model-content");
+    await openAndConfirmAlertDialog(page, row.getByTestId(RowAction.Restore), DIALOG_RESTORE_MODEL_CONTENT_TEST_ID);
     await expectSingleSuccessToast(page, restoredToastTitle);
     deletedIds.delete(id);
     await assertRows(true);
     expect(await getDeletedAt(id)).toBeNull();
 
     // Deleting it while the deleted ones are listed keeps its row, which can be restored again
-    await openAndConfirmAlertDialog(page, row.getByTestId(RowAction.Delete), "dialog-delete-model-content");
+    await openAndConfirmAlertDialog(page, row.getByTestId(RowAction.Delete), DIALOG_DELETE_MODEL_CONTENT_TEST_ID);
     await expectSingleSuccessToast(page, deletedToastTitle);
     deletedIds.add(id);
     await assertRows(true);
@@ -192,7 +202,7 @@ export async function workflowRestoreTaken({
   const row = getTableRowByTestId(table, id);
 
   await page.goto(url);
-  await openAndConfirmAlertDialog(page, row.getByTestId(RowAction.Delete), "dialog-delete-model-content");
+  await openAndConfirmAlertDialog(page, row.getByTestId(RowAction.Delete), DIALOG_DELETE_MODEL_CONTENT_TEST_ID);
   await expectSingleSuccessToast(page, deletedToastTitle);
   await expect(row).toHaveCount(0);
 
@@ -222,7 +232,7 @@ export async function workflowRejectRestoreOfTaken({
   await toggleDeletedFilter(page, table, filterLabel, true);
   const row = await findTableRow(table, getTableRowByTestId(table, id));
 
-  await openAndConfirmAlertDialog(page, row.getByTestId(RowAction.Restore), "dialog-restore-model-content");
+  await openAndConfirmAlertDialog(page, row.getByTestId(RowAction.Restore), DIALOG_RESTORE_MODEL_CONTENT_TEST_ID);
   await expectSingleToast(page, errorMessage);
   expectUniqueViolationRejected(uniqueViolation, errorMessage);
 

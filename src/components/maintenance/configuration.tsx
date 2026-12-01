@@ -2,6 +2,7 @@ import { useAppContext } from "@/contexts/app-context";
 import { FormContextProvider } from "@/form";
 import FormConfiguration from "@/form/forms/configuration";
 import useConfigurationForm from "@/form/hooks/use-configuration";
+import { FORM_CONFIGURATION_TEST_ID } from "@/lib/test-ids";
 import { FormMode } from "@/types";
 
 export default function MaintenanceConfiguration() {
@@ -13,7 +14,7 @@ export default function MaintenanceConfiguration() {
 
   return (
     <FormContextProvider
-      testId="form-configuration"
+      testId={FORM_CONFIGURATION_TEST_ID}
       form={form}
       formMode={formMode}
       isLoading={isLoading}

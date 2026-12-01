@@ -3,6 +3,14 @@ import { expect } from "@playwright/test";
 import { UserMode } from "@/contexts/app-context";
 import { getMachineById } from "@/db/functions/machine";
 import { getProductionOrderById } from "@/db/functions/production-order";
+import {
+  BUTTON_START_PRODUCTION_ORDER_TEST_ID,
+  BUTTON_SUBMIT_TEST_ID,
+  DIALOG_CONTENT_MACHINE_PRODUCTION_ORDER_QUEUE_TEST_ID,
+  FORM_MACHINE_PRODUCTION_ORDER_TEST_ID,
+  TABLE_MACHINE_PRODUCTION_ORDER_QUEUE_TEST_ID,
+  TR_NO_DATA_TEST_ID,
+} from "@/lib/test-ids";
 import { NOTES_LABEL } from "@/messages/common";
 import { PART_FEATURE_CHECKED_DELETE_ERROR_MESSAGE } from "@/messages/part";
 import {
@@ -52,7 +60,7 @@ test("a machine that loses its active production order to an administrator picks
 }) => {
   const adminPage = await openPage({ userMode: UserMode.Admin });
   const { buttonCreate, table } = getQualityControlLocators(page);
-  const dialogQueue = page.getByTestId("dialog-content-machine-production-order-queue");
+  const dialogQueue = page.getByTestId(DIALOG_CONTENT_MACHINE_PRODUCTION_ORDER_QUEUE_TEST_ID);
   await workflowOpenProduction(page, qualityControlMachine);
   await workflowFillQualityCheck(page, 7);
 
@@ -65,13 +73,13 @@ test("a machine that loses its active production order to an administrator picks
   await expect(table).toHaveCount(0);
   await expect(dialogQueue).toBeVisible();
   await getTableRowByTestId(
-    dialogQueue.getByTestId("table-machine-production-order-queue"),
+    dialogQueue.getByTestId(TABLE_MACHINE_PRODUCTION_ORDER_QUEUE_TEST_ID),
     queuedProductionOrderWithoutFeatures.id,
   )
-    .getByTestId("button-start-production-order")
+    .getByTestId(BUTTON_START_PRODUCTION_ORDER_TEST_ID)
     .click();
   await expectSingleSuccessToast(page, PRODUCTION_ORDER_ASSIGNED_MESSAGE);
-  await expect(table.getByTestId("tr-no-data")).toBeVisible();
+  await expect(table.getByTestId(TR_NO_DATA_TEST_ID)).toBeVisible();
   await expect(buttonCreate).toBeDisabled();
   expect((await getMachineById(qualityControlMachine.id))?.activeProductionOrderId).toBe(
     queuedProductionOrderWithoutFeatures.id,
@@ -82,7 +90,7 @@ test("a machine that loses its active production order to an administrator picks
   expect((await getMachineProductionOrderQueue(qualityControlMachine.id)).map((po) => po.id)).toEqual([
     queuedProductionOrderWithoutFeatures.id,
   ]);
-  await expect(table.getByTestId("tr-no-data")).toBeVisible();
+  await expect(table.getByTestId(TR_NO_DATA_TEST_ID)).toBeVisible();
   await expect(buttonCreate).toBeDisabled();
 });
 
@@ -99,12 +107,16 @@ test("what a machine has filled in survives an administrator editing its active 
   await adminPage.goto(`/production-order/${productionOrderId}`);
   const inputNotes = getFormInputByLabel(adminPage, NOTES_LABEL, InputElementType.Textarea);
   await inputNotes.fill(newNotes);
-  await adminPage.getByTestId("button-submit").click();
+  await adminPage.getByTestId(BUTTON_SUBMIT_TEST_ID).click();
   await expectSingleSuccessToast(adminPage, PRODUCTION_ORDER_EDITED_MESSAGE);
   expect((await getProductionOrderById(productionOrderId))?.notes).toBe(newNotes);
 
   await expect(
-    getFormInputByLabel(page.getByTestId("form-machine-production-order"), NOTES_LABEL, InputElementType.Textarea),
+    getFormInputByLabel(
+      page.getByTestId(FORM_MACHINE_PRODUCTION_ORDER_TEST_ID),
+      NOTES_LABEL,
+      InputElementType.Textarea,
+    ),
   ).toHaveValue(newNotes);
   await expect(inputQuantity).toHaveValue("7");
 
@@ -244,15 +256,15 @@ test("a machine open in two places follows the production orders started from th
     producedQuantity: 0,
   });
   await expect(table).toHaveCount(0);
-  await expect(page.getByTestId("dialog-content-machine-production-order-queue")).toBeVisible();
+  await expect(page.getByTestId(DIALOG_CONTENT_MACHINE_PRODUCTION_ORDER_QUEUE_TEST_ID)).toBeVisible();
 
   await workflowStartProductionOrderFromQueue(
     otherPlace,
     qualityControlMachine,
     queuedProductionOrderWithoutFeatures.id,
   );
-  await expect(page.getByTestId("dialog-content-machine-production-order-queue")).toBeHidden();
-  await expect(table.getByTestId("tr-no-data")).toBeVisible();
+  await expect(page.getByTestId(DIALOG_CONTENT_MACHINE_PRODUCTION_ORDER_QUEUE_TEST_ID)).toBeHidden();
+  await expect(table.getByTestId(TR_NO_DATA_TEST_ID)).toBeVisible();
   await expect(buttonCreate).toBeDisabled();
 
   await workflowStopActiveProductionOrder(otherPlace, {

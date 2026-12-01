@@ -10,6 +10,7 @@ import FormPart from "@/form/forms/part";
 import FormPartPriceEstimator from "@/form/forms/part-price-estimator";
 import usePartForm from "@/form/hooks/use-part";
 import usePartPriceEstimatorForm from "@/form/hooks/use-part-price-estimator";
+import { DIALOG_ERROR_GET_PART_BY_ID_QUERY_TEST_ID } from "@/lib/test-ids";
 import { OPEN_PART_LABEL, PART_FETCH_ERROR_MESSAGE, PART_FETCH_ERROR_TITLE } from "@/messages/part";
 import { PENDING_PRICES_LABEL, PRICE_CALCULATOR_TITLE } from "@/messages/part-price";
 import { optionalIdSchema, stringSchema } from "@/schemas";
@@ -78,7 +79,7 @@ function RouteComponent() {
   if (getPartByIdError) {
     return (
       <DialogQueryError
-        testId="dialog-error-get-part-by-id-query"
+        testId={DIALOG_ERROR_GET_PART_BY_ID_QUERY_TEST_ID}
         title={PART_FETCH_ERROR_TITLE}
         errorMessage={PART_FETCH_ERROR_MESSAGE}
         onClose={() => void navigate({ to: "/price-calculator" })}

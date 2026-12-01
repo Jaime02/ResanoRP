@@ -2,6 +2,7 @@ import { ChevronLeftIcon, ChevronRightIcon } from "lucide-react";
 import { useState } from "react";
 
 import { Button } from "@/components/ui/button";
+import { BUTTON_NEXT_FILE_TEST_ID, BUTTON_PREVIOUS_FILE_TEST_ID } from "@/lib/test-ids";
 import { cn } from "@/lib/utils";
 import { BLUEPRINT_LABEL } from "@/messages/blueprint";
 import { NEXT_PAGE_LABEL, NO_FILES_MESSAGE, PREVIOUS_PAGE_LABEL } from "@/messages/common";
@@ -50,7 +51,7 @@ export default function LayoutPDFViewer<TBaseTypeFile>({
       files.length > 1 ? (
         <div className="flex shrink-0 items-center gap-2">
           <Button
-            data-testid="button-previous-file"
+            data-testid={BUTTON_PREVIOUS_FILE_TEST_ID}
             size="icon"
             aria-label={PREVIOUS_PAGE_LABEL}
             onClick={handlePrevious}
@@ -60,7 +61,7 @@ export default function LayoutPDFViewer<TBaseTypeFile>({
           <span className="min-w-[8ch] text-center text-sm whitespace-nowrap tabular-nums">
             {BLUEPRINT_LABEL} {currentIndex + 1}/{files.length}
           </span>
-          <Button data-testid="button-next-file" size="icon" aria-label={NEXT_PAGE_LABEL} onClick={handleNext}>
+          <Button data-testid={BUTTON_NEXT_FILE_TEST_ID} size="icon" aria-label={NEXT_PAGE_LABEL} onClick={handleNext}>
             <ChevronRightIcon />
           </Button>
         </div>

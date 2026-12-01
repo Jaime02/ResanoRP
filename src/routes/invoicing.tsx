@@ -4,20 +4,21 @@ import { z } from "zod";
 import TableInvoice from "@/components/table/invoice";
 import { UserMode } from "@/contexts/app-context";
 import { preloadLiveQueries } from "@/lib/preload-live-queries";
+import { TABLE_INVOICE_TEST_ID } from "@/lib/test-ids";
 import { INVOICING_LABEL } from "@/messages/invoice";
 import { invoiceTableQueries } from "@/queries/invoice";
 import { tableInvoiceStateSchema } from "@/schemas/invoice";
 
 const routeSearchSchema = z.object({
   createInvoice: z.boolean().optional().catch(undefined),
-  "table-invoice": tableInvoiceStateSchema.optional().catch(undefined),
+  [TABLE_INVOICE_TEST_ID]: tableInvoiceStateSchema.optional().catch(undefined),
 });
 
 export const Route = createFileRoute("/invoicing")({
   beforeLoad: () => ({
     title: INVOICING_LABEL,
   }),
-  loaderDeps: ({ search }) => ({ tableInvoiceState: search["table-invoice"] }),
+  loaderDeps: ({ search }) => ({ tableInvoiceState: search[TABLE_INVOICE_TEST_ID] }),
   loader: async ({ context, deps }) => {
     const { count, invoices } = invoiceTableQueries(deps.tableInvoiceState);
     await preloadLiveQueries(context.dbClient, [count, invoices]);
@@ -28,7 +29,7 @@ export const Route = createFileRoute("/invoicing")({
 });
 
 function RouteComponent() {
-  const { createInvoice, "table-invoice": tableInvoiceState } = Route.useSearch();
+  const { createInvoice, [TABLE_INVOICE_TEST_ID]: tableInvoiceState } = Route.useSearch();
 
   return <TableInvoice className="mx-auto" state={tableInvoiceState} createInvoice={createInvoice} />;
 }

@@ -3,6 +3,7 @@ import React, { useCallback, useState } from "react";
 
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
+import { BUTTON_CLEAR_TEST_ID, BUTTON_TRIGGER_TEST_ID, getPickerContentTestId } from "@/lib/test-ids";
 import { cn } from "@/lib/utils";
 import { SELECT_OPTION_PLACEHOLDER } from "@/messages/combobox";
 
@@ -64,7 +65,7 @@ export default function Picker<T extends TParams>({
     >
       <Dialog open={isDialogOpen} onOpenChange={setIsDialogOpen}>
         <DialogTrigger
-          testId="button-trigger"
+          testId={BUTTON_TRIGGER_TEST_ID}
           className="grow justify-center"
           disabled={disabled}
           onClick={() => {
@@ -74,7 +75,7 @@ export default function Picker<T extends TParams>({
           {showFormattedActiveItem && formattedActiveItem !== null ? formattedActiveItem : label}
           <SquareMousePointerIcon />
         </DialogTrigger>
-        <DialogContent data-testid={`${testId}-content`}>
+        <DialogContent data-testid={getPickerContentTestId(testId)}>
           <DialogHeader>
             <DialogTitle>{label ?? SELECT_OPTION_PLACEHOLDER}</DialogTitle>
           </DialogHeader>
@@ -83,7 +84,7 @@ export default function Picker<T extends TParams>({
       </Dialog>
       {clearable && formattedActiveItem !== null && (
         <Button
-          data-testid="button-clear"
+          data-testid={BUTTON_CLEAR_TEST_ID}
           size="icon"
           variant="destructive"
           onClick={() => {

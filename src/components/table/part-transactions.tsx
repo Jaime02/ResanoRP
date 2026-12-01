@@ -6,6 +6,7 @@ import BaseTable from "@/components/table/base-table";
 import { DEFAULT_DATETIME_COLUMN_SIZE, createTableColumnHelper } from "@/components/table/column-helper";
 import ButtonLink from "@/components/ui/button-link";
 import { DateFormat, formatDate } from "@/lib/formatters";
+import { TABLE_PART_TRANSACTIONS_TEST_ID } from "@/lib/test-ids";
 import { DATE_LABEL, UNKNOWN_LABEL } from "@/messages/common";
 import {
   ORIGIN_LABEL,
@@ -80,7 +81,7 @@ export default function TablePartTransactions({ partId, rows, ...props }: TableP
 
   return (
     <BaseTable
-      testId="table-part-transactions"
+      testId={TABLE_PART_TRANSACTIONS_TEST_ID}
       columns={columns}
       rows={rows}
       state={state}

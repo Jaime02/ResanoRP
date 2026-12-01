@@ -5,6 +5,30 @@ import { formatPrice, formatPricePerKilo } from "@/lib/formatters";
 import type { EstimatorMaterial, EstimatorValues } from "@/lib/part-price-estimator";
 import { DEFAULT_ESTIMATION_QUANTITIES, getEstimation, roundPrice } from "@/lib/part-price-estimator";
 import {
+  BUTTON_LINK_CALCULATE_PART_PRICE_TEST_ID,
+  BUTTON_LINK_CALCULATE_PRICE_TEST_ID,
+  BUTTON_SUBMIT_TEST_ID,
+  CARD_CREATE_PART_PRICE_TEST_ID,
+  COMBOBOX_CLIENT_TEST_ID,
+  CUSTOM_TEST_ID,
+  FORM_PART_PRICE_ESTIMATOR_TEST_ID,
+  FORM_PART_TEST_ID,
+  INPUT_ESTIMATOR_COATING_COST_TEST_ID,
+  INPUT_ESTIMATOR_PARTS_PER_HOUR_TEST_ID,
+  INPUT_ESTIMATOR_PART_LENGTH_TEST_ID,
+  INPUT_ESTIMATOR_PRICE_PER_HOUR_TEST_ID,
+  INPUT_ESTIMATOR_QUANTITY_TEST_ID,
+  INPUT_ESTIMATOR_SETUP_TIME_TEST_ID,
+  INPUT_ESTIMATOR_TRANSPORT_PERCENTAGE_TEST_ID,
+  INPUT_ESTIMATOR_UNEXPECTED_PERCENTAGE_TEST_ID,
+  INPUT_ESTIMATOR_WASTE_PERCENTAGE_TEST_ID,
+  TABLE_ESTIMATOR_MATERIAL_TEST_ID,
+  TABLE_ESTIMATOR_PENDING_PART_PRICES_TEST_ID,
+  TABLE_ESTIMATOR_SALE_PRICES_TEST_ID,
+  TABLE_PART_PRICES_TEST_ID,
+  TABLE_PENDING_PART_PRICE_TEST_ID,
+} from "@/lib/test-ids";
+import {
   SAVE_NEW_PRICE_LABEL,
   SAVE_PENDING_PRICE_LABEL,
   SELECT_MATERIAL_MESSAGE,
@@ -42,9 +66,9 @@ let tableSalePrices: Locator;
 let tableEstimatorPendingPartPrices: Locator;
 
 test.beforeEach(({ page }) => {
-  formEstimator = page.getByTestId("form-part-price-estimator");
-  tableSalePrices = formEstimator.getByTestId("table-estimator-sale-prices");
-  tableEstimatorPendingPartPrices = formEstimator.getByTestId("table-estimator-pending-part-prices");
+  formEstimator = page.getByTestId(FORM_PART_PRICE_ESTIMATOR_TEST_ID);
+  tableSalePrices = formEstimator.getByTestId(TABLE_ESTIMATOR_SALE_PRICES_TEST_ID);
+  tableEstimatorPendingPartPrices = formEstimator.getByTestId(TABLE_ESTIMATOR_PENDING_PART_PRICES_TEST_ID);
 });
 
 async function fillPercentage(input: Locator, value: string) {
@@ -121,7 +145,7 @@ test("list the parts with pending prices and open the calculator from there", as
   expect(partsWithPendingPrices.length, "Wrong test set up: Some Artículo should have no pending prices").toBeLessThan(
     activeParts.length,
   );
-  const tablePendingPartPrice = page.getByTestId("table-pending-part-price");
+  const tablePendingPartPrice = page.getByTestId(TABLE_PENDING_PART_PRICE_TEST_ID);
 
   for (const part of partsWithPendingPrices) {
     await page.goto("/price-calculator");
@@ -133,7 +157,9 @@ test("list the parts with pending prices and open the calculator from there", as
       );
     }
 
-    await getTableRowByTestId(tablePendingPartPrice, part.id).getByTestId("button-link-calculate-part-price").click();
+    await getTableRowByTestId(tablePendingPartPrice, part.id)
+      .getByTestId(BUTTON_LINK_CALCULATE_PART_PRICE_TEST_ID)
+      .click();
 
     await expect(page).toHaveURL(`/price-calculator/${part.id}`);
     await assertFormLoaded(formEstimator);
@@ -153,22 +179,38 @@ for (const part of activeParts.filter((activePart) =>
     await assertFormLoaded(formEstimator);
 
     await test.step("the estimator is filled with the saved values", async () => {
-      await expectInputValue(page.locator("#input-estimator-part-length"), estimator.partLength, "mm");
-      await expectInputValue(page.locator("#input-estimator-waste-percentage"), estimator.wastePercentage, "%");
-      await expectInputValue(page.locator("#input-estimator-setup-time"), estimator.machineSetupTimeMinutes, "min");
-      await expectInputValue(page.locator("#input-estimator-parts-per-hour"), estimator.partsPerHour);
+      await expectInputValue(page.locator(`#${INPUT_ESTIMATOR_PART_LENGTH_TEST_ID}`), estimator.partLength, "mm");
       await expectInputValue(
-        page.locator("#input-estimator-unexpected-percentage"),
+        page.locator(`#${INPUT_ESTIMATOR_WASTE_PERCENTAGE_TEST_ID}`),
+        estimator.wastePercentage,
+        "%",
+      );
+      await expectInputValue(
+        page.locator(`#${INPUT_ESTIMATOR_SETUP_TIME_TEST_ID}`),
+        estimator.machineSetupTimeMinutes,
+        "min",
+      );
+      await expectInputValue(page.locator(`#${INPUT_ESTIMATOR_PARTS_PER_HOUR_TEST_ID}`), estimator.partsPerHour);
+      await expectInputValue(
+        page.locator(`#${INPUT_ESTIMATOR_UNEXPECTED_PERCENTAGE_TEST_ID}`),
         estimator.unexpectedPercentage,
         "%",
       );
-      await expectInputValue(page.locator("#input-estimator-transport-percentage"), estimator.transportPercentage, "%");
-      await expectInputValue(page.locator("#input-estimator-coating-cost"), estimator.coatingCost, "€");
-      await expectInputValue(page.locator("#input-estimator-price-per-hour"), estimator.machinePricePerHour, "€");
+      await expectInputValue(
+        page.locator(`#${INPUT_ESTIMATOR_TRANSPORT_PERCENTAGE_TEST_ID}`),
+        estimator.transportPercentage,
+        "%",
+      );
+      await expectInputValue(page.locator(`#${INPUT_ESTIMATOR_COATING_COST_TEST_ID}`), estimator.coatingCost, "€");
+      await expectInputValue(
+        page.locator(`#${INPUT_ESTIMATOR_PRICE_PER_HOUR_TEST_ID}`),
+        estimator.machinePricePerHour,
+        "€",
+      );
     });
 
     await test.step("the material details are shown in a table", async () => {
-      const tableMaterial = formEstimator.getByTestId("table-estimator-material");
+      const tableMaterial = formEstimator.getByTestId(TABLE_ESTIMATOR_MATERIAL_TEST_ID);
       if (material === undefined) {
         await expect(getTableNoDataRow(tableMaterial)).toHaveText(SELECT_MATERIAL_MESSAGE);
         return;
@@ -200,7 +242,7 @@ for (const part of activeParts.filter((activePart) =>
     });
 
     await test.step("typing the quantity of every pending part price selects it", async () => {
-      const inputQuantity = getSalePriceRow("custom").locator("#input-estimator-quantity");
+      const inputQuantity = getSalePriceRow(CUSTOM_TEST_ID).locator(`#${INPUT_ESTIMATOR_QUANTITY_TEST_ID}`);
       for (const pendingPartPrice of pendingPartPrices) {
         const expectedPartPrice = pendingPartPrices.find(({ quantity }) => quantity === pendingPartPrice.quantity)!;
         await inputQuantity.clear();
@@ -210,24 +252,24 @@ for (const part of activeParts.filter((activePart) =>
           getTableRowByTestId(tableEstimatorPendingPartPrices, expectedPartPrice.id).getByRole("radio"),
         ).toBeChecked();
         await expect(tableEstimatorPendingPartPrices.getByRole("radio", { checked: true })).toHaveCount(1);
-        await expect(formEstimator.getByTestId("button-submit")).toHaveText(SAVE_PENDING_PRICE_LABEL);
+        await expect(formEstimator.getByTestId(BUTTON_SUBMIT_TEST_ID)).toHaveText(SAVE_PENDING_PRICE_LABEL);
       }
     });
 
     await test.step("the prices tab does not offer to calculate or create prices", async () => {
       await page.goto(`/price-calculator/${part.id}?tab=prices`);
 
-      const formPart = page.getByTestId("form-part");
+      const formPart = page.getByTestId(FORM_PART_TEST_ID);
       await assertFormLoaded(formPart);
 
-      await expect(formPart.getByTestId("table-part-prices")).toBeVisible();
-      await expect(formPart.getByTestId("button-link-calculate-price")).toHaveCount(0);
-      await expect(formPart.getByTestId("card-create-part-price")).toHaveCount(0);
+      await expect(formPart.getByTestId(TABLE_PART_PRICES_TEST_ID)).toBeVisible();
+      await expect(formPart.getByTestId(BUTTON_LINK_CALCULATE_PRICE_TEST_ID)).toHaveCount(0);
+      await expect(formPart.getByTestId(CARD_CREATE_PART_PRICE_TEST_ID)).toHaveCount(0);
     });
 
     // Without a base price, as for a Material whose cost cannot be calculated, no price can be saved
     const assertPriceCannotBeSaved = async () => {
-      await expect(formEstimator.getByTestId("button-submit")).toBeDisabled();
+      await expect(formEstimator.getByTestId(BUTTON_SUBMIT_TEST_ID)).toBeDisabled();
       expect(await getPartPricesByPartId(part.id)).toEqual(partPricesBefore);
     };
     let partPricesBefore = await getPartPricesByPartId(part.id);
@@ -240,17 +282,24 @@ for (const part of activeParts.filter((activePart) =>
         await assertTableRowCount(tableEstimatorPendingPartPrices, pendingPartPrices.length - savedPartPriceCount);
 
         await getTableRowByTestId(tableEstimatorPendingPartPrices, pendingPartPrice.id).getByRole("radio").click();
-        const customRow = getSalePriceRow("custom");
-        await expect(customRow.locator("#input-estimator-quantity")).toHaveValue(String(pendingPartPrice.quantity));
+        const customRow = getSalePriceRow(CUSTOM_TEST_ID);
+        await expect(customRow.locator(`#${INPUT_ESTIMATOR_QUANTITY_TEST_ID}`)).toHaveValue(
+          String(pendingPartPrice.quantity),
+        );
 
-        const basePrice = await expectSalePriceRow("custom", pendingPartPrice.quantity!, values, estimatorMaterial);
+        const basePrice = await expectSalePriceRow(
+          CUSTOM_TEST_ID,
+          pendingPartPrice.quantity!,
+          values,
+          estimatorMaterial,
+        );
         partPricesBefore = await getPartPricesByPartId(part.id);
         if (basePrice === null) {
           await assertPriceCannotBeSaved();
           continue;
         }
 
-        await formEstimator.getByTestId("button-submit").click();
+        await formEstimator.getByTestId(BUTTON_SUBMIT_TEST_ID).click();
         savedPartPriceCount++;
 
         await expectSingleSuccessToast(page, PRICE_SAVED_MESSAGE);
@@ -279,14 +328,14 @@ for (const part of activeParts.filter((activePart) =>
         await page.goto(`/price-calculator/${part.id}`);
         await assertFormLoaded(formEstimator);
 
-        const inputQuantity = getSalePriceRow("custom").locator("#input-estimator-quantity");
+        const inputQuantity = getSalePriceRow(CUSTOM_TEST_ID).locator(`#${INPUT_ESTIMATOR_QUANTITY_TEST_ID}`);
         await inputQuantity.clear();
         await inputQuantity.pressSequentially(String(newQuantity));
-        const basePrice = await expectSalePriceRow("custom", newQuantity, values, estimatorMaterial);
+        const basePrice = await expectSalePriceRow(CUSTOM_TEST_ID, newQuantity, values, estimatorMaterial);
         await expect(tableEstimatorPendingPartPrices.getByRole("radio", { checked: true })).toHaveCount(0);
-        await expect(formEstimator.getByTestId("button-submit")).toHaveText(SAVE_NEW_PRICE_LABEL);
+        await expect(formEstimator.getByTestId(BUTTON_SUBMIT_TEST_ID)).toHaveText(SAVE_NEW_PRICE_LABEL);
 
-        const comboboxClient = formEstimator.getByTestId("combobox-client");
+        const comboboxClient = formEstimator.getByTestId(COMBOBOX_CLIENT_TEST_ID);
         await selectComboboxOption(page, comboboxClient, client.name);
         partPricesBefore = await getPartPricesByPartId(part.id);
         if (basePrice === null) {
@@ -294,7 +343,7 @@ for (const part of activeParts.filter((activePart) =>
           continue;
         }
 
-        await formEstimator.getByTestId("button-submit").click();
+        await formEstimator.getByTestId(BUTTON_SUBMIT_TEST_ID).click();
         createdPartPriceCount++;
 
         await expectSingleSuccessToast(page, PRICE_SAVED_MESSAGE);
@@ -315,12 +364,12 @@ for (const part of activeParts.filter((activePart) =>
       await assertFormLoaded(formEstimator);
       const partPricesBeforeBlur = await getPartPricesByPartId(part.id);
 
-      const inputUnexpectedPercentage = page.locator("#input-estimator-unexpected-percentage");
+      const inputUnexpectedPercentage = page.locator(`#${INPUT_ESTIMATOR_UNEXPECTED_PERCENTAGE_TEST_ID}`);
       await inputUnexpectedPercentage.clear();
       await inputUnexpectedPercentage.blur();
       await expect.poll(async () => (await getPartPriceEstimatorByPartId(part.id))?.unexpectedPercentage).toBeNull();
 
-      const inputTransportPercentage = page.locator("#input-estimator-transport-percentage");
+      const inputTransportPercentage = page.locator(`#${INPUT_ESTIMATOR_TRANSPORT_PERCENTAGE_TEST_ID}`);
       await inputTransportPercentage.clear();
       await inputTransportPercentage.blur();
       await expect.poll(async () => (await getPartPriceEstimatorByPartId(part.id))?.transportPercentage).toBeNull();
@@ -333,19 +382,19 @@ for (const part of activeParts.filter((activePart) =>
       const basePrice = await expectSalePriceRow("10", 10, blurredValues, estimatorMaterial);
 
       // ...and a price can still be saved, if it can be calculated
-      const inputQuantity = getSalePriceRow("custom").locator("#input-estimator-quantity");
+      const inputQuantity = getSalePriceRow(CUSTOM_TEST_ID).locator(`#${INPUT_ESTIMATOR_QUANTITY_TEST_ID}`);
       await inputQuantity.clear();
       await inputQuantity.pressSequentially("10");
-      await expectSalePriceRow("custom", 10, blurredValues, estimatorMaterial);
+      await expectSalePriceRow(CUSTOM_TEST_ID, 10, blurredValues, estimatorMaterial);
       await (basePrice === null
-        ? expect(formEstimator.getByTestId("button-submit")).toBeDisabled()
-        : expect(formEstimator.getByTestId("button-submit")).toBeEnabled());
+        ? expect(formEstimator.getByTestId(BUTTON_SUBMIT_TEST_ID)).toBeDisabled()
+        : expect(formEstimator.getByTestId(BUTTON_SUBMIT_TEST_ID)).toBeEnabled());
     });
 
     await test.step("the sale prices are recalculated when the percentages change", async () => {
-      await fillPercentage(page.locator("#input-estimator-waste-percentage"), "10");
-      await fillPercentage(page.locator("#input-estimator-unexpected-percentage"), "20");
-      await fillPercentage(page.locator("#input-estimator-transport-percentage"), "5");
+      await fillPercentage(page.locator(`#${INPUT_ESTIMATOR_WASTE_PERCENTAGE_TEST_ID}`), "10");
+      await fillPercentage(page.locator(`#${INPUT_ESTIMATOR_UNEXPECTED_PERCENTAGE_TEST_ID}`), "20");
+      await fillPercentage(page.locator(`#${INPUT_ESTIMATOR_TRANSPORT_PERCENTAGE_TEST_ID}`), "5");
 
       await expectSalePriceRow(
         "10",

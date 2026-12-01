@@ -15,6 +15,11 @@ import FormClient from "@/form/forms/client";
 import useClientForm from "@/form/hooks/use-client";
 import { serializeClient } from "@/lib/serializers";
 import {
+  BADGE_CLIENT_DELETED_TEST_ID,
+  DIALOG_ERROR_GET_CLIENT_BY_ID_QUERY_TEST_ID,
+  FORM_CLIENT_TEST_ID,
+} from "@/lib/test-ids";
+import {
   CLIENT_DELETE_PAGE_MESSAGE,
   CLIENT_DELETE_TITLE,
   CLIENT_DELETED_MESSAGE,
@@ -68,7 +73,7 @@ function RouteComponent() {
   if (getClientByIdError) {
     return (
       <DialogQueryError
-        testId="dialog-error-get-client-by-id-query"
+        testId={DIALOG_ERROR_GET_CLIENT_BY_ID_QUERY_TEST_ID}
         title={CLIENT_FETCH_ERROR_TITLE}
         errorMessage={CLIENT_FETCH_ERROR_MESSAGE}
         onClose={() => void navigate({ search: { tab: "client" }, to: "/maintenance" })}
@@ -78,7 +83,7 @@ function RouteComponent() {
 
   return (
     <FormContextProvider
-      testId="form-client"
+      testId={FORM_CLIENT_TEST_ID}
       form={form}
       formMode={formMode}
       isLoading={isLoading}
@@ -91,7 +96,7 @@ function RouteComponent() {
         </ButtonLink>
         {client?.deletedAt && (
           <>
-            <Badge variant="destructive" size="lg" testId="badge-client-deleted">
+            <Badge variant="destructive" size="lg" testId={BADGE_CLIENT_DELETED_TEST_ID}>
               <TriangleAlertIcon className="size-icon" />
               {CLIENT_DELETED_MESSAGE}
             </Badge>

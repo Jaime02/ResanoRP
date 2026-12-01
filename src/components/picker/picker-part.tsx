@@ -7,6 +7,7 @@ import ButtonLink from "@/components/ui/button-link";
 import type { PickerProps } from "@/components/ui/picker";
 import Picker from "@/components/ui/picker";
 import { useAppContext } from "@/contexts/app-context";
+import { BUTTON_CREATE_PART_TEST_ID, PICKER_PART_TEST_ID, TABLE_PICKER_PART_TEST_ID } from "@/lib/test-ids";
 import { SELECT_PART_PLACEHOLDER } from "@/messages/combobox";
 import { PART_CREATE_TITLE } from "@/messages/part";
 import { DEFAULT_PART_SORTING } from "@/queries/part";
@@ -14,7 +15,6 @@ import type { TTableState } from "@/schemas";
 import { tablePartStateSchema, type TPartFilters, type TTablePartState } from "@/schemas/part";
 import type { TablePartPickerMode } from "@/types";
 import { TableMode } from "@/types";
-import { CREATE_PART_BUTTON_TEST_ID } from "@/types/part";
 
 const DEFAULT_STATE: TTablePartState = {
   filters: [{ id: "includePartReferenceNullClientId", value: true }],
@@ -49,12 +49,12 @@ export default function PickerPart({
   return (
     <Picker
       id={id}
-      testId="picker-part"
+      testId={PICKER_PART_TEST_ID}
       label={label}
       onRowSelect={onRowSelect}
       children={({ onRowSelect }) => (
         <TablePart
-          testId="table-picker-part"
+          testId={TABLE_PICKER_PART_TEST_ID}
           highlightRowOnHover={false}
           tableMode={TableMode.Picker}
           currentClientId={currentClientId}
@@ -66,7 +66,7 @@ export default function PickerPart({
           headerExtraComponents={
             isAdmin ? (
               <ButtonLink
-                testId={CREATE_PART_BUTTON_TEST_ID}
+                testId={BUTTON_CREATE_PART_TEST_ID}
                 variant="success"
                 to="/part"
                 search={{ createPart: true }}

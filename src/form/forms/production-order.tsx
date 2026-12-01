@@ -25,6 +25,15 @@ import type { UseProductionOrderFormProps } from "@/form/hooks/use-production-or
 import useProductionOrderForm from "@/form/hooks/use-production-order";
 import { hasDefaultQualityControl } from "@/lib/production-order";
 import { serializeProductionOrder } from "@/lib/serializers";
+import {
+  BADGE_PRODUCTION_ORDER_DELETED_TEST_ID,
+  BUTTON_LINK_PART_TEST_ID,
+  FORM_PRODUCTION_ORDER_NOTES_TEST_ID,
+  FORM_PRODUCTION_ORDER_PART_TEST_ID,
+  FORM_PRODUCTION_ORDER_QUALITY_CONTROL_TEST_ID,
+  FORM_PRODUCTION_ORDER_QUANTITY_TEST_ID,
+  FORM_PRODUCTION_ORDER_URGENT_TEST_ID,
+} from "@/lib/test-ids";
 import { BLUEPRINTS_TITLE } from "@/messages/blueprint";
 import {
   DELETE_LABEL,
@@ -84,7 +93,7 @@ export default function FormProductionOrder({
   const notesField = (
     <form.AppField
       name="notes"
-      children={(field) => <field.TextareaInput id="form-production-order-notes" label={NOTES_LABEL} />}
+      children={(field) => <field.TextareaInput id={FORM_PRODUCTION_ORDER_NOTES_TEST_ID} label={NOTES_LABEL} />}
     />
   );
   const checkboxFields = (formMode === FormMode.Create || formMode === FormMode.Update) && (
@@ -92,12 +101,12 @@ export default function FormProductionOrder({
       <form.AppField
         name="qualityControl"
         children={(field) => (
-          <field.Checkbox id="form-production-order-quality-control" label={QUALITY_CONTROL_LABEL} />
+          <field.Checkbox id={FORM_PRODUCTION_ORDER_QUALITY_CONTROL_TEST_ID} label={QUALITY_CONTROL_LABEL} />
         )}
       />
       <form.AppField
         name="urgent"
-        children={(field) => <field.Checkbox id="form-production-order-urgent" label={URGENT_LABEL} />}
+        children={(field) => <field.Checkbox id={FORM_PRODUCTION_ORDER_URGENT_TEST_ID} label={URGENT_LABEL} />}
       />
     </div>
   );
@@ -109,7 +118,7 @@ export default function FormProductionOrder({
           <div className="flex w-fit max-w-full flex-col items-center gap-3">
             <div className="flex flex-col items-center gap-3">
               {productionOrder?.deletedAt && (
-                <Badge variant="destructive" size="lg" testId="badge-production-order-deleted">
+                <Badge variant="destructive" size="lg" testId={BADGE_PRODUCTION_ORDER_DELETED_TEST_ID}>
                   <TriangleAlertIcon className="size-icon" />
                   {PRODUCTION_ORDER_DELETED_MESSAGE}
                 </Badge>
@@ -120,7 +129,7 @@ export default function FormProductionOrder({
                     <CardHeader>
                       <CardTitle>
                         <ButtonLink
-                          testId="button-link-part"
+                          testId={BUTTON_LINK_PART_TEST_ID}
                           to="/part/$id"
                           params={{ id: productionOrderDetail?.part?.id }}
                           target="_blank"
@@ -193,7 +202,7 @@ export default function FormProductionOrder({
                       name="partId"
                       children={(field) => (
                         <field.PickerPart
-                          id="form-production-order-part"
+                          id={FORM_PRODUCTION_ORDER_PART_TEST_ID}
                           label={PART_LABEL}
                           pickerMode={TablePartPickerMode.PickParts}
                           onRowSelect={(row) => field.handleChange(row?.partId ?? null)}
@@ -207,7 +216,10 @@ export default function FormProductionOrder({
                       onChange: ({ value }) => form.setFieldValue("qualityControl", hasDefaultQualityControl(value)),
                     }}
                     children={(field) => (
-                      <field.NumberInput id="form-production-order-quantity" label={QUANTITY_TO_PRODUCE_LABEL} />
+                      <field.NumberInput
+                        id={FORM_PRODUCTION_ORDER_QUANTITY_TEST_ID}
+                        label={QUANTITY_TO_PRODUCE_LABEL}
+                      />
                     )}
                   />
                   {notesField}

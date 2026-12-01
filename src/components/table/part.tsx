@@ -23,6 +23,7 @@ import { Popover, PopoverContent } from "@/components/ui/popover";
 import { useAppContext } from "@/contexts/app-context";
 import { formatMaterial } from "@/lib/formatters";
 import { serializePart } from "@/lib/serializers";
+import { COMBOBOX_FILTER_COATING_TEST_ID, DIV_PART_REFERENCE_ROW_TEST_ID, TABLE_PART_TEST_ID } from "@/lib/test-ids";
 import { ACTIONS_LABEL, COATING_LABEL, DESCRIPTION_LABEL } from "@/messages/common";
 import { MATERIALS_LABEL } from "@/messages/material";
 import {
@@ -70,7 +71,7 @@ const DEFAULT_STATE: TTablePartState = { sorts: DEFAULT_PART_SORTING };
 const columnHelper = createTableColumnHelper<TPartForm>();
 
 export default function TablePart({
-  testId = "table-part",
+  testId = TABLE_PART_TEST_ID,
   state,
   tableMode,
   currentClientId,
@@ -133,7 +134,7 @@ export default function TablePart({
                 <div
                   className="flex min-w-0 flex-row items-center justify-start gap-1"
                   key={partReference.id}
-                  data-testid="div-part-reference-row"
+                  data-testid={DIV_PART_REFERENCE_ROW_TEST_ID}
                 >
                   {tableMode === TableMode.Picker &&
                     pickerMode === TablePartPickerMode.PickReferences &&
@@ -223,7 +224,7 @@ export default function TablePart({
           dataType: CellDataType.Combobox,
           renderFilter: ({ value, onChange }) => (
             <ComboboxCoating
-              testId="combobox-filter-coating"
+              testId={COMBOBOX_FILTER_COATING_TEST_ID}
               activeItemId={value}
               onValueChange={(coating) => onChange(coating?.id ?? null)}
               placeholder={<FunnelIcon />}

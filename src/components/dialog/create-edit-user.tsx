@@ -6,6 +6,7 @@ import DialogQueryError from "@/components/dialog/query-error";
 import FormUser from "@/form/forms/user";
 import useFormMode from "@/form/hooks/use-form-mode";
 import useUserForm from "@/form/hooks/use-user";
+import { DIALOG_CREATE_EDIT_USER_TEST_ID, DIALOG_ERROR_GET_USER_BY_ID_QUERY_TEST_ID } from "@/lib/test-ids";
 import {
   USER_CREATE_TITLE,
   USER_EDIT_ERROR_TITLE,
@@ -42,7 +43,7 @@ export default function CreateEditUserDialog({ editUserId, createUser }: CreateE
   if (getUserByIdError) {
     return (
       <DialogQueryError
-        testId="dialog-error-get-user-by-id-query"
+        testId={DIALOG_ERROR_GET_USER_BY_ID_QUERY_TEST_ID}
         title={USER_EDIT_ERROR_TITLE}
         errorMessage={USER_FETCH_ERROR_MESSAGE}
         onClose={onClose}
@@ -52,7 +53,7 @@ export default function CreateEditUserDialog({ editUserId, createUser }: CreateE
 
   return (
     <MaintenanceDialog
-      testId="dialog-create-edit-user"
+      testId={DIALOG_CREATE_EDIT_USER_TEST_ID}
       form={form}
       formMode={formMode}
       validationSchema={validationSchema}

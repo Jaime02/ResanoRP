@@ -2,6 +2,7 @@ import { Popover as BasePopover } from "@base-ui/react/popover";
 import React from "react";
 
 import { Button } from "@/components/ui/button";
+import { POPOVER_CONTENT_TEST_ID, POPOVER_TRIGGER_TEST_ID } from "@/lib/test-ids";
 import { cn } from "@/lib/utils";
 
 function Popover({ ...props }: React.ComponentProps<typeof BasePopover.Root>) {
@@ -11,7 +12,9 @@ function Popover({ ...props }: React.ComponentProps<typeof BasePopover.Root>) {
 function PopoverTrigger({
   ...props
 }: React.ComponentProps<typeof BasePopover.Trigger> & React.ComponentProps<typeof Button>) {
-  return <BasePopover.Trigger render={(_props) => <Button testId="popover-trigger" {..._props} />} {...props} />;
+  return (
+    <BasePopover.Trigger render={(_props) => <Button testId={POPOVER_TRIGGER_TEST_ID} {..._props} />} {...props} />
+  );
 }
 
 function PopoverContent({
@@ -25,7 +28,7 @@ function PopoverContent({
     <BasePopover.Portal>
       <BasePopover.Positioner sideOffset={8} align={align} side={side}>
         <BasePopover.Popup
-          data-testid="popover-content"
+          data-testid={POPOVER_CONTENT_TEST_ID}
           className={cn(
             "flex origin-(--transform-origin) flex-col gap-2 rounded-lg bg-background p-4 shadow-dialog dark:shadow-none",
             "transition-[transform,scale,opacity] data-ending-style:scale-90 data-ending-style:opacity-0 data-starting-style:scale-90 data-starting-style:opacity-0",

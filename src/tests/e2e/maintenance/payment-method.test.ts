@@ -3,6 +3,18 @@ import { eq } from "drizzle-orm";
 
 import db from "@/db";
 import { PAYMENT_METHOD_NAME_CONSTRAINT, dbTablePaymentMethod } from "@/db/schema";
+import {
+  BUTTON_DELETE_TEST_ID,
+  BUTTON_EDIT_TEST_ID,
+  BUTTON_SUBMIT_TEST_ID,
+  BUTTON_TRIGGER_TEST_ID,
+  CHECKBOX_GENERATES_RECEIPT_TEST_ID,
+  DIALOG_CREATE_EDIT_PAYMENT_METHOD_GENERATES_RECEIPT_TEST_ID,
+  DIALOG_CREATE_EDIT_PAYMENT_METHOD_TEST_ID,
+  DIALOG_DELETE_MODEL_CONTENT_TEST_ID,
+  FORM_SELL_ORDER_TEST_ID,
+  TABLE_PAYMENT_METHOD_TEST_ID,
+} from "@/lib/test-ids";
 import { DEFAULT_PAYMENT_METHOD_LABEL } from "@/messages/client";
 import { NAME_LABEL, PAYMENT_METHOD_LABEL } from "@/messages/common";
 import {
@@ -44,14 +56,14 @@ const NAME_TAKEN_MESSAGE = "Existe una Forma de pago con el mismo nombre";
 
 test("manage the Formas de pago", async ({ page, db }) => {
   const activePaymentMethods = mockPaymentMethods.filter((paymentMethod) => paymentMethod.deletedAt === null);
-  const tablePaymentMethod = page.getByTestId("table-payment-method");
-  const dialogCreateEditPaymentMethod = page.getByTestId("dialog-create-edit-payment-method");
+  const tablePaymentMethod = page.getByTestId(TABLE_PAYMENT_METHOD_TEST_ID);
+  const dialogCreateEditPaymentMethod = page.getByTestId(DIALOG_CREATE_EDIT_PAYMENT_METHOD_TEST_ID);
   const openCreatePaymentMethod = async () => {
     await page.getByRole("button", { name: PAYMENT_METHOD_CREATE_TITLE }).click();
     await expect(dialogCreateEditPaymentMethod).toBeVisible();
   };
   const checkboxGeneratesReceipt = dialogCreateEditPaymentMethod.getByTestId(
-    "dialog-create-edit-payment-method-generates-receipt",
+    DIALOG_CREATE_EDIT_PAYMENT_METHOD_GENERATES_RECEIPT_TEST_ID,
   );
 
   await test.step("create and edit whether a Forma de pago generates receipts", async () => {
@@ -66,7 +78,7 @@ test("manage the Formas de pago", async ({ page, db }) => {
 
     for (const paymentMethod of activePaymentMethods) {
       const checkbox = (await findTableRowByText(tablePaymentMethod, paymentMethod.name)).getByTestId(
-        "checkbox-generates-receipt",
+        CHECKBOX_GENERATES_RECEIPT_TEST_ID,
       );
       await (paymentMethod.generatesReceipt ? expect(checkbox).toBeChecked() : expect(checkbox).not.toBeChecked());
     }
@@ -79,7 +91,7 @@ test("manage the Formas de pago", async ({ page, db }) => {
     await getFormInputByLabel(dialogCreateEditPaymentMethod, NAME_LABEL).fill(newPaymentMethodName);
     await checkboxGeneratesReceipt.click();
     await expect(checkboxGeneratesReceipt).toBeChecked();
-    await dialogCreateEditPaymentMethod.getByTestId("button-submit").click();
+    await dialogCreateEditPaymentMethod.getByTestId(BUTTON_SUBMIT_TEST_ID).click();
 
     await expect(dialogCreateEditPaymentMethod).not.toBeVisible();
     await expectSingleSuccessToast(page, PAYMENT_METHOD_CREATED_MESSAGE);
@@ -87,13 +99,15 @@ test("manage the Formas de pago", async ({ page, db }) => {
     const newPaymentMethod = await db.query.dbTablePaymentMethod.findFirst({ where: { name: newPaymentMethodName } });
     expect(newPaymentMethod?.generatesReceipt).toBe(true);
     await expect(
-      (await findTableRowByText(tablePaymentMethod, newPaymentMethodName)).getByTestId("checkbox-generates-receipt"),
+      (await findTableRowByText(tablePaymentMethod, newPaymentMethodName)).getByTestId(
+        CHECKBOX_GENERATES_RECEIPT_TEST_ID,
+      ),
     ).toBeChecked();
 
     // Editing them keeps every field, not only the name
     for (const [index, paymentMethod] of activePaymentMethods.entries()) {
       const paymentDeadlineDays = 60 + index;
-      await (await findTableRowByText(tablePaymentMethod, paymentMethod.name)).getByTestId("button-edit").click();
+      await (await findTableRowByText(tablePaymentMethod, paymentMethod.name)).getByTestId(BUTTON_EDIT_TEST_ID).click();
       await expect(dialogCreateEditPaymentMethod).toBeVisible();
       await assertFormLoaded(dialogCreateEditPaymentMethod);
       const inputPaymentDeadlineDays = getFormInputByLabel(
@@ -111,7 +125,7 @@ test("manage the Formas de pago", async ({ page, db }) => {
       await inputPaymentDeadlineDays.fill(String(paymentDeadlineDays));
       await expect(inputPaymentDeadlineDays).toHaveValue(`${paymentDeadlineDays} días`);
       await expect(checkboxGeneratesReceipt).toBeChecked({ checked: !paymentMethod.generatesReceipt });
-      await dialogCreateEditPaymentMethod.getByTestId("button-submit").click();
+      await dialogCreateEditPaymentMethod.getByTestId(BUTTON_SUBMIT_TEST_ID).click();
 
       await expect(dialogCreateEditPaymentMethod).not.toBeVisible();
       await expectSingleSuccessToast(page, PAYMENT_METHOD_EDITED_MESSAGE);
@@ -122,7 +136,7 @@ test("manage the Formas de pago", async ({ page, db }) => {
         paymentDeadlineDays,
       });
       const checkbox = (await findTableRowByText(tablePaymentMethod, paymentMethod.name)).getByTestId(
-        "checkbox-generates-receipt",
+        CHECKBOX_GENERATES_RECEIPT_TEST_ID,
       );
       await (paymentMethod.generatesReceipt ? expect(checkbox).not.toBeChecked() : expect(checkbox).toBeChecked());
     }
@@ -148,7 +162,7 @@ test("manage the Formas de pago", async ({ page, db }) => {
       items: activePaymentMethods,
       form: dialogCreateEditPaymentMethod,
       openEdit: async (paymentMethod) =>
-        (await findTableRowByText(tablePaymentMethod, paymentMethod.name)).getByTestId("button-edit").click(),
+        (await findTableRowByText(tablePaymentMethod, paymentMethod.name)).getByTestId(BUTTON_EDIT_TEST_ID).click(),
       closeEdit: async () => closeDialog(dialogCreateEditPaymentMethod),
       getName: async (id) => (await db.query.dbTablePaymentMethod.findFirst({ where: { id } }))?.name,
       table: dbTablePaymentMethod,
@@ -174,14 +188,14 @@ test("manage the Formas de pago", async ({ page, db }) => {
     ).toBe(true);
 
     const deletedPaymentMethodIds = new Set<number>();
-    const formSellOrder = page.getByTestId("form-sell-order");
+    const formSellOrder = page.getByTestId(FORM_SELL_ORDER_TEST_ID);
 
     for (const paymentMethod of activePaymentMethods) {
       await page.goto(MAINTENANCE_PAYMENT_METHOD_URL);
       await openAndConfirmAlertDialog(
         page,
-        (await findTableRowByText(tablePaymentMethod, paymentMethod.name)).getByTestId("button-delete"),
-        "dialog-delete-model-content",
+        (await findTableRowByText(tablePaymentMethod, paymentMethod.name)).getByTestId(BUTTON_DELETE_TEST_ID),
+        DIALOG_DELETE_MODEL_CONTENT_TEST_ID,
       );
       await expectSingleSuccessToast(page, PAYMENT_METHOD_DELETED_MESSAGE);
       deletedPaymentMethodIds.add(paymentMethod.id);
@@ -228,7 +242,7 @@ test("manage the Formas de pago", async ({ page, db }) => {
           InputElementType.Combobox,
         );
         await assertComboboxValue(comboboxPaymentMethod, String(paymentMethod.id));
-        await expect(comboboxPaymentMethod.getByTestId("button-trigger")).toHaveText(paymentMethod.name);
+        await expect(comboboxPaymentMethod.getByTestId(BUTTON_TRIGGER_TEST_ID)).toHaveText(paymentMethod.name);
 
         await openCombobox(comboboxPaymentMethod);
         await fillComboboxFilter(page, paymentMethod.name);
@@ -261,7 +275,7 @@ test("manage the Formas de pago", async ({ page, db }) => {
 
 const DELETED_PAYMENT_METHOD_FILTER_PARAMS = {
   url: MAINTENANCE_PAYMENT_METHOD_URL,
-  tableTestId: "table-payment-method",
+  tableTestId: TABLE_PAYMENT_METHOD_TEST_ID,
   filterLabel: SHOW_DELETED_PAYMENT_METHODS_LABEL,
   getDeletedAt: async (id: number) => (await db.query.dbTablePaymentMethod.findFirst({ where: { id } }))?.deletedAt,
 };

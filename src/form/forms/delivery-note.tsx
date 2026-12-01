@@ -4,6 +4,13 @@ import TableDeliveryNoteLine from "@/components/table/delivery-note-line";
 import { Card } from "@/components/ui/card";
 import { useFormContext } from "@/form";
 import type useDeliveryNoteForm from "@/form/hooks/use-delivery-note";
+import {
+  CARD_TABLE_DELIVERY_NOTE_LINE_TEST_ID,
+  COMBOBOX_CLIENT_FORM_DELIVERY_NOTE_TEST_ID,
+  COMBOBOX_DELIVERY_METHOD_FORM_DELIVERY_NOTE_TEST_ID,
+  INPUT_DELIVERY_DATE_FORM_DELIVERY_NOTE_TEST_ID,
+  INPUT_ID_FORM_DELIVERY_NOTE_TEST_ID,
+} from "@/lib/test-ids";
 import { ADD_LINES_REQUIRES_DELIVERY_NOTE_MESSAGE, DELIVERY_NOTE_NUMBER_LABEL } from "@/messages/delivery-note";
 import { FormMode, TableMode } from "@/types";
 
@@ -34,18 +41,18 @@ export default function FormDeliveryNote({
         <form.AppField
           name="id"
           children={(field) => (
-            <field.NumberInput id="input-id-form-delivery-note" label={DELIVERY_NOTE_NUMBER_LABEL} readOnly />
+            <field.NumberInput id={INPUT_ID_FORM_DELIVERY_NOTE_TEST_ID} label={DELIVERY_NOTE_NUMBER_LABEL} readOnly />
           )}
         />
         <form.AppField
           name="deliveryDate"
-          children={(field) => <field.DateInput id="input-delivery-date-form-delivery-note" />}
+          children={(field) => <field.DateInput id={INPUT_DELIVERY_DATE_FORM_DELIVERY_NOTE_TEST_ID} />}
         />
         <form.AppField
           name="clientId"
           children={(field) => (
             <field.ClientCombobox
-              id="combobox-client-form-delivery-note"
+              id={COMBOBOX_CLIENT_FORM_DELIVERY_NOTE_TEST_ID}
               nullable
               readOnly={formMode !== FormMode.Create}
             />
@@ -54,12 +61,12 @@ export default function FormDeliveryNote({
         <form.AppField
           name="deliveryMethodId"
           children={(field) => (
-            <field.DeliveryMethodCombobox id="combobox-delivery-method-form-delivery-note" nullable />
+            <field.DeliveryMethodCombobox id={COMBOBOX_DELIVERY_METHOD_FORM_DELIVERY_NOTE_TEST_ID} nullable />
           )}
         />
       </div>
       <Card
-        data-testid="card-table-delivery-note-line"
+        data-testid={CARD_TABLE_DELIVERY_NOTE_LINE_TEST_ID}
         className="col-span-2 justify-self-center"
         disabledMessage={formMode === FormMode.Create ? ADD_LINES_REQUIRES_DELIVERY_NOTE_MESSAGE : undefined}
       >

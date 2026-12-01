@@ -4,6 +4,17 @@ import { eq } from "drizzle-orm";
 
 import type { TDatabase } from "@/db";
 import { MATERIAL_COMBINATION_CONSTRAINT, SHAPE_NAME_CONSTRAINT, dbTableMaterial, dbTableShape } from "@/db/schema";
+import {
+  BUTTON_DELETE_TEST_ID,
+  BUTTON_SUBMIT_TEST_ID,
+  COMBOBOX_FILTER_SHAPE_TEST_ID,
+  DIALOG_CREATE_MATERIAL_TEST_ID,
+  DIALOG_DELETE_MODEL_CONTENT_TEST_ID,
+  INPUT_FILTER_WIDTH_TEST_ID,
+  INPUT_WIDTH_CREATE_MATERIAL_TEST_ID,
+  TABLE_MATERIAL_TEST_ID,
+  TOOLTIP_INACTIVE_MATERIAL_TEST_ID,
+} from "@/lib/test-ids";
 import { SHAPE_LABEL } from "@/messages/common";
 import {
   INACTIVE_MATERIAL_DELETED_MESSAGE,
@@ -57,11 +68,11 @@ async function getMaterial(db: TDatabase, id: number) {
 }
 
 function getMaterialFormInputs(page: Page) {
-  const dialogCreateMaterial = page.getByTestId("dialog-create-material");
+  const dialogCreateMaterial = page.getByTestId(DIALOG_CREATE_MATERIAL_TEST_ID);
   return {
     comboboxRawMaterial: getFormInputByLabel(dialogCreateMaterial, RAW_MATERIAL_LABEL, InputElementType.Combobox),
     comboboxShape: getFormInputByLabel(dialogCreateMaterial, SHAPE_LABEL, InputElementType.Combobox),
-    inputWidth: dialogCreateMaterial.locator("#input-width-create-material"),
+    inputWidth: dialogCreateMaterial.locator(`#${INPUT_WIDTH_CREATE_MATERIAL_TEST_ID}`),
   };
 }
 
@@ -86,7 +97,7 @@ async function fillMaterialForm(page: Page, material: (typeof mockMaterials)[num
 
 test("manage the Materiales", async ({ page, db }) => {
   const activeMaterials = mockMaterials.filter((material) => material.deletedAt === null);
-  const tableMaterial = page.getByTestId("table-material");
+  const tableMaterial = page.getByTestId(TABLE_MATERIAL_TEST_ID);
 
   const expectVisibleMaterials = async (materialIds: Array<number>) => {
     if (materialIds.length === 0) {
@@ -108,7 +119,7 @@ test("manage the Materiales", async ({ page, db }) => {
     await page.goto(MAINTENANCE_MATERIAL_URL);
     await expectVisibleMaterials(activeMaterials.map(({ id }) => id));
 
-    const comboboxShapeFilter = tableMaterial.getByTestId("combobox-filter-shape");
+    const comboboxShapeFilter = tableMaterial.getByTestId(COMBOBOX_FILTER_SHAPE_TEST_ID);
     for (const shape of mockShapes) {
       await selectComboboxOption(page, comboboxShapeFilter, shape.name);
       await expectVisibleMaterials(
@@ -139,7 +150,7 @@ test("manage the Materiales", async ({ page, db }) => {
     expect(materialWidths.filter(({ width }) => width === Number(material.width))).toHaveLength(2);
 
     await page.goto(MAINTENANCE_MATERIAL_URL);
-    const inputWidth = tableMaterial.getByTestId("input-filter-width");
+    const inputWidth = tableMaterial.getByTestId(INPUT_FILTER_WIDTH_TEST_ID);
     for (const width of new Set(materialWidths.map((materialWidth) => materialWidth.width))) {
       const expectedMaterialIds = materialWidths
         .filter((materialWidth) => materialWidth.width === width)
@@ -169,7 +180,7 @@ test("manage the Materiales", async ({ page, db }) => {
   });
 
   await test.step("reject a Material with the combination of any active one", async () => {
-    const dialogCreateMaterial = page.getByTestId("dialog-create-material");
+    const dialogCreateMaterial = page.getByTestId(DIALOG_CREATE_MATERIAL_TEST_ID);
     await page.goto(MAINTENANCE_MATERIAL_URL);
 
     for (const material of activeMaterials) {
@@ -181,7 +192,7 @@ test("manage the Materiales", async ({ page, db }) => {
       await assertComboboxValue(comboboxShape, null);
       await expect(inputWidth).toHaveValue("");
       await fillMaterialForm(page, material);
-      await dialogCreateMaterial.getByTestId("button-submit").click();
+      await dialogCreateMaterial.getByTestId(BUTTON_SUBMIT_TEST_ID).click();
 
       await expectSingleToast(page, COMBINATION_TAKEN_MESSAGE);
       expectUniqueViolationRejected(getCombinationViolation(material), COMBINATION_TAKEN_MESSAGE);
@@ -210,8 +221,8 @@ test("manage the Materiales", async ({ page, db }) => {
       await page.goto(MAINTENANCE_MATERIAL_URL);
       await openAndConfirmAlertDialog(
         page,
-        getTableRowByTestId(tableMaterial, material.id).getByTestId("button-delete"),
-        "dialog-delete-model-content",
+        getTableRowByTestId(tableMaterial, material.id).getByTestId(BUTTON_DELETE_TEST_ID),
+        DIALOG_DELETE_MODEL_CONTENT_TEST_ID,
       );
       await expectSingleSuccessToast(page, MATERIAL_DELETED_MESSAGE);
       deleted.materialIds.add(material.id);
@@ -233,7 +244,7 @@ test("manage the Materiales", async ({ page, db }) => {
   });
 
   await test.step("creating the combination of a deleted Material restores it instead of storing a duplicate", async () => {
-    const dialogCreateMaterial = page.getByTestId("dialog-create-material");
+    const dialogCreateMaterial = page.getByTestId(DIALOG_CREATE_MATERIAL_TEST_ID);
     const deleted: TDeletedMaterials = {
       materialIds: new Set(activeMaterials.map(({ id }) => id)),
       rawMaterialIds: new Set(
@@ -246,7 +257,7 @@ test("manage the Materiales", async ({ page, db }) => {
       await page.getByRole("button", { name: MATERIAL_CREATE_TITLE }).click();
       await expect(dialogCreateMaterial).toBeVisible();
       await fillMaterialForm(page, material);
-      await dialogCreateMaterial.getByTestId("button-submit").click();
+      await dialogCreateMaterial.getByTestId(BUTTON_SUBMIT_TEST_ID).click();
       await expect(dialogCreateMaterial).not.toBeVisible();
       await expectSingleSuccessToast(page, MATERIAL_CREATED_MESSAGE);
       deleted.materialIds.delete(material.id);
@@ -264,7 +275,7 @@ test("manage the Materiales", async ({ page, db }) => {
 
 const DELETED_MATERIAL_FILTER_PARAMS = {
   url: MAINTENANCE_MATERIAL_URL,
-  tableTestId: "table-material",
+  tableTestId: TABLE_MATERIAL_TEST_ID,
   filterLabel: SHOW_DELETED_MATERIALS_LABEL,
 };
 
@@ -281,7 +292,7 @@ test("list the deleted Materiales only when asked for and restore them from the 
     assertRow: async (row, isDeleted) =>
       isDeleted
         ? assertInactiveMaterialWarning(page, row, INACTIVE_MATERIAL_DELETED_MESSAGE)
-        : expect(row.getByTestId("tooltip-inactive-material")).toHaveCount(0),
+        : expect(row.getByTestId(TOOLTIP_INACTIVE_MATERIAL_TEST_ID)).toHaveCount(0),
   });
 });
 

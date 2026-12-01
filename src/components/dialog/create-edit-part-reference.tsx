@@ -5,6 +5,7 @@ import MaintenanceDialog from "@/components/dialog/maintenance-dialog";
 import FormPartReference from "@/form/forms/part-reference";
 import useFormMode from "@/form/hooks/use-form-mode";
 import usePartReferenceForm from "@/form/hooks/use-part-reference";
+import { DIALOG_CREATE_EDIT_PART_REFERENCE_TEST_ID } from "@/lib/test-ids";
 import { PART_REFERENCE_CREATE_TITLE, PART_REFERENCE_EDIT_TITLE } from "@/messages/part";
 import type { TPartForm } from "@/queries/part";
 import { FormMode } from "@/types";
@@ -46,7 +47,7 @@ export default function CreateEditPartReferenceDialog({
 
   return (
     <MaintenanceDialog
-      testId="dialog-create-edit-part-reference"
+      testId={DIALOG_CREATE_EDIT_PART_REFERENCE_TEST_ID}
       form={form}
       formMode={formMode}
       open={(createPartReference === true || editingPartReference !== undefined) && editingPartId !== undefined}

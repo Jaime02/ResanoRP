@@ -13,6 +13,11 @@ import { ModelActions } from "@/components/ui/model-actions";
 import { Separator } from "@/components/ui/separator";
 import { useAppContext } from "@/contexts/app-context";
 import { serializeMaterial } from "@/lib/serializers";
+import {
+  COMBOBOX_RAW_MATERIAL_TEST_ID,
+  TABLE_COMPATIBLE_PART_MATERIALS_TEST_ID,
+  TABLE_PART_MATERIALS_TEST_ID,
+} from "@/lib/test-ids";
 import { ACTIONS_LABEL, MATERIAL_LABEL, SHAPE_LABEL, SIZE_LABEL } from "@/messages/common";
 import { MATERIAL_DELETE_TITLE, MATERIAL_DELETED_MESSAGE, MATERIALS_LABEL } from "@/messages/material";
 import {
@@ -138,7 +143,7 @@ export default function PartMaterialsTable({
           <div className="flex flex-row items-center gap-2">
             {MATERIAL_LABEL}
             <ComboboxRawMaterial
-              testId="combobox-raw-material"
+              testId={COMBOBOX_RAW_MATERIAL_TEST_ID}
               activeItemId={selectedRawMaterialId}
               onValueChange={(value) => {
                 setSelectedRawMaterial(value?.id);
@@ -193,7 +198,7 @@ export default function PartMaterialsTable({
   return (
     <Card className={className}>
       <BaseTable
-        testId="table-part-materials"
+        testId={TABLE_PART_MATERIALS_TEST_ID}
         title={MATERIALS_LABEL}
         className="self-center"
         columns={partMaterialsColumns}
@@ -207,7 +212,7 @@ export default function PartMaterialsTable({
         <>
           <Separator className="my-2" />
           <BaseTable
-            testId="table-compatible-part-materials"
+            testId={TABLE_COMPATIBLE_PART_MATERIALS_TEST_ID}
             title={PART_ADD_MATERIAL_TITLE}
             columns={compatibleMaterialsColumns}
             rows={compatibleMaterials}

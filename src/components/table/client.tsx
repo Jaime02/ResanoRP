@@ -15,6 +15,7 @@ import { ModelActions } from "@/components/ui/model-actions";
 import { useAppContext } from "@/contexts/app-context";
 import type { TClientForm } from "@/form/hooks/use-client";
 import { serializeClient } from "@/lib/serializers";
+import { TABLE_CLIENT_TEST_ID } from "@/lib/test-ids";
 import {
   PHONE_LABEL,
   CLIENT_INVOICE_EMAILS_TITLE,
@@ -41,7 +42,12 @@ const DEFAULT_STATE: TTableClientState = { sorts: [{ id: "name", desc: false }] 
 
 const columnHelper = createTableColumnHelper<TClientForm>();
 
-export default function TableClient({ testId = "table-client", state, createClient, ...props }: TableClientProps) {
+export default function TableClient({
+  testId = TABLE_CLIENT_TEST_ID,
+  state,
+  createClient,
+  ...props
+}: TableClientProps) {
   const navigate = useNavigate();
   const dbClient = useDbClient();
   const { showToastOnTransaction, showToastOnTRPCMutation } = useAppContext();

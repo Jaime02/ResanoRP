@@ -2,6 +2,18 @@ import { expect } from "@playwright/test";
 import type { Locator, Page } from "@playwright/test";
 
 import { formatPrinterAddress } from "@/lib/formatters";
+import {
+  BUTTON_DELETE_TEST_ID,
+  BUTTON_EDIT_TEST_ID,
+  BUTTON_PING_PRINTER_TEST_ID,
+  BUTTON_SUBMIT_TEST_ID,
+  BUTTON_TRIGGER_TEST_ID,
+  COMBOBOX_PRINTER_TEST_ID,
+  DIALOG_CREATE_EDIT_PRINTER_FOR_TAGS_TEST_ID,
+  DIALOG_CREATE_EDIT_PRINTER_TEST_ID,
+  DIALOG_DELETE_MODEL_CONTENT_TEST_ID,
+  TABLE_PRINTER_TEST_ID,
+} from "@/lib/test-ids";
 import { NAME_LABEL } from "@/messages/common";
 import {
   PRINTER_ADDRESS_LABEL,
@@ -48,11 +60,11 @@ const getPrinterAddress = (printer: TPrinterFields) =>
   });
 
 export function getTablePrinter(page: Page) {
-  return page.getByTestId("table-printer");
+  return page.getByTestId(TABLE_PRINTER_TEST_ID);
 }
 
 export function getDialogCreateEditPrinter(page: Page) {
-  return page.getByTestId("dialog-create-edit-printer");
+  return page.getByTestId(DIALOG_CREATE_EDIT_PRINTER_TEST_ID);
 }
 
 export async function findPrinterRow(page: Page, name: string) {
@@ -83,13 +95,13 @@ export async function workflowFillPrinter(page: Page, printer: TPrinterFields) {
     }
   }
   if (printer.forTags !== undefined) {
-    await dialog.getByTestId("dialog-create-edit-printer-for-tags").setChecked(printer.forTags);
+    await dialog.getByTestId(DIALOG_CREATE_EDIT_PRINTER_FOR_TAGS_TEST_ID).setChecked(printer.forTags);
   }
 }
 
 export async function workflowSubmitPrinter(page: Page, printer: TPrinterFields) {
   await workflowFillPrinter(page, printer);
-  await getDialogCreateEditPrinter(page).getByTestId("button-submit").click();
+  await getDialogCreateEditPrinter(page).getByTestId(BUTTON_SUBMIT_TEST_ID).click();
 }
 
 export async function workflowOpenCreatePrinter(page: Page) {
@@ -107,7 +119,7 @@ export async function workflowCreatePrinter(page: Page, printer: TPrinterFields)
 }
 
 export async function workflowEditPrinter(page: Page, currentName: string, printer: TPrinterFields) {
-  await (await findPrinterRow(page, currentName)).getByTestId("button-edit").click();
+  await (await findPrinterRow(page, currentName)).getByTestId(BUTTON_EDIT_TEST_ID).click();
   await assertFormLoaded(getDialogCreateEditPrinter(page));
   await workflowSubmitPrinter(page, printer);
   await expect(getDialogCreateEditPrinter(page)).not.toBeVisible();
@@ -118,26 +130,26 @@ export async function workflowEditPrinter(page: Page, currentName: string, print
 export async function workflowDeletePrinter(page: Page, name: string) {
   await openAndConfirmAlertDialog(
     page,
-    (await findPrinterRow(page, name)).getByTestId("button-delete"),
-    "dialog-delete-model-content",
+    (await findPrinterRow(page, name)).getByTestId(BUTTON_DELETE_TEST_ID),
+    DIALOG_DELETE_MODEL_CONTENT_TEST_ID,
   );
   await expectSingleSuccessToast(page, PRINTER_DELETED_MESSAGE);
 }
 
 export async function workflowPingPrinter(page: Page, name: string) {
-  const buttonPing = (await findPrinterRow(page, name)).getByTestId("button-ping-printer");
+  const buttonPing = (await findPrinterRow(page, name)).getByTestId(BUTTON_PING_PRINTER_TEST_ID);
   await buttonPing.click();
   await expect(buttonPing).toBeEnabled();
 }
 
 export function getComboboxPrinter(dialog: Locator) {
-  return dialog.getByTestId("combobox-printer");
+  return dialog.getByTestId(COMBOBOX_PRINTER_TEST_ID);
 }
 
 export async function assertSelectedPrinter(dialog: Locator, name: string) {
   const comboboxPrinter = getComboboxPrinter(dialog);
   await expect(comboboxPrinter).not.toHaveAttribute("data-loading");
-  await expect(comboboxPrinter.getByTestId("button-trigger")).toHaveText(name);
+  await expect(comboboxPrinter.getByTestId(BUTTON_TRIGGER_TEST_ID)).toHaveText(name);
 }
 
 // Printing on a server Impresora shows a toast, so the browser printed it if none shows up and no job arrives

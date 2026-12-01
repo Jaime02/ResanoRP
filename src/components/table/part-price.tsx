@@ -17,6 +17,12 @@ import FormPartPrice from "@/form/forms/part-price";
 import usePartPriceForm from "@/form/hooks/use-part-price";
 import { formatDate, formatPrice } from "@/lib/formatters";
 import { serializePartPrice } from "@/lib/serializers";
+import {
+  BUTTON_LINK_CALCULATE_PRICE_TEST_ID,
+  BUTTON_TOGGLE_CREATE_PART_PRICE_TEST_ID,
+  CARD_CREATE_PART_PRICE_TEST_ID,
+  TABLE_PART_PRICE_TEST_ID,
+} from "@/lib/test-ids";
 import { ACTIONS_LABEL, CLIENT_LABEL, DATE_LABEL, PRICE_LABEL, QUANTITY_LABEL } from "@/messages/common";
 import {
   PART_PRICE_DELETE_MESSAGE,
@@ -61,7 +67,7 @@ function formatPartPrice(price: string | null) {
 }
 
 export default function TablePartPrice({
-  testId = "table-part-price",
+  testId = TABLE_PART_PRICE_TEST_ID,
   tableMode,
   partId,
   partPrices,
@@ -159,7 +165,7 @@ export default function TablePartPrice({
 
   const calculatePriceLink = showCreatePartPrice ? (
     <ButtonLink
-      testId="button-link-calculate-price"
+      testId={BUTTON_LINK_CALCULATE_PRICE_TEST_ID}
       to="/price-calculator/$partId"
       params={{ partId }}
       disabled={partId === undefined}
@@ -183,10 +189,12 @@ export default function TablePartPrice({
       />
       {showCreatePartPrice && (
         <Collapsible open={!collapsibleCreatePartPrice ? true : undefined} disabled={partId === undefined}>
-          <Card data-testid="card-create-part-price">
+          <Card data-testid={CARD_CREATE_PART_PRICE_TEST_ID}>
             <CardHeader>
               <CardTitle level={3}>
-                {collapsibleCreatePartPrice && <CollapsibleTrigger data-testid="button-toggle-create-part-price" />}{" "}
+                {collapsibleCreatePartPrice && (
+                  <CollapsibleTrigger data-testid={BUTTON_TOGGLE_CREATE_PART_PRICE_TEST_ID} />
+                )}{" "}
                 {CREATE_PRICE_LABEL}
               </CardTitle>
             </CardHeader>

@@ -13,6 +13,10 @@ import {
 } from "@/components/ui/dialog";
 import { useAppContext } from "@/contexts/app-context";
 import {
+  BUTTON_DIALOG_TRIGGER_MACHINE_PRODUCTION_ORDER_QUEUE_TEST_ID,
+  DIALOG_CONTENT_MACHINE_PRODUCTION_ORDER_QUEUE_TEST_ID,
+} from "@/lib/test-ids";
+import {
   PRODUCTION_ORDERS_LABEL,
   QUEUE_LABEL,
   QUEUE_PRIORITY_MESSAGE,
@@ -37,14 +41,14 @@ export default function DialogMachineProductionOrderQueue({
   return (
     <Dialog {...props}>
       <DialogTrigger
-        testId="button-dialog-trigger-machine-production-order-queue"
+        testId={BUTTON_DIALOG_TRIGGER_MACHINE_PRODUCTION_ORDER_QUEUE_TEST_ID}
         variant="secondary"
         disabled={isLoading}
       >
         <ListIcon className="size-icon-sm" />
         {QUEUE_LABEL}
       </DialogTrigger>
-      <DialogContent data-testid="dialog-content-machine-production-order-queue">
+      <DialogContent data-testid={DIALOG_CONTENT_MACHINE_PRODUCTION_ORDER_QUEUE_TEST_ID}>
         <DialogHeader closable={activeProductionOrderId !== undefined}>
           <DialogTitle>
             {QUEUE_TITLE_PREFIX} {userModeMachine?.name ?? "..."}

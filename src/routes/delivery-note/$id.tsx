@@ -8,6 +8,7 @@ import { FormContextProvider } from "@/form";
 import FormDeliveryNote from "@/form/forms/delivery-note";
 import useDeliveryNoteForm from "@/form/hooks/use-delivery-note";
 import { preloadLiveQueries } from "@/lib/preload-live-queries";
+import { DIALOG_ERROR_GET_DELIVERY_NOTE_BY_ID_QUERY_TEST_ID } from "@/lib/test-ids";
 import { DELIVERY_NOTE_FETCH_ERROR_MESSAGE, DELIVERY_NOTE_FETCH_ERROR_TITLE } from "@/messages/delivery-note";
 import { deliveryNoteByIdQuery } from "@/queries/delivery-note";
 import { optionalIdSchema } from "@/schemas";
@@ -49,7 +50,7 @@ function RouteComponent() {
   if (getDeliveryNoteByIdError) {
     return (
       <DialogQueryError
-        testId="dialog-error-get-delivery-note-by-id-query"
+        testId={DIALOG_ERROR_GET_DELIVERY_NOTE_BY_ID_QUERY_TEST_ID}
         title={DELIVERY_NOTE_FETCH_ERROR_TITLE}
         errorMessage={DELIVERY_NOTE_FETCH_ERROR_MESSAGE}
         onClose={() => void navigate({ to: "/delivery-note" })}

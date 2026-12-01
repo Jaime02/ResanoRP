@@ -7,6 +7,7 @@ import { createTableColumnHelper } from "@/components/table/column-helper";
 import ButtonLink from "@/components/ui/button-link";
 import { ModelActions } from "@/components/ui/model-actions";
 import { formatDate } from "@/lib/formatters";
+import { BUTTON_LINK_CALCULATE_PART_PRICE_TEST_ID, TABLE_PENDING_PART_PRICE_TEST_ID } from "@/lib/test-ids";
 import { ACTIONS_LABEL, CLIENT_LABEL, DATE_LABEL, PART_LABEL } from "@/messages/common";
 import {
   CALCULATE_LABEL,
@@ -84,7 +85,7 @@ export default function TablePendingPartPrice({ state, ...props }: TablePendingP
           <ModelActions
             extraComponentsStart={
               <ButtonLink
-                testId="button-link-calculate-part-price"
+                testId={BUTTON_LINK_CALCULATE_PART_PRICE_TEST_ID}
                 to="/price-calculator/$partId"
                 params={{ partId: row.original.id }}
               >
@@ -102,7 +103,7 @@ export default function TablePendingPartPrice({ state, ...props }: TablePendingP
 
   return (
     <BaseTable
-      testId="table-pending-part-price"
+      testId={TABLE_PENDING_PART_PRICE_TEST_ID}
       title={PENDING_PART_PRICES_TITLE}
       columns={columns}
       rows={pendingPartPrices}

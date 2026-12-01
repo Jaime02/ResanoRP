@@ -15,6 +15,7 @@ import { useAppContext } from "@/contexts/app-context";
 import type { TRawMaterialForm } from "@/form/hooks/use-raw-material";
 import { formatPricePerKilo } from "@/lib/formatters";
 import { serializeRawMaterial } from "@/lib/serializers";
+import { TABLE_RAW_MATERIAL_TEST_ID } from "@/lib/test-ids";
 import { ACTIONS_LABEL, NAME_LABEL } from "@/messages/common";
 import {
   RAW_MATERIAL_DELETE_MESSAGE,
@@ -125,7 +126,7 @@ export default function TableMaintenanceRawMaterial({
   return (
     <>
       <BaseTable
-        testId="table-raw-material"
+        testId={TABLE_RAW_MATERIAL_TEST_ID}
         columns={columns}
         rows={rawMaterials}
         isLoading={props.isLoading === true || isLoadingRawMaterials}
@@ -133,7 +134,7 @@ export default function TableMaintenanceRawMaterial({
           <PopoverDeletedFilter
             label={SHOW_DELETED_RAW_MATERIALS_LABEL}
             filters={props.state?.filters}
-            tableName="table-raw-material"
+            tableName={TABLE_RAW_MATERIAL_TEST_ID}
             defaultState={props.defaultState ?? DEFAULT_STATE}
             onStateChange={props.onStateChange}
           />

@@ -5,6 +5,35 @@ import { eq } from "drizzle-orm";
 import { AppContextStorage, UserMode } from "@/contexts/app-context";
 import { dbTableClient, dbTableInvoice } from "@/db/schema";
 import { ADMIN_SESSION_COOKIE_NAME } from "@/lib/admin-session";
+import {
+  BADGE_SELL_ORDER_STATUS_TEST_ID,
+  BUTTON_ADD_SELL_ORDER_LINE_TEST_ID,
+  BUTTON_DELETE_SELL_ORDER_TEST_ID,
+  BUTTON_DELETE_TEST_ID,
+  BUTTON_LOGOUT_TEST_ID,
+  BUTTON_RESTORE_SELL_ORDER_TEST_ID,
+  BUTTON_RESTORE_TEST_ID,
+  BUTTON_SELL_ORDER_FILE_TEST_ID,
+  BUTTON_SUBMIT_FORM_SELL_ORDER_TEST_ID,
+  BUTTON_SUBMIT_TEST_ID,
+  DIALOG_CREATE_EDIT_DELIVERY_NOTE_TEST_ID,
+  DIALOG_CREATE_SELL_ORDER_LINE_TEST_ID,
+  EDITABLE_CELL_INPUT_TEST_ID,
+  FORM_ADMIN_PASSWORD_TEST_ID,
+  FORM_LOGIN_TEST_ID,
+  FORM_MACHINE_SELECTION_TEST_ID,
+  FORM_SELL_ORDER_TEST_ID,
+  PICKER_TREATMENT_HISTORY_PART_TEST_ID,
+  SPAN_CURRENT_USER_MODE_TEST_ID,
+  SPAN_SELL_ORDER_LINES_TOTAL_TEST_ID,
+  TABLE_DELIVERY_NOTE_LINE_TEST_ID,
+  TABLE_DELIVERY_NOTE_TEST_ID,
+  TABLE_INVOICE_TEST_ID,
+  TABLE_MACHINE_PRODUCTION_HISTORY_TEST_ID,
+  TABLE_SELL_ORDER_LINE_TEST_ID,
+  TABLE_SELL_ORDER_TEST_ID,
+  TOOLTIP_PART_REFERENCES_TEST_ID,
+} from "@/lib/test-ids";
 import { ADMIN_LOGIN_ERROR_CODES, ADMIN_SESSION_AUDIT_PATHS } from "@/logging/audit";
 import { LogMessages, LoggerLevels } from "@/logging/types";
 import {
@@ -83,16 +112,16 @@ async function openLoginDialog(page: Page) {
   await page.goto("/");
   await page.context().clearCookies({ name: AppContextStorage.COOKIE_NAME });
   await page.reload();
-  const dialogLogin = page.getByTestId("form-login");
+  const dialogLogin = page.getByTestId(FORM_LOGIN_TEST_ID);
   await expect(dialogLogin).toBeVisible();
   return dialogLogin;
 }
 
 test("login with every user mode", { annotation: TestAnnotations.UserModeNull }, async ({ page, baseURL }) => {
-  const spanCurrentUserMode = page.getByTestId("span-current-user-mode");
+  const spanCurrentUserMode = page.getByTestId(SPAN_CURRENT_USER_MODE_TEST_ID);
 
   await test.step("a user mode cookie from an older version asks for the user mode again", async () => {
-    const dialogLogin = page.getByTestId("form-login");
+    const dialogLogin = page.getByTestId(FORM_LOGIN_TEST_ID);
 
     await page.context().addCookies([
       {
@@ -114,7 +143,7 @@ test("login with every user mode", { annotation: TestAnnotations.UserModeNull },
 
   await test.step("login as admin", async () => {
     const dialogLogin = await openLoginDialog(page);
-    const dialogInputAdminPassword = page.getByTestId("form-admin-password");
+    const dialogInputAdminPassword = page.getByTestId(FORM_ADMIN_PASSWORD_TEST_ID);
     await expect(dialogInputAdminPassword).not.toBeVisible();
 
     await dialogLogin.getByRole("button", { name: UserMode.Admin }).click();
@@ -130,7 +159,7 @@ test("login with every user mode", { annotation: TestAnnotations.UserModeNull },
     await expect(inputAdminPassword).toHaveValue(process.env.ADMIN_PASSWORD!);
 
     expectAuditLog({ path: ADMIN_SESSION_AUDIT_PATHS.login, ok: true });
-    await dialogInputAdminPassword.getByTestId("button-submit").click();
+    await dialogInputAdminPassword.getByTestId(BUTTON_SUBMIT_TEST_ID).click();
     await expect(dialogInputAdminPassword).not.toBeVisible();
 
     await expect(spanCurrentUserMode).toBeVisible();
@@ -178,7 +207,7 @@ test("login with every user mode", { annotation: TestAnnotations.UserModeNull },
 
       await expect(dialogLogin).not.toBeVisible();
 
-      const dialogMachineSelection = page.getByTestId("form-machine-selection");
+      const dialogMachineSelection = page.getByTestId(FORM_MACHINE_SELECTION_TEST_ID);
       await expect(dialogMachineSelection).toBeVisible();
 
       await expect(dialogMachineSelection.getByRole("button")).toHaveCount(activeMachines.length);
@@ -219,8 +248,8 @@ async function assertSellOrderPage(page: Page, sellOrderId: number, userMode: Us
   await page.goto(isAdmin ? path : `${path}?createSellOrderLine=true&editPartPriceId=${mockPartPrices[0].id}`);
   await expect(page, path).toHaveURL((url) => url.pathname === path);
 
-  const formSellOrder = page.getByTestId("form-sell-order");
-  const tableSellOrderLine = formSellOrder.getByTestId("table-sell-order-line");
+  const formSellOrder = page.getByTestId(FORM_SELL_ORDER_TEST_ID);
+  const tableSellOrderLine = formSellOrder.getByTestId(TABLE_SELL_ORDER_LINE_TEST_ID);
   await assertFormLoaded(formSellOrder);
   await expect(getTableRows(tableSellOrderLine).or(getTableNoDataRow(tableSellOrderLine)).first()).toBeVisible();
 
@@ -228,22 +257,28 @@ async function assertSellOrderPage(page: Page, sellOrderId: number, userMode: Us
   await expect(page.getByRole("link", { name: SELL_ORDER_CREATE_TITLE, exact: true })).toBeVisible({
     visible: isAdmin,
   });
-  await expect(formSellOrder.getByTestId(/^button-(delete|restore)-sell-order$/)).toHaveCount(isAdmin ? 1 : 0);
-  await expect(formSellOrder.getByTestId("button-sell-order-file")).toHaveCount(isAdmin ? 1 : 0);
+  await expect(
+    formSellOrder.getByTestId(
+      new RegExp(`^(${BUTTON_DELETE_SELL_ORDER_TEST_ID}|${BUTTON_RESTORE_SELL_ORDER_TEST_ID})$`),
+    ),
+  ).toHaveCount(isAdmin ? 1 : 0);
+  await expect(formSellOrder.getByTestId(BUTTON_SELL_ORDER_FILE_TEST_ID)).toHaveCount(isAdmin ? 1 : 0);
   for (const header of [PRICE_LABEL, TOTAL_LABEL]) {
     await expect(tableSellOrderLine.getByRole("columnheader", { name: header, exact: true })).toBeVisible({
       visible: isAdmin,
     });
   }
-  await expect(formSellOrder.getByTestId("span-sell-order-lines-total")).toBeVisible({ visible: isAdmin });
+  await expect(formSellOrder.getByTestId(SPAN_SELL_ORDER_LINES_TOTAL_TEST_ID)).toBeVisible({ visible: isAdmin });
   if (isAdmin) return;
 
   await expect(getFormInputByLabel(formSellOrder, CLIENT_REFERENCE_LABEL)).not.toBeEditable();
-  await expect(formSellOrder.getByTestId("button-submit-form-sell-order")).toHaveCount(0);
-  await expect(formSellOrder.getByTestId("button-add-sell-order-line")).toHaveCount(0);
-  await expect(tableSellOrderLine.getByTestId("editable-cell-input")).toHaveCount(0);
-  await expect(tableSellOrderLine.getByTestId(/^button-(delete|restore)$/)).toHaveCount(0);
-  await expect(page.getByTestId("dialog-create-sell-order-line")).toHaveCount(0);
+  await expect(formSellOrder.getByTestId(BUTTON_SUBMIT_FORM_SELL_ORDER_TEST_ID)).toHaveCount(0);
+  await expect(formSellOrder.getByTestId(BUTTON_ADD_SELL_ORDER_LINE_TEST_ID)).toHaveCount(0);
+  await expect(tableSellOrderLine.getByTestId(EDITABLE_CELL_INPUT_TEST_ID)).toHaveCount(0);
+  await expect(
+    tableSellOrderLine.getByTestId(new RegExp(`^(${BUTTON_DELETE_TEST_ID}|${BUTTON_RESTORE_TEST_ID})$`)),
+  ).toHaveCount(0);
+  await expect(page.getByTestId(DIALOG_CREATE_SELL_ORDER_LINE_TEST_ID)).toHaveCount(0);
 }
 
 // Only the Administrador opens the Cliente of a row, the other user modes just read its name
@@ -297,7 +332,10 @@ for (const { userMode, machineId, allowedPaths, blockedPaths } of [
 
     // Only the Administrador creates Artículos, in another tab so the form behind the picker keeps its values
     await page.goto("/treatment");
-    const { dialogPickerPartContent } = await openPartPicker(page, page.getByTestId("picker-treatment-history-part"));
+    const { dialogPickerPartContent } = await openPartPicker(
+      page,
+      page.getByTestId(PICKER_TREATMENT_HISTORY_PART_TEST_ID),
+    );
     const linkCreatePart = dialogPickerPartContent.getByRole("link", { name: PART_CREATE_TITLE });
     await expect(linkCreatePart).toBeVisible({ visible: userMode === UserMode.Admin });
     if (userMode === UserMode.Admin) {
@@ -319,11 +357,11 @@ for (const { userMode, machineId, allowedPaths, blockedPaths } of [
 
     if (machineId !== undefined) {
       // A Máquina only looks up its own production history, even when the URL asks for every Máquina
-      const tableMachineProductionHistory = page.getByTestId("table-machine-production-history");
+      const tableMachineProductionHistory = page.getByTestId(TABLE_MACHINE_PRODUCTION_HISTORY_TEST_ID);
       const machineProductions = mockPartProduction.filter((production) => production.machineId === machineId);
       await page.goto(
         `/production-history?${new URLSearchParams({
-          "table-machine-production-history": JSON.stringify({ filters: [{ id: "machineId", value: null }] }),
+          [TABLE_MACHINE_PRODUCTION_HISTORY_TEST_ID]: JSON.stringify({ filters: [{ id: "machineId", value: null }] }),
         })}`,
       );
       await assertTableRowCount(tableMachineProductionHistory, machineProductions.length);
@@ -336,7 +374,7 @@ for (const { userMode, machineId, allowedPaths, blockedPaths } of [
         if (productionOrder.sellOrderLineId === null) {
           // Without a Línea there is no Referencia of a Cliente, so it lists every Referencia of the Artículo
           await expect(rowProduction.getByRole("link", { name: PART_LABEL, exact: true })).toBeVisible();
-          await expect(rowProduction.getByTestId("tooltip-part-references")).toBeVisible({
+          await expect(rowProduction.getByTestId(TOOLTIP_PART_REFERENCES_TEST_ID)).toBeVisible({
             visible: mockPartReferences.some((partReference) => partReference.partId === productionOrder.partId),
           });
           // Only the Artículo and the Orden de producción, as there is no Pedido nor Cliente
@@ -372,7 +410,7 @@ for (const { userMode, machineId, allowedPaths, blockedPaths } of [
       )) {
         const sellOrderReference = getSellOrderReference(deliveryNoteLine.sellOrderLineId!);
         const rowDeliveryNoteLine = getTableRowByTestId(
-          page.getByTestId("table-delivery-note-line"),
+          page.getByTestId(TABLE_DELIVERY_NOTE_LINE_TEST_ID),
           deliveryNoteLine.id,
         );
         await expect(rowDeliveryNoteLine).toContainText(sellOrderReference);
@@ -391,34 +429,34 @@ for (const { userMode, machineId, allowedPaths, blockedPaths } of [
 
     await page.goto("/delivery-note");
     for (const deliveryNote of mockDeliveryNotes) {
-      await expect(getTableRowByTestId(page.getByTestId("table-delivery-note"), deliveryNote.id)).toBeVisible();
+      await expect(getTableRowByTestId(page.getByTestId(TABLE_DELIVERY_NOTE_TEST_ID), deliveryNote.id)).toBeVisible();
     }
     await expect(page.getByRole("link", { name: DELIVERY_NOTE_CREATE_TITLE })).toBeVisible({
       visible: canCreateDeliveryNotes,
     });
     const isAdmin = userMode === UserMode.Admin;
     await assertTableClientLinks(
-      page.getByTestId("table-delivery-note"),
+      page.getByTestId(TABLE_DELIVERY_NOTE_TEST_ID),
       (id) => getMockDeliveryNoteById(id)!.clientId,
       isAdmin,
     );
     if (isAdmin) {
       await page.goto("/sell-order");
       await assertTableClientLinks(
-        page.getByTestId("table-sell-order"),
+        page.getByTestId(TABLE_SELL_ORDER_TEST_ID),
         (id) => getMockSellOrderById(id)!.clientId,
         isAdmin,
       );
       await page.goto("/invoicing");
       await assertTableClientLinks(
-        page.getByTestId("table-invoice"),
+        page.getByTestId(TABLE_INVOICE_TEST_ID),
         (id) => mockInvoices.find((invoice) => invoice.id === id)!.clientId,
         isAdmin,
       );
     }
 
     await page.goto("/delivery-note?createDeliveryNote=true");
-    await expect(page.getByTestId("dialog-create-edit-delivery-note")).toBeVisible({
+    await expect(page.getByTestId(DIALOG_CREATE_EDIT_DELIVERY_NOTE_TEST_ID)).toBeVisible({
       visible: canCreateDeliveryNotes,
     });
 
@@ -429,7 +467,9 @@ for (const { userMode, machineId, allowedPaths, blockedPaths } of [
       .set({ deletedAt: MOCK_INITIAL_DATE })
       .where(eq(dbTableClient.id, clientDeletedSellOrder.clientId));
     await assertSellOrderPage(page, clientDeletedSellOrder.id, userMode);
-    await expect(page.getByTestId("badge-sell-order-status")).toContainText(SELL_ORDER_STATUS_CLIENT_DELETED_LABEL);
+    await expect(page.getByTestId(BADGE_SELL_ORDER_STATUS_TEST_ID)).toContainText(
+      SELL_ORDER_STATUS_CLIENT_DELETED_LABEL,
+    );
   });
 }
 
@@ -438,8 +478,8 @@ test(
   { annotation: TestAnnotations.UserModeNull },
   async ({ page, db, baseURL }) => {
     const accountedInvoice = mockInvoices.find((invoice) => invoice.accounted)!;
-    const dialogLogin = page.getByTestId("form-login");
-    const dialogInputAdminPassword = page.getByTestId("form-admin-password");
+    const dialogLogin = page.getByTestId(FORM_LOGIN_TEST_ID);
+    const dialogInputAdminPassword = page.getByTestId(FORM_ADMIN_PASSWORD_TEST_ID);
     const inputAdminPassword = getFormInputByLabel(dialogInputAdminPassword, ENTER_PASSWORD_LABEL);
 
     const getAdminSessionCookie = async () =>
@@ -481,7 +521,7 @@ test(
       // The page drops that user mode too, so it has to be picked again
       await page.reload();
       await expect(dialogLogin).toBeVisible();
-      await expect(page.getByTestId("span-current-user-mode")).not.toHaveText(UserMode.Admin);
+      await expect(page.getByTestId(SPAN_CURRENT_USER_MODE_TEST_ID)).not.toHaveText(UserMode.Admin);
     });
 
     await test.step("with a wrong password", async () => {
@@ -492,7 +532,7 @@ test(
         ok: false,
         errorCode: ADMIN_LOGIN_ERROR_CODES.wrongPassword,
       });
-      await dialogInputAdminPassword.getByTestId("button-submit").click();
+      await dialogInputAdminPassword.getByTestId(BUTTON_SUBMIT_TEST_ID).click();
       await expectSingleToast(page, { title: WRONG_PASSWORD_MESSAGE, type: ToastType.Error });
       expectErrorsLog(clientLogEvent(LoggerLevels.emerg, LogMessages.wrongUserModePassword, {}));
       await expect(dialogInputAdminPassword).toBeVisible();
@@ -502,9 +542,9 @@ test(
     await test.step("with the right password", async () => {
       await inputAdminPassword.fill(process.env.ADMIN_PASSWORD!);
       expectAuditLog({ path: ADMIN_SESSION_AUDIT_PATHS.login, ok: true });
-      await dialogInputAdminPassword.getByTestId("button-submit").click();
+      await dialogInputAdminPassword.getByTestId(BUTTON_SUBMIT_TEST_ID).click();
       await expect(dialogInputAdminPassword).not.toBeVisible();
-      await expect(page.getByTestId("span-current-user-mode")).toHaveText(UserMode.Admin);
+      await expect(page.getByTestId(SPAN_CURRENT_USER_MODE_TEST_ID)).toHaveText(UserMode.Admin);
 
       // The page script cannot read the session, so it cannot be copied to another browser by a script
       const sessionCookie = await getAdminSessionCookie();
@@ -547,8 +587,8 @@ test(
           inAnotherTab(page, async (anotherPage) => {
             await anotherPage.goto("/");
             expectAuditLog({ path: ADMIN_SESSION_AUDIT_PATHS.logout, ok: true });
-            await anotherPage.getByTestId("button-logout").click();
-            await expect(anotherPage.getByTestId("form-login")).toBeVisible();
+            await anotherPage.getByTestId(BUTTON_LOGOUT_TEST_ID).click();
+            await expect(anotherPage.getByTestId(FORM_LOGIN_TEST_ID)).toBeVisible();
             await expect.poll(getAdminSessionCookie).toBeUndefined();
           }),
         {},

@@ -8,6 +8,14 @@ import { getSellOrderLineById } from "@/db/functions/sell-order-line";
 import { dbTableProductionOrder } from "@/db/schema";
 import { formatDate } from "@/lib/formatters";
 import { getTagClientText } from "@/lib/part-tag";
+import {
+  BUTTON_CLOSE_TEST_ID,
+  BUTTON_CONFIRM_STOP_PRODUCTION_ORDER_TEST_ID,
+  BUTTON_DIALOG_TRIGGER_MACHINE_PRODUCTION_ORDER_QUEUE_TEST_ID,
+  BUTTON_MOVE_PRODUCTION_ORDER_TO_QUEUE_START_TEST_ID,
+  BUTTON_PRINT_TAG_STOP_PRODUCTION_ORDER_TEST_ID,
+  BUTTON_START_PRODUCTION_ORDER_TEST_ID,
+} from "@/lib/test-ids";
 import { CLIENT_LABEL, NOTES_LABEL, QUANTITY_LABEL } from "@/messages/common";
 import {
   ASSIGN_PRODUCTION_ORDER_REQUIRES_STOP_MESSAGE,
@@ -121,7 +129,7 @@ test(
         const lastProductionOrderInQueue = machineProductionOrderQueue[machineProductionOrderQueue.length - 1];
 
         const buttonDialogTriggerMachineProductionOrderQueue = page.getByTestId(
-          "button-dialog-trigger-machine-production-order-queue",
+          BUTTON_DIALOG_TRIGGER_MACHINE_PRODUCTION_ORDER_QUEUE_TEST_ID,
         );
         await buttonDialogTriggerMachineProductionOrderQueue.click();
 
@@ -138,7 +146,7 @@ test(
         const rowToMove = getTableRowByTestId(tableMachineProductionOrderQueue, lastProductionOrderInQueue.id);
         await expect(rowToMove).toBeVisible();
 
-        const buttonMoveToQueueStart = rowToMove.getByTestId("button-move-production-order-to-queue-start");
+        const buttonMoveToQueueStart = rowToMove.getByTestId(BUTTON_MOVE_PRODUCTION_ORDER_TO_QUEUE_START_TEST_ID);
         await buttonMoveToQueueStart.click();
 
         await expectSingleSuccessToast(page, PRODUCTION_ORDER_PRIORITIZED_MESSAGE);
@@ -153,7 +161,7 @@ test(
 
         // Another Orden de producción cannot be started while the active one runs, it has to be stopped first
         await getTableRowByTestId(tableMachineProductionOrderQueue, queuedProductionOrder.id)
-          .getByTestId("button-start-production-order")
+          .getByTestId(BUTTON_START_PRODUCTION_ORDER_TEST_ID)
           .click();
         await expectSingleToast(page, { title: ASSIGN_PRODUCTION_ORDER_REQUIRES_STOP_MESSAGE, type: ToastType.Info });
         await expect(dialogContentStopProductionOrder).toBeVisible();
@@ -169,10 +177,10 @@ test(
         await inputProducedQuantity.fill("1");
         await expect(inputProducedQuantity).toHaveValue("1");
 
-        await dialogContentStopProductionOrder.getByTestId("button-confirm-stop-production-order").click();
+        await dialogContentStopProductionOrder.getByTestId(BUTTON_CONFIRM_STOP_PRODUCTION_ORDER_TEST_ID).click();
 
         await expect(dialogContentNoTagPrinted).toBeVisible();
-        await dialogContentNoTagPrinted.getByTestId("button-close").click();
+        await dialogContentNoTagPrinted.getByTestId(BUTTON_CLOSE_TEST_ID).click();
 
         // Only the warning is closed, the stop dialog keeps the filled in quantity
         await expect(dialogContentNoTagPrinted).toBeHidden();
@@ -191,7 +199,9 @@ test(
         await workflowOpenStopDialog(page);
 
         // A tag cannot be printed without produced units
-        const printTagButton = dialogContentStopProductionOrder.getByTestId("button-print-tag-stop-production-order");
+        const printTagButton = dialogContentStopProductionOrder.getByTestId(
+          BUTTON_PRINT_TAG_STOP_PRODUCTION_ORDER_TEST_ID,
+        );
         await expect(printTagButton).toBeDisabled();
         await inputProducedQuantity.fill("0");
         await expect(inputProducedQuantity).toHaveValue("0");
@@ -202,7 +212,7 @@ test(
         await expect(inputProducedQuantity).toHaveValue("");
         await expect(printTagButton).toBeDisabled();
 
-        await dialogContentStopProductionOrder.getByTestId("button-confirm-stop-production-order").click();
+        await dialogContentStopProductionOrder.getByTestId(BUTTON_CONFIRM_STOP_PRODUCTION_ORDER_TEST_ID).click();
 
         await expect(dialogContentNoTagPrinted).toBeHidden();
         await expect(dialogContentStopProductionOrder).toBeHidden();
@@ -250,7 +260,9 @@ test(
           getTagSellOrderText(sellOrder.clientReference ?? String(sellOrder.id), producedQuantity, 1),
         );
 
-        const confirmStopButton = dialogContentStopProductionOrder.getByTestId("button-confirm-stop-production-order");
+        const confirmStopButton = dialogContentStopProductionOrder.getByTestId(
+          BUTTON_CONFIRM_STOP_PRODUCTION_ORDER_TEST_ID,
+        );
         await confirmStopButton.click();
 
         // The tag has already been printed, so the production order is stopped without asking for confirmation
@@ -326,7 +338,7 @@ test(
         expectTagField(tag, QUANTITY_LABEL, producedQuantity);
         expect(tag).not.toContain(SELL_ORDER_LABEL);
 
-        await dialogContentStopProductionOrder.getByTestId("button-confirm-stop-production-order").click();
+        await dialogContentStopProductionOrder.getByTestId(BUTTON_CONFIRM_STOP_PRODUCTION_ORDER_TEST_ID).click();
         await assertProductionOrderStopped(page, {
           expectedStatus: ProductionOrderStatus.Pending,
           machine,

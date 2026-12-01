@@ -5,6 +5,7 @@ import BaseTable from "@/components/table/base-table";
 import { DEFAULT_DATETIME_COLUMN_SIZE, createTableColumnHelper } from "@/components/table/column-helper";
 import { AUDIT_LOG_PAGE_SIZE, getAuditDocumentLabel, getAuditUserLabel } from "@/lib/backoffice";
 import { DateFormat, formatDate } from "@/lib/formatters";
+import { TABLE_AUDIT_LOG_TEST_ID } from "@/lib/test-ids";
 import {
   AUDIT_ACTION_LABEL,
   AUDIT_DESCRIPTION_LABEL,
@@ -117,7 +118,7 @@ export default function TableAuditLog({ state, ...props }: TableAuditLogProps) {
 
   return (
     <BaseTable
-      testId="table-audit-log"
+      testId={TABLE_AUDIT_LOG_TEST_ID}
       columns={columns}
       rows={rows}
       isLoading={isLoading}

@@ -4,6 +4,17 @@ import { eq } from "drizzle-orm";
 import db from "@/db";
 import { RAW_MATERIAL_NAME_CONSTRAINT, dbTableRawMaterial } from "@/db/schema";
 import { formatPrice } from "@/lib/formatters";
+import {
+  BUTTON_DELETE_TEST_ID,
+  BUTTON_EDIT_TEST_ID,
+  BUTTON_SUBMIT_TEST_ID,
+  DIALOG_CREATE_EDIT_RAW_MATERIAL_TEST_ID,
+  DIALOG_DELETE_MODEL_CONTENT_TEST_ID,
+  TABLE_MATERIAL_TEST_ID,
+  TABLE_RAW_MATERIAL_TEST_ID,
+  TOOLTIP_INACTIVE_MATERIAL_TEST_ID,
+  getInputFilterTestId,
+} from "@/lib/test-ids";
 import { NAME_LABEL } from "@/messages/common";
 import {
   RAW_MATERIAL_CREATE_TITLE,
@@ -54,8 +65,8 @@ const NAME_TAKEN_MESSAGE = "Existe una Materia Prima con el mismo nombre";
 test("filter the Materias primas by name ignoring accents and case", async ({ page }) => {
   const brass = mockRawMaterials.find((rawMaterial) => rawMaterial.name.endsWith("Latón"))!;
   await page.goto(MAINTENANCE_RAW_MATERIAL_URL);
-  const tableRawMaterial = page.getByTestId("table-raw-material");
-  const inputFilterName = tableRawMaterial.getByTestId("input-filter-name");
+  const tableRawMaterial = page.getByTestId(TABLE_RAW_MATERIAL_TEST_ID);
+  const inputFilterName = tableRawMaterial.getByTestId(getInputFilterTestId("name"));
 
   for (const filter of ["laton", "LATÓN"]) {
     await inputFilterName.fill(filter);
@@ -69,8 +80,8 @@ test("filter the Materias primas by name ignoring accents and case", async ({ pa
 
 test("manage the Materias primas", async ({ page, db }) => {
   const activeRawMaterials = mockRawMaterials.filter((rawMaterial) => rawMaterial.deletedAt === null);
-  const tableRawMaterial = page.getByTestId("table-raw-material");
-  const dialogCreateEditRawMaterial = page.getByTestId("dialog-create-edit-raw-material");
+  const tableRawMaterial = page.getByTestId(TABLE_RAW_MATERIAL_TEST_ID);
+  const dialogCreateEditRawMaterial = page.getByTestId(DIALOG_CREATE_EDIT_RAW_MATERIAL_TEST_ID);
 
   const openCreateRawMaterial = async () => {
     await page.getByRole("button", { name: RAW_MATERIAL_CREATE_TITLE }).click();
@@ -108,7 +119,7 @@ test("manage the Materias primas", async ({ page, db }) => {
       items: activeRawMaterials,
       form: dialogCreateEditRawMaterial,
       openEdit: async (rawMaterial) =>
-        (await findTableRowByText(tableRawMaterial, rawMaterial.name)).getByTestId("button-edit").click(),
+        (await findTableRowByText(tableRawMaterial, rawMaterial.name)).getByTestId(BUTTON_EDIT_TEST_ID).click(),
       closeEdit: async () => closeDialog(dialogCreateEditRawMaterial),
       getName: async (id) => (await db.query.dbTableRawMaterial.findFirst({ where: { id } }))?.name,
       table: dbTableRawMaterial,
@@ -126,7 +137,7 @@ test("manage the Materias primas", async ({ page, db }) => {
       const newPrice = `${index + 1}.25`;
       const newDensity = `${index + 2}.5`;
 
-      await (await findTableRowByText(tableRawMaterial, rawMaterial.name)).getByTestId("button-edit").click();
+      await (await findTableRowByText(tableRawMaterial, rawMaterial.name)).getByTestId(BUTTON_EDIT_TEST_ID).click();
       await expect(dialogCreateEditRawMaterial).toBeVisible();
       await assertFormLoaded(dialogCreateEditRawMaterial);
 
@@ -153,7 +164,7 @@ test("manage the Materias primas", async ({ page, db }) => {
       await expect(inputName).toHaveValue(newName);
       await expect(inputPrice).toHaveValue(formatPrice(newPrice, { replaceNBSP: true }));
       await expect(inputDensity).toHaveValue(formatDensity(newDensity));
-      await dialogCreateEditRawMaterial.getByTestId("button-submit").click();
+      await dialogCreateEditRawMaterial.getByTestId(BUTTON_SUBMIT_TEST_ID).click();
 
       await expect(dialogCreateEditRawMaterial).not.toBeVisible();
       await expectSingleSuccessToast(page, RAW_MATERIAL_EDITED_MESSAGE);
@@ -187,7 +198,7 @@ test("manage the Materias primas", async ({ page, db }) => {
         mockRawMaterials.filter((rawMaterial) => rawMaterial.deletedAt !== null).map(({ id }) => id),
       ),
     };
-    const tableMaterial = page.getByTestId("table-material");
+    const tableMaterial = page.getByTestId(TABLE_MATERIAL_TEST_ID);
 
     for (const rawMaterial of activeRawMaterials) {
       const rawMaterialMaterials = mockMaterials.filter((material) => material.rawMaterialId === rawMaterial.id);
@@ -195,8 +206,8 @@ test("manage the Materias primas", async ({ page, db }) => {
       await page.goto(MAINTENANCE_RAW_MATERIAL_URL);
       await openAndConfirmAlertDialog(
         page,
-        (await findTableRowByText(tableRawMaterial, rawMaterial.name)).getByTestId("button-delete"),
-        "dialog-delete-model-content",
+        (await findTableRowByText(tableRawMaterial, rawMaterial.name)).getByTestId(BUTTON_DELETE_TEST_ID),
+        DIALOG_DELETE_MODEL_CONTENT_TEST_ID,
       );
       await expectSingleSuccessToast(page, RAW_MATERIAL_DELETED_MESSAGE);
       deleted.rawMaterialIds.add(rawMaterial.id);
@@ -220,7 +231,7 @@ test("manage the Materias primas", async ({ page, db }) => {
         const message = getExpectedInactiveMaterialMessage(material, deleted);
         await (rawMaterialMaterials.includes(material)
           ? assertInactiveMaterialWarning(page, rowMaterial, message!)
-          : expect(rowMaterial.getByTestId("tooltip-inactive-material")).toHaveCount(message === null ? 0 : 1));
+          : expect(rowMaterial.getByTestId(TOOLTIP_INACTIVE_MATERIAL_TEST_ID)).toHaveCount(message === null ? 0 : 1));
       }
 
       await assertPartsMaterialsState(page, getMockPartsShowingMaterials(rawMaterialMaterials), deleted);
@@ -252,7 +263,7 @@ test("manage the Materias primas", async ({ page, db }) => {
 
 const DELETED_RAW_MATERIAL_FILTER_PARAMS = {
   url: MAINTENANCE_RAW_MATERIAL_URL,
-  tableTestId: "table-raw-material",
+  tableTestId: TABLE_RAW_MATERIAL_TEST_ID,
   filterLabel: SHOW_DELETED_RAW_MATERIALS_LABEL,
   getDeletedAt: async (id: number) => (await db.query.dbTableRawMaterial.findFirst({ where: { id } }))?.deletedAt,
 };

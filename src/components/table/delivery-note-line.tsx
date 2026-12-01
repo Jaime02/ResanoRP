@@ -17,6 +17,12 @@ import { sortDeliveryNoteLinesBySellOrder } from "@/lib/delivery-note-line";
 import { formatPrice } from "@/lib/formatters";
 import { formatCents, getDeliveryNoteLineUnitPrice, getLineTotalInCents, getLinesTotalInCents } from "@/lib/prices";
 import { serializeDeliveryNoteLine } from "@/lib/serializers";
+import {
+  BUTTON_ADD_DELIVERY_NOTE_LINE_TEST_ID,
+  BUTTON_PRINT_TAG_TEST_ID,
+  SPAN_DELIVERY_NOTE_LINES_TOTAL_TEST_ID,
+  TABLE_DELIVERY_NOTE_LINE_TEST_ID,
+} from "@/lib/test-ids";
 import log from "@/logging/log";
 import { LogMessages, LoggerLevels } from "@/logging/types";
 import {
@@ -175,7 +181,7 @@ export default function TableDeliveryNoteLine({
             }
             extraComponentsStart={
               <Button
-                testId="button-print-tag"
+                testId={BUTTON_PRINT_TAG_TEST_ID}
                 disabled={row.original.quantity < 0}
                 size="icon"
                 variant="success"
@@ -205,7 +211,7 @@ export default function TableDeliveryNoteLine({
   return (
     <>
       <BaseTable
-        testId="table-delivery-note-line"
+        testId={TABLE_DELIVERY_NOTE_LINE_TEST_ID}
         title={PARTS_LABEL}
         tableMode={tableMode}
         rows={sortedDeliveryNoteLines}
@@ -247,7 +253,7 @@ export default function TableDeliveryNoteLine({
         headerExtraComponents={
           ![TableMode.ReadOnly, TableMode.Picker].includes(tableMode) && (
             <ButtonLink
-              testId="button-add-delivery-note-line"
+              testId={BUTTON_ADD_DELIVERY_NOTE_LINE_TEST_ID}
               variant="success"
               to="."
               search={(prev) => ({ ...prev, createDeliveryNoteLine: true })}
@@ -259,7 +265,7 @@ export default function TableDeliveryNoteLine({
       />
       {/* Shown while the Líneas load, so the layout does not move when the amount arrives */}
       {isAdmin && (
-        <span data-testid="span-delivery-note-lines-total" className="self-end font-bold">
+        <span data-testid={SPAN_DELIVERY_NOTE_LINES_TOTAL_TEST_ID} className="self-end font-bold">
           Total sin IVA: {deliveryNoteLines !== undefined && formatCents(totalInCents)}
         </span>
       )}

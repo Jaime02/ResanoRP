@@ -4,6 +4,7 @@ import { useState } from "react";
 import type { LayoutBlueprintViewerProps } from "@/components/pdf/layout-blueprint-viewer";
 import LayoutBlueprintViewer from "@/components/pdf/layout-blueprint-viewer";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
+import { BUTTON_OPEN_BLUEPRINTS_TEST_ID } from "@/lib/test-ids";
 import { BLUEPRINTS_TITLE } from "@/messages/blueprint";
 
 interface DialogBlueprintViewerProps extends Pick<LayoutBlueprintViewerProps, "blueprints" | "pdfViewerClassName"> {
@@ -27,7 +28,7 @@ export default function DialogBlueprintViewer({
     <Dialog open={open ?? isOpen} onOpenChange={onOpenChange ?? setIsOpen}>
       {open === undefined && (
         <DialogTrigger
-          testId="button-open-blueprints"
+          testId={BUTTON_OPEN_BLUEPRINTS_TEST_ID}
           aria-label={BLUEPRINTS_TITLE}
           variant="secondary"
           size="icon"

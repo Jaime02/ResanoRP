@@ -12,6 +12,7 @@ import { DebouncedInput } from "@/components/ui/debounced-input";
 import NumberInput from "@/components/ui/number-input";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import PriceInput from "@/components/ui/price-input";
+import { getHeadFilterClearTestId } from "@/lib/test-ids";
 import log from "@/logging/log";
 import { LogMessages, LoggerLevels } from "@/logging/types";
 import { FROM_LABEL, SEARCH_PLACEHOLDER, TO_LABEL } from "@/messages/common";
@@ -127,7 +128,7 @@ export function TableHeadFilter<TRow extends TBaseModel = TBaseModel>({
         </Popover>
         {dateRangeFilter !== undefined && disabled !== true && (
           <Button
-            testId={testId !== undefined ? `${testId}-clear` : undefined}
+            testId={testId !== undefined ? getHeadFilterClearTestId(testId) : undefined}
             size="icon"
             variant="destructive"
             onClick={() => handleChange(null)}

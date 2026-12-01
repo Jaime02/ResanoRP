@@ -5,6 +5,23 @@ import { eq } from "drizzle-orm";
 import { UserMode } from "@/contexts/app-context";
 import { getMachineById } from "@/db/functions/machine";
 import { MACHINE_NAME_CONSTRAINT, dbTableMachine, dbTablePartProduction } from "@/db/schema";
+import {
+  BUTTON_DELETE_TEST_ID,
+  BUTTON_RESTORE_TEST_ID,
+  BUTTON_SUBMIT_TEST_ID,
+  DIALOG_CREATE_EDIT_MACHINE_NAME_TEST_ID,
+  DIALOG_CREATE_MACHINE_TEST_ID,
+  DIALOG_DELETE_MODEL_CONTENT_TEST_ID,
+  DIALOG_RESTORE_MODEL_CONTENT_TEST_ID,
+  FORM_LOGIN_TEST_ID,
+  FORM_MACHINE_SELECTION_TEST_ID,
+  FORM_MACHINE_TEST_ID,
+  SPAN_CURRENT_USER_MODE_TEST_ID,
+  TABLE_MACHINE_PRODUCTION_HISTORY_TEST_ID,
+  TABLE_MACHINE_TEST_ID,
+  TABLE_PRODUCTION_ORDER_TEST_ID,
+  getDivAssignedMachineTestId,
+} from "@/lib/test-ids";
 import { NO_MACHINES_MESSAGE } from "@/messages/combobox";
 import { CLOSE_LABEL, NAME_LABEL, NOT_AVAILABLE_MESSAGE, STATUS_PENDING_LABEL } from "@/messages/common";
 import {
@@ -64,10 +81,10 @@ let formMachine: Locator;
 let tableMachineProductionHistory: Locator;
 
 test.beforeEach(({ page }) => {
-  tableMaintenanceMachine = page.getByTestId("table-machine");
-  dialogCreateMachine = page.getByTestId("dialog-create-machine");
-  formMachine = page.getByTestId("form-machine");
-  tableMachineProductionHistory = page.getByTestId("table-machine-production-history");
+  tableMaintenanceMachine = page.getByTestId(TABLE_MACHINE_TEST_ID);
+  dialogCreateMachine = page.getByTestId(DIALOG_CREATE_MACHINE_TEST_ID);
+  formMachine = page.getByTestId(FORM_MACHINE_TEST_ID);
+  tableMachineProductionHistory = page.getByTestId(TABLE_MACHINE_PRODUCTION_HISTORY_TEST_ID);
 });
 
 test("manage the machines", async ({ page, db, toasts }) => {
@@ -139,8 +156,12 @@ test("manage the machines", async ({ page, db, toasts }) => {
     await workflowCreateMachine(page, NEW_MACHINE_ID, newMachineName, 15);
 
     // The delete dialog lists the diameters of the machine
-    await (await findTableRowByText(tableMaintenanceMachine, newMachineName)).getByTestId("button-delete").click();
-    const dialogDeleteMachine = page.getByTestId("dialog-delete-model-content");
+    await (
+      await findTableRowByText(tableMaintenanceMachine, newMachineName)
+    )
+      .getByTestId(BUTTON_DELETE_TEST_ID)
+      .click();
+    const dialogDeleteMachine = page.getByTestId(DIALOG_DELETE_MODEL_CONTENT_TEST_ID);
     await expect(dialogDeleteMachine).toContainText(new RegExp(String.raw`${MACHINE_MIN_DIAMETER_LABEL}:\s*15`));
     await expect(dialogDeleteMachine).toContainText(
       new RegExp(String.raw`${MACHINE_MAX_DIAMETER_LABEL}:\s*${NOT_AVAILABLE_MESSAGE}`),
@@ -158,7 +179,7 @@ test("manage the machines", async ({ page, db, toasts }) => {
       await getFormInputByLabel(formMachine, MACHINE_MAX_DIAMETER_LABEL).fill("20");
 
       await expect(formMachine.getByText(MACHINE_DIAMETER_RANGE_ERROR_MESSAGE)).toBeVisible();
-      await expect(formMachine.getByTestId("button-submit")).toBeDisabled();
+      await expect(formMachine.getByTestId(BUTTON_SUBMIT_TEST_ID)).toBeDisabled();
       await expect(toasts).toHaveCount(0);
       const notUpdatedMachine = await getMachineById(machine.id);
       expect(notUpdatedMachine?.minDiameter).toBe(machine.minDiameter);
@@ -167,7 +188,7 @@ test("manage the machines", async ({ page, db, toasts }) => {
 
     await test.step(`update the diameter range of ${machine.name}`, async () => {
       await getFormInputByLabel(formMachine, MACHINE_MAX_DIAMETER_LABEL).fill("80");
-      await formMachine.getByTestId("button-submit").click();
+      await formMachine.getByTestId(BUTTON_SUBMIT_TEST_ID).click();
 
       await expectSingleSuccessToast(page, MACHINE_EDITED_MESSAGE);
       const updatedMachine = await getMachineById(machine.id);
@@ -183,7 +204,7 @@ test("manage the machines", async ({ page, db, toasts }) => {
     await test.step(`both diameters of ${machine.name} are optional`, async () => {
       await getFormInputByLabel(formMachine, MACHINE_MIN_DIAMETER_LABEL).clear();
       await getFormInputByLabel(formMachine, MACHINE_MAX_DIAMETER_LABEL).clear();
-      await formMachine.getByTestId("button-submit").click();
+      await formMachine.getByTestId(BUTTON_SUBMIT_TEST_ID).click();
 
       await expectSingleSuccessToast(page, MACHINE_EDITED_MESSAGE);
       const updatedMachine = await getMachineById(machine.id);
@@ -195,7 +216,7 @@ test("manage the machines", async ({ page, db, toasts }) => {
       for (const label of [MACHINE_MIN_DIAMETER_LABEL, MACHINE_MAX_DIAMETER_LABEL]) {
         const inputDiameter = getFormInputByLabel(formMachine, label);
         await inputDiameter.fill("0");
-        await expect(formMachine.getByTestId("button-submit")).toBeDisabled();
+        await expect(formMachine.getByTestId(BUTTON_SUBMIT_TEST_ID)).toBeDisabled();
         await expect(toasts).toHaveCount(0);
         expect(await getMachineById(machine.id)).toMatchObject({ maxDiameter: null, minDiameter: null });
         await inputDiameter.clear();
@@ -267,7 +288,7 @@ test("manage the machines", async ({ page, db, toasts }) => {
 
       await openCreateMachine();
       await getFormInputByLabel(dialogCreateMachine, NAME_LABEL).fill(`  ${machine.name}  `);
-      await dialogCreateMachine.getByTestId("button-submit").click();
+      await dialogCreateMachine.getByTestId(BUTTON_SUBMIT_TEST_ID).click();
 
       await expect(dialogCreateMachine).not.toBeVisible();
       await expectSingleSuccessToast(page, MACHINE_CREATED_MESSAGE);
@@ -276,7 +297,11 @@ test("manage the machines", async ({ page, db, toasts }) => {
       // ...so the deleted Máquina can no longer be restored
       await page.goto(`/machine/${machine.id}`);
       await assertFormLoaded(formMachine);
-      await openAndConfirmAlertDialog(page, formMachine.getByTestId("button-restore"), "dialog-restore-model-content");
+      await openAndConfirmAlertDialog(
+        page,
+        formMachine.getByTestId(BUTTON_RESTORE_TEST_ID),
+        DIALOG_RESTORE_MODEL_CONTENT_TEST_ID,
+      );
       await expectSingleToast(page, NAME_TAKEN_MESSAGE);
       expectUniqueViolationRejected(
         uniqueNameViolation(MACHINE_NAME_CONSTRAINT, dbTableMachine, machine.name),
@@ -320,9 +345,9 @@ test("delete every machine and restore it, and close the session of the ones del
 
     const deletedMachineIds = new Set(mockMachines.filter((machine) => machine.deletedAt !== null).map(({ id }) => id));
     const getActiveMachines = () => mockMachines.filter((machine) => !deletedMachineIds.has(machine.id));
-    const tableProductionOrder = page.getByTestId("table-production-order");
+    const tableProductionOrder = page.getByTestId(TABLE_PRODUCTION_ORDER_TEST_ID);
     const inProductionState = { filters: [{ id: "statuses", value: [ProductionOrderStatus.InProduction] }] };
-    const productionOrderInProductionUrl = `/production-order?${new URLSearchParams({ "table-production-order": JSON.stringify(inProductionState) })}`;
+    const productionOrderInProductionUrl = `/production-order?${new URLSearchParams({ [TABLE_PRODUCTION_ORDER_TEST_ID]: JSON.stringify(inProductionState) })}`;
 
     for (const machine of activeMachines) {
       await workflowDeleteMachine(page, machine.id, machine.name);
@@ -369,7 +394,7 @@ test("delete every machine and restore it, and close the session of the ones del
       for (const queue of mockMachineProductionOrderQueues.filter((mockQueue) => mockQueue.machineId === machine.id)) {
         await expect(
           getTableRowByTestId(tableProductionOrder, queue.productionOrderId).getByTestId(
-            `div-assigned-machine-${machine.id}`,
+            getDivAssignedMachineTestId(machine.id),
           ),
         ).toHaveCount(0);
       }
@@ -393,21 +418,25 @@ test("delete every machine and restore it, and close the session of the ones del
 
       // A deleted machine is read only until it is restored
       await expect(formMachine.getByText(MACHINE_DELETED_MESSAGE, { exact: true })).toBeVisible();
-      await expect(formMachine.getByTestId("button-submit")).toHaveCount(0);
+      await expect(formMachine.getByTestId(BUTTON_SUBMIT_TEST_ID)).toHaveCount(0);
 
       // The restore dialog lists the machine, and cancelling it keeps the machine deleted
-      await formMachine.getByTestId("button-restore").click();
-      const dialogRestoreMachine = page.getByTestId("dialog-restore-model-content");
+      await formMachine.getByTestId(BUTTON_RESTORE_TEST_ID).click();
+      const dialogRestoreMachine = page.getByTestId(DIALOG_RESTORE_MODEL_CONTENT_TEST_ID);
       await expect(dialogRestoreMachine).toContainText(machine.name);
       await closeDialog(dialogRestoreMachine);
       await expect(formMachine.getByText(MACHINE_DELETED_MESSAGE, { exact: true })).toBeVisible();
       expect((await getMachineById(machine.id))?.deletedAt).toBeInstanceOf(Date);
 
-      await openAndConfirmAlertDialog(page, formMachine.getByTestId("button-restore"), "dialog-restore-model-content");
+      await openAndConfirmAlertDialog(
+        page,
+        formMachine.getByTestId(BUTTON_RESTORE_TEST_ID),
+        DIALOG_RESTORE_MODEL_CONTENT_TEST_ID,
+      );
       await expectSingleSuccessToast(page, MACHINE_RESTORED_MESSAGE);
 
       await expect(formMachine.getByText(MACHINE_DELETED_MESSAGE, { exact: true })).not.toBeVisible();
-      await expect(formMachine.getByTestId("button-submit")).toBeVisible();
+      await expect(formMachine.getByTestId(BUTTON_SUBMIT_TEST_ID)).toBeVisible();
 
       // Restoring it does not bring its queue nor its Orden de producción back
       const restoredMachine = await getMachineById(machine.id);
@@ -425,19 +454,19 @@ test("delete every machine and restore it, and close the session of the ones del
       const machinePage = await openPage({ machineId: machine.id, userMode: UserMode.Machine });
       await machinePage.goto("/production");
 
-      await expect(machinePage.getByTestId("span-current-user-mode")).toHaveText(machine.name);
-      await expect(machinePage.getByTestId("form-login")).not.toBeVisible();
+      await expect(machinePage.getByTestId(SPAN_CURRENT_USER_MODE_TEST_ID)).toHaveText(machine.name);
+      await expect(machinePage.getByTestId(FORM_LOGIN_TEST_ID)).not.toBeVisible();
 
       await workflowDeleteMachine(page, machine.id, machine.name);
 
       // The session is closed and the user mode has to be picked again
-      await expect(machinePage.getByTestId("form-login")).toBeVisible();
-      await expect(machinePage.getByTestId("span-current-user-mode")).toBeEmpty();
+      await expect(machinePage.getByTestId(FORM_LOGIN_TEST_ID)).toBeVisible();
+      await expect(machinePage.getByTestId(SPAN_CURRENT_USER_MODE_TEST_ID)).toBeEmpty();
       await expect(machinePage).toHaveURL("/");
 
       // The deleted Machine is no longer selectable, only the remaining ones are
       await machinePage.getByRole("button", { name: UserMode.Machine }).click();
-      const dialogMachineSelection = machinePage.getByTestId("form-machine-selection");
+      const dialogMachineSelection = machinePage.getByTestId(FORM_MACHINE_SELECTION_TEST_ID);
       await expect(dialogMachineSelection).toBeVisible();
       const machineButtons = dialogMachineSelection.getByRole("button");
       await expect(machineButtons).toHaveCount(remainingMachines.length);
@@ -454,17 +483,20 @@ test("delete every machine and restore it, and close the session of the ones del
 
 test("show the machine as it is in the database when its page is opened again", async ({ page, db }) => {
   // A stale name is replaced right after the form stops loading, so it is read in the same DOM change
-  await page.addInitScript(() => {
-    const observer = new MutationObserver(() => {
-      const loadedForm = document.querySelector("[data-testid='form-machine'][data-loading='false']");
-      if (loadedForm === null) return;
-      (window as Window & { firstLoadedName?: string }).firstLoadedName = loadedForm.querySelector<HTMLInputElement>(
-        "#dialog-create-edit-machine-name",
-      )?.value;
-      observer.disconnect();
-    });
-    observer.observe(document, { attributes: true, childList: true, subtree: true });
-  });
+  await page.addInitScript(
+    ({ formTestId, nameInputTestId }) => {
+      const observer = new MutationObserver(() => {
+        const loadedForm = document.querySelector(`[data-testid="${formTestId}"][data-loading="false"]`);
+        if (loadedForm === null) return;
+        (window as Window & { firstLoadedName?: string }).firstLoadedName = loadedForm.querySelector<HTMLInputElement>(
+          `#${nameInputTestId}`,
+        )?.value;
+        observer.disconnect();
+      });
+      observer.observe(document, { attributes: true, childList: true, subtree: true });
+    },
+    { formTestId: FORM_MACHINE_TEST_ID, nameInputTestId: DIALOG_CREATE_EDIT_MACHINE_NAME_TEST_ID },
+  );
 
   for (const machine of activeMachines) {
     const nameInDatabase = `${machine.name} renombrado en otro equipo`;
@@ -490,7 +522,7 @@ test("show the machine as it is in the database when its page is opened again", 
 
 const DELETED_MACHINE_FILTER_PARAMS = {
   url: MAINTENANCE_MACHINE_URL,
-  tableTestId: "table-machine",
+  tableTestId: TABLE_MACHINE_TEST_ID,
   filterLabel: SHOW_DELETED_MACHINES_LABEL,
   getDeletedAt: async (id: number) => (await getMachineById(id))?.deletedAt,
 };

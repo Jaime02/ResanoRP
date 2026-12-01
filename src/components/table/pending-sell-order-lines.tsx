@@ -31,6 +31,15 @@ import { tableToClipboard } from "@/lib/clipboard";
 import { formatDate } from "@/lib/formatters";
 import { computeSellOrderLineStatus, getSellOrderLineStatusDisplay } from "@/lib/sell-order-line";
 import {
+  BUTTON_COPY_PENDING_SELL_ORDERS_TEST_ID,
+  BUTTON_SUCCESS_TEST_ID,
+  CHECKBOX_SHOW_QUANTITY_TEST_ID,
+  CHECKBOX_SHOW_STAGED_LINES_TEST_ID,
+  POPOVER_PENDING_SELL_ORDER_LINES_SETTINGS_TEST_ID,
+  TABLE_PENDING_SELL_ORDERS_TEST_ID,
+  TOOLTIP_SELL_ORDER_NOTES_TEST_ID,
+} from "@/lib/test-ids";
+import {
   DESCRIPTION_LABEL,
   NOTES_LABEL,
   PART_LABEL,
@@ -142,7 +151,7 @@ function ButtonCopyPendingSellOrderLines({ lines }: { lines?: Array<TPendingSell
 
   return (
     <ButtonCopy
-      testId="button-copy-pending-sell-orders"
+      testId={BUTTON_COPY_PENDING_SELL_ORDERS_TEST_ID}
       size="icon"
       disabled={lines === undefined || lines.length === 0 || !isReady}
       value={value}
@@ -190,7 +199,7 @@ export function TablePendingSellOrderLines({
             </ButtonLink>
             {row.original.sellOrder.notes !== null && row.original.sellOrder.notes !== "" && (
               <Popover>
-                <InfoPopoverTrigger data-testid="tooltip-sell-order-notes" />
+                <InfoPopoverTrigger data-testid={TOOLTIP_SELL_ORDER_NOTES_TEST_ID} />
                 <PopoverContent className="whitespace-pre-wrap">{row.original.sellOrder.notes}</PopoverContent>
               </Popover>
             )}
@@ -268,7 +277,7 @@ export function TablePendingSellOrderLines({
                   blueprints={row.original.partReference?.part?.blueprints}
                 />
                 <Button
-                  testId="button-success"
+                  testId={BUTTON_SUCCESS_TEST_ID}
                   variant="success"
                   size="icon"
                   clickable={stagedSellOrderLines && !stagedSellOrderLines.some((line) => line.id === row.original.id)}
@@ -297,7 +306,7 @@ export function TablePendingSellOrderLines({
 
   return (
     <BaseTable
-      testId="table-pending-sell-orders"
+      testId={TABLE_PENDING_SELL_ORDERS_TEST_ID}
       columns={columns}
       rows={visibleSellOrderLines}
       renderRowHeader={PartNotesHeaderRow}
@@ -310,7 +319,7 @@ export function TablePendingSellOrderLines({
       headerExtraComponents={
         <>
           {headerExtraComponents}
-          <div data-testid="popover-pending-sell-order-lines-settings">
+          <div data-testid={POPOVER_PENDING_SELL_ORDER_LINES_SETTINGS_TEST_ID}>
             <Popover>
               <PopoverTrigger variant="secondary" size="icon">
                 <SettingsIcon />
@@ -318,8 +327,8 @@ export function TablePendingSellOrderLines({
               <PopoverContent>
                 <div className="flex items-center gap-2">
                   <Checkbox
-                    id="checkbox-show-staged-lines"
-                    testId="checkbox-show-staged-lines"
+                    id={CHECKBOX_SHOW_STAGED_LINES_TEST_ID}
+                    testId={CHECKBOX_SHOW_STAGED_LINES_TEST_ID}
                     checked={showStagedLines}
                     onCheckedChange={setShowStagedLines}
                   />
@@ -329,8 +338,8 @@ export function TablePendingSellOrderLines({
                 </div>
                 <div className="flex items-center gap-2">
                   <Checkbox
-                    id="checkbox-show-quantity"
-                    testId="checkbox-show-quantity"
+                    id={CHECKBOX_SHOW_QUANTITY_TEST_ID}
+                    testId={CHECKBOX_SHOW_QUANTITY_TEST_ID}
                     checked={showQuantity}
                     onCheckedChange={setShowQuantity}
                   />

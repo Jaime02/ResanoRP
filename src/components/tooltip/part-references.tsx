@@ -2,6 +2,7 @@ import { ButtonCopyLayout } from "@/components/ui/button-copy";
 import { InfoPopoverTrigger } from "@/components/ui/info-popover";
 import { Popover, PopoverContent } from "@/components/ui/popover";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { TOOLTIP_PART_REFERENCES_TEST_ID } from "@/lib/test-ids";
 import { CLIENT_LABEL, REFERENCE_LABEL } from "@/messages/common";
 import { CLIENT_DESCRIPTION_LABEL } from "@/messages/part";
 
@@ -21,7 +22,7 @@ export default function TooltipPartReferences({ references }: TooltipPartReferen
 
   return (
     <Popover>
-      <InfoPopoverTrigger data-testid="tooltip-part-references" />
+      <InfoPopoverTrigger data-testid={TOOLTIP_PART_REFERENCES_TEST_ID} />
       <PopoverContent>
         <Table>
           <TableHead>

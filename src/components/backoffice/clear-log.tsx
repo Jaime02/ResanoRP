@@ -13,6 +13,7 @@ import {
 } from "@/components/ui/alert-dialog";
 import { useAppContext } from "@/contexts/app-context";
 import { clearErrorsLogFn } from "@/lib/backoffice-fns";
+import { BUTTON_CLEAR_ERRORS_LOG_TEST_ID, DIALOG_CLEAR_LOG_CONTENT_TEST_ID } from "@/lib/test-ids";
 import {
   CLEAR_LOG_DESCRIPTION_MESSAGE,
   CLEAR_LOG_LABEL,
@@ -27,10 +28,10 @@ export default function DialogClearLog() {
 
   return (
     <AlertDialog open={isOpen} onOpenChange={setIsOpen}>
-      <AlertDialogTrigger testId="button-clear-errors-log" className="self-end" onClick={() => setIsOpen(true)}>
+      <AlertDialogTrigger testId={BUTTON_CLEAR_ERRORS_LOG_TEST_ID} className="self-end" onClick={() => setIsOpen(true)}>
         <Trash2Icon /> {CLEAR_LOG_LABEL}
       </AlertDialogTrigger>
-      <AlertDialogContent data-testid="dialog-clear-log-content">
+      <AlertDialogContent data-testid={DIALOG_CLEAR_LOG_CONTENT_TEST_ID}>
         <AlertDialogTitle>{CLEAR_LOG_TITLE}</AlertDialogTitle>
         <AlertDialogDescription>{CLEAR_LOG_DESCRIPTION_MESSAGE}</AlertDialogDescription>
         <AlertDialogFooter>

@@ -17,6 +17,11 @@ import ButtonLink from "@/components/ui/button-link";
 import { ModelActions } from "@/components/ui/model-actions";
 import { useAppContext } from "@/contexts/app-context";
 import {
+  BUTTON_SEND_ALL_PENDING_TEST_ID,
+  BUTTON_SEND_TREATMENT_TEST_ID,
+  TABLE_TREATMENT_PENDING_TEST_ID,
+} from "@/lib/test-ids";
+import {
   ACTIONS_LABEL,
   CLIENT_LABEL,
   COATING_LABEL,
@@ -110,7 +115,7 @@ export default function TableTreatmentPending({ state }: { state?: TTableTreatme
                   blueprints={row.original.part?.blueprints}
                 />
                 <Button
-                  testId="button-send-all-pending"
+                  testId={BUTTON_SEND_ALL_PENDING_TEST_ID}
                   variant="success"
                   size="icon"
                   clickable={!isSendQuantityFilled(row.original)}
@@ -151,7 +156,7 @@ export default function TableTreatmentPending({ state }: { state?: TTableTreatme
 
   return (
     <BaseTable
-      testId="table-treatment-pending"
+      testId={TABLE_TREATMENT_PENDING_TEST_ID}
       title={PENDING_TO_SEND_TITLE}
       tableMode={TableMode.Editable}
       columns={columns}
@@ -166,7 +171,7 @@ export default function TableTreatmentPending({ state }: { state?: TTableTreatme
         <>
           <DialogSendPartTreatment />
           <Button
-            testId="button-send-treatment"
+            testId={BUTTON_SEND_TREATMENT_TEST_ID}
             variant="success"
             disabled={items.length === 0 || isSending}
             onClick={async () => {

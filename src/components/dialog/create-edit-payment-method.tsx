@@ -7,6 +7,10 @@ import FormPaymentMethod from "@/form/forms/payment-method";
 import useFormMode from "@/form/hooks/use-form-mode";
 import usePaymentMethodForm from "@/form/hooks/use-payment-method";
 import {
+  DIALOG_CREATE_EDIT_PAYMENT_METHOD_TEST_ID,
+  DIALOG_ERROR_GET_PAYMENT_METHOD_BY_ID_QUERY_TEST_ID,
+} from "@/lib/test-ids";
+import {
   PAYMENT_METHOD_CREATE_TITLE,
   PAYMENT_METHOD_EDIT_ERROR_TITLE,
   PAYMENT_METHOD_EDIT_TITLE,
@@ -49,7 +53,7 @@ export default function CreateEditPaymentMethodDialog({
   if (getPaymentMethodByIdError) {
     return (
       <DialogQueryError
-        testId="dialog-error-get-payment-method-by-id-query"
+        testId={DIALOG_ERROR_GET_PAYMENT_METHOD_BY_ID_QUERY_TEST_ID}
         title={PAYMENT_METHOD_EDIT_ERROR_TITLE}
         errorMessage={PAYMENT_METHOD_FETCH_ERROR_MESSAGE}
         onClose={onClose}
@@ -59,7 +63,7 @@ export default function CreateEditPaymentMethodDialog({
 
   return (
     <MaintenanceDialog
-      testId="dialog-create-edit-payment-method"
+      testId={DIALOG_CREATE_EDIT_PAYMENT_METHOD_TEST_ID}
       form={form}
       formMode={formMode}
       validationSchema={validationSchema}

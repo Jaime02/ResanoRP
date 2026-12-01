@@ -32,6 +32,14 @@ import FormProductionOrder from "@/form/forms/production-order";
 import { formatDate, formatPartDimension } from "@/lib/formatters";
 import { getProductionOrderPendingQuantity, isProductionFinished } from "@/lib/production-order";
 import { serializeProductionOrder } from "@/lib/serializers";
+import {
+  BUTTON_TOGGLE_PAGINATION_TEST_ID,
+  BUTTON_UNASSIGN_MACHINE_TEST_ID,
+  COMBOBOX_ASSIGN_MACHINE_TEST_ID,
+  COMBOBOX_FILTER_MACHINE_TEST_ID,
+  TABLE_PRODUCTION_ORDER_TEST_ID,
+  getDivAssignedMachineTestId,
+} from "@/lib/test-ids";
 import { useTableStateSearch } from "@/lib/use-table-state-search";
 import { BLUEPRINTS_TITLE } from "@/messages/blueprint";
 import {
@@ -93,7 +101,7 @@ const columnHelper = createTableColumnHelper<TProductionOrderTableRow>();
 export default function TableProductionOrder({
   tableMode,
   state,
-  testId = "table-production-order",
+  testId = TABLE_PRODUCTION_ORDER_TEST_ID,
   ...props
 }: TableProductionOrderProps) {
   const { isAdmin, showToastOnTransaction, showToastOnTRPCMutation } = useAppContext();
@@ -231,7 +239,7 @@ export default function TableProductionOrder({
                   {tableMode === TableMode.Editable &&
                     [ProductionOrderStatus.Pending, ProductionOrderStatus.InProduction].includes(status) && (
                       <ComboboxMachine
-                        testId="combobox-assign-machine"
+                        testId={COMBOBOX_ASSIGN_MACHINE_TEST_ID}
                         onValueChange={(machine) => {
                           if (!machine) {
                             return;
@@ -266,7 +274,7 @@ export default function TableProductionOrder({
                       {row.original.assignedMachines.map((machine, index) => (
                         <div
                           key={index}
-                          data-testid={`div-assigned-machine-${machine.id}`}
+                          data-testid={getDivAssignedMachineTestId(machine.id)}
                           className="flex flex-row gap-1"
                         >
                           <Button className="grow" disabled clickable={false}>
@@ -277,7 +285,7 @@ export default function TableProductionOrder({
                             [ProductionOrderStatus.Pending, ProductionOrderStatus.InProduction].includes(status) &&
                             machine.activeProductionOrderId !== row.original.id && (
                               <Button
-                                testId="button-unassign-machine"
+                                testId={BUTTON_UNASSIGN_MACHINE_TEST_ID}
                                 variant="destructive"
                                 size="icon"
                                 onClick={async () => {
@@ -312,7 +320,7 @@ export default function TableProductionOrder({
           dataType: CellDataType.Combobox,
           renderFilter: ({ value, onChange }) => (
             <ComboboxMachine
-              testId="combobox-filter-machine"
+              testId={COMBOBOX_FILTER_MACHINE_TEST_ID}
               activeItemId={value}
               onValueChange={(machine) => onChange(machine?.id ?? null)}
               placeholder={<FunnelIcon />}
@@ -408,7 +416,7 @@ export default function TableProductionOrder({
           headerExtraComponents={
             <>
               <Button
-                testId="button-toggle-pagination"
+                testId={BUTTON_TOGGLE_PAGINATION_TEST_ID}
                 variant="secondary"
                 onClick={() =>
                   navigateOnStateChange((prev) => {

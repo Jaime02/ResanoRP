@@ -11,6 +11,7 @@ import ButtonLink from "@/components/ui/button-link";
 import { ModelActions } from "@/components/ui/model-actions";
 import { useAppContext } from "@/contexts/app-context";
 import { serializePartFeature } from "@/lib/serializers";
+import { BUTTON_CREATE_PART_FEATURE_TEST_ID, TABLE_PART_FEATURES_TEST_ID } from "@/lib/test-ids";
 import { ACTIONS_LABEL } from "@/messages/common";
 import {
   PART_FEATURE_DELETE_MESSAGE,
@@ -99,7 +100,7 @@ export default function TablePartFeatures({
   return (
     <>
       <BaseTable
-        testId="table-part-features"
+        testId={TABLE_PART_FEATURES_TEST_ID}
         columns={columns}
         rows={partFeatures}
         defaultState={DEFAULT_STATE}
@@ -107,7 +108,7 @@ export default function TablePartFeatures({
         headerExtraComponents={
           tableMode === TableMode.Editable ? (
             <ButtonLink
-              testId="button-create-part-feature"
+              testId={BUTTON_CREATE_PART_FEATURE_TEST_ID}
               variant="success"
               to="."
               search={(prev) => ({ ...prev, createPartFeature: true })}

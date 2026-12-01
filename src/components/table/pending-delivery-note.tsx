@@ -10,6 +10,7 @@ import { TableCell, TableRow } from "@/components/ui/table";
 import type { TPendingDeliveryNoteLineRow, TPendingDeliveryNoteRow } from "@/form/hooks/use-create-invoice";
 import { formatDate, formatPrice } from "@/lib/formatters";
 import { formatCents, getLineTotalInCents } from "@/lib/prices";
+import { TABLE_PENDING_DELIVERY_NOTE_LINE_TEST_ID, TABLE_PENDING_DELIVERY_NOTE_TEST_ID } from "@/lib/test-ids";
 import {
   CLIENT_LABEL,
   DATE_LABEL,
@@ -37,7 +38,7 @@ interface TablePendingDeliveryNoteProps extends PublicBaseTableProps<TPendingDel
 const columnHelper = createTableColumnHelper<TPendingDeliveryNoteRow>();
 
 export default function TablePendingDeliveryNote({
-  testId = "table-pending-delivery-note",
+  testId = TABLE_PENDING_DELIVERY_NOTE_TEST_ID,
   rows,
   ...props
 }: TablePendingDeliveryNoteProps) {
@@ -112,7 +113,7 @@ interface TablePendingDeliveryNoteLineProps extends PublicBaseTableProps<TPendin
 }
 
 function TablePendingDeliveryNoteLine({
-  testId = "table-pending-delivery-note-line",
+  testId = TABLE_PENDING_DELIVERY_NOTE_LINE_TEST_ID,
   rows,
   ...props
 }: TablePendingDeliveryNoteLineProps) {

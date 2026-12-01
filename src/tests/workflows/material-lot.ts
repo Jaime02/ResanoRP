@@ -5,6 +5,30 @@ import { eq, gt } from "drizzle-orm";
 import type { TDatabase } from "@/db";
 import { dbTableMaterialLot, dbTableMaterialLotMovement } from "@/db/schema";
 import { DateFormat, formatDate, formatMaterial, formatMaterialLot } from "@/lib/formatters";
+import {
+  BUTTON_CREATE_MATERIAL_LOT_TEST_ID,
+  BUTTON_DELETE_TEST_ID,
+  BUTTON_EDIT_TEST_ID,
+  BUTTON_MATERIAL_LOTS_TEST_ID,
+  BUTTON_MATERIAL_LOT_MOVEMENTS_TEST_ID,
+  BUTTON_SUBMIT_TEST_ID,
+  BUTTON_TRIGGER_TEST_ID,
+  CHECKBOX_SHOW_USED_UP_MATERIAL_LOTS_TEST_ID,
+  COMBOBOX_INPUT_FILTER_TEST_ID,
+  COMBOBOX_LIST_TEST_ID,
+  DIALOG_CREATE_EDIT_MATERIAL_LOT_TEST_ID,
+  DIALOG_DELETE_MODEL_CONTENT_TEST_ID,
+  DIALOG_MATERIAL_LOTS_TEST_ID,
+  DIALOG_MATERIAL_LOT_MOVEMENTS_TEST_ID,
+  FIELD_LABEL_TOOLTIP_TEST_ID,
+  LINK_MATERIAL_CERTIFICATE_TEST_ID,
+  TABLE_MATERIAL_LOTS_TEST_ID,
+  TABLE_MATERIAL_LOT_MOVEMENTS_TEST_ID,
+  TABLE_MATERIAL_TEST_ID,
+  getButtonMaterialTestId,
+  getDialogMaterialTestId,
+  getPartMaterialTestId,
+} from "@/lib/test-ids";
 import { SELECT_OPTION_PLACEHOLDER } from "@/messages/combobox";
 import { QUANTITY_LABEL } from "@/messages/common";
 import {
@@ -45,14 +69,14 @@ import type {
 } from "@/types/material-lot";
 
 export function getMaterialLotLocators(page: Page) {
-  const dialogMaterialLots = page.getByTestId("dialog-material-lots");
-  const dialogMaterialLotMovements = page.getByTestId("dialog-material-lot-movements");
+  const dialogMaterialLots = page.getByTestId(DIALOG_MATERIAL_LOTS_TEST_ID);
+  const dialogMaterialLotMovements = page.getByTestId(DIALOG_MATERIAL_LOT_MOVEMENTS_TEST_ID);
   return {
-    dialogMaterialLotForm: page.getByTestId("dialog-create-edit-material-lot"),
+    dialogMaterialLotForm: page.getByTestId(DIALOG_CREATE_EDIT_MATERIAL_LOT_TEST_ID),
     dialogMaterialLotMovements,
     dialogMaterialLots,
-    tableMaterialLotMovements: dialogMaterialLotMovements.getByTestId("table-material-lot-movements"),
-    tableMaterialLots: dialogMaterialLots.getByTestId("table-material-lots"),
+    tableMaterialLotMovements: dialogMaterialLotMovements.getByTestId(TABLE_MATERIAL_LOT_MOVEMENTS_TEST_ID),
+    tableMaterialLots: dialogMaterialLots.getByTestId(TABLE_MATERIAL_LOTS_TEST_ID),
   };
 }
 
@@ -126,19 +150,23 @@ export async function getDbMaterialLotRemaining(db: TDatabase, materialLotId: nu
 export async function workflowOpenMaterialLots(page: Page, materialId: number) {
   const { dialogMaterialLots } = getMaterialLotLocators(page);
   await page.goto("/maintenance?tab=material");
-  await getTableRowByTestId(page.getByTestId("table-material"), materialId).getByTestId("button-material-lots").click();
+  await getTableRowByTestId(page.getByTestId(TABLE_MATERIAL_TEST_ID), materialId)
+    .getByTestId(BUTTON_MATERIAL_LOTS_TEST_ID)
+    .click();
   await expect(dialogMaterialLots).toBeVisible();
   await expect(dialogMaterialLots.getByRole("heading").first()).toContainText(getMockMaterialName(materialId));
 }
 
 export async function workflowShowUsedUpMaterialLots(page: Page) {
-  const checkbox = getMaterialLotLocators(page).dialogMaterialLots.getByTestId("checkbox-show-used-up-material-lots");
+  const checkbox = getMaterialLotLocators(page).dialogMaterialLots.getByTestId(
+    CHECKBOX_SHOW_USED_UP_MATERIAL_LOTS_TEST_ID,
+  );
   await checkbox.click();
   await expect(checkbox).toHaveAttribute("data-checked");
 }
 
 export async function assertCertificateLink(container: Locator, materialLot: { id: number; hasCertificate: boolean }) {
-  const link = container.getByTestId("link-material-certificate");
+  const link = container.getByTestId(LINK_MATERIAL_CERTIFICATE_TEST_ID);
   if (!materialLot.hasCertificate) {
     await expect(link).toHaveCount(0);
     return;
@@ -164,7 +192,7 @@ export async function assertMaterialLotRow(
   await expect(row.getByTestId("receivedQuantity")).toHaveText(String(materialLot.receivedQuantity));
   await expect(row.getByTestId("remaining")).toHaveText(String(remaining));
   await assertCertificateLink(row, materialLot);
-  await expect(row.getByTestId("button-delete")).toHaveCount(deletable ? 1 : 0);
+  await expect(row.getByTestId(BUTTON_DELETE_TEST_ID)).toHaveCount(deletable ? 1 : 0);
 }
 
 // The newest received first
@@ -240,7 +268,7 @@ export async function assertMaterialLotForm(page: Page, materialLot: BaseMateria
     dialogMaterialLotForm,
     MATERIAL_LOT_UNIT_LABEL,
     InputElementType.Combobox,
-  ).getByTestId("button-trigger");
+  ).getByTestId(BUTTON_TRIGGER_TEST_ID);
   await (materialLot !== null
     ? expect(unitTrigger).toHaveText(MATERIAL_LOT_UNIT_LABELS[materialLot.unit])
     : expect(unitTrigger).toHaveText(SELECT_OPTION_PLACEHOLDER));
@@ -263,8 +291,8 @@ export async function assertMaterialLotForm(page: Page, materialLot: BaseMateria
 export async function workflowOpenMaterialLotForm(page: Page, materialLotId?: number) {
   const { dialogMaterialLotForm, dialogMaterialLots, tableMaterialLots } = getMaterialLotLocators(page);
   await (materialLotId === undefined
-    ? dialogMaterialLots.getByTestId("button-create-material-lot").click()
-    : getTableRowByTestId(tableMaterialLots, materialLotId).getByTestId("button-edit").click());
+    ? dialogMaterialLots.getByTestId(BUTTON_CREATE_MATERIAL_LOT_TEST_ID).click()
+    : getTableRowByTestId(tableMaterialLots, materialLotId).getByTestId(BUTTON_EDIT_TEST_ID).click());
   await expect(dialogMaterialLotForm).toBeVisible();
 }
 
@@ -277,21 +305,23 @@ export async function workflowSubmitMaterialLotForm(
   const { dialogMaterialLotForm } = getMaterialLotLocators(page);
   await workflowOpenMaterialLotForm(page, materialLotId);
   await workflowFillMaterialLotForm(page, values);
-  await dialogMaterialLotForm.getByTestId("button-submit").click();
+  await dialogMaterialLotForm.getByTestId(BUTTON_SUBMIT_TEST_ID).click();
 }
 
 export async function workflowDeleteMaterialLot(page: Page, materialLotId: number) {
   const { tableMaterialLots } = getMaterialLotLocators(page);
   await openAndConfirmAlertDialog(
     page,
-    getTableRowByTestId(tableMaterialLots, materialLotId).getByTestId("button-delete"),
-    "dialog-delete-model-content",
+    getTableRowByTestId(tableMaterialLots, materialLotId).getByTestId(BUTTON_DELETE_TEST_ID),
+    DIALOG_DELETE_MODEL_CONTENT_TEST_ID,
   );
 }
 
 export async function workflowOpenMaterialLotMovements(page: Page, materialLot: BaseMaterialLot) {
   const { dialogMaterialLotMovements, tableMaterialLots } = getMaterialLotLocators(page);
-  await getTableRowByTestId(tableMaterialLots, materialLot.id).getByTestId("button-material-lot-movements").click();
+  await getTableRowByTestId(tableMaterialLots, materialLot.id)
+    .getByTestId(BUTTON_MATERIAL_LOT_MOVEMENTS_TEST_ID)
+    .click();
   await expect(dialogMaterialLotMovements).toBeVisible();
   await expect(dialogMaterialLotMovements.getByRole("heading").first()).toContainText(materialLot.heat ?? "");
 }
@@ -301,15 +331,15 @@ export async function workflowCloseDialog(dialog: Locator) {
 }
 
 export function getMaterialMovementButton(container: Locator, mode: MaterialLotMovementMode) {
-  return container.getByTestId(`button-${mode}-material`);
+  return container.getByTestId(getButtonMaterialTestId(mode));
 }
 
 export function getPartMaterial(container: Locator, materialId: number) {
-  return container.getByTestId(`part-material-${materialId}`);
+  return container.getByTestId(getPartMaterialTestId(materialId));
 }
 
 export function getMaterialMovementDialog(page: Page, mode: MaterialLotMovementMode) {
-  return page.getByTestId(`dialog-${mode}-material`);
+  return page.getByTestId(getDialogMaterialTestId(mode));
 }
 
 export async function workflowOpenMaterialMovement(page: Page, container: Locator, mode: MaterialLotMovementMode) {
@@ -330,13 +360,13 @@ export function getMaterialMovementQuantityInput(dialog: Locator) {
 export async function assertMaterialMovementLotOptions(page: Page, dialog: Locator, optionTexts: Array<string>) {
   await openCombobox(getMaterialMovementLotCombobox(dialog));
   await assertComboboxOptionsCount(page, optionTexts.length);
-  const options = page.getByTestId("combobox-list").locator("[role='option']");
+  const options = page.getByTestId(COMBOBOX_LIST_TEST_ID).locator("[role='option']");
   for (const optionText of optionTexts) {
     await expect(options.filter({ hasText: optionText })).toHaveCount(1);
   }
   // A quick click can leave the trigger focused, and Escape from it closes the dialog along with the list
-  await page.getByTestId("combobox-input-filter").press("Escape");
-  await expect(page.getByTestId("combobox-list")).not.toBeVisible();
+  await page.getByTestId(COMBOBOX_INPUT_FILTER_TEST_ID).press("Escape");
+  await expect(page.getByTestId(COMBOBOX_LIST_TEST_ID)).not.toBeVisible();
 }
 
 // The lot is only picked when given, a dialog with a single Lote starts with it. The dialog stays open when the
@@ -357,7 +387,7 @@ export async function workflowMoveMaterial(
   if (quantity !== null) {
     await getMaterialMovementQuantityInput(dialog).fill(String(quantity));
   }
-  await dialog.getByTestId("button-submit").click();
+  await dialog.getByTestId(BUTTON_SUBMIT_TEST_ID).click();
   return dialog;
 }
 
@@ -416,5 +446,5 @@ export async function takeDbMaterialLotStock(db: TDatabase, materialLotId: numbe
 }
 
 export function getFieldLabelTooltip(container: Locator, label: string) {
-  return container.locator("label", { hasText: label }).getByTestId("field-label-tooltip");
+  return container.locator("label", { hasText: label }).getByTestId(FIELD_LABEL_TOOLTIP_TEST_ID);
 }

@@ -3,6 +3,7 @@ import type { ToastManagerAddOptions } from "@base-ui/react/toast";
 import { XIcon } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
+import { BUTTON_CLOSE_TEST_ID, TOAST_ROOT_TEST_ID, TOAST_TITLE_TEST_ID, TOAST_VIEWPORT_TEST_ID } from "@/lib/test-ids";
 import { cn } from "@/lib/utils";
 import { CLOSE_LABEL } from "@/messages/common";
 import type { TToast } from "@/types/toast";
@@ -14,14 +15,14 @@ export function ToastList() {
   return (
     <Toast.Portal>
       <Toast.Viewport
-        data-testid="toast-viewport"
+        data-testid={TOAST_VIEWPORT_TEST_ID}
         className="fixed top-2 right-0 bottom-auto left-0 z-10 mx-auto flex w-full"
       >
         {toastManager.toasts.map((toast: Toast.Root.ToastObject<TToast>) => (
           <Toast.Root
             key={toast.id}
             toast={toast}
-            data-testid="toast-root"
+            data-testid={TOAST_ROOT_TEST_ID}
             data-type={toast.data?.type}
             swipeDirection={["up", "right", "left", "down"]}
             className={cn(
@@ -33,10 +34,10 @@ export function ToastList() {
           >
             <Toast.Content className="flex flex-col gap-3 overflow-hidden text-white transition-opacity duration-250 data-behind:pointer-events-none data-behind:opacity-0 data-expanded:pointer-events-auto data-expanded:opacity-100">
               <div className="flex items-center gap-2">
-                <Toast.Title data-testid="toast-title" className="grow font-bold text-nowrap" />
+                <Toast.Title data-testid={TOAST_TITLE_TEST_ID} className="grow font-bold text-nowrap" />
                 <Toast.Close
                   render={
-                    <Button data-testid="button-close" size="icon" aria-label={CLOSE_LABEL} variant="outline">
+                    <Button data-testid={BUTTON_CLOSE_TEST_ID} size="icon" aria-label={CLOSE_LABEL} variant="outline">
                       <XIcon className="text-black" />
                     </Button>
                   }

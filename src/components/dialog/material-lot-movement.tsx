@@ -11,6 +11,14 @@ import FieldLayout from "@/form/components/field-layout";
 import FieldLayoutContainer from "@/form/components/field-layout-container";
 import useMaterialLotMovementForm from "@/form/hooks/use-material-lot-movement";
 import { formatMaterialLot } from "@/lib/formatters";
+import {
+  MATERIAL_LOT_TEST_ID,
+  getButtonMaterialTestId,
+  getComboboxMaterialLotTestId,
+  getDialogMaterialLotTestId,
+  getDialogMaterialQuantityTestId,
+  getDialogMaterialTestId,
+} from "@/lib/test-ids";
 import { QUANTITY_LABEL } from "@/messages/common";
 import {
   MATERIAL_LOT_LABEL,
@@ -63,7 +71,7 @@ export default function DialogMaterialLotMovement({
   return (
     <>
       <Button
-        testId={`button-${mode}-material`}
+        testId={getButtonMaterialTestId(mode)}
         variant={variant}
         size={iconOnly === true ? "icon" : undefined}
         aria-label={MODE_LABELS[mode]}
@@ -74,7 +82,7 @@ export default function DialogMaterialLotMovement({
         {iconOnly !== true && MODE_LABELS[mode]}
       </Button>
       <MaintenanceDialog
-        testId={`dialog-${mode}-material`}
+        testId={getDialogMaterialTestId(mode)}
         open={open}
         form={form}
         formMode={FormMode.Create}
@@ -88,7 +96,7 @@ export default function DialogMaterialLotMovement({
         {materialLot !== undefined ? (
           <FieldLayoutContainer>
             <FieldLabel>{MATERIAL_LOT_LABEL}</FieldLabel>
-            <span data-testid="material-lot">
+            <span data-testid={MATERIAL_LOT_TEST_ID}>
               <MaterialLotLabel materialLot={materialLot} />
             </span>
           </FieldLayoutContainer>
@@ -96,10 +104,10 @@ export default function DialogMaterialLotMovement({
           <form.AppField
             name="materialLotId"
             children={(field) => (
-              <FieldLayout labelFor={`dialog-${mode}-material-lot`} label={MATERIAL_LOT_LABEL} required>
+              <FieldLayout labelFor={getDialogMaterialLotTestId(mode)} label={MATERIAL_LOT_LABEL} required>
                 <Combobox
-                  id={`dialog-${mode}-material-lot`}
-                  testId={`combobox-${mode}-material-lot`}
+                  id={getDialogMaterialLotTestId(mode)}
+                  testId={getComboboxMaterialLotTestId(mode)}
                   items={materialLots}
                   activeItem={materialLots.find((lot) => lot.id === field.state.value) ?? null}
                   formatItem={(lot) => (lot !== null ? formatMaterialLot(lot) : "")}
@@ -116,7 +124,7 @@ export default function DialogMaterialLotMovement({
           name="quantity"
           children={(field) => (
             <field.NumberInput
-              id={`dialog-${mode}-material-quantity`}
+              id={getDialogMaterialQuantityTestId(mode)}
               label={QUANTITY_LABEL}
               tooltipContent={isQuantityOptional ? ZERO_QUANTITY_HINT_MESSAGE : undefined}
             />

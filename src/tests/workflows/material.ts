@@ -1,6 +1,17 @@
 import { expect } from "@playwright/test";
 import type { Locator, Page } from "@playwright/test";
 
+import {
+  COMBOBOX_ESTIMATOR_MATERIAL_TEST_ID,
+  COMBOBOX_LIST_TEST_ID,
+  FORM_PART_PRICE_ESTIMATOR_TEST_ID,
+  FORM_PART_TEST_ID,
+  TABLE_COMPATIBLE_PART_MATERIALS_TEST_ID,
+  TABLE_ESTIMATOR_MATERIAL_TEST_ID,
+  TABLE_PART_MATERIALS_TEST_ID,
+  TABLE_PART_TEST_ID,
+  TOOLTIP_INACTIVE_MATERIAL_TEST_ID,
+} from "@/lib/test-ids";
 import { INACTIVE_MATERIAL_DELETED_MESSAGE, INACTIVE_RAW_MATERIAL_DELETED_MESSAGE } from "@/messages/material";
 import { NO_ACTIVE_MATERIALS_MESSAGE } from "@/messages/part-price";
 import { mockMaterials, mockPartMaterials, mockPartPriceEstimators, mockParts } from "@/tests/mock-data";
@@ -17,7 +28,7 @@ export interface TDeletedMaterials {
 }
 
 export async function assertInactiveMaterialWarning(page: Page, container: Locator, message: string) {
-  const tooltipInactiveMaterial = container.getByTestId("tooltip-inactive-material");
+  const tooltipInactiveMaterial = container.getByTestId(TOOLTIP_INACTIVE_MATERIAL_TEST_ID);
   await expect(tooltipInactiveMaterial).toBeVisible();
 
   await tooltipInactiveMaterial.hover();
@@ -29,7 +40,7 @@ export async function assertInactiveMaterialWarning(page: Page, container: Locat
 
 async function assertMaterialWarning(page: Page, container: Locator, message: string | null) {
   await (message === null
-    ? expect(container.getByTestId("tooltip-inactive-material")).toHaveCount(0)
+    ? expect(container.getByTestId(TOOLTIP_INACTIVE_MATERIAL_TEST_ID)).toHaveCount(0)
     : assertInactiveMaterialWarning(page, container, message));
 }
 
@@ -73,18 +84,18 @@ export function getMockPartsShowingMaterials(materials: Array<BaseMaterial>): Ar
 // The Artículos table, the Materiales of each Artículo and its price calculator warn about every inactive Material
 export async function assertPartsMaterialsState(page: Page, parts: Array<BasePart>, deleted: TDeletedMaterials) {
   await page.goto("/part");
-  const tablePart = page.getByTestId("table-part");
+  const tablePart = page.getByTestId(TABLE_PART_TEST_ID);
   for (const part of mockParts.filter((mockPart) => mockPart.deletedAt === null)) {
-    await expect(getTableRowByTestId(tablePart, part.id).getByTestId("tooltip-inactive-material")).toHaveCount(
+    await expect(getTableRowByTestId(tablePart, part.id).getByTestId(TOOLTIP_INACTIVE_MATERIAL_TEST_ID)).toHaveCount(
       getMockPartMaterials(part).filter((material) => getExpectedInactiveMaterialMessage(material, deleted) !== null)
         .length,
     );
   }
 
-  const formPart = page.getByTestId("form-part");
-  const tablePartMaterials = formPart.getByTestId("table-part-materials");
-  const tableCompatiblePartMaterials = formPart.getByTestId("table-compatible-part-materials");
-  const formEstimator = page.getByTestId("form-part-price-estimator");
+  const formPart = page.getByTestId(FORM_PART_TEST_ID);
+  const tablePartMaterials = formPart.getByTestId(TABLE_PART_MATERIALS_TEST_ID);
+  const tableCompatiblePartMaterials = formPart.getByTestId(TABLE_COMPATIBLE_PART_MATERIALS_TEST_ID);
+  const formEstimator = page.getByTestId(FORM_PART_PRICE_ESTIMATOR_TEST_ID);
   for (const part of parts) {
     const partMaterials = getMockPartMaterials(part);
     const activePartMaterials = partMaterials.filter(
@@ -123,12 +134,14 @@ export async function assertPartsMaterialsState(page: Page, parts: Array<BasePar
     if (estimatorMaterial !== undefined) {
       await assertMaterialWarning(
         page,
-        formEstimator.getByTestId("table-estimator-material"),
+        formEstimator.getByTestId(TABLE_ESTIMATOR_MATERIAL_TEST_ID),
         getExpectedInactiveMaterialMessage(estimatorMaterial, deleted),
       );
     }
-    await openCombobox(formEstimator.getByTestId("combobox-estimator-material"));
-    await expect(page.getByTestId("combobox-list").locator("[role='option']")).toHaveCount(activePartMaterials.length);
+    await openCombobox(formEstimator.getByTestId(COMBOBOX_ESTIMATOR_MATERIAL_TEST_ID));
+    await expect(page.getByTestId(COMBOBOX_LIST_TEST_ID).locator("[role='option']")).toHaveCount(
+      activePartMaterials.length,
+    );
     if (activePartMaterials.length === 0) {
       await expect(page.getByText(NO_ACTIVE_MATERIALS_MESSAGE)).toBeVisible();
     }

@@ -15,6 +15,7 @@ import { ModelActions } from "@/components/ui/model-actions";
 import { useAppContext } from "@/contexts/app-context";
 import type { TPaymentMethodForm } from "@/form/hooks/use-payment-method";
 import { serializePaymentMethod } from "@/lib/serializers";
+import { CHECKBOX_GENERATES_RECEIPT_TEST_ID, TABLE_PAYMENT_METHOD_TEST_ID } from "@/lib/test-ids";
 import { ACTIONS_LABEL, NAME_LABEL } from "@/messages/common";
 import {
   PAYMENT_METHOD_DELETE_MESSAGE,
@@ -75,7 +76,12 @@ export default function TableMaintenancePaymentMethod({
       }),
       columnHelper.accessor("generatesReceipt", {
         cell: (info) => (
-          <Checkbox testId="checkbox-generates-receipt" className="mx-auto" checked={info.getValue()} readOnly />
+          <Checkbox
+            testId={CHECKBOX_GENERATES_RECEIPT_TEST_ID}
+            className="mx-auto"
+            checked={info.getValue()}
+            readOnly
+          />
         ),
         header: PAYMENT_METHOD_GENERATES_RECEIPT_LABEL,
         id: "generatesReceipt",
@@ -130,7 +136,7 @@ export default function TableMaintenancePaymentMethod({
   return (
     <>
       <BaseTable
-        testId="table-payment-method"
+        testId={TABLE_PAYMENT_METHOD_TEST_ID}
         columns={columns}
         rows={paymentMethods}
         isLoading={props.isLoading === true || isLoadingPaymentMethods}
@@ -138,7 +144,7 @@ export default function TableMaintenancePaymentMethod({
           <PopoverDeletedFilter
             label={SHOW_DELETED_PAYMENT_METHODS_LABEL}
             filters={props.state?.filters}
-            tableName="table-payment-method"
+            tableName={TABLE_PAYMENT_METHOD_TEST_ID}
             defaultState={props.defaultState ?? DEFAULT_STATE}
             onStateChange={props.onStateChange}
           />

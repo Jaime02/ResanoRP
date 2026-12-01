@@ -10,6 +10,7 @@ import { Input } from "@/components/ui/input";
 import NumberInput from "@/components/ui/number-input";
 import PriceInput from "@/components/ui/price-input";
 import { goToNextFocusableElement } from "@/form/utils";
+import { EDITABLE_CELL_INPUT_TEST_ID } from "@/lib/test-ids";
 import { getTranslatedEnumValues } from "@/lib/translations";
 import log from "@/logging/log";
 import { LogMessages, LoggerLevels } from "@/logging/types";
@@ -73,7 +74,7 @@ export default function EditableCell<TRowType extends TBaseModel>({
       return (
         <Input
           ref={ref as React.Ref<HTMLInputElement>}
-          testId="editable-cell-input"
+          testId={EDITABLE_CELL_INPUT_TEST_ID}
           value={(value as string | null) !== null ? (value as string) : ""}
           onChange={(e) => {
             setValue(e.target.value);
@@ -90,7 +91,7 @@ export default function EditableCell<TRowType extends TBaseModel>({
       return (
         <NumberInput
           ref={ref as React.Ref<HTMLInputElement>}
-          testId="editable-cell-input"
+          testId={EDITABLE_CELL_INPUT_TEST_ID}
           value={(value as number | null) !== null ? String(value) : ""}
           onValueChange={(newValue) => {
             const nextValue = newValue !== null ? Number(newValue) : null;
@@ -110,7 +111,7 @@ export default function EditableCell<TRowType extends TBaseModel>({
       return (
         <PriceInput
           ref={ref as React.Ref<HTMLInputElement>}
-          testId="editable-cell-input"
+          testId={EDITABLE_CELL_INPUT_TEST_ID}
           value={value === null ? null : (value as string)}
           onValueChange={(newValue) => {
             setValue(newValue);
@@ -128,7 +129,7 @@ export default function EditableCell<TRowType extends TBaseModel>({
       return (
         <NumberInput
           ref={ref as React.Ref<HTMLInputElement>}
-          testId="editable-cell-input"
+          testId={EDITABLE_CELL_INPUT_TEST_ID}
           value={value === null ? null : (value as string)}
           onValueChange={(newValue) => {
             setValue(newValue);
@@ -148,7 +149,7 @@ export default function EditableCell<TRowType extends TBaseModel>({
       return (
         <Checkbox
           ref={ref}
-          testId="editable-cell-input"
+          testId={EDITABLE_CELL_INPUT_TEST_ID}
           checked={value as boolean}
           onCheckedChange={(val) => {
             setValue(val);
@@ -162,7 +163,7 @@ export default function EditableCell<TRowType extends TBaseModel>({
       return (
         <DateInput
           ref={ref as React.Ref<HTMLButtonElement>}
-          testId="editable-cell-input"
+          testId={EDITABLE_CELL_INPUT_TEST_ID}
           date={(value as string | null) !== null ? new Date(value as string) : null}
           onValueChange={(val) => {
             setValue(val);

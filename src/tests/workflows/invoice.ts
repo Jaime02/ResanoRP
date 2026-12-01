@@ -6,6 +6,20 @@ import type { Download, Locator, Page } from "@playwright/test";
 import { getDeliveryNote, getDeliveryNoteWithLinesForDocument } from "@/db/functions/delivery-note";
 import { startOfAppDay } from "@/lib/dates";
 import { formatCents, getDeliveryNoteLineUnitPrice, getLinesTotalInCents, getTotalWithVatInCents } from "@/lib/prices";
+import {
+  BUTTON_ACCOUNT_INVOICES_TEST_ID,
+  BUTTON_ACTION_TEST_ID,
+  BUTTON_DELETE_TEST_ID,
+  BUTTON_SUBMIT_TEST_ID,
+  BUTTON_UNACCOUNT_INVOICE_TEST_ID,
+  DIALOG_ACCOUNT_INVOICES_CONTENT_TEST_ID,
+  DIALOG_CREATE_INVOICE_TEST_ID,
+  DIALOG_DELETE_MODEL_CONTENT_TEST_ID,
+  DIALOG_UNACCOUNT_INVOICE_CONTENT_TEST_ID,
+  SPAN_PENDING_DELIVERY_NOTES_TOTAL_TEST_ID,
+  TABLE_INVOICE_TEST_ID,
+  TABLE_PENDING_DELIVERY_NOTE_TEST_ID,
+} from "@/lib/test-ids";
 import { CLIENT_LABEL, FROM_LABEL, TO_LABEL } from "@/messages/common";
 import {
   INVOICES_ACCOUNTED_MESSAGE,
@@ -91,7 +105,7 @@ export async function assertTableInvoiceTotals(table: Locator, invoiceId: number
 }
 
 export async function assertTablePendingDeliveryNotes(dialog: Locator, deliveryNotes: Array<BaseDeliveryNote>) {
-  const tablePendingDeliveryNotes = dialog.getByTestId("table-pending-delivery-note");
+  const tablePendingDeliveryNotes = dialog.getByTestId(TABLE_PENDING_DELIVERY_NOTE_TEST_ID);
   await assertTableDeliveryNotes(tablePendingDeliveryNotes, deliveryNotes);
 
   let totalInCents = 0;
@@ -102,7 +116,7 @@ export async function assertTablePendingDeliveryNotes(dialog: Locator, deliveryN
       formatCents(deliveryNoteTotalInCents),
     );
   }
-  await expect(dialog.getByTestId("span-pending-delivery-notes-total")).toHaveText(
+  await expect(dialog.getByTestId(SPAN_PENDING_DELIVERY_NOTES_TOTAL_TEST_ID)).toHaveText(
     `Total sin IVA: ${formatCents(totalInCents)}`,
   );
 }
@@ -131,11 +145,11 @@ export async function workflowCreateInvoice(
   const previousInvoiceIds = (await getInvoices()).map((invoice) => invoice.id);
 
   await page.goto("/invoicing");
-  const tableInvoices = page.getByTestId("table-invoice");
+  const tableInvoices = page.getByTestId(TABLE_INVOICE_TEST_ID);
   await expect(tableInvoices).toBeVisible();
 
   await page.getByRole("button", { name: INVOICE_CREATE_TITLE }).click();
-  const dialogCreateInvoice = page.getByTestId("dialog-create-invoice");
+  const dialogCreateInvoice = page.getByTestId(DIALOG_CREATE_INVOICE_TEST_ID);
   await expect(dialogCreateInvoice).toBeVisible();
 
   await workflowPickInvoiceClient(page, dialogCreateInvoice, client);
@@ -149,7 +163,7 @@ export async function workflowCreateInvoice(
   if (endDate !== undefined) {
     await selectDateInputDate(page, getFormInputByLabel(dialogCreateInvoice, TO_LABEL, InputElementType.Date), endDate);
   }
-  await dialogCreateInvoice.getByTestId("button-submit").click();
+  await dialogCreateInvoice.getByTestId(BUTTON_SUBMIT_TEST_ID).click();
 
   await expect(dialogCreateInvoice).not.toBeVisible();
   await expectSingleSuccessToast(page, INVOICE_CREATED_MESSAGE);
@@ -170,10 +184,14 @@ export async function workflowDeleteInvoice(page: Page, invoiceId: number) {
   expect(invoice).toBeDefined();
 
   await page.goto("/invoicing");
-  const rowInvoice = getTableRowByTestId(page.getByTestId("table-invoice"), invoiceId);
+  const rowInvoice = getTableRowByTestId(page.getByTestId(TABLE_INVOICE_TEST_ID), invoiceId);
   await expect(rowInvoice).toBeVisible();
 
-  await openAndConfirmAlertDialog(page, rowInvoice.getByTestId("button-delete"), "dialog-delete-model-content");
+  await openAndConfirmAlertDialog(
+    page,
+    rowInvoice.getByTestId(BUTTON_DELETE_TEST_ID),
+    DIALOG_DELETE_MODEL_CONTENT_TEST_ID,
+  );
 
   await expect(rowInvoice).not.toBeVisible();
   await expectSingleSuccessToast(page, INVOICE_DELETED_MESSAGE, INVOICE_DELETED_DESCRIPTION(invoiceId));
@@ -192,17 +210,19 @@ export async function workflowDeleteInvoice(page: Page, invoiceId: number) {
 export async function workflowUnaccountInvoice(page: Page, invoiceId: number, expectedErrorMessage?: string) {
   await openAndConfirmAlertDialog(
     page,
-    getTableRowByTestId(page.getByTestId("table-invoice"), invoiceId).getByTestId("button-unaccount-invoice"),
-    "dialog-unaccount-invoice-content",
+    getTableRowByTestId(page.getByTestId(TABLE_INVOICE_TEST_ID), invoiceId).getByTestId(
+      BUTTON_UNACCOUNT_INVOICE_TEST_ID,
+    ),
+    DIALOG_UNACCOUNT_INVOICE_CONTENT_TEST_ID,
   );
   await expectSingleSuccessOrErrorToast(page, INVOICE_UNACCOUNTED_MESSAGE, expectedErrorMessage);
 }
 
 export async function confirmAccountInvoices(page: Page) {
-  await page.getByTestId("button-account-invoices").click();
-  const dialog = page.getByTestId("dialog-account-invoices-content");
+  await page.getByTestId(BUTTON_ACCOUNT_INVOICES_TEST_ID).click();
+  const dialog = page.getByTestId(DIALOG_ACCOUNT_INVOICES_CONTENT_TEST_ID);
   await expect(dialog).toBeVisible();
-  await dialog.getByTestId("button-action").click();
+  await dialog.getByTestId(BUTTON_ACTION_TEST_ID).click();
   await expect(dialog).not.toBeVisible();
 }
 

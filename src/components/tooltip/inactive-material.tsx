@@ -3,6 +3,7 @@ import { TriangleAlertIcon } from "lucide-react";
 import { InfoPopoverTrigger } from "@/components/ui/info-popover";
 import { Popover, PopoverContent } from "@/components/ui/popover";
 import { formatInactiveMaterialMessage } from "@/lib/formatters";
+import { TOOLTIP_INACTIVE_MATERIAL_TEST_ID } from "@/lib/test-ids";
 
 interface TooltipInactiveMaterialProps {
   material: Parameters<typeof formatInactiveMaterialMessage>[0];
@@ -18,7 +19,11 @@ export default function TooltipInactiveMaterial({ material, children }: TooltipI
 
   return (
     <Popover>
-      <InfoPopoverTrigger data-testid="tooltip-inactive-material" className="text-amber-600" Icon={TriangleAlertIcon}>
+      <InfoPopoverTrigger
+        data-testid={TOOLTIP_INACTIVE_MATERIAL_TEST_ID}
+        className="text-amber-600"
+        Icon={TriangleAlertIcon}
+      >
         {children}
       </InfoPopoverTrigger>
       <PopoverContent>{inactiveMaterialMessage}</PopoverContent>

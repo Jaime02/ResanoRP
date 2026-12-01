@@ -1,8 +1,10 @@
 import { expect } from "@playwright/test";
 import type { Locator, Page } from "@playwright/test";
 
+import { POPOVER_CONTENT_TEST_ID } from "@/lib/test-ids";
+
 export function getPopoverContent(page: Page): Locator {
-  return page.getByTestId("popover-content");
+  return page.getByTestId(POPOVER_CONTENT_TEST_ID);
 }
 
 // The trigger says whether its popover is open, which does not wait for the animation like the content does

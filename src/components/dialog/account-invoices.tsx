@@ -12,6 +12,7 @@ import {
 } from "@/components/ui/alert-dialog";
 import { useAppContext } from "@/contexts/app-context";
 import { downloadUrl } from "@/lib/print";
+import { BUTTON_ACCOUNT_INVOICES_TEST_ID, DIALOG_ACCOUNT_INVOICES_CONTENT_TEST_ID } from "@/lib/test-ids";
 import {
   ACCOUNT_INVOICES_DESCRIPTION_MESSAGE,
   ACCOUNT_INVOICES_TITLE,
@@ -38,10 +39,10 @@ export default function DialogAccountInvoices() {
 
   return (
     <AlertDialog open={isOpen} onOpenChange={setIsOpen}>
-      <AlertDialogTrigger testId="button-account-invoices" onClick={() => setIsOpen(true)}>
+      <AlertDialogTrigger testId={BUTTON_ACCOUNT_INVOICES_TEST_ID} onClick={() => setIsOpen(true)}>
         <FileDownIcon /> {ACCOUNT_INVOICES_TITLE}
       </AlertDialogTrigger>
-      <AlertDialogContent data-testid="dialog-account-invoices-content">
+      <AlertDialogContent data-testid={DIALOG_ACCOUNT_INVOICES_CONTENT_TEST_ID}>
         <AlertDialogTitle>{ACCOUNT_INVOICES_TITLE}</AlertDialogTitle>
         <AlertDialogDescription>{ACCOUNT_INVOICES_DESCRIPTION_MESSAGE}</AlertDialogDescription>
         <AlertDialogFooter>

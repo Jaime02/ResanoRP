@@ -14,6 +14,43 @@ import {
   dbTableSellOrderLine,
 } from "@/db/schema";
 import { formatPartDimension } from "@/lib/formatters";
+import {
+  BADGE_PRODUCTION_ORDER_DELETED_TEST_ID,
+  BUTTON_CLEAR_FILTERS_TEST_ID,
+  BUTTON_COPY_TEST_ID,
+  BUTTON_CREATE_PRODUCTION_ORDER_TEST_ID,
+  BUTTON_DELETE_TEST_ID,
+  BUTTON_EDIT_TEST_ID,
+  BUTTON_EXPANDER_TEST_ID,
+  BUTTON_NEXT_FILE_TEST_ID,
+  BUTTON_PRODUCTION_ORDER_TEST_ID,
+  BUTTON_RESTORE_TEST_ID,
+  BUTTON_SUBMIT_TEST_ID,
+  BUTTON_SUCCESS_TEST_ID,
+  BUTTON_TOGGLE_PAGINATION_TEST_ID,
+  BUTTON_UNASSIGN_MACHINE_TEST_ID,
+  CHECKBOX_COMPATIBLE_MACHINES_TEST_ID,
+  COMBOBOX_ASSIGN_MACHINE_TEST_ID,
+  COMBOBOX_FILTER_MACHINE_TEST_ID,
+  COMBOBOX_FILTER_MATERIAL_RAW_MATERIAL_TEST_ID,
+  COMBOBOX_FILTER_MATERIAL_SHAPE_TEST_ID,
+  COMBOBOX_LIST_TEST_ID,
+  DIALOG_CONTENT_MACHINE_PRODUCTION_ORDER_QUEUE_TEST_ID,
+  DIALOG_RESTORE_MODEL_CONTENT_TEST_ID,
+  FORM_PRODUCTION_ORDER_URGENT_TEST_ID,
+  INPUT_FILTER_MATERIAL_WIDTH_TEST_ID,
+  POPOVER_PART_MATERIAL_FILTERS_TEST_ID,
+  POPOVER_TRIGGER_TEST_ID,
+  TABLE_MACHINE_PRODUCTION_ORDER_QUEUE_TEST_ID,
+  TABLE_PRODUCTION_ORDER_TEST_ID,
+  TABLE_SELL_ORDER_LINE_TEST_ID,
+  getButtonClearFilterTestId,
+  getCardBlueprintTestId,
+  getCheckboxFilterTestId,
+  getDivAssignedMachineTestId,
+  getInputFilterTestId,
+  getPopupEnumFilterTestId,
+} from "@/lib/test-ids";
 import { translatedEnums } from "@/lib/translations";
 import { BLUEPRINTS_EMPTY_MESSAGE } from "@/messages/blueprint";
 import { STATUS_PENDING_LABEL, PART_LABEL, POSITIVE_QUANTITY_MESSAGE } from "@/messages/common";
@@ -106,7 +143,7 @@ import type { BaseSellOrderLine } from "@/types/sell-order-line";
 let tableProductionOrders: Locator;
 
 test.beforeEach(({ page }) => {
-  tableProductionOrders = page.getByTestId("table-production-order");
+  tableProductionOrders = page.getByTestId(TABLE_PRODUCTION_ORDER_TEST_ID);
 });
 
 test("assign, unassign and filter the machines of the production orders", async ({ page }) => {
@@ -124,7 +161,7 @@ test("assign, unassign and filter the machines of the production orders", async 
     await page.goto("/production-order");
     await expect(getTableRows(tableProductionOrders).first()).toBeVisible();
 
-    const comboboxMachineFilter = tableProductionOrders.getByTestId("combobox-filter-machine");
+    const comboboxMachineFilter = tableProductionOrders.getByTestId(COMBOBOX_FILTER_MACHINE_TEST_ID);
     await selectComboboxOption(page, comboboxMachineFilter, machineWithActiveProductionOrder.name);
 
     await assertTableRowCount(tableProductionOrders, machineProductionOrders.length);
@@ -164,7 +201,7 @@ test("assign, unassign and filter the machines of the production orders", async 
 
     const previouslyAssignedMachines = await getProductionOrderAssignedMachines(productionOrderToAssign.id);
     for (const machine of previouslyAssignedMachines) {
-      await expect(tableRowToAssign.getByTestId(`div-assigned-machine-${machine.id}`)).toBeVisible();
+      await expect(tableRowToAssign.getByTestId(getDivAssignedMachineTestId(machine.id))).toBeVisible();
     }
     const assignedMachine = mockMachines.find((m) => !previouslyAssignedMachines.some((pm) => pm.id === m.id));
     expect(assignedMachine).toBeDefined();
@@ -172,7 +209,11 @@ test("assign, unassign and filter the machines of the production orders", async 
     const previousMachineProductionOrderQueue = await getMachineProductionOrderQueue(assignedMachine!.id);
     expect(previousMachineProductionOrderQueue.some((po) => po.id === productionOrderToAssign.id)).toBe(false);
 
-    await selectComboboxOption(page, tableRowToAssign.getByTestId("combobox-assign-machine"), assignedMachine!.name);
+    await selectComboboxOption(
+      page,
+      tableRowToAssign.getByTestId(COMBOBOX_ASSIGN_MACHINE_TEST_ID),
+      assignedMachine!.name,
+    );
 
     await expectSingleSuccessToast(page, MACHINE_ASSIGNED_MESSAGE);
 
@@ -218,10 +259,10 @@ test("assign, unassign and filter the machines of the production orders", async 
     const tableRowToUnassign = getTableRowByTestId(tableProductionOrders, productionOrderToUnassign!.id);
     await expect(tableRowToUnassign).toBeVisible();
 
-    const divAssignedMachine = tableRowToUnassign.getByTestId(`div-assigned-machine-${selectedMachine!.id}`);
+    const divAssignedMachine = tableRowToUnassign.getByTestId(getDivAssignedMachineTestId(selectedMachine!.id));
     await expect(divAssignedMachine).toBeVisible();
 
-    const buttonUnassignMachine = divAssignedMachine.getByTestId("button-unassign-machine");
+    const buttonUnassignMachine = divAssignedMachine.getByTestId(BUTTON_UNASSIGN_MACHINE_TEST_ID);
     await buttonUnassignMachine.click();
 
     await expectSingleSuccessToast(page, MACHINE_UNASSIGNED_MESSAGE);
@@ -244,9 +285,9 @@ test("assign, unassign and filter the machines of the production orders", async 
 
     await page.goto("/production-order");
     const rowProductionOrder = getTableRowByTestId(tableProductionOrders, activeProductionOrderId);
-    const divAssignedMachine = rowProductionOrder.getByTestId(`div-assigned-machine-${machine.id}`);
+    const divAssignedMachine = rowProductionOrder.getByTestId(getDivAssignedMachineTestId(machine.id));
     await expect(divAssignedMachine).toBeVisible();
-    await expect(divAssignedMachine.getByTestId("button-unassign-machine")).toHaveCount(0);
+    await expect(divAssignedMachine.getByTestId(BUTTON_UNASSIGN_MACHINE_TEST_ID)).toHaveCount(0);
   });
 });
 
@@ -263,16 +304,16 @@ test("clear the default status filter of the production orders", async ({ page }
   await page.goto("/production-order");
   await assertTableRowCount(tableProductionOrders, defaultProductionOrders.length);
 
-  await tableProductionOrders.getByTestId("button-clear-filter-statuses").click();
+  await tableProductionOrders.getByTestId(getButtonClearFilterTestId("statuses")).click();
   await assertTableRowCount(tableProductionOrders, allProductionOrders.length);
-  await expect(tableProductionOrders.getByTestId("button-clear-filter-statuses")).not.toBeVisible();
+  await expect(tableProductionOrders.getByTestId(getButtonClearFilterTestId("statuses"))).not.toBeVisible();
 
   await page.reload();
   await assertTableRowCount(tableProductionOrders, allProductionOrders.length);
 
   // Setting and clearing another filter must not bring the default status filter back
   const machine = mockMachines.find((mockMachine) => mockMachine.activeProductionOrderId !== null)!;
-  const comboboxMachineFilter = tableProductionOrders.getByTestId("combobox-filter-machine");
+  const comboboxMachineFilter = tableProductionOrders.getByTestId(COMBOBOX_FILTER_MACHINE_TEST_ID);
   await selectComboboxOption(page, comboboxMachineFilter, machine.name);
   await assertTableRowCount(
     tableProductionOrders,
@@ -296,17 +337,18 @@ test("filter production orders by unchecking and checking statuses", async ({ pa
   }
   expect(nonDefaultStatus, "Some Orden de producción should have a status hidden by default").toBeDefined();
 
-  const popupStatusFilter = tableProductionOrders.getByTestId("popup-enum-filter-statuses");
-  const buttonClearStatuses = popupStatusFilter.getByTestId("button-clear-filter-statuses");
-  const getCheckboxStatus = (status: ProductionOrderStatus) => page.getByTestId(`checkbox-filter-statuses-${status}`);
+  const popupStatusFilter = tableProductionOrders.getByTestId(getPopupEnumFilterTestId("statuses"));
+  const buttonClearStatuses = popupStatusFilter.getByTestId(getButtonClearFilterTestId("statuses"));
+  const getCheckboxStatus = (status: ProductionOrderStatus) =>
+    page.getByTestId(getCheckboxFilterTestId("statuses", status));
   const toggleStatus = async (status: ProductionOrderStatus) => {
-    await openPopover(popupStatusFilter.getByTestId("popover-trigger"));
+    await openPopover(popupStatusFilter.getByTestId(POPOVER_TRIGGER_TEST_ID));
     await getCheckboxStatus(status).click();
   };
 
   await page.goto("/production-order");
   await assertTableRowCount(tableProductionOrders, await countByStatuses(defaultStatuses));
-  await popupStatusFilter.getByTestId("popover-trigger").click();
+  await popupStatusFilter.getByTestId(POPOVER_TRIGGER_TEST_ID).click();
   for (const status of Object.values(ProductionOrderStatus)) {
     if (defaultStatuses.includes(status)) {
       await expect(getCheckboxStatus(status)).toBeChecked();
@@ -327,7 +369,7 @@ test("filter production orders by unchecking and checking statuses", async ({ pa
   // The empty filter is kept, so the default statuses do not come back
   await page.reload();
   await assertTableRowCount(tableProductionOrders, allProductionOrdersCount);
-  await popupStatusFilter.getByTestId("popover-trigger").click();
+  await popupStatusFilter.getByTestId(POPOVER_TRIGGER_TEST_ID).click();
   for (const status of Object.values(ProductionOrderStatus)) {
     await expect(getCheckboxStatus(status)).not.toBeChecked();
   }
@@ -338,7 +380,7 @@ test("filter production orders by unchecking and checking statuses", async ({ pa
 
   await page.reload();
   await assertTableRowCount(tableProductionOrders, await countByStatuses([nonDefaultStatus!]));
-  await popupStatusFilter.getByTestId("popover-trigger").click();
+  await popupStatusFilter.getByTestId(POPOVER_TRIGGER_TEST_ID).click();
   await expect(getCheckboxStatus(nonDefaultStatus!)).toBeChecked();
   await expect(getCheckboxStatus(ProductionOrderStatus.Pending)).not.toBeChecked();
   await page.keyboard.press("Escape");
@@ -379,11 +421,13 @@ test("deleting a production order takes it off the machines", async ({ page, ope
   await machinePage.goto("/production");
   await machinePage.waitForSelector("body[data-hydrated]");
   const dialogContentMachineProductionOrderQueue = machinePage.getByTestId(
-    "dialog-content-machine-production-order-queue",
+    DIALOG_CONTENT_MACHINE_PRODUCTION_ORDER_QUEUE_TEST_ID,
   );
   await expect(dialogContentMachineProductionOrderQueue).toBeVisible();
   await expect(
-    getTableNoDataRow(dialogContentMachineProductionOrderQueue.getByTestId("table-machine-production-order-queue")),
+    getTableNoDataRow(
+      dialogContentMachineProductionOrderQueue.getByTestId(TABLE_MACHINE_PRODUCTION_ORDER_QUEUE_TEST_ID),
+    ),
   ).toBeVisible();
 
   // A deleted Orden de producción can only be restored
@@ -397,22 +441,22 @@ test("deleting a production order takes it off the machines", async ({ page, ope
     ],
   };
   await page.goto(
-    `/production-order?${new URLSearchParams({ "table-production-order": JSON.stringify(deletedState) })}`,
+    `/production-order?${new URLSearchParams({ [TABLE_PRODUCTION_ORDER_TEST_ID]: JSON.stringify(deletedState) })}`,
   );
   const actionsProductionOrder = getTableRowByTestId(tableProductionOrders, activeProductionOrderId).getByTestId(
     "actions",
   );
-  await expect(actionsProductionOrder.getByTestId("button-delete")).not.toBeAttached();
+  await expect(actionsProductionOrder.getByTestId(BUTTON_DELETE_TEST_ID)).not.toBeAttached();
 
-  await expect(actionsProductionOrder.getByTestId("button-restore")).toBeVisible();
+  await expect(actionsProductionOrder.getByTestId(BUTTON_RESTORE_TEST_ID)).toBeVisible();
 
   // Restoring it from its page makes it pending again, but it is not queued again
   await page.goto(`/production-order/${activeProductionOrderId}`);
-  const badgeProductionOrderDeleted = page.getByTestId("badge-production-order-deleted");
+  const badgeProductionOrderDeleted = page.getByTestId(BADGE_PRODUCTION_ORDER_DELETED_TEST_ID);
   await expect(badgeProductionOrderDeleted).toBeVisible();
-  await openAndConfirmAlertDialog(page, page.getByTestId("button-restore"), "dialog-restore-model-content");
+  await openAndConfirmAlertDialog(page, page.getByTestId(BUTTON_RESTORE_TEST_ID), DIALOG_RESTORE_MODEL_CONTENT_TEST_ID);
   await expect(badgeProductionOrderDeleted).not.toBeVisible();
-  await expect(page.getByTestId("button-submit")).toBeVisible();
+  await expect(page.getByTestId(BUTTON_SUBMIT_TEST_ID)).toBeVisible();
   await page.goto("/production-order");
   expect(await dbGetProductionOrderStatus((await getProductionOrderById(activeProductionOrderId))!)).toBe(
     ProductionOrderStatus.Pending,
@@ -435,8 +479,8 @@ test("restoring a production order that another tab restores meanwhile is reject
     send: async () =>
       openAndConfirmAlertDialog(
         page,
-        getTableRowByTestId(tableProductionOrders, productionOrder.id).getByTestId("button-restore"),
-        "dialog-restore-model-content",
+        getTableRowByTestId(tableProductionOrders, productionOrder.id).getByTestId(BUTTON_RESTORE_TEST_ID),
+        DIALOG_RESTORE_MODEL_CONTENT_TEST_ID,
       ),
     meanwhile: async () =>
       inAnotherTab(page, async (anotherPage) => workflowRestoreProductionOrder(anotherPage, productionOrder.id)),
@@ -500,7 +544,9 @@ test("count, sort and copy the production orders", async ({ page, db }) => {
       expect((await getProductionOrdersByStatuses(statuses, { sorts })).map(getDimension)).toEqual(expectedDimensions);
 
       const state: TTableProductionOrderState = { filters, pagination: { pageSize: productionOrders.length }, sorts };
-      await page.goto(`/production-order?${new URLSearchParams({ "table-production-order": JSON.stringify(state) })}`);
+      await page.goto(
+        `/production-order?${new URLSearchParams({ [TABLE_PRODUCTION_ORDER_TEST_ID]: JSON.stringify(state) })}`,
+      );
       await expect(getTableRows(tableProductionOrders).getByTestId("dimension")).toHaveText(expectedDimensions);
     }
   });
@@ -508,7 +554,7 @@ test("count, sort and copy the production orders", async ({ page, db }) => {
   // Last, as it leaves the page in another user mode
   await test.step("only admins can copy the reference of a production order", async () => {
     const statuses = [ProductionOrderStatus.Pending, ProductionOrderStatus.InProduction];
-    const buttonsCopy = tableProductionOrders.getByTestId("button-copy");
+    const buttonsCopy = tableProductionOrders.getByTestId(BUTTON_COPY_TEST_ID);
 
     await gotoProductionOrdersWithStatuses(page, statuses);
     await expect(buttonsCopy.first()).toBeVisible();
@@ -532,7 +578,7 @@ test("showing every production order renders the rows scrolled into view and exp
   const productionOrdersCount = mockProductionOrders.length + addedProductionOrdersCount;
 
   await gotoProductionOrdersWithStatuses(page, Object.values(ProductionOrderStatus));
-  await page.getByTestId("button-toggle-pagination").click();
+  await page.getByTestId(BUTTON_TOGGLE_PAGINATION_TEST_ID).click();
   await assertTableRowCount(tableProductionOrders, productionOrdersCount);
   const lastRow = getTableRows(tableProductionOrders).last();
 
@@ -570,10 +616,10 @@ test("showing every production order renders the rows scrolled into view and exp
     const tableElement = tableProductionOrders.locator(":scope > table");
     const dimensionCell = lastRow.getByTestId("dimension");
     const dimensionCellWidth = await getWidth(dimensionCell);
-    await lastRow.getByTestId("button-expander").click();
+    await lastRow.getByTestId(BUTTON_EXPANDER_TEST_ID).click();
     await expect(subrow).toBeVisible();
     const expandedTableWidth = await getWidth(tableElement);
-    await lastRow.getByTestId("button-expander").click();
+    await lastRow.getByTestId(BUTTON_EXPANDER_TEST_ID).click();
     await expect(subrow).not.toBeAttached();
     expect(await getWidth(tableElement)).toBeGreaterThanOrEqual(expandedTableWidth);
     expect(await getWidth(dimensionCell)).toBe(dimensionCellWidth);
@@ -600,13 +646,13 @@ test("the assign machine combobox only lists the machines compatible with the pa
   const setPartWidth = async (width: string | null) =>
     db.update(dbTablePart).set({ width }).where(eq(dbTablePart.id, productionOrder.partId));
   const comboboxAssignMachine = getTableRowByTestId(tableProductionOrders, productionOrder.id).getByTestId(
-    "combobox-assign-machine",
+    COMBOBOX_ASSIGN_MACHINE_TEST_ID,
   );
-  const checkboxCompatibleMachines = page.getByTestId("checkbox-compatible-machines");
+  const checkboxCompatibleMachines = page.getByTestId(CHECKBOX_COMPATIBLE_MACHINES_TEST_ID);
   const expectOptions = async (machines: Array<BaseMachine>) => {
     await assertComboboxOptionsCount(page, machines.length);
     for (const machine of machines) {
-      await expect(page.getByTestId("combobox-list").getByRole("option", { name: machine.name })).toBeVisible();
+      await expect(page.getByTestId(COMBOBOX_LIST_TEST_ID).getByRole("option", { name: machine.name })).toBeVisible();
     }
   };
 
@@ -654,7 +700,7 @@ test("the assign machine combobox only lists the machines compatible with the pa
     await clickInComboboxOption(page, machineInRange.name);
     await expect(
       getTableRowByTestId(tableProductionOrders, productionOrder.id).getByTestId(
-        `div-assigned-machine-${machineInRange.id}`,
+        getDivAssignedMachineTestId(machineInRange.id),
       ),
     ).toBeVisible();
     expect((await getMachineProductionOrderQueue(machineInRange.id)).map((po) => po.id)).toContain(productionOrder.id);
@@ -695,11 +741,11 @@ test("filter production orders by the dimension and the raw material of their pa
     }
   };
 
-  const popoverMaterialFilters = tableProductionOrders.getByTestId("popover-part-material-filters");
-  const buttonClearMaterialFilters = popoverMaterialFilters.getByTestId("button-clear-filters");
-  const inputWidth = page.getByTestId("input-filter-material-width");
-  const comboboxRawMaterial = page.getByTestId("combobox-filter-material-raw-material");
-  const comboboxShape = page.getByTestId("combobox-filter-material-shape");
+  const popoverMaterialFilters = tableProductionOrders.getByTestId(POPOVER_PART_MATERIAL_FILTERS_TEST_ID);
+  const buttonClearMaterialFilters = popoverMaterialFilters.getByTestId(BUTTON_CLEAR_FILTERS_TEST_ID);
+  const inputWidth = page.getByTestId(INPUT_FILTER_MATERIAL_WIDTH_TEST_ID);
+  const comboboxRawMaterial = page.getByTestId(COMBOBOX_FILTER_MATERIAL_RAW_MATERIAL_TEST_ID);
+  const comboboxShape = page.getByTestId(COMBOBOX_FILTER_MATERIAL_SHAPE_TEST_ID);
   // Every status is listed, so the statuses filter being kept when the material filters are cleared shows them all
   const expectAllProductionOrders = async () => {
     await assertTableRowCount(tableProductionOrders, mockProductionOrders.length);
@@ -730,7 +776,7 @@ test("filter production orders by the dimension and the raw material of their pa
         .filter((productionOrder) => partIds.includes(productionOrder.partId))
         .map((productionOrder) => productionOrder.id);
 
-    await popoverMaterialFilters.getByTestId("popover-trigger").click();
+    await popoverMaterialFilters.getByTestId(POPOVER_TRIGGER_TEST_ID).click();
     // Typing the decimals goes through "29." first, which must not discard the filter of every status
     expect(
       await getProductionOrdersByStatuses([ProductionOrderStatus.Pending, ProductionOrderStatus.InProduction], {
@@ -777,7 +823,7 @@ test("filter production orders by the dimension and the raw material of their pa
     );
     expect(materialShape.id, "The Material should have another shape than its Artículo").not.toBe(partShape.id);
 
-    await popoverMaterialFilters.getByTestId("popover-trigger").click();
+    await popoverMaterialFilters.getByTestId(POPOVER_TRIGGER_TEST_ID).click();
     await selectComboboxOption(page, comboboxShape, partShape.name);
     await expectVisibleProductionOrders(
       [{ id: "partShapeId", value: partShape.id }],
@@ -813,7 +859,7 @@ test("filter production orders by the dimension and the raw material of their pa
       true,
     );
 
-    await popoverMaterialFilters.getByTestId("popover-trigger").click();
+    await popoverMaterialFilters.getByTestId(POPOVER_TRIGGER_TEST_ID).click();
     await selectComboboxOption(page, comboboxRawMaterial, rawMaterial.name);
     await expectVisibleProductionOrders([rawMaterialFilter], rawMaterialProductionOrderIds);
 
@@ -840,7 +886,7 @@ test("filter production orders by the dimension and the raw material of their pa
       [rawMaterialFilter, { id: "partShapeId", value: shape.id }],
       combinedProductionOrderIds,
     );
-    await popoverMaterialFilters.getByTestId("popover-trigger").click();
+    await popoverMaterialFilters.getByTestId(POPOVER_TRIGGER_TEST_ID).click();
     await assertComboboxValue(comboboxRawMaterial, String(rawMaterial.id));
     await assertComboboxValue(comboboxShape, String(shape.id));
     await expect(inputWidth).toHaveValue("");
@@ -859,7 +905,9 @@ test("filter production orders by the dimension and the raw material of their pa
     const productionOrderIds = getProductionOrderIds((part) => hasRawMaterial(part, getMaterial(2).rawMaterialId));
     expect(productionOrderIds.length, "The Órdenes de producción should fill more than a page").toBeGreaterThan(2);
 
-    await page.goto(`/production-order?${new URLSearchParams({ "table-production-order": JSON.stringify(state) })}`);
+    await page.goto(
+      `/production-order?${new URLSearchParams({ [TABLE_PRODUCTION_ORDER_TEST_ID]: JSON.stringify(state) })}`,
+    );
     await expect(getTableRows(tableProductionOrders)).toHaveCount(2);
     await assertTableRowCount(tableProductionOrders, productionOrderIds.length);
   });
@@ -947,7 +995,7 @@ test("only pending and in production orders can be assigned to a machine", async
   for (const [index, productionOrder] of mockProductionOrders.entries()) {
     const row = getTableRowByTestId(tableProductionOrders, productionOrder.id);
     await expect(row).toBeVisible();
-    await expect(row.getByTestId("combobox-assign-machine")).toBeAttached({
+    await expect(row.getByTestId(COMBOBOX_ASSIGN_MACHINE_TEST_ID)).toBeAttached({
       attached: assignableStatuses.includes(statuses[index]),
     });
   }
@@ -1022,8 +1070,8 @@ test("create production orders by hand and from a sell order line", async ({ pag
     expect(blueprints.length, `Part ${partId} needs blueprints`).toBeGreaterThan(0);
     // The blueprints are stacked, so only one is shown at a time
     for (const [index, blueprint] of blueprints.entries()) {
-      if (index > 0) await page.getByTestId("button-next-file").click();
-      await expect(page.getByTestId(`card-blueprint-${blueprint.id}`)).toBeVisible();
+      if (index > 0) await page.getByTestId(BUTTON_NEXT_FILE_TEST_ID).click();
+      await expect(page.getByTestId(getCardBlueprintTestId(blueprint.id))).toBeVisible();
     }
   };
 
@@ -1035,30 +1083,30 @@ test("create production orders by hand and from a sell order line", async ({ pag
     await assertFormLoaded(page);
     // An untouched form can be created as it is, but not without its part
     await expect(getFormInputByLabel(getInvalidFields(page), PART_LABEL, InputElementType.Picker)).toHaveCount(1);
-    await expect(page.getByTestId("button-submit")).toBeDisabled();
+    await expect(page.getByTestId(BUTTON_SUBMIT_TEST_ID)).toBeDisabled();
 
     const { dialogPickerPartContent, tablePickerPart } = await openPartPicker(
       page,
       getFormInputByLabel(page, PART_LABEL, InputElementType.Picker),
     );
-    const inputFilterDescription = tablePickerPart.getByTestId("input-filter-description");
+    const inputFilterDescription = tablePickerPart.getByTestId(getInputFilterTestId("description"));
     // A deleted part cannot be picked
     await inputFilterDescription.fill(deletedPart.description);
     await expect(getTableNoDataRow(tablePickerPart)).toBeVisible();
 
     await inputFilterDescription.fill(part.description);
-    await getTableRowByTestId(tablePickerPart, part.id).getByTestId("button-success").click();
+    await getTableRowByTestId(tablePickerPart, part.id).getByTestId(BUTTON_SUCCESS_TEST_ID).click();
     await expect(dialogPickerPartContent).not.toBeVisible();
     await assertBlueprintsShown(part.id);
     // Nothing is produced of a quantity of 0
     await inputQuantity.fill("0");
     await expect(page.getByText(POSITIVE_QUANTITY_MESSAGE)).toBeVisible();
-    await expect(page.getByTestId("button-submit")).toBeDisabled();
+    await expect(page.getByTestId(BUTTON_SUBMIT_TEST_ID)).toBeDisabled();
     expect(await getNewProductionOrders()).toEqual([]);
 
     await inputQuantity.fill("7");
-    await page.getByTestId("form-production-order-urgent").click();
-    await page.getByTestId("button-submit").click();
+    await page.getByTestId(FORM_PRODUCTION_ORDER_URGENT_TEST_ID).click();
+    await page.getByTestId(BUTTON_SUBMIT_TEST_ID).click();
 
     await expect(page).toHaveURL(/\/production-order\/\d+$/);
     await expectSingleSuccessToast(page, PRODUCTION_ORDER_CREATED_MESSAGE);
@@ -1085,16 +1133,16 @@ test("create production orders by hand and from a sell order line", async ({ pag
         getPartBlueprints(getPartIdOfLine(mockSellOrderLine)).length > 0,
     )!;
     const buttonCreateProductionOrder = getTableRowByTestId(
-      page.getByTestId("table-sell-order-line"),
+      page.getByTestId(TABLE_SELL_ORDER_LINE_TEST_ID),
       sellOrderLine.id,
-    ).getByTestId("button-create-production-order");
+    ).getByTestId(BUTTON_CREATE_PRODUCTION_ORDER_TEST_ID);
     await page.goto(`/sell-order/${sellOrderLine.sellOrderId}`);
     await buttonCreateProductionOrder.click();
     await expect(page).toHaveURL(new RegExp(`/create-production-order[?]sellOrderLineId=${sellOrderLine.id}$`));
     await assertFormLoaded(page);
     await expect(inputQuantity).toHaveValue(String(sellOrderLine.pendingQuantity));
     await assertBlueprintsShown(getPartIdOfLine(sellOrderLine));
-    await page.getByTestId("button-submit").click();
+    await page.getByTestId(BUTTON_SUBMIT_TEST_ID).click();
 
     await expect(page).toHaveURL(/\/production-order\/\d+$/);
     await expectSingleSuccessToast(page, PRODUCTION_ORDER_CREATED_MESSAGE);
@@ -1109,8 +1157,8 @@ test("create production orders by hand and from a sell order line", async ({ pag
 
     // The line has an Orden de producción now, so its pending quantity cannot be produced twice from it
     await page.goto(`/sell-order/${sellOrderLine.sellOrderId}`);
-    const rowSellOrderLine = getTableRowByTestId(page.getByTestId("table-sell-order-line"), sellOrderLine.id);
-    await rowSellOrderLine.getByTestId("button-production-order").click();
+    const rowSellOrderLine = getTableRowByTestId(page.getByTestId(TABLE_SELL_ORDER_LINE_TEST_ID), sellOrderLine.id);
+    await rowSellOrderLine.getByTestId(BUTTON_PRODUCTION_ORDER_TEST_ID).click();
     await expect(page).toHaveURL(new RegExp(`/production-order/${newProductionOrders[1].id}$`));
     await page.goBack();
     await expect(rowSellOrderLine).toBeVisible();
@@ -1234,14 +1282,14 @@ test("urgent production orders are tinted and their urgency can be edited", asyn
     (productionOrder) => !productionOrder.urgent,
   )!;
 
-  const checkboxUrgent = page.getByTestId("form-production-order-urgent");
+  const checkboxUrgent = page.getByTestId(FORM_PRODUCTION_ORDER_URGENT_TEST_ID);
   const getRow = (productionOrderId: number) => getTableRowByTestId(tableProductionOrders, productionOrderId);
   const submitUrgent = async (productionOrderId: number, urgent: boolean) => {
     await page.goto(`/production-order/${productionOrderId}`);
     await assertFormLoaded(page);
     await expect(checkboxUrgent).toBeChecked({ checked: !urgent });
     await checkboxUrgent.click();
-    await page.getByTestId("button-submit").click();
+    await page.getByTestId(BUTTON_SUBMIT_TEST_ID).click();
     await expectSingleSuccessToast(page, PRODUCTION_ORDER_EDITED_MESSAGE);
     expect((await getProductionOrderById(productionOrderId))?.urgent).toBe(urgent);
   };
@@ -1272,11 +1320,11 @@ test("hovering a production order shows the blueprints of its part beside the ta
   )!;
   const rowWithBlueprints = getTableRowByTestId(tableProductionOrders, productionOrderWithBlueprints.id);
   const rowWithoutBlueprints = getTableRowByTestId(tableProductionOrders, productionOrderWithoutBlueprints.id);
-  const cardBlueprint = page.getByTestId(`card-blueprint-${getFirstBlueprint(productionOrderWithBlueprints)!.id}`);
+  const cardBlueprint = page.getByTestId(getCardBlueprintTestId(getFirstBlueprint(productionOrderWithBlueprints)!.id));
   const noBlueprints = page.getByText(BLUEPRINTS_EMPTY_MESSAGE);
 
   await page.goto("/production-order");
-  await tableProductionOrders.getByTestId("button-clear-filter-statuses").click();
+  await tableProductionOrders.getByTestId(getButtonClearFilterTestId("statuses")).click();
 
   await test.step("hovering a row shows its blueprints", async () => {
     await rowWithBlueprints.hover();
@@ -1286,9 +1334,9 @@ test("hovering a production order shows the blueprints of its part beside the ta
   });
 
   await test.step("clicking a button of a row does not pin it", async () => {
-    await rowWithBlueprints.getByTestId("button-expander").click();
+    await rowWithBlueprints.getByTestId(BUTTON_EXPANDER_TEST_ID).click();
     await expect(rowWithBlueprints).not.toHaveAttribute("data-selected");
-    await rowWithBlueprints.getByTestId("button-expander").click();
+    await rowWithBlueprints.getByTestId(BUTTON_EXPANDER_TEST_ID).click();
   });
 
   await test.step("clicking a row pins its blueprints, and hovering other rows no longer changes them", async () => {
@@ -1329,17 +1377,17 @@ for (const [index, { userMode, machineId }] of [
 
     await page.goto(`/production-order/${productionOrder.id}`);
     await assertFormLoaded(page);
-    await page.getByTestId("form-production-order-urgent").click();
-    await page.getByTestId("button-submit").click();
+    await page.getByTestId(FORM_PRODUCTION_ORDER_URGENT_TEST_ID).click();
+    await page.getByTestId(BUTTON_SUBMIT_TEST_ID).click();
     await expectSingleSuccessToast(page, PRODUCTION_ORDER_EDITED_MESSAGE);
     expect((await getProductionOrderById(productionOrder.id))?.urgent).toBe(true);
 
     await gotoProductionOrdersWithStatuses(page, [ProductionOrderStatus.Pending]);
     await expect(
-      getTableRowByTestId(tableProductionOrders, productionOrder.id).getByTestId("button-edit"),
+      getTableRowByTestId(tableProductionOrders, productionOrder.id).getByTestId(BUTTON_EDIT_TEST_ID),
     ).toBeVisible();
     await expect(
-      getTableRowByTestId(tableProductionOrders, productionOrder.id).getByTestId("button-restore"),
+      getTableRowByTestId(tableProductionOrders, productionOrder.id).getByTestId(BUTTON_RESTORE_TEST_ID),
     ).toHaveCount(0);
     await workflowDeleteProductionOrder(page, productionOrder.id);
     await workflowRestoreProductionOrder(page, productionOrder.id);

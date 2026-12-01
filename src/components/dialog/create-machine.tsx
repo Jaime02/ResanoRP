@@ -5,6 +5,7 @@ import MaintenanceDialog from "@/components/dialog/maintenance-dialog";
 import FormMachine from "@/form/forms/machine";
 import useFormMode from "@/form/hooks/use-form-mode";
 import useMachineForm from "@/form/hooks/use-machine";
+import { DIALOG_CREATE_MACHINE_TEST_ID } from "@/lib/test-ids";
 import { MACHINE_CREATE_TITLE } from "@/messages/machine";
 
 interface CreateMachineDialogProps {
@@ -32,7 +33,7 @@ export default function CreateMachineDialog({ createMachine }: CreateMachineDial
 
   return (
     <MaintenanceDialog
-      testId="dialog-create-machine"
+      testId={DIALOG_CREATE_MACHINE_TEST_ID}
       open={createMachine === true}
       form={form}
       formMode={formMode}

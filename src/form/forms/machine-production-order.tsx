@@ -33,6 +33,19 @@ import PartFields from "@/form/components/part-fields";
 import ProductionOrderFields from "@/form/components/production-order-fields";
 import type useMachineProductionOrderForm from "@/form/hooks/use-machine-production-order";
 import usePrintProductionOrderTag from "@/form/hooks/use-print-production-order-tag";
+import {
+  BUTTON_CONFIRM_NO_TAG_PRINTED_STOP_PRODUCTION_ORDER_TEST_ID,
+  BUTTON_CONFIRM_STOP_PRODUCTION_ORDER_TEST_ID,
+  BUTTON_DIALOG_TRIGGER_STOP_PRODUCTION_ORDER_TEST_ID,
+  BUTTON_LINK_PART_TEST_ID,
+  BUTTON_PRINT_TAG_STOP_PRODUCTION_ORDER_TEST_ID,
+  CARD_FULL_SCREEN_PRODUCTION_ORDER_INFO_TEST_ID,
+  DIALOG_CONTENT_NO_TAG_PRINTED_STOP_PRODUCTION_ORDER_TEST_ID,
+  DIALOG_CONTENT_STOP_PRODUCTION_ORDER_TEST_ID,
+  FORM_MACHINE_PRODUCTION_ORDER_TEST_ID,
+  INPUT_NOTES_MACHINE_PRODUCTION_ORDER_TEST_ID,
+  INPUT_PRODUCED_QUANTITY_STOP_PRODUCTION_ORDER_TEST_ID,
+} from "@/lib/test-ids";
 import { BLUEPRINTS_TITLE } from "@/messages/blueprint";
 import { NOTES_LABEL, PART_LABEL } from "@/messages/common";
 import {
@@ -97,7 +110,7 @@ export default function FormMachineProductionOrder({
               <CardHeader>
                 <CardTitle>
                   <ButtonLink
-                    testId="button-link-part"
+                    testId={BUTTON_LINK_PART_TEST_ID}
                     to="/part/$id"
                     params={{ id: activeProductionOrder?.part?.id }}
                     target="_blank"
@@ -113,7 +126,7 @@ export default function FormMachineProductionOrder({
                 canTakeMaterial
               />
             </Card>
-            <Card data-testid="form-machine-production-order">
+            <Card data-testid={FORM_MACHINE_PRODUCTION_ORDER_TEST_ID}>
               <CardHeader>
                 <CardTitle>Orden de producción {activeProductionOrder?.id}</CardTitle>
               </CardHeader>
@@ -130,7 +143,7 @@ export default function FormMachineProductionOrder({
                   name="notes"
                   children={(field) => (
                     <field.TextareaInput
-                      id="input-notes-machine-production-order"
+                      id={INPUT_NOTES_MACHINE_PRODUCTION_ORDER_TEST_ID}
                       label={NOTES_LABEL}
                       onBlur={() => void formUpdateMachineProductionOrder.handleSubmit()}
                     />
@@ -171,19 +184,19 @@ export default function FormMachineProductionOrder({
                 }}
               >
                 <AlertDialogTrigger
-                  testId="button-dialog-trigger-stop-production-order"
+                  testId={BUTTON_DIALOG_TRIGGER_STOP_PRODUCTION_ORDER_TEST_ID}
                   disabled={isLoading || !activeProductionOrder}
                 >
                   <StopIcon />
                   {STOP_PRODUCTION_LABEL}
                 </AlertDialogTrigger>
-                <AlertDialogContent data-testid="dialog-content-stop-production-order">
+                <AlertDialogContent data-testid={DIALOG_CONTENT_STOP_PRODUCTION_ORDER_TEST_ID}>
                   <AlertDialogTitle>{STOP_PRODUCTION_ORDER_TITLE}</AlertDialogTitle>
                   <formStopCurrentProductionOrder.AppField
                     name="producedQuantity"
                     children={(field) => (
                       <field.NumberInput
-                        id="input-produced-quantity-stop-production-order"
+                        id={INPUT_PRODUCED_QUANTITY_STOP_PRODUCTION_ORDER_TEST_ID}
                         label={UNITS_PRODUCED_LABEL}
                         autoComplete="off"
                         layoutClassName="self-center"
@@ -196,7 +209,7 @@ export default function FormMachineProductionOrder({
                       <AlertDialogFooter>
                         <ComboboxPrinter printControls={printControls} />
                         <Button
-                          testId="button-print-tag-stop-production-order"
+                          testId={BUTTON_PRINT_TAG_STOP_PRODUCTION_ORDER_TEST_ID}
                           variant="secondary"
                           disabled={
                             isLoading ||
@@ -214,7 +227,7 @@ export default function FormMachineProductionOrder({
                           {PRINT_LABEL_LABEL}
                         </Button>
                         <formStopCurrentProductionOrder.ButtonSubmit
-                          testId="button-confirm-stop-production-order"
+                          testId={BUTTON_CONFIRM_STOP_PRODUCTION_ORDER_TEST_ID}
                           variant="success"
                           disableIfPristine={false}
                           onClick={() => {
@@ -232,12 +245,12 @@ export default function FormMachineProductionOrder({
                     )}
                   />
                   <AlertDialog open={isDialogNoTagPrintedOpen} onOpenChange={setIsDialogNoTagPrintedOpen}>
-                    <AlertDialogContent data-testid="dialog-content-no-tag-printed-stop-production-order">
+                    <AlertDialogContent data-testid={DIALOG_CONTENT_NO_TAG_PRINTED_STOP_PRODUCTION_ORDER_TEST_ID}>
                       <AlertDialogTitle>{LABEL_NOT_PRINTED_TITLE}</AlertDialogTitle>
                       <AlertDialogDescription>{NO_LABEL_PRINTED_MESSAGE}</AlertDialogDescription>
                       <AlertDialogFooter>
                         <AlertDialogAction
-                          testId="button-confirm-no-tag-printed-stop-production-order"
+                          testId={BUTTON_CONFIRM_NO_TAG_PRINTED_STOP_PRODUCTION_ORDER_TEST_ID}
                           variant="success"
                           onClick={() => void formStopCurrentProductionOrder.handleSubmit()}
                         >
@@ -270,7 +283,7 @@ export default function FormMachineProductionOrder({
           fullScreenContent={
             <Collapsible defaultOpen>
               <Card
-                data-testid="card-full-screen-production-order-info"
+                data-testid={CARD_FULL_SCREEN_PRODUCTION_ORDER_INFO_TEST_ID}
                 className="fixed top-4 left-6 z-20 max-h-[calc(100vh-2rem)] overflow-auto shadow-lg"
               >
                 <CardHeader>

@@ -3,6 +3,14 @@ import type { Locator, Page } from "@playwright/test";
 
 import db from "@/db";
 import { getClientById } from "@/db/functions/client";
+import {
+  BUTTON_DELETE_TEST_ID,
+  BUTTON_RESTORE_TEST_ID,
+  DIALOG_DELETE_MODEL_CONTENT_TEST_ID,
+  FORM_CLIENT_SPLIT_SELL_ORDERS_IN_DELIVERY_NOTES_TEST_ID,
+  FORM_CLIENT_TEST_ID,
+  TABLE_CLIENT_TEST_ID,
+} from "@/lib/test-ids";
 import { CLIENT_DELETED_MESSAGE, CLIENT_DELETE_TITLE } from "@/messages/client";
 import type { TBaseModel } from "@/schemas";
 import { mockClients, mockDeliveryMethods, mockPaymentMethods } from "@/tests/mock-data";
@@ -11,7 +19,7 @@ import { assertComboboxValue } from "@/tests/utils/components/combobox";
 import { InputElementType, assertFormLoaded, getFormInputByLabel } from "@/tests/utils/components/form";
 import { filterByExactText, findTableRow, getTableRowByTestId } from "@/tests/utils/components/table";
 import { expectSingleSuccessToast } from "@/tests/utils/components/toast";
-import { CLIENT_FIELD_LABELS, CLIENT_SPLIT_SELL_ORDERS_CHECKBOX_ID } from "@/types/client";
+import { CLIENT_FIELD_LABELS } from "@/types/client";
 import type { BaseClient } from "@/types/client";
 
 async function assertModelComboboxValue(
@@ -49,12 +57,12 @@ export async function workflowAssertClientFormData(formClient: Locator, client: 
 
   await assertModelComboboxValue(formClient, paymentMethodLabel, client.defaultPaymentMethodId, mockPaymentMethods);
   await assertModelComboboxValue(formClient, deliveryMethodLabel, client.defaultDeliveryMethodId, mockDeliveryMethods);
-  await expect(formClient.getByTestId(CLIENT_SPLIT_SELL_ORDERS_CHECKBOX_ID)).toBeChecked({
+  await expect(formClient.getByTestId(FORM_CLIENT_SPLIT_SELL_ORDERS_IN_DELIVERY_NOTES_TEST_ID)).toBeChecked({
     checked: client.splitSellOrdersInDeliveryNotes,
   });
 
   const buttonDeleteClient = formClient.getByRole("button", { name: CLIENT_DELETE_TITLE });
-  const buttonRestoreClient = formClient.getByTestId("button-restore");
+  const buttonRestoreClient = formClient.getByTestId(BUTTON_RESTORE_TEST_ID);
   if (client.deletedAt === null) {
     await expect(buttonDeleteClient).toBeEnabled();
     await expect(buttonRestoreClient).not.toBeAttached();
@@ -65,12 +73,16 @@ export async function workflowAssertClientFormData(formClient: Locator, client: 
 }
 
 export async function workflowDeleteClient(page: Page, client: BaseClient) {
-  const tableClient = page.getByTestId("table-client");
+  const tableClient = page.getByTestId(TABLE_CLIENT_TEST_ID);
   const rowClient = getTableRowByTestId(tableClient, client.id);
   await page.goto("/maintenance");
   await findTableRow(tableClient, rowClient);
   await expect(filterByExactText(rowClient, client.name)).toBeVisible();
-  await openAndConfirmAlertDialog(page, rowClient.getByTestId("button-delete"), "dialog-delete-model-content");
+  await openAndConfirmAlertDialog(
+    page,
+    rowClient.getByTestId(BUTTON_DELETE_TEST_ID),
+    DIALOG_DELETE_MODEL_CONTENT_TEST_ID,
+  );
   await expect(rowClient).toHaveCount(0);
   await expectSingleSuccessToast(page, CLIENT_DELETED_MESSAGE);
   expect((await getClientById(client.id))?.deletedAt).toBeInstanceOf(Date);
@@ -92,7 +104,7 @@ export async function assertDeletedDefaultsCleared(
     })),
   ).toEqual(mockClients.map((client) => ({ id: client.id, [field]: isCleared(client[field]) ? null : client[field] })));
 
-  const formClient = page.getByTestId("form-client");
+  const formClient = page.getByTestId(FORM_CLIENT_TEST_ID);
   for (const client of mockClients.filter(
     (mockClient) => mockClient.deletedAt === null && mockClient[field] === deletedId,
   )) {

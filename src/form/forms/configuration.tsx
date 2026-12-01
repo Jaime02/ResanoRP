@@ -1,5 +1,20 @@
 import { Card, CardHeader, CardTitle } from "@/components/ui/card";
 import { useFormContext } from "@/form";
+import {
+  FORM_CONFIGURATION_ADDRESS_TEST_ID,
+  FORM_CONFIGURATION_BANK_ACCOUNT_TEST_ID,
+  FORM_CONFIGURATION_CITY_TEST_ID,
+  FORM_CONFIGURATION_EMAIL_TEST_ID,
+  FORM_CONFIGURATION_INVOICE_FOOTNOTE_TEST_ID,
+  FORM_CONFIGURATION_INVOICE_SENDER_EMAIL_TEST_ID,
+  FORM_CONFIGURATION_LEGAL_NAME_TEST_ID,
+  FORM_CONFIGURATION_PHONE_TEST_ID,
+  FORM_CONFIGURATION_POSTAL_CODE_TEST_ID,
+  FORM_CONFIGURATION_PROVINCE_TEST_ID,
+  FORM_CONFIGURATION_TAX_ID_TEST_ID,
+  FORM_CONFIGURATION_VAT_PERCENTAGE_TEST_ID,
+  FORM_CONFIGURATION_WEBSITE_TEST_ID,
+} from "@/lib/test-ids";
 import { PHONE_LABEL } from "@/messages/client";
 import {
   ADDRESS_LABEL,
@@ -53,55 +68,61 @@ export default function FormConfiguration() {
           <form.AppField
             name="legalName"
             children={(field) => (
-              <field.TextInput id="form-configuration-legal-name" label={CONFIGURATION_FIELD_LABELS.legalName} />
+              <field.TextInput
+                id={FORM_CONFIGURATION_LEGAL_NAME_TEST_ID}
+                label={CONFIGURATION_FIELD_LABELS.legalName}
+              />
             )}
           />
           <form.AppField
             name="taxId"
             children={(field) => (
-              <field.TextInput id="form-configuration-tax-id" label={CONFIGURATION_FIELD_LABELS.taxId} />
+              <field.TextInput id={FORM_CONFIGURATION_TAX_ID_TEST_ID} label={CONFIGURATION_FIELD_LABELS.taxId} />
             )}
           />
           <form.AppField
             name="address"
             children={(field) => (
-              <field.TextInput id="form-configuration-address" label={CONFIGURATION_FIELD_LABELS.address} />
+              <field.TextInput id={FORM_CONFIGURATION_ADDRESS_TEST_ID} label={CONFIGURATION_FIELD_LABELS.address} />
             )}
           />
           <form.AppField
             name="postalCode"
             children={(field) => (
-              <field.TextInput id="form-configuration-postal-code" label={CONFIGURATION_FIELD_LABELS.postalCode} />
+              <field.TextInput
+                id={FORM_CONFIGURATION_POSTAL_CODE_TEST_ID}
+                label={CONFIGURATION_FIELD_LABELS.postalCode}
+              />
             )}
           />
           <form.AppField
             name="city"
             children={(field) => (
-              <field.TextInput id="form-configuration-city" label={CONFIGURATION_FIELD_LABELS.city} />
+              <field.TextInput id={FORM_CONFIGURATION_CITY_TEST_ID} label={CONFIGURATION_FIELD_LABELS.city} />
             )}
           />
           <form.AppField
             name="province"
             children={(field) => (
-              <field.TextInput id="form-configuration-province" label={CONFIGURATION_FIELD_LABELS.province} />
+              <field.TextInput id={FORM_CONFIGURATION_PROVINCE_TEST_ID} label={CONFIGURATION_FIELD_LABELS.province} />
             )}
           />
           <form.AppField
             name="phone"
             children={(field) => (
-              <field.TextInput id="form-configuration-phone" label={CONFIGURATION_FIELD_LABELS.phone} />
+              <field.TextInput id={FORM_CONFIGURATION_PHONE_TEST_ID} label={CONFIGURATION_FIELD_LABELS.phone} />
             )}
           />
           <form.AppField
             name="email"
             children={(field) => (
-              <field.TextInput id="form-configuration-email" label={CONFIGURATION_FIELD_LABELS.email} />
+              <field.TextInput id={FORM_CONFIGURATION_EMAIL_TEST_ID} label={CONFIGURATION_FIELD_LABELS.email} />
             )}
           />
           <form.AppField
             name="website"
             children={(field) => (
-              <field.TextInput id="form-configuration-website" label={CONFIGURATION_FIELD_LABELS.website} />
+              <field.TextInput id={FORM_CONFIGURATION_WEBSITE_TEST_ID} label={CONFIGURATION_FIELD_LABELS.website} />
             )}
           />
         </div>
@@ -115,7 +136,7 @@ export default function FormConfiguration() {
             name="vatPercentage"
             children={(field) => (
               <field.NumberInput
-                id="form-configuration-vat-percentage"
+                id={FORM_CONFIGURATION_VAT_PERCENTAGE_TEST_ID}
                 label={CONFIGURATION_FIELD_LABELS.vatPercentage}
               />
             )}
@@ -123,14 +144,17 @@ export default function FormConfiguration() {
           <form.AppField
             name="bankAccount"
             children={(field) => (
-              <field.TextInput id="form-configuration-bank-account" label={CONFIGURATION_FIELD_LABELS.bankAccount} />
+              <field.TextInput
+                id={FORM_CONFIGURATION_BANK_ACCOUNT_TEST_ID}
+                label={CONFIGURATION_FIELD_LABELS.bankAccount}
+              />
             )}
           />
           <form.AppField
             name="invoiceSenderEmail"
             children={(field) => (
               <field.TextInput
-                id="form-configuration-invoice-sender-email"
+                id={FORM_CONFIGURATION_INVOICE_SENDER_EMAIL_TEST_ID}
                 label={CONFIGURATION_FIELD_LABELS.invoiceSenderEmail}
               />
             )}
@@ -139,7 +163,7 @@ export default function FormConfiguration() {
             name="invoiceFootnote"
             children={(field) => (
               <field.TextareaInput
-                id="form-configuration-invoice-footnote"
+                id={FORM_CONFIGURATION_INVOICE_FOOTNOTE_TEST_ID}
                 label={CONFIGURATION_FIELD_LABELS.invoiceFootnote}
                 layoutClassName="col-span-2"
                 className="w-full"
