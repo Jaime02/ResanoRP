@@ -323,6 +323,17 @@ test("clear the default status filter of the production orders", async ({ page }
   await page.reload();
   await assertTableRowCount(tableProductionOrders, allProductionOrders.length);
 
+  // Setting and clearing another filter must not bring the default status filter back
+  const machine = mockMachines.find((mockMachine) => mockMachine.activeProductionOrderId !== null)!;
+  const comboboxMachineFilter = tableProductionOrders.getByTestId(COMBOBOX_FILTER_MACHINE_TEST_ID);
+  await selectComboboxOption(page, comboboxMachineFilter, machine.name);
+  await assertTableRowCount(
+    tableProductionOrders,
+    (await getProductionOrders({ filters: [{ id: "assignedMachineId", value: machine.id }] })).length,
+  );
+  await getClearComboboxButton(comboboxMachineFilter).click();
+  await assertTableRowCount(tableProductionOrders, allProductionOrders.length);
+
   // So is a list that includes the completed ones
   const completedProductionOrders = await getProductionOrdersByStatuses([ProductionOrderStatus.Completed]);
   await page.goto(
@@ -336,18 +347,6 @@ test("clear the default status filter of the production orders", async ({ page }
   await expect(getTableRows(tableProductionOrders)).toHaveCount(
     Math.min(DEFAULT_PAGINATION.pageSize!, completedProductionOrders.length),
   );
-  await page.goto("/production-order");
-
-  // Setting and clearing another filter must not bring the default status filter back
-  const machine = mockMachines.find((mockMachine) => mockMachine.activeProductionOrderId !== null)!;
-  const comboboxMachineFilter = tableProductionOrders.getByTestId(COMBOBOX_FILTER_MACHINE_TEST_ID);
-  await selectComboboxOption(page, comboboxMachineFilter, machine.name);
-  await assertTableRowCount(
-    tableProductionOrders,
-    (await getProductionOrders({ filters: [{ id: "assignedMachineId", value: machine.id }] })).length,
-  );
-  await getClearComboboxButton(comboboxMachineFilter).click();
-  await assertTableRowCount(tableProductionOrders, allProductionOrders.length);
 
   await workflowExpectStatusLegend(
     page,

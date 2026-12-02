@@ -341,7 +341,7 @@ for (const { userMode, machineId, allowedPaths, blockedPaths } of [
       .first();
     await rowWithReferences.getByTestId(TOOLTIP_PART_REFERENCES_TEST_ID).hover();
     const popoverReferences = page.getByTestId(POPOVER_CONTENT_TEST_ID);
-    await expect(popoverReferences.getByRole("columnheader", { name: CLIENT_LABEL })).toBeVisible();
+    await expect(popoverReferences.getByRole("columnheader", { name: CLIENT_LABEL, exact: true })).toBeVisible();
     const productionOrderId = Number(await rowWithReferences.getAttribute("data-testid"));
     const { partId } = mockProductionOrders.find(({ id }) => id === productionOrderId)!;
     for (const { clientId } of mockPartReferences.filter((partReference) => partReference.partId === partId)) {
