@@ -11,7 +11,7 @@ import type { PublicBaseTableProps, TBaseTableFeatures } from "@/components/tabl
 import BaseTable from "@/components/table/base-table";
 import { DEFAULT_REFERENCE_COLUMN_SIZE, createTableColumnHelper } from "@/components/table/column-helper";
 import { TableCellClientName } from "@/components/table/table-cell-client-name";
-import TooltipSellOrderStatus from "@/components/tooltip/sell-order-status";
+import { TableCellStatus, TableHeaderStatus } from "@/components/table/table-status";
 import ButtonLink from "@/components/ui/button-link";
 import { ModelActions } from "@/components/ui/model-actions";
 import { TableCell, TableRow } from "@/components/ui/table";
@@ -19,9 +19,10 @@ import { useAppContext } from "@/contexts/app-context";
 import FormSellOrder from "@/form/forms/sell-order";
 import { getSellOrderStatus, type TSellOrderForm } from "@/form/hooks/use-sell-order";
 import { formatDate } from "@/lib/formatters";
+import { SELL_ORDER_STATUSES, getSellOrderStatusDisplay } from "@/lib/sell-order";
 import { serializeSellOrder } from "@/lib/serializers";
 import { POPOVER_SELL_ORDER_FILTERS_TEST_ID, TABLE_SELL_ORDER_TEST_ID } from "@/lib/test-ids";
-import { ACTIONS_LABEL, CLIENT_LABEL, DATE_LABEL, NUMBER_LABEL, STATUS_LABEL } from "@/messages/common";
+import { ACTIONS_LABEL, CLIENT_LABEL, DATE_LABEL, NUMBER_LABEL } from "@/messages/common";
 import {
   CLIENT_REFERENCE_COLUMN_LABEL,
   SELL_ORDER_DELETE_MESSAGE,
@@ -78,9 +79,9 @@ export default function TableSellOrder({ testId = TABLE_SELL_ORDER_TEST_ID, stat
         meta: { dataType: CellDataType.Number },
       }),
       columnHelper.accessor((sellOrder) => getSellOrderStatus(sellOrder), {
-        cell: ({ cell }) => <TooltipSellOrderStatus status={cell.getValue()} />,
+        cell: ({ cell }) => <TableCellStatus {...getSellOrderStatusDisplay(cell.getValue())} />,
         enableColumnFilter: true,
-        header: STATUS_LABEL,
+        header: () => <TableHeaderStatus statuses={SELL_ORDER_STATUSES} getDisplay={getSellOrderStatusDisplay} />,
         id: "status",
         size: 140,
         meta: { dataType: CellDataType.Enum, enumName: "SellOrderStatus", filterFieldName: "statuses" },

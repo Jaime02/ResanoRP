@@ -1,8 +1,9 @@
 import { expect, test } from "@playwright/test";
+import { z } from "zod";
 
 import { isFieldRequired } from "@/form/utils";
 import { REQUIRED_FIELD_MESSAGE } from "@/messages/common";
-import { stringSchema } from "@/schemas";
+import { requiredFileSchema, stringSchema, zodConfig } from "@/schemas";
 import { createSellOrderFormDataSchema, updateSellOrderFormDataSchema } from "@/schemas/sell-order";
 
 test("the string schema", () => {
@@ -30,4 +31,16 @@ test("the required field detection", () => {
     expect(isFieldRequired("clientReference", schema)).toBe(false);
     expect(isFieldRequired("paymentMethodId", schema)).toBe(false);
   }
+});
+
+test("a missing value is reported as a required field", () => {
+  z.config(zodConfig);
+  const requiredMessage = { error: { issues: [{ message: REQUIRED_FIELD_MESSAGE }] }, success: false };
+
+  for (const value of [null, undefined]) {
+    expect(z.instanceof(File).safeParse(value)).toMatchObject(requiredMessage);
+    expect(requiredFileSchema.safeParse(value)).toMatchObject(requiredMessage);
+    expect(z.object({ name: z.string() }).safeParse({ name: value })).toMatchObject(requiredMessage);
+  }
+  expect(z.string().safeParse(1).error?.issues[0]?.message).not.toBe(REQUIRED_FIELD_MESSAGE);
 });

@@ -22,6 +22,7 @@ import { findFolderById } from "@/files/functions";
 import { getSellOrderPath, getSellOrderRootPath } from "@/files/sell-order";
 import { isSameAppDay } from "@/lib/dates";
 import { formatPrice } from "@/lib/formatters";
+import { SELL_ORDER_STATUSES, getSellOrderStatusDisplay } from "@/lib/sell-order";
 import { clampPendingQuantity } from "@/lib/sell-order-line";
 import {
   BADGE_SELL_ORDER_STATUS_TEST_ID,
@@ -194,6 +195,7 @@ import {
   workflowUploadSellOrderFile,
   workflowEditSellOrderLineCell,
 } from "@/tests/workflows/sell-order";
+import { workflowExpectStatusLegend } from "@/tests/workflows/status-legend";
 import type { BaseSellOrder } from "@/types/sell-order";
 import { ToastType } from "@/types/toast";
 
@@ -1437,6 +1439,8 @@ test("filter the sell orders by part", async ({ page }) => {
       }
     }
   });
+
+  await workflowExpectStatusLegend(page, tableSellOrder, SELL_ORDER_STATUSES, getSellOrderStatusDisplay);
 });
 
 // Not sample.pdf, as the files of the mock sell orders are copies of it and an upload must change the file

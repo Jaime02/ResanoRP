@@ -3,6 +3,7 @@ import { expect } from "@playwright/test";
 import { UserMode } from "@/contexts/app-context";
 import { getMachineById } from "@/db/functions/machine";
 import { getProductionOrderById } from "@/db/functions/production-order";
+import { dbTableQualityCheck } from "@/db/schema";
 import {
   BUTTON_START_PRODUCTION_ORDER_TEST_ID,
   BUTTON_SUBMIT_TEST_ID,
@@ -19,6 +20,7 @@ import {
   QUALITY_CHECK_SAVED_MESSAGE,
 } from "@/messages/production-order";
 import { ProductionOrderStatus } from "@/schemas/production-order";
+import { DAY_IN_MS } from "@/tests/mock-data";
 import { InputElementType, getFormInputByLabel } from "@/tests/utils/components/form";
 import { getTableRowByTestId } from "@/tests/utils/components/table";
 import { expectSingleSuccessToast } from "@/tests/utils/components/toast";
@@ -160,13 +162,25 @@ test("a machine and an administrator see the checks another machine registers as
 });
 
 test("two machines registering a check of the same production order at the same time keep both", async ({
+  db,
   page,
   openPage,
 }) => {
+  // Dated ahead of the clock, so both saves are dated after it and would share a date unless they take turns
+  const latestCheckedAt = new Date(Date.now() + DAY_IN_MS);
+  await db.insert(dbTableQualityCheck).values(
+    features.map((feature) => ({
+      checkedAt: latestCheckedAt,
+      ok: true,
+      partFeatureId: feature.id,
+      producedQuantity: 1,
+      productionOrderId,
+    })),
+  );
   const machinePage = await openPage({ userMode: UserMode.Admin });
   await workflowRunProductionOrderOnMachines(machinePage, productionOrderId, [otherMachine]);
   await workflowOpenProduction(page, qualityControlMachine);
-  const checksBefore = getMockQualityControl(productionOrderId).checks;
+  const { checks: checksBefore } = await getDbQualityControl(productionOrderId);
 
   await Promise.all([workflowCreateQualityCheck(page, 3), workflowCreateQualityCheck(machinePage, 11)]);
 

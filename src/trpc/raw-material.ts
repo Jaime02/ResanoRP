@@ -3,15 +3,15 @@ import { and, eq, isNotNull } from "drizzle-orm";
 
 import { RAW_MATERIAL_NAME_CONSTRAINT, dbTableRawMaterial } from "@/db/schema";
 import { handleMutationError } from "@/lib/handlers";
+import { RAW_MATERIAL_NAME_TAKEN_MESSAGE } from "@/messages/material";
 import { requiredIdObjectSchema } from "@/schemas";
 import { createRawMaterialSchema, updateRawMaterialSchema } from "@/schemas/raw-material";
-import { router } from "@/trpc";
-import { adminProcedure } from "@/trpc";
+import { router, adminProcedure } from "@/trpc";
 
 const uniqueConstraints = [
   {
     constraintName: RAW_MATERIAL_NAME_CONSTRAINT,
-    errorMessage: "Existe una Materia Prima con el mismo nombre",
+    errorMessage: RAW_MATERIAL_NAME_TAKEN_MESSAGE,
   },
 ];
 

@@ -1,7 +1,9 @@
+import type { InitialQueryBuilder } from "@tanstack/react-db";
 import { eq, ilike, materialize, useLiveQuery, isNull } from "@tanstack/react-db";
 
 import clientCollection from "@/collections/client";
 import clientInvoiceEmailCollection from "@/collections/client-invoice-email";
+import { optionalLiveQuery } from "@/lib/preload-live-queries";
 import { includesIgnoringAccents } from "@/lib/utils";
 import type { TSort } from "@/schemas";
 import type { TClientFilters } from "@/schemas/client";
@@ -60,49 +62,6 @@ export function useQueryClients({ filters, sorts }: TBaseQueryProps<TClientFilte
   });
 }
 
-export function useQueryClientDefaultDeliveryMethod(id: number | null) {
-  return useLiveQuery((q) => {
-    if (id === null) {
-      return undefined;
-    }
-    return q
-      .from({ client: clientCollection })
-      .where(({ client }) => eq(client.id, id))
-      .select(({ client }) => ({
-        id: client.defaultDeliveryMethodId,
-      }))
-      .findOne();
-  });
-}
-
-export function useQueryClientSplitSellOrdersInDeliveryNotes(id: number | null) {
-  return useLiveQuery((q) => {
-    if (id === null) {
-      return undefined;
-    }
-    return q
-      .from({ client: clientCollection })
-      .where(({ client }) => eq(client.id, id))
-      .select(({ client }) => ({
-        splitSellOrdersInDeliveryNotes: client.splitSellOrdersInDeliveryNotes,
-      }))
-      .findOne();
-  });
-}
-
-export function useQueryClientNotes(id: number | null) {
-  return useLiveQuery((q) => {
-    if (id === null) {
-      return undefined;
-    }
-    return q
-      .from({ client: clientCollection })
-      .where(({ client }) => eq(client.id, id))
-      .select(({ client }) => ({ notes: client.notes }))
-      .findOne();
-  });
-}
-
 export function useQueryClientDefaultPaymentMethod(id: number | null) {
   return useLiveQuery((q) => {
     if (id === null) {
@@ -118,22 +77,27 @@ export function useQueryClientDefaultPaymentMethod(id: number | null) {
   });
 }
 
+// Shared with the loader that preloads the create delivery note page on the server, which only matches a query built the
+// same way
+export function clientByIdQuery(id: number) {
+  return {
+    queryKey: ["clientById", id],
+    query: (q: InitialQueryBuilder) =>
+      q
+        .from({ client: clientCollection })
+        .where(({ client }) => eq(client.id, id))
+        .select(({ client }) => ({
+          ...client,
+          invoiceEmails: materialize(
+            q
+              .from({ invoiceEmail: clientInvoiceEmailCollection })
+              .where(({ invoiceEmail }) => eq(invoiceEmail.clientId, client.id)),
+          ),
+        }))
+        .findOne(),
+  };
+}
+
 export function useQueryClientById(id?: number) {
-  return useLiveQuery((q) => {
-    if (id === undefined) {
-      return undefined;
-    }
-    return q
-      .from({ client: clientCollection })
-      .where(({ client }) => eq(client.id, id))
-      .select(({ client }) => ({
-        ...client,
-        invoiceEmails: materialize(
-          q
-            .from({ invoiceEmail: clientInvoiceEmailCollection })
-            .where(({ invoiceEmail }) => eq(invoiceEmail.clientId, client.id)),
-        ),
-      }))
-      .findOne();
-  });
+  return useLiveQuery(optionalLiveQuery(id === undefined ? undefined : clientByIdQuery(id)));
 }

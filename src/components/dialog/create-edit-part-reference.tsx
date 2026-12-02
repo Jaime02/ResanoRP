@@ -2,23 +2,34 @@ import { useNavigate } from "@tanstack/react-router";
 import { useCallback } from "react";
 
 import MaintenanceDialog from "@/components/dialog/maintenance-dialog";
+import DialogQueryError from "@/components/dialog/query-error";
 import FormPartReference from "@/form/forms/part-reference";
 import useFormMode from "@/form/hooks/use-form-mode";
 import usePartReferenceForm from "@/form/hooks/use-part-reference";
-import { DIALOG_CREATE_EDIT_PART_REFERENCE_TEST_ID } from "@/lib/test-ids";
-import { PART_REFERENCE_CREATE_TITLE, PART_REFERENCE_EDIT_TITLE } from "@/messages/part";
+import {
+  DIALOG_CREATE_EDIT_PART_REFERENCE_TEST_ID,
+  DIALOG_ERROR_GET_PART_REFERENCE_BY_ID_QUERY_TEST_ID,
+} from "@/lib/test-ids";
+import {
+  PART_REFERENCE_CREATE_TITLE,
+  PART_REFERENCE_EDIT_ERROR_TITLE,
+  PART_REFERENCE_EDIT_TITLE,
+  PART_REFERENCE_FETCH_ERROR_MESSAGE,
+} from "@/messages/part";
 import type { TPartForm } from "@/queries/part";
 import { FormMode } from "@/types";
 
 interface EditPartReferenceDialogProps {
   createPartReference?: boolean;
   editingPartReference?: TPartForm["references"][number];
+  isEditingPartReferenceMissing: boolean;
   editingPartId?: number;
 }
 
 export default function CreateEditPartReferenceDialog({
   createPartReference,
   editingPartReference,
+  isEditingPartReferenceMissing,
   editingPartId,
 }: EditPartReferenceDialogProps) {
   const navigate = useNavigate();
@@ -44,6 +55,17 @@ export default function CreateEditPartReferenceDialog({
     requestedFormMode,
     onSubmit: onClose,
   });
+
+  if (isEditingPartReferenceMissing) {
+    return (
+      <DialogQueryError
+        testId={DIALOG_ERROR_GET_PART_REFERENCE_BY_ID_QUERY_TEST_ID}
+        title={PART_REFERENCE_EDIT_ERROR_TITLE}
+        errorMessage={PART_REFERENCE_FETCH_ERROR_MESSAGE}
+        onClose={onClose}
+      />
+    );
+  }
 
   return (
     <MaintenanceDialog

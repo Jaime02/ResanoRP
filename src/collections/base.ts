@@ -12,7 +12,7 @@ import type { z } from "zod";
 import { formatClientError } from "@/lib/formatters";
 import { forgetPowerSyncToken, getPowerSyncClient, getToAppRow } from "@/lib/powersync";
 import type { TPowerSyncRow } from "@/lib/powersync";
-import { loadTableSubsetFn, toSubsetRequest } from "@/lib/table-subset-fns";
+import { loadTableSubsetFn, loadTableSubsetOnServer, toSubsetRequest } from "@/lib/table-subset-fns";
 import type { TSubsetRequest } from "@/lib/table-subset-fns";
 import log from "@/logging/log";
 import { LogMessages, LoggerLevels } from "@/logging/types";
@@ -127,7 +127,7 @@ export function powerSyncCollectionOptions<TSchema extends z.ZodType<object>, TK
           markReady();
           return {
             loadSubset: async (options: LoadSubsetOptions) => {
-              const rows = await loadTableSubsetFn({ data: toSubsetRequest(table, options) });
+              const rows = await loadTableSubsetOnServer(toSubsetRequest(table, options));
               if (rows === null) throw new Error(`Postgres cannot load this subset of ${table}`);
               begin();
               for (const row of rows) write({ type: "update", value: row as TRow });

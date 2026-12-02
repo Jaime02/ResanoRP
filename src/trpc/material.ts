@@ -4,15 +4,15 @@ import { and, desc, eq, isNotNull, isNull } from "drizzle-orm";
 import { getCompatibleMaterials } from "@/db/functions/material";
 import { MATERIAL_COMBINATION_CONSTRAINT, dbTableMaterial } from "@/db/schema";
 import { handleMutationError } from "@/lib/handlers";
+import { MATERIAL_COMBINATION_TAKEN_MESSAGE } from "@/messages/material";
 import { requiredIdObjectSchema } from "@/schemas";
 import { compatibleMaterialsSchema, createMaterialSchema } from "@/schemas/material";
-import { router } from "@/trpc";
-import { adminProcedure, procedure } from "@/trpc";
+import { router, adminProcedure, procedure } from "@/trpc";
 
 const uniqueConstraints = [
   {
     constraintName: MATERIAL_COMBINATION_CONSTRAINT,
-    errorMessage: "Existe un Material con la misma Materia Prima, Forma y ancho",
+    errorMessage: MATERIAL_COMBINATION_TAKEN_MESSAGE,
   },
 ];
 

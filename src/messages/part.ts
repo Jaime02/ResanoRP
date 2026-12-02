@@ -41,6 +41,8 @@ export const PART_FEATURE_EDIT_VALIDATION_ERROR_MESSAGE = "Error al validar la C
 export const PART_FEATURE_EDITED_MESSAGE = "Característica editada";
 export const PART_REFERENCE_CREATE_TITLE = "Crear Referencia";
 export const PART_REFERENCE_EDIT_TITLE = "Editar Referencia";
+export const PART_REFERENCE_EDIT_ERROR_TITLE = "Error al editar la Referencia";
+export const PART_REFERENCE_FETCH_ERROR_MESSAGE = "Error al obtener los datos de la Referencia";
 export const PART_REFERENCE_DELETE_TITLE = "Eliminar Referencia";
 export const PART_REFERENCE_DELETE_MESSAGE = "¿Estás seguro que quieres eliminar la Referencia?";
 export const PART_REFERENCE_DELETED_MESSAGE = "Referencia eliminada";
@@ -81,3 +83,5 @@ export const PART_FEATURE_CHECKED_RANGE_ERROR_MESSAGE =
   "La Característica tiene Controles de calidad y no se puede cambiar su rango";
 export const PART_TAG_GENERATED_MESSAGE = "Etiqueta de Artículo generada";
 export const PART_RETURNED_MESSAGE = (quantity: number) => `Devueltos ${quantity} artículos`;
+export const PART_REFERENCE_TAKEN_MESSAGE = "El Cliente ya tiene una Referencia con ese nombre";
+export const PART_FEATURE_NAME_TAKEN_MESSAGE = "El Artículo ya tiene una Característica con ese nombre";

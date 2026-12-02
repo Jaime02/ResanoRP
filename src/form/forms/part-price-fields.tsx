@@ -28,7 +28,6 @@ interface FormPartPriceFieldsProps {
   idPrefix: string;
   priceFieldName: "partPrice" | "unitPrice";
   currentClientId?: number | null;
-  editPartPriceId?: number;
   isCustomLine?: boolean;
 }
 
@@ -36,7 +35,6 @@ export default function FormPartPriceFields({
   idPrefix,
   priceFieldName,
   currentClientId,
-  editPartPriceId,
   isCustomLine = false,
 }: FormPartPriceFieldsProps) {
   const { form } = useFormContext();
@@ -119,7 +117,6 @@ export default function FormPartPriceFields({
           partId={partId ?? undefined}
           currentClientId={currentClientId}
           partPrices={partPrices}
-          editPartPriceId={editPartPriceId}
           isLoading={isLoadingPartPrices}
           disabledMessage={!isCustomLine && partId === null ? SELECT_PART_FOR_PRICES_MESSAGE : undefined}
           skeletonRowsCount={1}

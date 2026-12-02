@@ -9,6 +9,7 @@ import FormDeliveryNote from "@/form/forms/delivery-note";
 import useDeliveryNoteForm from "@/form/hooks/use-delivery-note";
 import { preloadLiveQueries } from "@/lib/preload-live-queries";
 import { DIALOG_ERROR_GET_DELIVERY_NOTE_BY_ID_QUERY_TEST_ID } from "@/lib/test-ids";
+import { useDropPrintTagSearchOnLoad } from "@/lib/use-drop-print-tag-search";
 import { DELIVERY_NOTE_FETCH_ERROR_MESSAGE, DELIVERY_NOTE_FETCH_ERROR_TITLE } from "@/messages/delivery-note";
 import { deliveryNoteByIdQuery } from "@/queries/delivery-note";
 import { optionalIdSchema } from "@/schemas";
@@ -19,6 +20,7 @@ const routeParamsSchema = z.object({
 });
 
 const routeSearchSchema = z.object({
+  createDeliveryNoteLine: z.boolean().optional().catch(undefined),
   printTagDeliveryNoteLineId: optionalIdSchema.catch(undefined),
 });
 
@@ -36,9 +38,11 @@ export const Route = createFileRoute("/delivery-note/$id")({
 
 function RouteComponent() {
   const { id } = Route.useParams();
-  const { printTagDeliveryNoteLineId } = Route.useSearch();
+  const { createDeliveryNoteLine, printTagDeliveryNoteLineId } = Route.useSearch();
   const { isAdmin } = useAppContext();
   const navigate = useNavigate();
+
+  useDropPrintTagSearchOnLoad();
 
   const userFormMode = isAdmin ? FormMode.Update : FormMode.ReadOnly;
 
@@ -66,7 +70,11 @@ function RouteComponent() {
       validationSchema={validationSchema}
       className="items-center"
     >
-      <FormDeliveryNote deliveryNote={deliveryNote} printTagDeliveryNoteLineId={printTagDeliveryNoteLineId} />
+      <FormDeliveryNote
+        createDeliveryNoteLine={isAdmin && createDeliveryNoteLine}
+        deliveryNote={deliveryNote}
+        printTagDeliveryNoteLineId={printTagDeliveryNoteLineId}
+      />
       {deliveryNote != null && <DialogPrintDeliveryNote deliveryNoteId={deliveryNote.id} />}
     </FormContextProvider>
   );

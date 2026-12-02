@@ -14,6 +14,7 @@ import {
 import { OPEN_PART_LABEL, PART_FEATURE_LABEL } from "@/messages/part";
 import { NO_PART_FEATURES_MESSAGE, QUALITY_CONTROL_LABEL } from "@/messages/production-order";
 import type { TActiveProductionOrder } from "@/queries/production-order";
+import { PartTab } from "@/types";
 
 type TQualityControlRow = NonNullable<TActiveProductionOrder["part"]>["features"][number];
 
@@ -93,7 +94,7 @@ export default function TableQualityControl({
               testId={BUTTON_QUALITY_CONTROL_OPEN_PART_TEST_ID}
               to="/part/$id"
               params={{ id: partId }}
-              search={{ tab: "blueprints" }}
+              search={{ tab: PartTab.Blueprints }}
               target="_blank"
             >
               {OPEN_PART_LABEL}

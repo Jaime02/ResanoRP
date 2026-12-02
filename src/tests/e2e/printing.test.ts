@@ -46,6 +46,7 @@ import {
   TABLE_SELL_ORDER_TEST_ID,
   getCardBlueprintTestId,
 } from "@/lib/test-ids";
+import { printsLogFilePath } from "@/logging/logger";
 import { LoggerLevels, LogMessages } from "@/logging/types";
 import { PRICE_LABEL } from "@/messages/common";
 import { BROWSER_PRINTER_LABEL, PRINTER_UNREACHABLE_MESSAGE, SENT_TO_PRINTER_MESSAGE } from "@/messages/printer";
@@ -102,6 +103,7 @@ import {
 } from "@/tests/workflows/printer";
 import { workflowOpenSellOrderFile } from "@/tests/workflows/sell-order";
 import { expectNoTagFile, getTagNamePrefix } from "@/tests/workflows/tag";
+import { PartTab } from "@/types";
 import { PrinterKind } from "@/types/printer";
 
 // Sorted by name, so the first one, the default of the dialogs, is the one that prints
@@ -241,6 +243,19 @@ test("print the documents on the Impresoras of the server or with the browser", 
     await expectSingleSuccessToast(page, SENT_TO_PRINTER_MESSAGE(PRINTERS.accepting.name));
     await expect(buttonOnce).toBeEnabled();
     const jobOnce = await expectPrintJob(previousJobsCount, { host: PRINTERS.accepting.address });
+    expect(
+      fs
+        .readFileSync(printsLogFilePath, "utf-8")
+        .trim()
+        .split("\n")
+        .map((line) => JSON.parse(line) as unknown),
+    ).toContainEqual(
+      expect.objectContaining({
+        message: LogMessages.printerPrinted,
+        printerId: await getPrinterId(db, PRINTERS.accepting.name),
+        steps: expect.arrayContaining([expect.objectContaining({ elapsedMs: expect.any(Number) })]),
+      }),
+    );
 
     previousJobsCount = await printOnPrinter(page, buttonTwice, PRINTERS.accepting.name);
     await expectPrintJob(previousJobsCount, {
@@ -256,10 +271,15 @@ test("print the documents on the Impresoras of the server or with the browser", 
       const message = PRINTER_UNREACHABLE_MESSAGE(printer.name);
       expectErrorsLog(
         {
+          elapsedMs: expect.any(Number),
           error: expect.any(Object),
+          filePath: expect.any(String),
           level: LoggerLevels.error,
           message: LogMessages.printerPrintFailed,
+          pdfBytes: expect.any(Number),
+          printer: expect.objectContaining({ address: printer.address, name: printer.name }),
           printerId: await getPrinterId(db, printer.name),
+          steps: expect.any(Array),
         },
         ...rejectedMutationEvents({
           code: "INTERNAL_SERVER_ERROR",
@@ -431,7 +451,7 @@ test("print the documents on the Impresoras of the server or with the browser", 
     const blueprint = mockBlueprints.find((mockBlueprint) =>
       mockParts.some((part) => part.id === mockBlueprint.partId && part.deletedAt === null),
     )!;
-    await page.goto(`/part/${blueprint.partId}?tab=blueprints`);
+    await page.goto(`/part/${blueprint.partId}?tab=${PartTab.Blueprints}`);
     const cardBlueprint = page.getByTestId(FORM_PART_TEST_ID).getByTestId(getCardBlueprintTestId(blueprint.id));
     await assertSelectedPrinter(cardBlueprint, PRINTERS.accepting.name);
     const previousJobsCount = await printOnPrinter(

@@ -15,7 +15,8 @@ import {
   TWO_BUTTONS_ACTIONS_COLUMN_SIZE,
   createTableColumnHelper,
 } from "@/components/table/column-helper";
-import { TableCellSellOrderLineStatus } from "@/components/table/table-cell-sell-order-line-status";
+import TableHeaderLegend from "@/components/table/table-header-legend";
+import { TableCellStatus, TableHeaderStatus } from "@/components/table/table-status";
 import { Button } from "@/components/ui/button";
 import ButtonCopy from "@/components/ui/button-copy";
 import ButtonLink from "@/components/ui/button-link";
@@ -29,7 +30,14 @@ import { useAppContext } from "@/contexts/app-context";
 import type { useStageSellOrderLinesForm } from "@/form/hooks/use-stage-sell-order-lines";
 import { tableToClipboard } from "@/lib/clipboard";
 import { formatDate } from "@/lib/formatters";
-import { computeSellOrderLineStatus, getSellOrderLineStatusDisplay } from "@/lib/sell-order-line";
+import {
+  DELIVERY_DATE_URGENCY_DISPLAY,
+  DeliveryDateUrgency,
+  PENDING_SELL_ORDER_LINE_STATUSES,
+  computeSellOrderLineStatus,
+  getDeliveryDateUrgency,
+  getSellOrderLineStatusDisplay,
+} from "@/lib/sell-order-line";
 import {
   BUTTON_COPY_PENDING_SELL_ORDERS_TEST_ID,
   BUTTON_SUCCESS_TEST_ID,
@@ -39,6 +47,7 @@ import {
   TABLE_PENDING_SELL_ORDERS_TEST_ID,
   TOOLTIP_SELL_ORDER_NOTES_TEST_ID,
 } from "@/lib/test-ids";
+import { useToday } from "@/lib/use-now";
 import {
   DESCRIPTION_LABEL,
   NOTES_LABEL,
@@ -50,7 +59,6 @@ import {
   STATUS_LABEL,
 } from "@/messages/common";
 import {
-  DELIVERY_DATE_COLUMN_LABEL,
   DELIVERY_LABEL,
   NO_PENDING_SELL_ORDERS_MESSAGE,
   PENDING_SELL_ORDERS_COPIED_MESSAGE,
@@ -59,13 +67,13 @@ import {
   SHOW_PREPARED_LINES_LABEL,
   SHOW_TOTAL_QUANTITY_LABEL,
 } from "@/messages/sell-order";
-import { useQueryProductionOrderStatusesBySellOrderLineIds } from "@/queries/production-order";
+import { getLineProductionOrderStatus } from "@/queries/production-order";
 import type { TPendingSellOrderLine } from "@/queries/sell-order-line";
 import type { TTableState } from "@/schemas";
-import { PENDING_SELL_ORDER_LINES_PAGE_SIZE } from "@/types/sell-order-line";
+import { PENDING_SELL_ORDER_LINES_VISIBLE_ROWS_COUNT } from "@/types/sell-order-line";
 
-const INITIAL_STATE: TTableState = {
-  pagination: { pageSize: PENDING_SELL_ORDER_LINES_PAGE_SIZE },
+const STATE: TTableState = {
+  pagination: null,
   sorts: [{ desc: false, id: "reference" }],
 };
 
@@ -109,10 +117,15 @@ function getPartReferenceId(line: TPendingSellOrderLine) {
   return line.partReference?.id;
 }
 
-function ButtonCopyPendingSellOrderLines({ lines }: { lines?: Array<TPendingSellOrderLine> }) {
-  const lineIds = useMemo(() => lines?.map((line) => line.id) ?? [], [lines]);
-  const { data: productionOrders, isReady } = useQueryProductionOrderStatusesBySellOrderLineIds(lineIds);
+function getPendingSellOrderLineStatus(line: TPendingSellOrderLine) {
+  return computeSellOrderLineStatus({
+    productionOrderStatuses: line.productionOrders.map(getLineProductionOrderStatus),
+    sellOrder: line.sellOrder,
+    sellOrderLine: line,
+  });
+}
 
+function ButtonCopyPendingSellOrderLines({ lines }: { lines?: Array<TPendingSellOrderLine> }) {
   const { value, html } = useMemo(() => {
     const hasNotes = hasLineNotes(lines);
     return tableToClipboard(
@@ -130,15 +143,7 @@ function ButtonCopyPendingSellOrderLines({ lines }: { lines?: Array<TPendingSell
       (lines ?? []).map((line, index) => [
         index + 1,
         line.sellOrder.clientReference ?? String(line.sellOrder.id),
-        getSellOrderLineStatusDisplay(
-          computeSellOrderLineStatus({
-            sellOrderLine: line,
-            sellOrder: line.sellOrder,
-            productionOrderStatuses: productionOrders
-              .filter((productionOrder) => productionOrder.sellOrderLineId === line.id)
-              .map((productionOrder) => productionOrder.status),
-          }),
-        ).statusText,
+        getSellOrderLineStatusDisplay(getPendingSellOrderLineStatus(line)).statusText,
         line.partReference?.reference,
         line.partReference?.part?.description ?? line.description,
         line.quantity,
@@ -147,13 +152,13 @@ function ButtonCopyPendingSellOrderLines({ lines }: { lines?: Array<TPendingSell
         ...(hasNotes ? [line.notes] : []),
       ]),
     );
-  }, [lines, productionOrders]);
+  }, [lines]);
 
   return (
     <ButtonCopy
       testId={BUTTON_COPY_PENDING_SELL_ORDERS_TEST_ID}
       size="icon"
-      disabled={lines === undefined || lines.length === 0 || !isReady}
+      disabled={lines === undefined || lines.length === 0}
       value={value}
       html={html}
       copiedTitle={PENDING_SELL_ORDERS_COPIED_MESSAGE}
@@ -173,12 +178,7 @@ export function TablePendingSellOrderLines({
   const { isAdmin } = useAppContext();
   const [showStagedLines, setShowStagedLines] = useState(false);
   const [showQuantity, setShowQuantity] = useState(false);
-  const [state, setState] = useState<TTableState | undefined>(INITIAL_STATE);
-  const [stateClientId, setStateClientId] = useState(clientId);
-  if (clientId !== stateClientId) {
-    setStateClientId(clientId);
-    setState(INITIAL_STATE);
-  }
+  const now = useToday();
   const visibleSellOrderLines = useMemo(
     () =>
       showStagedLines
@@ -211,9 +211,11 @@ export function TablePendingSellOrderLines({
       }),
       columnHelper.display({
         cell: ({ row }) => (
-          <TableCellSellOrderLineStatus sellOrderLine={row.original} sellOrder={row.original.sellOrder} />
+          <TableCellStatus {...getSellOrderLineStatusDisplay(getPendingSellOrderLineStatus(row.original))} />
         ),
-        header: STATUS_LABEL,
+        header: () => (
+          <TableHeaderStatus statuses={PENDING_SELL_ORDER_LINE_STATUSES} getDisplay={getSellOrderLineStatusDisplay} />
+        ),
         id: "status",
         size: DEFAULT_STATUS_COLUMN_SIZE,
       }),
@@ -252,8 +254,27 @@ export function TablePendingSellOrderLines({
         id: "pendingQuantity",
       }),
       columnHelper.accessor("requestedDeliveryDate", {
-        cell: (info) => formatDate(info.getValue()),
-        header: DELIVERY_DATE_COLUMN_LABEL,
+        cell: (info) => {
+          const deliveryDate = info.getValue();
+          const urgency = deliveryDate === null || now === null ? undefined : getDeliveryDateUrgency(deliveryDate, now);
+          return (
+            <span
+              data-urgency={urgency}
+              className={urgency === undefined ? undefined : DELIVERY_DATE_URGENCY_DISPLAY[urgency].className}
+            >
+              {formatDate(deliveryDate)}
+            </span>
+          );
+        },
+        header: () => (
+          <TableHeaderLegend
+            title={DELIVERY_LABEL}
+            entries={Object.values(DeliveryDateUrgency).map((urgency) => ({
+              value: urgency,
+              ...DELIVERY_DATE_URGENCY_DISPLAY[urgency],
+            }))}
+          />
+        ),
         id: "requestedDeliveryDate",
         size: DEFAULT_DATE_COLUMN_SIZE,
       }),
@@ -301,7 +322,7 @@ export function TablePendingSellOrderLines({
         size: TWO_BUTTONS_ACTIONS_COLUMN_SIZE,
       }),
     ],
-    [hasNotes, showQuantity, stageSellOrderLine, stagedSellOrderLines, canStageSellOrderLine],
+    [hasNotes, now, showQuantity, stageSellOrderLine, stagedSellOrderLines, canStageSellOrderLine],
   );
 
   return (
@@ -311,8 +332,8 @@ export function TablePendingSellOrderLines({
       rows={visibleSellOrderLines}
       renderRowHeader={PartNotesHeaderRow}
       getRowGroupKey={getPartReferenceId}
-      state={state}
-      onStateChange={setState}
+      state={STATE}
+      visibleRowsCount={PENDING_SELL_ORDER_LINES_VISIBLE_ROWS_COUNT}
       disabledMessage={clientId === null ? SELECT_CLIENT_FOR_PENDING_SELL_ORDERS_MESSAGE : undefined}
       noDataMessage={NO_PENDING_SELL_ORDERS_MESSAGE}
       skeletonRowsCount={3}

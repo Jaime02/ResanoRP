@@ -12,21 +12,11 @@ import { BUTTON_CREATE_PART_TEST_ID, DIALOG_ERROR_GET_PART_BY_ID_QUERY_TEST_ID }
 import { PART_LABEL } from "@/messages/common";
 import { PART_CREATE_TITLE, PART_FETCH_ERROR_MESSAGE, PART_FETCH_ERROR_TITLE, VIEW_PARTS_LABEL } from "@/messages/part";
 import { partFormQuery } from "@/queries/part";
-import { optionalIdSchema, stringSchema } from "@/schemas";
+import { partFormSearchSchema } from "@/schemas/part";
 import { FormMode } from "@/types";
 
 const routeParamsSchema = z.object({
   id: z.coerce.number().int().positive(),
-});
-
-const routeSearchSchema = z.object({
-  createBlueprint: z.boolean().optional().catch(undefined),
-  createPartComponent: z.boolean().optional().catch(undefined),
-  createPartFeature: z.boolean().optional().catch(undefined),
-  createPartReference: z.boolean().optional().catch(undefined),
-  editPartPriceId: optionalIdSchema.catch(undefined),
-  editPartReferenceId: optionalIdSchema.catch(undefined),
-  tab: stringSchema().optional().catch(undefined),
 });
 
 export const Route = createFileRoute("/part/$id")({
@@ -38,20 +28,13 @@ export const Route = createFileRoute("/part/$id")({
   },
   component: RouteComponent,
   params: routeParamsSchema,
-  validateSearch: routeSearchSchema,
+  validateSearch: partFormSearchSchema,
 });
 
 function RouteComponent() {
   const { id: partId } = Route.useParams();
-  const {
-    tab,
-    editPartPriceId,
-    createBlueprint,
-    createPartComponent,
-    createPartFeature,
-    createPartReference,
-    editPartReferenceId,
-  } = Route.useSearch();
+  const { tab, createBlueprint, createPartComponent, createPartFeature, createPartReference, editPartReferenceId } =
+    Route.useSearch();
 
   const { isAdmin } = useAppContext();
   const navigate = useNavigate();
@@ -66,7 +49,6 @@ function RouteComponent() {
         createPartComponent: undefined,
         createPartFeature: undefined,
         createPartReference: undefined,
-        editPartPriceId: undefined,
         editPartReferenceId: undefined,
         tab: undefined,
       }),
@@ -99,7 +81,6 @@ function RouteComponent() {
       form={form}
       validationSchema={validationSchema}
       isLoading={isLoading}
-      editPartPriceId={editPartPriceId}
       createBlueprint={createBlueprint}
       createPartComponent={createPartComponent}
       createPartFeature={createPartFeature}
@@ -116,7 +97,7 @@ function RouteComponent() {
             testId={BUTTON_CREATE_PART_TEST_ID}
             variant="success"
             to="/part"
-            search={(prev) => ({ ...prev, createPart: true })}
+            search={{ createPart: true }}
             className="justify-self-end"
           >
             {PART_CREATE_TITLE}

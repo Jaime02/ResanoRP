@@ -5,7 +5,6 @@ import ButtonLink from "@/components/ui/button-link";
 import { useAppContext } from "@/contexts/app-context";
 import { useAppForm } from "@/form";
 import useResetForm from "@/form/hooks/use-reset-form";
-import { computeSellOrderLineStatus } from "@/lib/sell-order-line";
 import { useNow } from "@/lib/use-now";
 import { objectToFormData } from "@/lib/utils";
 import {
@@ -16,12 +15,9 @@ import {
   SELL_ORDER_TITLE_LABEL,
 } from "@/messages/sell-order";
 import { useQueryClientDefaultPaymentMethod } from "@/queries/client";
-import { useQueryProductionOrderStatusesBySellOrderLineIds } from "@/queries/production-order";
 import { useQuerySellOrderByClientReference, useQuerySellOrder } from "@/queries/sell-order";
-import { createSellOrderFormDataSchema, updateSellOrderFormDataSchema } from "@/schemas/sell-order";
+import { createSellOrderFormDataSchema, updateSellOrderFormDataSchema, SellOrderStatus } from "@/schemas/sell-order";
 import type { TCreateSellOrder, TUpdateSellOrder } from "@/schemas/sell-order";
-import { SellOrderStatus } from "@/schemas/sell-order";
-import type { SellOrderLineStatus } from "@/schemas/sell-order-line";
 import trpc from "@/trpc/trpc-client";
 import { FormMode } from "@/types";
 import type { BaseSellOrder, BaseSellOrderSerialized } from "@/types/sell-order";
@@ -255,19 +251,4 @@ export function getSellOrderStatus(sellOrder?: TSellOrderForm): SellOrderStatus 
 export interface TUseSellOrderStatusProps {
   sellOrderLine: BaseSellOrderLine;
   sellOrder: BaseSellOrder;
-}
-
-export function useSellOrderLineStatus({
-  sellOrderLine,
-  sellOrder,
-}: TUseSellOrderStatusProps): SellOrderLineStatus | undefined {
-  const sellOrderLineIds = useMemo(() => [sellOrderLine.id], [sellOrderLine.id]);
-  const { data: productionOrders, isReady } = useQueryProductionOrderStatusesBySellOrderLineIds(sellOrderLineIds);
-  if (!isReady) return undefined;
-
-  return computeSellOrderLineStatus({
-    productionOrderStatuses: productionOrders.map((productionOrder) => productionOrder.status),
-    sellOrder,
-    sellOrderLine,
-  });
 }

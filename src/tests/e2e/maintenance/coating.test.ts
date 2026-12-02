@@ -20,6 +20,7 @@ import {
   COATING_EDITED_MESSAGE,
   COATING_RESTORED_MESSAGE,
   SHOW_DELETED_COATINGS_LABEL,
+  COATING_NAME_TAKEN_MESSAGE,
 } from "@/messages/coating";
 import { COATING_LABEL, NAME_LABEL } from "@/messages/common";
 import { mockCoatings, mockParts } from "@/tests/mock-data";
@@ -45,10 +46,10 @@ import {
   workflowRejectRenameToTakenName,
   workflowReuseDeletedName,
 } from "@/tests/workflows/unique-name";
+import { MaintenanceTab } from "@/types";
 import type { BasePart } from "@/types/part";
 
-const MAINTENANCE_COATING_URL = "/maintenance?tab=coating";
-const NAME_TAKEN_MESSAGE = "Existe un Tratamiento con el mismo nombre";
+const MAINTENANCE_COATING_URL = `/maintenance?tab=${MaintenanceTab.Coating}`;
 
 test("manage the Tratamientos", async ({ page, db }) => {
   const activeCoatings = mockCoatings.filter((coating) => coating.deletedAt === null);
@@ -91,7 +92,7 @@ test("manage the Tratamientos", async ({ page, db }) => {
       insertDuplicate: async (name) => db.insert(dbTableCoating).values({ name }),
       constraintName: COATING_NAME_CONSTRAINT,
       table: dbTableCoating,
-      errorMessage: NAME_TAKEN_MESSAGE,
+      errorMessage: COATING_NAME_TAKEN_MESSAGE,
     });
 
     // A cancelled draft is kept
@@ -109,7 +110,7 @@ test("manage the Tratamientos", async ({ page, db }) => {
       getName: async (id) => (await getCoatingById(id))?.name,
       table: dbTableCoating,
       constraintName: COATING_NAME_CONSTRAINT,
-      errorMessage: NAME_TAKEN_MESSAGE,
+      errorMessage: COATING_NAME_TAKEN_MESSAGE,
     });
   });
 
@@ -164,7 +165,7 @@ test("manage the Tratamientos", async ({ page, db }) => {
         page,
         id: coating.id,
         uniqueViolation: uniqueNameViolation(COATING_NAME_CONSTRAINT, dbTableCoating, coating.name),
-        errorMessage: NAME_TAKEN_MESSAGE,
+        errorMessage: COATING_NAME_TAKEN_MESSAGE,
       });
 
       // The create dialog starts empty after a Tratamiento is created

@@ -6,6 +6,7 @@ import {
   PING_TIMEOUT_MS,
   PRINT_TIMEOUT_MS,
   runProcess,
+  traceStepSince,
   withTemporaryDirectory,
 } from "@/files/printer/common";
 import type { TPrinterConnection } from "@/files/printer/common";
@@ -51,7 +52,11 @@ const windowsServerQueues = new Map<string, Promise<unknown>>();
 
 async function queueOnWindowsServer<T>(printer: TPrinterConnection, run: (sharePath: string) => Promise<T>) {
   const key = printer.address.toLowerCase();
-  const job = (windowsServerQueues.get(key) ?? Promise.resolve()).then(async () => run(getWindowsSharePath(printer)));
+  const queuedAt = Date.now();
+  const job = (windowsServerQueues.get(key) ?? Promise.resolve()).then(async () => {
+    traceStepSince("wait for the jobs before it on the server", queuedAt);
+    return run(getWindowsSharePath(printer));
+  });
   windowsServerQueues.set(
     key,
     job.catch(() => undefined),
@@ -69,7 +74,7 @@ async function runNetUse(printer: TPrinterConnection, sharePath: string) {
       ...(printer.password === null ? [] : [printer.password]),
       ...(printer.username === null ? [] : [`/user:${printer.username}`]),
     ],
-    { timeoutMs: PING_TIMEOUT_MS },
+    { hiddenArgs: printer.password === null ? [] : [printer.password], timeoutMs: PING_TIMEOUT_MS },
   );
 }
 

@@ -9,6 +9,7 @@ import {
 import { getSellOrderLineById } from "@/db/functions/sell-order-line";
 import { clampPendingQuantity } from "@/lib/sell-order-line";
 import {
+  BUTTON_ADD_DELIVERY_NOTE_LINE_TEST_ID,
   BUTTON_ADD_LINES_TO_EXISTING_DELIVERY_NOTE_TEST_ID,
   BUTTON_DELETE_TEST_ID,
   BUTTON_SUBMIT_ADD_LINES_TO_EXISTING_DELIVERY_NOTE_TEST_ID,
@@ -27,7 +28,7 @@ import {
   TABLE_PENDING_SELL_ORDERS_TEST_ID,
   TABLE_STAGED_SELL_ORDER_LINES_TEST_ID,
 } from "@/lib/test-ids";
-import { ADD_PART_LABEL, DESCRIPTION_LABEL, PRICE_LABEL, QUANTITY_LABEL } from "@/messages/common";
+import { DESCRIPTION_LABEL, PRICE_LABEL, QUANTITY_LABEL } from "@/messages/common";
 import {
   DELIVERY_NOTE_DELETED_DESCRIPTION,
   DELIVERY_NOTE_DELETED_MESSAGE,
@@ -109,10 +110,7 @@ export async function workflowEditDeliveryNoteLineQuantity(page: Page, deliveryN
 
 export async function workflowOpenCreateDeliveryNoteLine(page: Page) {
   const dialogCreateDeliveryNoteLine = page.getByTestId(DIALOG_CREATE_DELIVERY_NOTE_LINE_TEST_ID);
-  await page
-    .getByTestId(DIALOG_CREATE_EDIT_DELIVERY_NOTE_TEST_ID)
-    .getByRole("button", { name: ADD_PART_LABEL })
-    .click();
+  await page.getByTestId(BUTTON_ADD_DELIVERY_NOTE_LINE_TEST_ID).click();
   await expect(dialogCreateDeliveryNoteLine).toBeVisible();
   await assertFormLoaded(dialogCreateDeliveryNoteLine);
   return dialogCreateDeliveryNoteLine;

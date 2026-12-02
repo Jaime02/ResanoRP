@@ -61,6 +61,7 @@ import {
   getTableRowByPosition,
   getTableRowByTestId,
 } from "@/tests/utils/components/table";
+import { MaintenanceTab } from "@/types";
 import type {
   BaseMaterialLot,
   BaseMaterialLotMovement,
@@ -149,7 +150,7 @@ export async function getDbMaterialLotRemaining(db: TDatabase, materialLotId: nu
 
 export async function workflowOpenMaterialLots(page: Page, materialId: number) {
   const { dialogMaterialLots } = getMaterialLotLocators(page);
-  await page.goto("/maintenance?tab=material");
+  await page.goto(`/maintenance?tab=${MaintenanceTab.Material}`);
   await getTableRowByTestId(page.getByTestId(TABLE_MATERIAL_TEST_ID), materialId)
     .getByTestId(BUTTON_MATERIAL_LOTS_TEST_ID)
     .click();

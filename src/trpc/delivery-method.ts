@@ -3,14 +3,14 @@ import { and, eq, isNotNull } from "drizzle-orm";
 
 import { DELIVERY_METHOD_NAME_CONSTRAINT, dbTableClient, dbTableDeliveryMethod } from "@/db/schema";
 import { handleMutationError } from "@/lib/handlers";
+import { DELIVERY_METHOD_NAME_TAKEN_MESSAGE } from "@/messages/delivery-method";
 import { createModelWithNameSchema, requiredIdObjectSchema, updateModelWithNameSchema } from "@/schemas";
-import { router } from "@/trpc";
-import { adminProcedure } from "@/trpc";
+import { router, adminProcedure } from "@/trpc";
 
 const uniqueConstraints = [
   {
     constraintName: DELIVERY_METHOD_NAME_CONSTRAINT,
-    errorMessage: "Existe un Transporte con el mismo nombre",
+    errorMessage: DELIVERY_METHOD_NAME_TAKEN_MESSAGE,
   },
 ];
 

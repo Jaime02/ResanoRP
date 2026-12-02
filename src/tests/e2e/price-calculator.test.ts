@@ -5,12 +5,16 @@ import { formatPrice, formatPricePerKilo } from "@/lib/formatters";
 import type { EstimatorMaterial, EstimatorValues } from "@/lib/part-price-estimator";
 import { DEFAULT_ESTIMATION_QUANTITIES, getEstimation, roundPrice } from "@/lib/part-price-estimator";
 import {
+  BUTTON_CREATE_PART_COMPONENT_TEST_ID,
+  BUTTON_CREATE_PART_FEATURE_TEST_ID,
   BUTTON_LINK_CALCULATE_PART_PRICE_TEST_ID,
   BUTTON_LINK_CALCULATE_PRICE_TEST_ID,
   BUTTON_SUBMIT_TEST_ID,
   CARD_CREATE_PART_PRICE_TEST_ID,
   COMBOBOX_CLIENT_TEST_ID,
   CUSTOM_TEST_ID,
+  DIALOG_CREATE_PART_COMPONENT_TEST_ID,
+  DIALOG_CREATE_PART_FEATURE_TEST_ID,
   FORM_PART_PRICE_ESTIMATOR_TEST_ID,
   FORM_PART_TEST_ID,
   INPUT_ESTIMATOR_COATING_COST_TEST_ID,
@@ -55,6 +59,7 @@ import {
 import { expectSingleSuccessToast } from "@/tests/utils/components/toast";
 import { getPartPriceById, getPartPriceEstimatorByPartId, getPartPricesByPartId } from "@/tests/utils/db-readers";
 import { test } from "@/tests/utils/fixtures";
+import { PartTab } from "@/types";
 import type { BasePart } from "@/types/part";
 
 const activeParts = mockParts.filter((part) => part.deletedAt === null);
@@ -257,7 +262,7 @@ for (const part of activeParts.filter((activePart) =>
     });
 
     await test.step("the prices tab does not offer to calculate or create prices", async () => {
-      await page.goto(`/price-calculator/${part.id}?tab=prices`);
+      await page.goto(`/price-calculator/${part.id}?tab=${PartTab.Prices}`);
 
       const formPart = page.getByTestId(FORM_PART_TEST_ID);
       await assertFormLoaded(formPart);
@@ -265,6 +270,17 @@ for (const part of activeParts.filter((activePart) =>
       await expect(formPart.getByTestId(TABLE_PART_PRICES_TEST_ID)).toBeVisible();
       await expect(formPart.getByTestId(BUTTON_LINK_CALCULATE_PRICE_TEST_ID)).toHaveCount(0);
       await expect(formPart.getByTestId(CARD_CREATE_PART_PRICE_TEST_ID)).toHaveCount(0);
+    });
+
+    await test.step("features and components can be added to the part", async () => {
+      for (const [tab, buttonTestId, dialogTestId] of [
+        [PartTab.Blueprints, BUTTON_CREATE_PART_FEATURE_TEST_ID, DIALOG_CREATE_PART_FEATURE_TEST_ID],
+        [PartTab.Components, BUTTON_CREATE_PART_COMPONENT_TEST_ID, DIALOG_CREATE_PART_COMPONENT_TEST_ID],
+      ]) {
+        await page.goto(`/price-calculator/${part.id}?tab=${tab}`);
+        await page.getByTestId(FORM_PART_TEST_ID).getByTestId(buttonTestId).click();
+        await expect(page.getByTestId(dialogTestId)).toBeVisible();
+      }
     });
 
     // Without a base price, as for a Material whose cost cannot be calculated, no price can be saved

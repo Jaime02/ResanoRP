@@ -1,6 +1,3 @@
-import { useNavigate } from "@tanstack/react-router";
-import { useCallback } from "react";
-
 import MaintenanceDialog from "@/components/dialog/maintenance-dialog";
 import FormPartPrice from "@/form/forms/part-price";
 import usePartPriceForm from "@/form/hooks/use-part-price";
@@ -12,29 +9,15 @@ import { FormMode } from "@/types";
 interface DialogEditPartPriceProps {
   controlledPartPrice?: TPartPriceForm;
   editingPartId?: number;
+  onClose: () => void;
 }
 
-export default function DialogEditPartPrice({ controlledPartPrice, editingPartId }: DialogEditPartPriceProps) {
-  const navigate = useNavigate();
-
-  const onClose = useCallback(
-    async () =>
-      navigate({
-        search: (prev) => ({
-          ...prev,
-          createPartPricePartId: undefined,
-          editPartPriceId: undefined,
-        }),
-        to: ".",
-      }),
-    [navigate],
-  );
-
+export default function DialogEditPartPrice({ controlledPartPrice, editingPartId, onClose }: DialogEditPartPriceProps) {
   const { form, validationSchema, isLoading } = usePartPriceForm({
     controlledPartPrice,
     editingPartId,
     requestedFormMode: FormMode.Update,
-    onSubmit: onClose,
+    onSubmit: async () => onClose(),
   });
 
   return (

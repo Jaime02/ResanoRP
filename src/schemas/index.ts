@@ -9,6 +9,11 @@ import {
   REQUIRED_FIELD_MESSAGE,
 } from "@/messages/common";
 
+export const zodConfig: z.core.$ZodConfig = {
+  ...z.locales.es(),
+  customError: (issue) => (issue.code === "invalid_type" && issue.input == null ? REQUIRED_FIELD_MESSAGE : undefined),
+};
+
 export const requiredIdSchema = z.number({ error: REQUIRED_FIELD_MESSAGE }).int().positive();
 export const nullableIdSchema = requiredIdSchema.nullable();
 export const optionalIdSchema = requiredIdSchema.optional();

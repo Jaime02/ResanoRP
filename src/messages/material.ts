@@ -29,3 +29,5 @@ export const RAW_MATERIAL_CREATED_MESSAGE = "Materia prima creada";
 export const RAW_MATERIAL_EDITED_MESSAGE = "Materia prima editada";
 export const INACTIVE_MATERIAL_DELETED_MESSAGE = "El Material ha sido eliminado";
 export const INACTIVE_RAW_MATERIAL_DELETED_MESSAGE = "La Materia prima del Material ha sido eliminada";
+export const RAW_MATERIAL_NAME_TAKEN_MESSAGE = "Existe una Materia Prima con el mismo nombre";
+export const MATERIAL_COMBINATION_TAKEN_MESSAGE = "Existe un Material con la misma Materia Prima, Forma y ancho";

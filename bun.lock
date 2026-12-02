@@ -10,7 +10,7 @@
         "@daypicker/react": "^10.0.2",
         "@powersync/standalone-client": "0.1.1",
         "@tailwindcss/vite": "^4.3.5",
-        "@tanstack/react-db": "1.0.0-rc.1.6",
+        "@tanstack/react-db": "1.0.0-rc.1.7",
         "@tanstack/react-form": "1.33.6",
         "@tanstack/react-router-with-db": "1.0.0-rc.1",
         "@tanstack/react-start": "1.170.0",
@@ -56,7 +56,7 @@
     },
   },
   "patchedDependencies": {
-    "@tanstack/db@1.0.0-rc.1.6": "patches/@tanstack%2Fdb@1.0.0-rc.1.6.patch",
+    "@tanstack/db@1.0.0-rc.1.7": "patches/@tanstack%2Fdb@1.0.0-rc.1.7.patch",
   },
   "packages": {
     "@babel/code-frame": ["@babel/code-frame@7.29.7", "", { "dependencies": { "@babel/helper-validator-identifier": "^7.29.7", "js-tokens": "^4.0.0", "picocolors": "^1.1.1" } }, "sha512-Aup7aUOfpbAUg2ROOJN6Iw5f9DMBlzu0mIkm/malLQFN/YQgO48wCj0Kxa3sEHJvPVFg7siR+qRInwXd2qhQKw=="],
@@ -359,9 +359,9 @@
 
     "@tailwindcss/vite": ["@tailwindcss/vite@4.3.5", "", { "dependencies": { "@tailwindcss/node": "4.3.5", "@tailwindcss/oxide": "4.3.5", "tailwindcss": "4.3.5" }, "peerDependencies": { "vite": "^5.2.0 || ^6 || ^7 || ^8" } }, "sha512-BCNiY0a1ZjdOHVqw7kyb7U72BwfMF3dfUuN+tQsLWky/J5JOI/r7abibglXfygrZhVO/3u3V+E25kkKTeMkXaQ=="],
 
-    "@tanstack/db": ["@tanstack/db@1.0.0-rc.1.6", "", { "dependencies": { "@standard-schema/spec": "^1.1.0", "@tanstack/db-ivm": "1.0.0-rc.1.4", "@tanstack/pacer-lite": "^0.3.0" }, "peerDependencies": { "typescript": ">=4.7" }, "optionalPeers": ["typescript"] }, "sha512-2cA5+/+AKBJmyt3nsVipp+BBPBtxJD5fh3sAwBUlgo0c4k7ZvHf8IP/DPLnx4/mHGNjFS39gKrrfVARnFIF+cw=="],
+    "@tanstack/db": ["@tanstack/db@1.0.0-rc.1.7", "", { "dependencies": { "@standard-schema/spec": "^1.1.0", "@tanstack/db-ivm": "1.0.0-rc.1.5", "@tanstack/pacer-lite": "^0.3.0" }, "peerDependencies": { "typescript": ">=4.7" }, "optionalPeers": ["typescript"] }, "sha512-Su40m34/IhJv+EUZHGbS5Qc9/3HQt559c9CexmvUSKfLzZclTzmmZ2lO4VGMAzp5DyxTZzgpRP2aQKve+FDxiA=="],
 
-    "@tanstack/db-ivm": ["@tanstack/db-ivm@1.0.0-rc.1.4", "", { "dependencies": { "fractional-indexing": "^3.4.0" }, "peerDependencies": { "typescript": ">=4.7" }, "optionalPeers": ["typescript"] }, "sha512-PXBT6DEf2/kzjK98EDvazqpNHdd6/j8Li9IJ44iEB8gSMfldKX+IjhqvrwHiU2Inc+Q8o9ZJVxu4FTT23cbY0g=="],
+    "@tanstack/db-ivm": ["@tanstack/db-ivm@1.0.0-rc.1.5", "", { "peerDependencies": { "typescript": ">=4.7" }, "optionalPeers": ["typescript"] }, "sha512-sbqG4Gveqq9Ivrqapan0CaYAqrplYXVYmqv5bG2lw85/Y8QvUrlUbOFm2Dx7aEHOs6grE5H7G9S+TxPdK5E59A=="],
 
     "@tanstack/devtools-event-client": ["@tanstack/devtools-event-client@0.5.1", "", {}, "sha512-MiBx6Ybr65MFatCnk8IJzhGxd4hvsvEap4aT0gXOC274rV4hm0UPNHxznB5KGYtu84aXrIAsJEBElqzdPe+eeg=="],
 
@@ -371,7 +371,7 @@
 
     "@tanstack/pacer-lite": ["@tanstack/pacer-lite@0.3.0", "", {}, "sha512-+YeHKWX5Zd1Irga2smwAolGtzOcf8VVYhM2QI5XEA5TN58iKKufTjhvrbTCEgLLglR1ynHMGVT/l4m5PkwOdaw=="],
 
-    "@tanstack/react-db": ["@tanstack/react-db@1.0.0-rc.1.6", "", { "dependencies": { "@tanstack/db": "1.0.0-rc.1.6" }, "peerDependencies": { "react": ">=18.0.0" } }, "sha512-HxdZKJfbgp/5GAvUkJq+LdY+4pAz9XEjiBy2Mk2sk5is+GT5/iOYxSJJ6go+isPj6kkLR8/zXUrcCp1or+fYoA=="],
+    "@tanstack/react-db": ["@tanstack/react-db@1.0.0-rc.1.7", "", { "dependencies": { "@tanstack/db": "1.0.0-rc.1.7" }, "peerDependencies": { "react": ">=18.0.0" } }, "sha512-KHoipZyXyBHpVZdIfmsQllCLOf81avs3F/2wzqeGFC8VARrY/tmq1ZRoaiVzStEtM84QrT80OxhIs3tY15JXng=="],
 
     "@tanstack/react-form": ["@tanstack/react-form@1.33.6", "", { "dependencies": { "@tanstack/form-core": "1.33.6", "@tanstack/react-store": "^0.11.0" }, "peerDependencies": { "@tanstack/react-start": "*", "react": "^17.0.0 || ^18.0.0 || ^19.0.0" }, "optionalPeers": ["@tanstack/react-start"] }, "sha512-4JRcQZ0uQrsvkVEd2uZ/d6xIb711Jj/+MQjBLCFpK29xvSIRzz1h6YrA+BsQ+ZjQZNYoOugp1idLmoWpelUSgQ=="],
 
@@ -556,8 +556,6 @@
     "file-selector": ["file-selector@5.0.2", "", {}, "sha512-1hAy178VaMCWWj/vSUITOTpLWH1PoGW3eO7i3kPIppuSyOHBm3o1cHq+CvKAM5hQKQXlazrDt/3K1HCXgs7MpQ=="],
 
     "fn.name": ["fn.name@1.1.0", "", {}, "sha512-GRnmB5gPyJpAhTQdSZTSp9uaPSvl09KoYcMQtsB9rQoOmzs9dH6ffeccH+Z+cv6P68Hu5bC6JjRh4Ah/mHSNRw=="],
-
-    "fractional-indexing": ["fractional-indexing@3.4.0", "", {}, "sha512-8J3glhz2rrpKG6KmI7wmJo3zH1VjeOpN+vTJSw1fOyO+Viqq3zX6/5NGh6oaZB2qIAYdOYuu5Dz9xp4faOO0Pg=="],
 
     "fsevents": ["fsevents@2.3.3", "", { "os": "darwin" }, "sha512-5xoDfX+fL7faATnagmWPpbFtwh/R77WmMMqqHGS65C3vvB0YHrgF+B1YmZ3441tMj5n63k0212XNoJwzlhffQw=="],
 

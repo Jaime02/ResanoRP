@@ -22,8 +22,7 @@ import {
   printTagPartProductionSchema,
   updateProductionOrderSchema,
 } from "@/schemas/production-order";
-import { router } from "@/trpc";
-import { adminProcedure, procedure } from "@/trpc";
+import { router, adminProcedure, procedure } from "@/trpc";
 import type { BasePartReference } from "@/types/part-reference";
 
 async function assertSellOrderLineCanBeProduced(sellOrderLineId: number, partId: number, tx: TDatabase) {

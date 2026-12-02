@@ -2,6 +2,7 @@ import { useSelector } from "@tanstack/react-store";
 import { useMemo } from "react";
 
 import BaseTable from "@/components/table/base-table";
+import { NUMBER_CLASS_NAME } from "@/components/table/class-names";
 import { createTableColumnHelper } from "@/components/table/column-helper";
 import NoDataRow from "@/components/table/no-data-row";
 import TooltipInactiveMaterial from "@/components/tooltip/inactive-material";
@@ -75,13 +76,13 @@ import {
   NO_MATERIALS_FOUND_MESSAGE,
   NO_PENDING_PRICES_NEW_PRICE_MESSAGE,
   PENDING_PRICES_TITLE,
-  PIECES_LABEL,
   PROCESSING_LABEL,
   RAW_MATERIAL_NO_DENSITY_MESSAGE,
   SALE_PRICE_TITLE,
   SAVE_NEW_PRICE_LABEL,
   SAVE_PENDING_PRICE_LABEL,
   SELECT_MATERIAL_MESSAGE,
+  UNITS_LABEL,
 } from "@/messages/part-price";
 import { useQueryConfiguration } from "@/queries/configuration";
 import type { TPartPriceForm } from "@/queries/part";
@@ -349,7 +350,7 @@ export default function FormPartPriceEstimator({
             <Table testId={TABLE_ESTIMATOR_SALE_PRICES_TEST_ID}>
               <TableHead>
                 <TableRow>
-                  <TableHeader>{PIECES_LABEL}</TableHeader>
+                  <TableHeader>{UNITS_LABEL}</TableHeader>
                   <TableHeader className="font-normal">{MATERIAL_LABEL}</TableHeader>
                   <TableHeader className="font-normal">{PROCESSING_LABEL}</TableHeader>
                   <TableHeader className="font-normal">{ESTIMATOR_OTHERS_LABEL}</TableHeader>
@@ -360,7 +361,7 @@ export default function FormPartPriceEstimator({
                   <TableHeader>{TOTAL_LABEL}</TableHeader>
                 </TableRow>
               </TableHead>
-              <TableBody>
+              <TableBody className={NUMBER_CLASS_NAME}>
                 {estimationRows.map(({ quantity, estimation, isCustom }) => (
                   <TableRow key={isCustom ? "custom" : quantity} testId={isCustom ? CUSTOM_TEST_ID : String(quantity)}>
                     <TableCell>
@@ -381,8 +382,8 @@ export default function FormPartPriceEstimator({
                           children={(field) => (
                             <field.NumberInput
                               id={INPUT_ESTIMATOR_QUANTITY_TEST_ID}
-                              placeholder={PIECES_LABEL}
-                              className="w-[calc(7ch+1.5rem+2px)]"
+                              placeholder={UNITS_LABEL}
+                              className="w-[calc(8ch+1.5rem+2px)]"
                             />
                           )}
                         />

@@ -145,12 +145,14 @@
   --fade-size: calc(var(--row-height) / 2);
   --fade-color: color-mix(in srgb, black 15%, transparent);
   --scroll-height: calc(
-    var(--header-height, 0px) + var(--row-height) * var(--scroll-rows) + var(--subrows-height, 0px)
+    var(--header-height, 0px) + var(--row-height) * var(--scroll-rows) + var(--rows-extra-height, 0px)
   );
   max-height: var(--scroll-max-height, var(--scroll-height));
   overflow-y: auto;
   /* Clips the rows to the rounded corners of the border overlay */
   border-radius: var(--radius-md);
+  /* Lets the border overlay below know whether the table scrolls sideways */
+  container-type: scroll-state;
   animation:
     fade-start linear both,
     fade-end linear both,
@@ -163,7 +165,7 @@
     0 var(--fade-size),
     calc(100% - var(--fade-size)) 100%;
 
-  /* Pinned over the visible area as the border of the table, so that the scrollbars sit outside it, and as the horizontal fades; as tall as the visible area so that it does not grow the scrollable one, and 1px narrower so that the browser does not push it back at the end of the horizontal scroll */
+  /* Pinned over the visible area as the border of the table, so that the scrollbars sit outside it, and as the horizontal fades; as tall as the visible area so that it does not grow the scrollable one */
   &::before {
     content: "";
     display: block;
@@ -171,7 +173,7 @@
     top: 0;
     left: 0;
     z-index: 30;
-    width: calc(100% - 1px);
+    width: 100%;
     height: var(--viewport-height, 0px);
     margin-bottom: calc(var(--viewport-height, 0px) * -1);
     background:
@@ -183,9 +185,16 @@
     pointer-events: none;
   }
 
-  /* The header height also comes from script, so until then the max height would leave the header out and cut off the last row of the server-rendered table */
+  /* 1px narrower only while the table scrolls sideways, where at full width the browser pushes the overlay back at the end of the horizontal scroll; a table that fits would show its rows in that 1px past the right border */
+  @container scroll-state(scrollable: inline) {
+    &::before {
+      width: calc(100% - 1px);
+    }
+  }
+
+  /* The header and subrow heights also come from script, so until then the max height of a page would cut off the last rows of the server-rendered table. A max height of its own still applies, or an unpaginated table would shrink on hydration */
   &:not([style*="--viewport-height"]) {
-    max-height: none;
+    max-height: var(--scroll-max-height, none);
   }
 
   /* The overlay above only gets its height from script, so until then it covers the whole server-rendered table */

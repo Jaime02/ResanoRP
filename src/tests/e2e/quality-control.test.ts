@@ -27,6 +27,7 @@ import {
   gotoQualityControl,
   workflowSetQualityControl,
 } from "@/tests/workflows/quality-control";
+import { PartTab } from "@/types";
 
 const productionOrderIdsWithChecks = [...new Set(mockQualityChecks.map((check) => check.productionOrderId))];
 
@@ -69,7 +70,7 @@ test("the quality control of the production orders", async ({ page }) => {
     await expect(table.getByTestId(BUTTON_QUALITY_CHECK_CREATE_TEST_ID)).toHaveCount(0);
     await expect(table.getByRole("link", { name: OPEN_PART_LABEL })).toHaveAttribute(
       "href",
-      `/part/${productionOrder.partId}?tab=blueprints`,
+      `/part/${productionOrder.partId}?tab=${PartTab.Blueprints}`,
     );
   });
 

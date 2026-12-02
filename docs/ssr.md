@@ -6,10 +6,11 @@ PowerSync. The measurements and the reasoning behind this are in `docs/powersync
 
 ## What arrives with rows
 
-The parts, sell orders and delivery notes lists, invoicing, the delivery notes table of the create delivery note page,
+The parts, sell orders and delivery notes lists, invoicing, the delivery notes table of the create delivery note page and,
+with a `clientId` in its URL, its pending lines (with the Órdenes de producción their status is computed from) and Cliente,
 the part, delivery note and sell order pages, and the machine of the user mode (the root loader reads its id from the user mode cookie). Each
 loader calls `preloadLiveQueries` with a builder that the hook of the component builds its query from too:
-`partTableQueries`, `sellOrderTableQueries`, `deliveryNoteTableQueries`, `invoiceTableQueries`, `partFormQuery`, `deliveryNoteByIdQuery`, `sellOrderByIdQuery` and
+`partTableQueries`, `sellOrderTableQueries`, `deliveryNoteTableQueries`, `invoiceTableQueries`, `partFormQuery`, `deliveryNoteByIdQuery`, `sellOrderByIdQuery`, `pendingSellOrderLinesQuery`, `clientByIdQuery` and
 `machineByIdQuery` (`src/queries/`). The sell order page does not preload the production statuses of its lines.
 
 ## How a preload works
@@ -18,7 +19,9 @@ loader calls `preloadLiveQueries` with a builder that the hook of the component 
 their results to the one rendering the request, so no other query renders rows the browser does not have yet.
 
 - A server render has no PowerSync (its client needs `window`). A collection on the server is ready at once and answers
-  every subset from Postgres through `loadTableSubsetFn`, with the same access rules as `docker/powersync/sync-config.yaml`.
+  every subset from Postgres through `loadTableSubsetOnServer`, with the same access rules as `docker/powersync/sync-config.yaml`.
+  It looks up as many keys as a subset may hold rows (`MAX_SUBSET_ROWS`), not the browser's `MAX_LOOKUP_KEYS`: with no
+  PowerSync to wait for, a refused lookup only leaves the page without its rows.
 - A subset Postgres cannot answer exactly fails the preload. The page renders without the rows and the browser loads
   them itself. A preload also gives up after 5 s. Both are logged at `info` (`liveQueriesPreloadFailed`), as they are
   not errors: the page still works.

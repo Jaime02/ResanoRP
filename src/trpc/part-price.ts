@@ -5,8 +5,7 @@ import { dbTablePartPrice } from "@/db/schema";
 import { handleMutationError } from "@/lib/handlers";
 import { requiredIdObjectSchema } from "@/schemas";
 import { createPartPriceSchema, updatePartPriceSchema } from "@/schemas/part-price";
-import { router } from "@/trpc";
-import { adminProcedure } from "@/trpc";
+import { router, adminProcedure } from "@/trpc";
 
 export default router({
   create: adminProcedure

@@ -1,3 +1,4 @@
+import { TableCellClientName } from "@/components/table/table-cell-client-name";
 import { ButtonCopyLayout } from "@/components/ui/button-copy";
 import { InfoPopoverTrigger } from "@/components/ui/info-popover";
 import { Popover, PopoverContent } from "@/components/ui/popover";
@@ -11,7 +12,7 @@ interface TooltipPartReferencesProps {
     id: number;
     reference: string;
     clientDescription: string;
-    client?: { name: string } | null;
+    client?: { id: number; name: string } | null;
   }>;
 }
 
@@ -35,7 +36,9 @@ export default function TooltipPartReferences({ references }: TooltipPartReferen
           <TableBody>
             {references.map((reference) => (
               <TableRow key={reference.id}>
-                <TableCell>{reference.client?.name}</TableCell>
+                <TableCell>
+                  <TableCellClientName client={reference.client} />
+                </TableCell>
                 <TableCell>
                   <ButtonCopyLayout value={reference.reference}>{reference.reference}</ButtonCopyLayout>
                 </TableCell>

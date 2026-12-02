@@ -88,6 +88,44 @@ function treatmentQuantityFields(q: InitialQueryBuilder, productionOrder: Ref<TP
   };
 }
 
+// Also nested in the pending lines query, so the server renders their statuses with them
+export function productionOrderStatusFields(q: InitialQueryBuilder, productionOrder: Ref<TProductionOrder>) {
+  return {
+    ...treatmentQuantityFields(q, productionOrder),
+    producedQuantity: materialize(
+      q
+        .from({ partProduction: partProductionCollection })
+        .where(({ partProduction }) => eq(partProduction.productionOrderId, productionOrder.id))
+        .select(({ partProduction }) => ({ producedQuantity: sum(partProduction.quantity) }))
+        .findOne(),
+    ),
+    part: materialize(
+      q
+        .from({ part: partCollection })
+        .where(({ part }) => eq(part.id, productionOrder.partId))
+        .findOne(),
+    ),
+    assignedMachines: materialize(
+      q
+        .from({ machine: machineCollection })
+        .where(({ machine }) => eq(machine.activeProductionOrderId, productionOrder.id)),
+    ),
+  };
+}
+
+export function getLineProductionOrderStatus(
+  productionOrder: Omit<Parameters<typeof getProductionOrderStatus>[0], "producedQuantity" | "sellOrderLine"> & {
+    producedQuantity: { producedQuantity: number | undefined } | undefined;
+  },
+) {
+  return getProductionOrderStatus({
+    ...productionOrder,
+    producedQuantity: productionOrder.producedQuantity?.producedQuantity,
+    // The Línea checks its own deletion, and the one of its Pedido, before its Órdenes de producción
+    sellOrderLine: undefined,
+  });
+}
+
 export function useQueryProductionOrderStatusesBySellOrderLineIds(sellOrderLineIds: Array<number>) {
   const { data, ...rest } = useLiveQuery({
     query: (q) =>
@@ -96,25 +134,7 @@ export function useQueryProductionOrderStatusesBySellOrderLineIds(sellOrderLineI
         .where(({ productionOrder }) => inArray(productionOrder.sellOrderLineId, sellOrderLineIds))
         .select(({ productionOrder }) => ({
           ...productionOrder,
-          ...treatmentQuantityFields(q, productionOrder),
-          producedQuantity: materialize(
-            q
-              .from({ partProduction: partProductionCollection })
-              .where(({ partProduction }) => eq(partProduction.productionOrderId, productionOrder.id))
-              .select(({ partProduction }) => ({ producedQuantity: sum(partProduction.quantity) }))
-              .findOne(),
-          ),
-          part: materialize(
-            q
-              .from({ part: partCollection })
-              .where(({ part }) => eq(part.id, productionOrder.partId))
-              .findOne(),
-          ),
-          assignedMachines: materialize(
-            q
-              .from({ machine: machineCollection })
-              .where(({ machine }) => eq(machine.activeProductionOrderId, productionOrder.id)),
-          ),
+          ...productionOrderStatusFields(q, productionOrder),
         })),
   });
 
@@ -123,12 +143,7 @@ export function useQueryProductionOrderStatusesBySellOrderLineIds(sellOrderLineI
       data.map((productionOrder) => ({
         id: productionOrder.id,
         sellOrderLineId: productionOrder.sellOrderLineId,
-        status: getProductionOrderStatus({
-          ...productionOrder,
-          producedQuantity: productionOrder.producedQuantity?.producedQuantity,
-          // The Línea checks its own deletion, and the one of its Pedido, before its Órdenes de producción
-          sellOrderLine: undefined,
-        }),
+        status: getLineProductionOrderStatus(productionOrder),
       })),
     [data],
   );

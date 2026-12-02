@@ -89,3 +89,14 @@ const logger = winston.createLogger({
 });
 
 export default logger;
+
+// Where every print spends its time, to profile the printers in production, which keeps no info logs
+export const printsLogFilePath = path.join(process.env.LOGS_PATH, "prints.log");
+limitLogFileSize(printsLogFilePath, ERRORS_LOG_MAX_BYTES);
+
+export const printsLogger = winston.createLogger({
+  levels: winston.config.syslog.levels,
+  transports: [
+    new winston.transports.File({ filename: printsLogFilePath, format: fileFormat, level: LoggerLevels.info }),
+  ],
+});

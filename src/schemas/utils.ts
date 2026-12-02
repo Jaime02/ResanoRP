@@ -51,6 +51,17 @@ export function sanitizePath(path: string): string | null {
   return sanitized;
 }
 
+// A dialog is rendered inside its tab, so with another tab shown its param would open it on the next visit to its tab
+export function dropParamsOfHiddenTabs<TSearch extends { tab?: string }>(
+  search: TSearch,
+  defaultTab: string,
+  tabByParam: Partial<Record<keyof TSearch, string>>,
+): TSearch {
+  const shownTab = search.tab ?? defaultTab;
+  const hiddenParams = Object.entries(tabByParam).filter(([, tab]) => tab !== shownTab);
+  return { ...search, ...Object.fromEntries(hiddenParams.map(([param]) => [param, undefined])) };
+}
+
 export function dateToFileName(date: Date): string {
   return formatAppDate(date, "dd_MM_yyyy__HH_mm_ss");
 }

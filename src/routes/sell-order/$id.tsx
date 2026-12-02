@@ -8,7 +8,6 @@ import FormSellOrder from "@/form/forms/sell-order";
 import { preloadLiveQueries } from "@/lib/preload-live-queries";
 import { SELL_ORDER_CREATE_TITLE, VIEW_SELL_ORDERS_LABEL } from "@/messages/sell-order";
 import { sellOrderByIdQuery, useQuerySellOrderNavigationIds } from "@/queries/sell-order";
-import { optionalIdSchema } from "@/schemas";
 import { FormMode } from "@/types";
 
 const routeParamsSchema = z.object({
@@ -17,7 +16,6 @@ const routeParamsSchema = z.object({
 
 const routeSearchSchema = z.object({
   createSellOrderLine: z.boolean().optional().catch(undefined),
-  editPartPriceId: optionalIdSchema.catch(undefined),
 });
 
 export const Route = createFileRoute("/sell-order/$id")({
@@ -35,7 +33,7 @@ export const Route = createFileRoute("/sell-order/$id")({
 
 function RouteComponent() {
   const { id } = Route.useParams();
-  const { createSellOrderLine, editPartPriceId } = Route.useSearch();
+  const { createSellOrderLine } = Route.useSearch();
   const { isAdmin } = useAppContext();
   const siblings = useQuerySellOrderNavigationIds(id);
 
@@ -55,7 +53,6 @@ function RouteComponent() {
           requestedFormMode={FormMode.Update}
           editSellOrderId={id}
           createSellOrderLine={createSellOrderLine}
-          editPartPriceId={editPartPriceId}
         />
       ) : (
         <FormSellOrder requestedFormMode={FormMode.ReadOnly} editSellOrderId={id} showActions={false} />

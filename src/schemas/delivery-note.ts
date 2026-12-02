@@ -76,6 +76,13 @@ const deliveryNoteFiltersSchema = z.array(
 );
 export type TDeliveryNoteFilters = z.infer<typeof deliveryNoteFiltersSchema>;
 
+// A Línea is added from the edit dialog, so without an Albarán to edit the param would open its dialog on the next edit
+export function dropOrphanCreateDeliveryNoteLine<
+  TSearch extends { createDeliveryNoteLine?: boolean; editDeliveryNoteId?: number },
+>(search: TSearch) {
+  return search.editDeliveryNoteId === undefined ? { ...search, createDeliveryNoteLine: undefined } : search;
+}
+
 export const tableDeliveryNoteStateSchema = tableStateSchema({
   filtersSchema: deliveryNoteFiltersSchema,
 });

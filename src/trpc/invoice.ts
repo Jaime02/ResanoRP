@@ -38,8 +38,7 @@ import {
 } from "@/messages/invoice";
 import { requiredIdObjectSchema } from "@/schemas";
 import { createInvoiceSchema } from "@/schemas/invoice";
-import { router } from "@/trpc";
-import { adminProcedure } from "@/trpc";
+import { router, adminProcedure } from "@/trpc";
 
 export default router({
   account: adminProcedure.meta({ writes: [dbTableInvoice] }).mutation(async ({ ctx }) =>

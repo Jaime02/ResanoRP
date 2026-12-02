@@ -1,4 +1,59 @@
+import { translatedEnums } from "@/lib/translations";
+import {
+  PRODUCTION_STATUS_PENDING_TOOLTIP_MESSAGE,
+  PRODUCTION_STATUS_IN_PRODUCTION_TOOLTIP_MESSAGE,
+  PRODUCTION_STATUS_PENDING_TREATMENT_TOOLTIP_MESSAGE,
+  PRODUCTION_STATUS_IN_TREATMENT_TOOLTIP_MESSAGE,
+  PRODUCTION_STATUS_COMPLETED_TOOLTIP_MESSAGE,
+  PRODUCTION_STATUS_SELL_ORDER_LINE_DELETED_TOOLTIP_MESSAGE,
+  PRODUCTION_STATUS_SELL_ORDER_DELETED_TOOLTIP_MESSAGE,
+  PRODUCTION_STATUS_DELETED_TOOLTIP_MESSAGE,
+} from "@/messages/production-order";
 import { ProductionOrderStatus } from "@/schemas/production-order";
+import type { TStatusDisplay } from "@/types";
+
+const PRODUCTION_ORDER_STATUS_STYLES: Record<ProductionOrderStatus, Omit<TStatusDisplay, "statusText">> = {
+  [ProductionOrderStatus.Pending]: {
+    statusClassName: "text-status-neutral",
+    tooltipDescription: PRODUCTION_STATUS_PENDING_TOOLTIP_MESSAGE,
+  },
+  [ProductionOrderStatus.InProduction]: {
+    statusClassName: "text-primary",
+    tooltipDescription: PRODUCTION_STATUS_IN_PRODUCTION_TOOLTIP_MESSAGE,
+  },
+  [ProductionOrderStatus.PendingTreatment]: {
+    statusClassName: "text-status-warning",
+    tooltipDescription: PRODUCTION_STATUS_PENDING_TREATMENT_TOOLTIP_MESSAGE,
+  },
+  [ProductionOrderStatus.InTreatment]: {
+    statusClassName: "text-primary",
+    tooltipDescription: PRODUCTION_STATUS_IN_TREATMENT_TOOLTIP_MESSAGE,
+  },
+  [ProductionOrderStatus.Completed]: {
+    statusClassName: "text-success",
+    tooltipDescription: PRODUCTION_STATUS_COMPLETED_TOOLTIP_MESSAGE,
+  },
+  [ProductionOrderStatus.SellOrderLineDeleted]: {
+    statusClassName: "text-status-error",
+    tooltipDescription: PRODUCTION_STATUS_SELL_ORDER_LINE_DELETED_TOOLTIP_MESSAGE,
+  },
+  [ProductionOrderStatus.SellOrderDeleted]: {
+    statusClassName: "text-status-error",
+    tooltipDescription: PRODUCTION_STATUS_SELL_ORDER_DELETED_TOOLTIP_MESSAGE,
+  },
+  [ProductionOrderStatus.Deleted]: {
+    statusClassName: "text-status-error",
+    tooltipDescription: PRODUCTION_STATUS_DELETED_TOOLTIP_MESSAGE,
+  },
+};
+
+export const PRODUCTION_ORDER_STATUSES = Object.keys(
+  translatedEnums.ProductionOrderStatus,
+) as Array<ProductionOrderStatus>;
+
+export function getProductionOrderStatusDisplay(status: ProductionOrderStatus): TStatusDisplay {
+  return { statusText: translatedEnums.ProductionOrderStatus[status], ...PRODUCTION_ORDER_STATUS_STYLES[status] };
+}
 
 export interface TProductionOrderStatusInput {
   deletedAt: Date | null;

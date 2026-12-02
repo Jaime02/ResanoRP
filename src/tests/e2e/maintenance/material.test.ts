@@ -24,6 +24,7 @@ import {
   SHOW_DELETED_MATERIALS_LABEL,
   RAW_MATERIAL_LABEL,
   MATERIAL_CREATED_MESSAGE,
+  MATERIAL_COMBINATION_TAKEN_MESSAGE,
 } from "@/messages/material";
 import { mockMaterials, mockRawMaterials, mockShapes } from "@/tests/mock-data";
 import { closeDialog, openAndConfirmAlertDialog } from "@/tests/utils/components/alert-dialog";
@@ -52,9 +53,9 @@ import {
   getMockPartsShowingMaterials,
 } from "@/tests/workflows/material";
 import type { TDeletedMaterials } from "@/tests/workflows/material";
+import { MaintenanceTab } from "@/types";
 
-const MAINTENANCE_MATERIAL_URL = "/maintenance?tab=material";
-const COMBINATION_TAKEN_MESSAGE = "Existe un Material con la misma Materia Prima, Forma y ancho";
+const MAINTENANCE_MATERIAL_URL = `/maintenance?tab=${MaintenanceTab.Material}`;
 
 const getCombinationViolation = (material: (typeof mockMaterials)[number]) =>
   uniqueColumnsViolation(MATERIAL_COMBINATION_CONSTRAINT, dbTableMaterial, [
@@ -194,8 +195,8 @@ test("manage the Materiales", async ({ page, db }) => {
       await fillMaterialForm(page, material);
       await dialogCreateMaterial.getByTestId(BUTTON_SUBMIT_TEST_ID).click();
 
-      await expectSingleToast(page, COMBINATION_TAKEN_MESSAGE);
-      expectUniqueViolationRejected(getCombinationViolation(material), COMBINATION_TAKEN_MESSAGE);
+      await expectSingleToast(page, MATERIAL_COMBINATION_TAKEN_MESSAGE);
+      expectUniqueViolationRejected(getCombinationViolation(material), MATERIAL_COMBINATION_TAKEN_MESSAGE);
       await expect(dialogCreateMaterial).toBeVisible();
 
       await expectUniqueViolation(
@@ -311,7 +312,7 @@ test("a deleted Material cannot be restored from the table while another one has
         .insert(dbTableMaterial)
         .values({ rawMaterialId: material.rawMaterialId, shapeId: material.shapeId, width: material.width }),
     uniqueViolation: getCombinationViolation(material),
-    errorMessage: COMBINATION_TAKEN_MESSAGE,
+    errorMessage: MATERIAL_COMBINATION_TAKEN_MESSAGE,
     deletedToastTitle: MATERIAL_DELETED_MESSAGE,
   });
 });

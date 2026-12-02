@@ -65,7 +65,6 @@ interface FormSellOrderProps extends Pick<
   "requestedFormMode" | "onSubmit" | "editSellOrderId" | "controlledSellOrder" | "skipQueries"
 > {
   createSellOrderLine?: boolean;
-  editPartPriceId?: number;
   showStatus?: boolean;
   showActions?: boolean;
 }
@@ -76,7 +75,6 @@ export default function FormSellOrder({
   editSellOrderId,
   controlledSellOrder,
   createSellOrderLine,
-  editPartPriceId,
   skipQueries,
   showStatus = true,
   showActions = true,
@@ -187,7 +185,6 @@ export default function FormSellOrder({
             sellOrder={sellOrder}
             createSellOrderLine={createSellOrderLine}
             currentClientId={clientId}
-            editPartPriceId={editPartPriceId}
           />
         </Card>
         {showActions && (

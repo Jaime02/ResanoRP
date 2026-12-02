@@ -1,8 +1,7 @@
 import { dbTablePartPriceEstimator } from "@/db/schema";
 import { handleMutationError } from "@/lib/handlers";
 import { updatePartPriceEstimatorSchema } from "@/schemas/part-price-estimator";
-import { router } from "@/trpc";
-import { adminProcedure } from "@/trpc";
+import { router, adminProcedure } from "@/trpc";
 
 export default router({
   update: adminProcedure

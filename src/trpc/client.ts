@@ -4,15 +4,15 @@ import { and, eq, isNotNull } from "drizzle-orm";
 import { CLIENT_NAME_CONSTRAINT, dbTableClient, dbTableClientInvoiceEmail } from "@/db/schema";
 import { createClientFolder } from "@/files/sell-order";
 import { handleMutationError } from "@/lib/handlers";
+import { CLIENT_NAME_TAKEN_MESSAGE } from "@/messages/client";
 import { requiredIdObjectSchema } from "@/schemas";
 import { createClientSchema, updateClientSchema } from "@/schemas/client";
-import { router } from "@/trpc";
-import { adminProcedure } from "@/trpc";
+import { router, adminProcedure } from "@/trpc";
 
 const uniqueConstraints = [
   {
     constraintName: CLIENT_NAME_CONSTRAINT,
-    errorMessage: "Existe un Cliente con el mismo nombre",
+    errorMessage: CLIENT_NAME_TAKEN_MESSAGE,
   },
 ];
 

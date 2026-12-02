@@ -26,7 +26,7 @@ import {
 } from "@/messages/machine";
 import { PRODUCTION_HISTORY_PAGE_TITLE } from "@/messages/production-order";
 import trpc from "@/trpc/trpc-client";
-import { FormMode } from "@/types";
+import { FormMode, MaintenanceTab } from "@/types";
 
 const routeParamsSchema = z.object({
   id: z.coerce.number().int().positive(),
@@ -59,7 +59,7 @@ function RouteComponent() {
         testId={DIALOG_ERROR_GET_MACHINE_BY_ID_QUERY_TEST_ID}
         title={MACHINE_FETCH_ERROR_TITLE}
         errorMessage={MACHINE_FETCH_ERROR_MESSAGE}
-        onClose={() => void navigate({ search: { tab: "machine" }, to: "/maintenance" })}
+        onClose={() => void navigate({ search: { tab: MaintenanceTab.Machine }, to: "/maintenance" })}
       />
     );
   }
@@ -94,7 +94,7 @@ function RouteComponent() {
           />
         </div>
       )}
-      <ButtonLink to="/maintenance" search={{ tab: "machine" }} className="self-start">
+      <ButtonLink to="/maintenance" search={{ tab: MaintenanceTab.Machine }} className="self-start">
         {VIEW_MACHINES_LABEL}
       </ButtonLink>
       <div className="mx-auto flex w-fit flex-col items-start gap-3">

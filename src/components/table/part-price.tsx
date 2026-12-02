@@ -1,6 +1,5 @@
 import { useDbClient } from "@tanstack/react-db";
-import { useNavigate } from "@tanstack/react-router";
-import { useMemo } from "react";
+import { useMemo, useState } from "react";
 
 import partPriceCollection from "@/collections/part-price";
 import DialogEditPartPrice from "@/components/dialog/edit-part-price";
@@ -52,7 +51,6 @@ interface TablePartPriceProps extends PublicBaseTableProps<TPartPriceForm, TTabl
   tableMode: TableMode;
   partId?: number;
   partPrices?: Array<TPartPriceForm>;
-  editPartPriceId?: number;
   currentClientId?: number | null;
   onRowSelect?: (params: TTablePartPriceOnRowSelectParams) => void;
   skipQueries?: boolean;
@@ -71,7 +69,6 @@ export default function TablePartPrice({
   tableMode,
   partId,
   partPrices,
-  editPartPriceId,
   currentClientId,
   onRowSelect,
   title = PRICES_TITLE,
@@ -81,8 +78,9 @@ export default function TablePartPrice({
   ...props
 }: TablePartPriceProps) {
   const { showToastOnTransaction } = useAppContext();
-  const navigate = useNavigate();
   const dbClient = useDbClient();
+  // Not a search param, as the pickers that show this table are not in the url either
+  const [editPartPriceId, setEditPartPriceId] = useState<number>();
 
   skipQueries = partId === undefined || skipQueries;
 
@@ -123,12 +121,7 @@ export default function TablePartPrice({
                   }
                 : undefined
             }
-            onEdit={() =>
-              void navigate({
-                search: (prev) => ({ ...prev, editPartPriceId: row.original.id }),
-                to: ".",
-              })
-            }
+            onEdit={() => setEditPartPriceId(row.original.id)}
             deleteButton={{
               dialogTitle: PART_PRICE_DELETE_TITLE,
               dialogDescription: PART_PRICE_DELETE_MESSAGE,
@@ -150,7 +143,7 @@ export default function TablePartPrice({
         id: "actions",
       }),
     ],
-    [skipQueries, onRowSelect, navigate, dbClient, showToastOnTransaction],
+    [skipQueries, onRowSelect, setEditPartPriceId, dbClient, showToastOnTransaction],
   );
 
   const {
@@ -213,7 +206,11 @@ export default function TablePartPrice({
         </Collapsible>
       )}
       {title === null && calculatePriceLink}
-      <DialogEditPartPrice controlledPartPrice={editingPartPrice} editingPartId={partId} />
+      <DialogEditPartPrice
+        controlledPartPrice={editingPartPrice}
+        editingPartId={partId}
+        onClose={() => setEditPartPriceId(undefined)}
+      />
     </>
   );
 }

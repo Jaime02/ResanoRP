@@ -13,8 +13,7 @@ import {
 } from "@/messages/part";
 import { partComponentKeySchema, partComponentSchema } from "@/schemas/part-component";
 import type { TPartComponent } from "@/schemas/part-component";
-import { router } from "@/trpc";
-import { adminProcedure } from "@/trpc";
+import { router, adminProcedure } from "@/trpc";
 
 const PART_COMPONENT_LOCK_KEY = 4_242_001;
 

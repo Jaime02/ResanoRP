@@ -44,6 +44,7 @@ import {
   DIALOG_ERROR_GET_PENDING_SELL_ORDERS_QUERY_TEST_ID,
   TOOLTIP_SPLIT_SELL_ORDERS_TEST_ID,
 } from "@/lib/test-ids";
+import { useDropPrintTagSearchOnLoad } from "@/lib/use-drop-print-tag-search";
 import { CLIENT_NOTES_TITLE } from "@/messages/client";
 import { CANCEL_LABEL } from "@/messages/common";
 import {
@@ -60,23 +61,27 @@ import {
   PARTS_TO_SERVE_TITLE,
   PENDING_SELL_ORDERS_FETCH_ERROR_MESSAGE,
   PENDING_SELL_ORDERS_FETCH_ERROR_TITLE,
+  DISCARD_SERVED_LINES_LABEL,
 } from "@/messages/delivery-note";
-import { DISCARD_SERVED_LINES_LABEL } from "@/messages/delivery-note";
 import { SERVE_PARTS_LABEL } from "@/messages/home";
 import { PENDING_SELL_ORDERS_TITLE } from "@/messages/sell-order";
-import { useQueryClientNotes } from "@/queries/client";
+import { clientByIdQuery, useQueryClientById } from "@/queries/client";
 import { deliveryNoteTableQueries } from "@/queries/delivery-note";
+import { pendingSellOrderLinesQuery } from "@/queries/sell-order-line";
 import { optionalIdSchema } from "@/schemas";
 import type { TTableState } from "@/schemas";
-import { tableDeliveryNoteStateSchema } from "@/schemas/delivery-note";
+import { dropOrphanCreateDeliveryNoteLine, tableDeliveryNoteStateSchema } from "@/schemas/delivery-note";
 import { TableMode } from "@/types";
 
-const routeSearchSchema = z.object({
-  clientId: optionalIdSchema.catch(undefined),
-  editDeliveryNoteId: optionalIdSchema.catch(undefined),
-  printTagDeliveryNoteLineId: optionalIdSchema.catch(undefined),
-  printTagSellOrderLineId: optionalIdSchema.catch(undefined),
-});
+const routeSearchSchema = z
+  .object({
+    clientId: optionalIdSchema.catch(undefined),
+    createDeliveryNoteLine: z.boolean().optional().catch(undefined),
+    editDeliveryNoteId: optionalIdSchema.catch(undefined),
+    printTagDeliveryNoteLineId: optionalIdSchema.catch(undefined),
+    printTagSellOrderLineId: optionalIdSchema.catch(undefined),
+  })
+  .transform(dropOrphanCreateDeliveryNoteLine);
 
 const LATEST_DELIVERY_NOTES_TABLE_STATE: TTableState = { pagination: { pageSize: 6 } };
 
@@ -84,11 +89,18 @@ export const Route = createFileRoute("/create-delivery-note")({
   beforeLoad: () => ({
     title: SERVE_PARTS_LABEL,
   }),
-  loader: async ({ context }) => {
+  loaderDeps: ({ search: { clientId } }) => ({ clientId }),
+  loader: async ({ context, deps: { clientId } }) => {
     const { count, deliveryNotes } = deliveryNoteTableQueries(
       tableDeliveryNoteStateSchema.safeParse(LATEST_DELIVERY_NOTES_TABLE_STATE).data,
     );
-    await preloadLiveQueries(context.dbClient, [count, deliveryNotes]);
+    // Apart, so a Cliente whose lines Postgres cannot load does not keep the delivery notes from rendering too
+    await Promise.all([
+      preloadLiveQueries(context.dbClient, [count, deliveryNotes]),
+      clientId === undefined
+        ? undefined
+        : preloadLiveQueries(context.dbClient, [pendingSellOrderLinesQuery(clientId), clientByIdQuery(clientId)]),
+    ]);
   },
   component: RouteComponent,
   staticData: { userModes: [UserMode.Admin, UserMode.User] },
@@ -96,7 +108,8 @@ export const Route = createFileRoute("/create-delivery-note")({
 });
 
 function RouteComponent() {
-  const { clientId, editDeliveryNoteId, printTagDeliveryNoteLineId, printTagSellOrderLineId } = Route.useSearch();
+  const { clientId, createDeliveryNoteLine, editDeliveryNoteId, printTagDeliveryNoteLineId, printTagSellOrderLineId } =
+    Route.useSearch();
   const navigate = useNavigate();
 
   const [tableState, setTableState] = useState<TTableState | undefined>(LATEST_DELIVERY_NOTES_TABLE_STATE);
@@ -139,7 +152,7 @@ function RouteComponent() {
     [form, setStageSellOrderLinesFormMode],
   );
   const currentClientId = useSelector(form.store, (state) => state.values.clientId);
-  const clientNotes = useQueryClientNotes(currentClientId).data?.notes ?? "";
+  const clientNotes = useQueryClientById(currentClientId ?? undefined).data?.notes ?? "";
 
   useEffect(() => {
     if (currentClientId === (clientId ?? null)) return;
@@ -154,13 +167,7 @@ function RouteComponent() {
     await navigate({ to: "/" });
   }, [navigate]);
 
-  useEffect(() => {
-    // When loading the page, remove the print tag IDs from the URL
-    void navigate({
-      search: (prev) => ({ ...prev, printTagDeliveryNoteLineId: undefined, printTagSellOrderLineId: undefined }),
-      to: ".",
-    });
-  }, [navigate]);
+  useDropPrintTagSearchOnLoad();
 
   if (getPendingSellOrdersError) {
     return (
@@ -339,6 +346,7 @@ function RouteComponent() {
         state={tableDeliveryNoteState}
         onStateChange={setTableState}
         tableMode={TableMode.ReadOnly}
+        createDeliveryNoteLine={createDeliveryNoteLine}
         editDeliveryNoteId={editDeliveryNoteId}
         printTagDeliveryNoteLineId={printTagDeliveryNoteLineId}
         className="mx-auto"

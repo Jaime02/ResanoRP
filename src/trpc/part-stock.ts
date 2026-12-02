@@ -3,8 +3,7 @@ import { TRPCError } from "@trpc/server";
 import { dbTablePartStock } from "@/db/schema";
 import { handleMutationError } from "@/lib/handlers";
 import { createPartStockSchema } from "@/schemas/part-stock";
-import { router } from "@/trpc";
-import { procedure } from "@/trpc";
+import { router, procedure } from "@/trpc";
 
 export default router({
   create: procedure

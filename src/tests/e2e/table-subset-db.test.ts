@@ -3,7 +3,7 @@ import { compileSingleRowExpression, IR, toBooleanPredicate } from "@tanstack/re
 import { getTableName } from "drizzle-orm";
 
 import db from "@/db";
-import { loadTableSubset, MAX_LOOKUP_KEYS } from "@/db/functions/table-subset";
+import { loadTableSubset, MAX_LOOKUP_KEYS, MAX_SUBSET_ROWS } from "@/db/functions/table-subset";
 import { dbTableAuditLog, dbTablePrinter, dbTableSellOrderLine } from "@/db/schema";
 import type { TSubsetRequest } from "@/lib/table-subset-fns";
 import { toPlainExpression } from "@/lib/table-subset-fns";
@@ -39,6 +39,8 @@ test("the rows a query loads from Postgres before PowerSync brings its table, wi
     )) as typeof rows | null;
   const ids = (subset: Array<{ id: number }>) => subset.map(({ id }) => id);
   const sorted = (subset: Array<{ id: number }>) => ids(subset).sort((a, b) => a - b);
+  // More than a browser may look up, whichever of them the table holds
+  const tooManyKeys = fn("in", ref("id"), val(Array.from({ length: MAX_LOOKUP_KEYS + 1 }, (_, index) => index + 1)));
   // TanStack DB's own evaluation of the filter over the whole table, as the collection applies it
   const kept = (where: TExpression) => {
     const predicate = compileSingleRowExpression(where);
@@ -92,10 +94,18 @@ test("the rows a query loads from Postgres before PowerSync brings its table, wi
       fn("eq", ref("partPrice"), val("1.50")),
       fn("gt", ref("description"), val("a")),
       fn("like", ref("description"), val("%a%")),
-      fn("in", ref("id"), val(Array.from({ length: MAX_LOOKUP_KEYS + 1 }, (_, index) => index + 1))),
+      tooManyKeys,
     ]) {
       expect(await load(where), JSON.stringify(toPlainExpression(where))).toBeNull();
     }
+  });
+
+  await test.step("a server render looks up more keys, as it has no PowerSync to wait for", async () => {
+    const subset = (await loadTableSubset({ table, where: toPlainExpression(tooManyKeys) }, false, MAX_SUBSET_ROWS)) as
+      | typeof rows
+      | null;
+    expect(subset).not.toBeNull();
+    expect(sorted(subset!)).toEqual(sorted(kept(tooManyKeys)));
   });
 
   await test.step("a limit keeps the rows TanStack DB keeps, in its order", async () => {

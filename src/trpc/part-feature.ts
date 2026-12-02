@@ -3,7 +3,11 @@ import { eq } from "drizzle-orm";
 
 import { PART_FEATURE_CONSTRAINT, dbTablePartFeature } from "@/db/schema";
 import { handleMutationError } from "@/lib/handlers";
-import { PART_FEATURE_CHECKED_DELETE_ERROR_MESSAGE, PART_FEATURE_CHECKED_RANGE_ERROR_MESSAGE } from "@/messages/part";
+import {
+  PART_FEATURE_CHECKED_DELETE_ERROR_MESSAGE,
+  PART_FEATURE_CHECKED_RANGE_ERROR_MESSAGE,
+  PART_FEATURE_NAME_TAKEN_MESSAGE,
+} from "@/messages/part";
 import { requiredIdObjectSchema } from "@/schemas";
 import {
   createPartFeatureSchema,
@@ -11,13 +15,12 @@ import {
   PART_FEATURE_RANGE_ERROR_MESSAGE,
   updatePartFeatureSchema,
 } from "@/schemas/part-feature";
-import { router } from "@/trpc";
-import { adminProcedure } from "@/trpc";
+import { router, adminProcedure } from "@/trpc";
 
 const uniqueConstraints = [
   {
     constraintName: PART_FEATURE_CONSTRAINT,
-    errorMessage: "El Artículo ya tiene una Característica con ese nombre",
+    errorMessage: PART_FEATURE_NAME_TAKEN_MESSAGE,
   },
 ];
 

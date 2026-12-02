@@ -14,6 +14,7 @@ import {
   dbTableSellOrderLine,
 } from "@/db/schema";
 import { formatPartDimension } from "@/lib/formatters";
+import { PRODUCTION_ORDER_STATUSES, getProductionOrderStatusDisplay } from "@/lib/production-order";
 import {
   BADGE_PRODUCTION_ORDER_DELETED_TEST_ID,
   BUTTON_CLEAR_FILTERS_TEST_ID,
@@ -27,7 +28,6 @@ import {
   BUTTON_RESTORE_TEST_ID,
   BUTTON_SUBMIT_TEST_ID,
   BUTTON_SUCCESS_TEST_ID,
-  BUTTON_TOGGLE_PAGINATION_TEST_ID,
   BUTTON_UNASSIGN_MACHINE_TEST_ID,
   CHECKBOX_COMPATIBLE_MACHINES_TEST_ID,
   COMBOBOX_ASSIGN_MACHINE_TEST_ID,
@@ -53,7 +53,13 @@ import {
 } from "@/lib/test-ids";
 import { translatedEnums } from "@/lib/translations";
 import { BLUEPRINTS_EMPTY_MESSAGE } from "@/messages/blueprint";
-import { DESCRIPTION_LABEL, STATUS_PENDING_LABEL, PART_LABEL, POSITIVE_QUANTITY_MESSAGE } from "@/messages/common";
+import {
+  DESCRIPTION_LABEL,
+  STATUS_PENDING_LABEL,
+  PART_LABEL,
+  POSITIVE_QUANTITY_MESSAGE,
+  NEXT_PAGE_LABEL,
+} from "@/messages/common";
 import {
   PRODUCTION_ORDERS_LABEL,
   PRODUCTION_ORDER_NOT_ASSIGNABLE_MESSAGE,
@@ -136,6 +142,8 @@ import {
   workflowRunProductionOrderOnMachines,
   workflowStopActiveProductionOrder,
 } from "@/tests/workflows/production";
+import { workflowExpectStatusLegend } from "@/tests/workflows/status-legend";
+import { DEFAULT_PAGINATION } from "@/types";
 import type { BaseMachine } from "@/types/machine";
 import type { BasePart } from "@/types/part";
 import type { BaseProductionOrder } from "@/types/production-order";
@@ -307,10 +315,28 @@ test("clear the default status filter of the production orders", async ({ page }
 
   await tableProductionOrders.getByTestId(getButtonClearFilterTestId("statuses")).click();
   await assertTableRowCount(tableProductionOrders, allProductionOrders.length);
+  // Without a status filter the list is paginated
+  await expect(getTableRows(tableProductionOrders)).toHaveCount(DEFAULT_PAGINATION.pageSize!);
+  await expect(page.getByRole("button", { name: NEXT_PAGE_LABEL })).toBeEnabled();
   await expect(tableProductionOrders.getByTestId(getButtonClearFilterTestId("statuses"))).not.toBeVisible();
 
   await page.reload();
   await assertTableRowCount(tableProductionOrders, allProductionOrders.length);
+
+  // So is a list that includes the completed ones
+  const completedProductionOrders = await getProductionOrdersByStatuses([ProductionOrderStatus.Completed]);
+  await page.goto(
+    `/production-order?${new URLSearchParams({
+      [TABLE_PRODUCTION_ORDER_TEST_ID]: JSON.stringify({
+        filters: [{ id: "statuses", value: [ProductionOrderStatus.Completed] }],
+      }),
+    })}`,
+  );
+  await assertTableRowCount(tableProductionOrders, completedProductionOrders.length);
+  await expect(getTableRows(tableProductionOrders)).toHaveCount(
+    Math.min(DEFAULT_PAGINATION.pageSize!, completedProductionOrders.length),
+  );
+  await page.goto("/production-order");
 
   // Setting and clearing another filter must not bring the default status filter back
   const machine = mockMachines.find((mockMachine) => mockMachine.activeProductionOrderId !== null)!;
@@ -322,6 +348,13 @@ test("clear the default status filter of the production orders", async ({ page }
   );
   await getClearComboboxButton(comboboxMachineFilter).click();
   await assertTableRowCount(tableProductionOrders, allProductionOrders.length);
+
+  await workflowExpectStatusLegend(
+    page,
+    tableProductionOrders,
+    PRODUCTION_ORDER_STATUSES,
+    getProductionOrderStatusDisplay,
+  );
 });
 
 test("filter production orders by unchecking and checking statuses", async ({ page }) => {
@@ -544,7 +577,7 @@ test("count, sort and copy the production orders", async ({ page, db }) => {
 
       expect((await getProductionOrdersByStatuses(statuses, { sorts })).map(getDimension)).toEqual(expectedDimensions);
 
-      const state: TTableProductionOrderState = { filters, pagination: { pageSize: productionOrders.length }, sorts };
+      const state: TTableProductionOrderState = { filters, sorts };
       await page.goto(
         `/production-order?${new URLSearchParams({ [TABLE_PRODUCTION_ORDER_TEST_ID]: JSON.stringify(state) })}`,
       );
@@ -567,7 +600,10 @@ test("count, sort and copy the production orders", async ({ page, db }) => {
   });
 });
 
-test("showing every production order renders the rows scrolled into view and expands them", async ({ page, db }) => {
+test("a list without completed production orders renders the rows scrolled into view and expands them", async ({
+  page,
+  db,
+}) => {
   const addedProductionOrdersCount = 60;
   await db.insert(dbTableProductionOrder).values(
     Array.from({ length: addedProductionOrdersCount }, () => ({
@@ -576,11 +612,12 @@ test("showing every production order renders the rows scrolled into view and exp
       quantity: 1,
     })),
   );
-  const productionOrdersCount = mockProductionOrders.length + addedProductionOrdersCount;
+  const statuses = Object.values(ProductionOrderStatus).filter((status) => status !== ProductionOrderStatus.Completed);
+  const productionOrdersCount = (await getProductionOrdersByStatuses(statuses)).length;
 
-  await gotoProductionOrdersWithStatuses(page, Object.values(ProductionOrderStatus));
-  await page.getByTestId(BUTTON_TOGGLE_PAGINATION_TEST_ID).click();
+  await gotoProductionOrdersWithStatuses(page, statuses);
   await assertTableRowCount(tableProductionOrders, productionOrdersCount);
+  await expect(page.getByRole("button", { name: NEXT_PAGE_LABEL })).toHaveCount(0);
   const lastRow = getTableRows(tableProductionOrders).last();
 
   const getFades = async () =>
@@ -897,10 +934,7 @@ test("filter production orders by the dimension and the raw material of their pa
 
   await test.step("a page holds as many production orders as its size, even when the join repeats them", async () => {
     const state: TTableProductionOrderState = {
-      filters: [
-        { id: "statuses", value: Object.values(ProductionOrderStatus) },
-        { id: "materialRawMaterialId", value: getMaterial(2).rawMaterialId },
-      ],
+      filters: [{ id: "materialRawMaterialId", value: getMaterial(2).rawMaterialId }],
       pagination: { pageSize: 2 },
     };
     const productionOrderIds = getProductionOrderIds((part) => hasRawMaterial(part, getMaterial(2).rawMaterialId));

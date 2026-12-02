@@ -1,5 +1,14 @@
 import { tz } from "@date-fns/tz";
-import { addDays, eachMonthOfInterval, endOfDay, format, isSameDay, startOfDay, startOfMonth } from "date-fns";
+import {
+  addDays,
+  differenceInCalendarWeeks,
+  eachMonthOfInterval,
+  endOfDay,
+  format,
+  isSameDay,
+  startOfDay,
+  startOfMonth,
+} from "date-fns";
 
 // The business works in Spain, so a day is a day there wherever the code runs: the server runs in UTC
 export const APP_TIME_ZONE = "Europe/Madrid";
@@ -33,4 +42,9 @@ export function formatAppDate(date: Date, pattern: string): string {
 // The first instant of every month from the one of start to the one of end. date-fns lists a reversed interval backwards
 export function eachAppMonth(start: Date, end: Date): Array<Date> {
   return start > end ? [] : eachMonthOfInterval({ start, end }, inAppTimeZone);
+}
+
+// Weeks start on Monday in Spain
+export function differenceInAppCalendarWeeks(laterDate: Date, earlierDate: Date): number {
+  return differenceInCalendarWeeks(laterDate, earlierDate, { ...inAppTimeZone, weekStartsOn: 1 });
 }

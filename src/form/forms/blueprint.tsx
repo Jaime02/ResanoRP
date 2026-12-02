@@ -43,9 +43,20 @@ export function FormCreateBlueprint() {
           />
         )}
       />
-      <form.AppField
-        name="fileName"
-        children={(field) => <field.TextInput id={DIALOG_CREATE_BLUEPRINT_FILE_NAME_TEST_ID} label={NAME_LABEL} />}
+      <form.Subscribe
+        selector={(state) => state.values.blueprint}
+        children={(blueprint) => (
+          <form.AppField
+            name="fileName"
+            children={(field) => (
+              <field.TextInput
+                id={DIALOG_CREATE_BLUEPRINT_FILE_NAME_TEST_ID}
+                label={NAME_LABEL}
+                readOnly={blueprint == null}
+              />
+            )}
+          />
+        )}
       />
     </div>
   );

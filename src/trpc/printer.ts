@@ -5,8 +5,9 @@ import type { z } from "zod";
 import type { TDatabase } from "@/db";
 import { dbTablePrinter, PUBLIC_PRINTER_COLUMNS } from "@/db/schema";
 import { pingPrinter, printPdfOnPrinter } from "@/files/printer";
+import { printTrace, traceStep } from "@/files/printer/common";
 import { handleMutationError } from "@/lib/handlers";
-import logger from "@/logging/logger";
+import logger, { printsLogger } from "@/logging/logger";
 import { LogMessages } from "@/logging/types";
 import {
   PRINTER_FILE_UNAVAILABLE_MESSAGE,
@@ -119,24 +120,47 @@ export default router({
     .mutation(async ({ ctx, input }) => {
       const printer = await getPrinter(ctx.db, input.printerId);
 
+      const startedAt = Date.now();
+      const steps: Array<Record<string, unknown>> = [];
+      const getPrintDetails = (pdf?: Buffer) => ({
+        elapsedMs: Date.now() - startedAt,
+        filePath: input.filePath,
+        pdfBytes: pdf?.length,
+        printer: {
+          address: printer.address,
+          kind: printer.kind,
+          name: printer.name,
+          shareName: printer.shareName,
+        },
+        printerId: printer.id,
+        steps,
+      });
+
       let pdf: Buffer;
       try {
-        const response = await fetch(`${APP_URL}${input.filePath}`, {
-          headers: ctx.cookie === null ? undefined : { Cookie: ctx.cookie },
-        });
-        if (!response.ok) {
-          throw new Error(`The file request answered with HTTP ${response.status}`);
-        }
-        pdf = Buffer.from(await response.arrayBuffer());
+        pdf = await printTrace.run(steps, async () =>
+          traceStep("download the file", async () => {
+            const response = await fetch(`${APP_URL}${input.filePath}`, {
+              headers: ctx.cookie === null ? undefined : { Cookie: ctx.cookie },
+            });
+            if (!response.ok) {
+              throw new Error(`The file request answered with HTTP ${response.status}`);
+            }
+            return Buffer.from(await response.arrayBuffer());
+          }),
+        );
       } catch (error) {
         logger.error(LogMessages.printerFileReadFailed, { error, filePath: input.filePath });
+        printsLogger.info(LogMessages.printerFileReadFailed, getPrintDetails());
         throw new TRPCError({ code: "INTERNAL_SERVER_ERROR", message: PRINTER_FILE_UNAVAILABLE_MESSAGE });
       }
 
       try {
-        await printPdfOnPrinter(printer, pdf);
+        await printTrace.run(steps, async () => printPdfOnPrinter(printer, pdf));
+        printsLogger.info(LogMessages.printerPrinted, getPrintDetails(pdf));
       } catch (error) {
-        logger.error(LogMessages.printerPrintFailed, { error, printerId: printer.id });
+        logger.error(LogMessages.printerPrintFailed, { ...getPrintDetails(pdf), error });
+        printsLogger.info(LogMessages.printerPrintFailed, getPrintDetails(pdf));
         throw new TRPCError({ code: "INTERNAL_SERVER_ERROR", message: PRINTER_UNREACHABLE_MESSAGE(printer.name) });
       }
     }),

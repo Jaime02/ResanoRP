@@ -48,9 +48,9 @@ export default function LayoutBlueprintViewer({
         pdfViewerClassName={pdfViewerClassName}
         fullScreenContent={fullScreenContent}
         renderHeader={(toolbar, disabled) => (
-          <CardHeader className="w-full">
+          <CardHeader className="flex w-full flex-wrap">
             <CardTitle>{blueprint.fileName}</CardTitle>
-            <CardAction className="flex-wrap justify-end">
+            <CardAction className="ml-auto flex-wrap justify-end">
               {navigation}
               {toolbar}
               <ModelActions

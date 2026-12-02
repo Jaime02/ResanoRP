@@ -13,19 +13,11 @@ import usePartPriceEstimatorForm from "@/form/hooks/use-part-price-estimator";
 import { DIALOG_ERROR_GET_PART_BY_ID_QUERY_TEST_ID } from "@/lib/test-ids";
 import { OPEN_PART_LABEL, PART_FETCH_ERROR_MESSAGE, PART_FETCH_ERROR_TITLE } from "@/messages/part";
 import { PENDING_PRICES_LABEL, PRICE_CALCULATOR_TITLE } from "@/messages/part-price";
-import { optionalIdSchema, stringSchema } from "@/schemas";
+import { partFormSearchSchema } from "@/schemas/part";
 import { FormMode } from "@/types";
 
 const routeParamsSchema = z.object({
   partId: z.coerce.number().int().positive(),
-});
-
-const routeSearchSchema = z.object({
-  createBlueprint: z.boolean().optional().catch(undefined),
-  createPartReference: z.boolean().optional().catch(undefined),
-  editPartPriceId: optionalIdSchema.catch(undefined),
-  editPartReferenceId: optionalIdSchema.catch(undefined),
-  tab: stringSchema().optional().catch(undefined),
 });
 
 export const Route = createFileRoute("/price-calculator/$partId")({
@@ -35,12 +27,13 @@ export const Route = createFileRoute("/price-calculator/$partId")({
   component: RouteComponent,
   params: routeParamsSchema,
   staticData: { userModes: [UserMode.Admin] },
-  validateSearch: routeSearchSchema,
+  validateSearch: partFormSearchSchema,
 });
 
 function RouteComponent() {
   const { partId } = Route.useParams();
-  const { tab, editPartPriceId, createBlueprint, createPartReference, editPartReferenceId } = Route.useSearch();
+  const { tab, createBlueprint, createPartComponent, createPartFeature, createPartReference, editPartReferenceId } =
+    Route.useSearch();
 
   const { isAdmin } = useAppContext();
   const navigate = useNavigate();
@@ -52,8 +45,9 @@ function RouteComponent() {
       search: (prev) => ({
         ...prev,
         createBlueprint: undefined,
+        createPartComponent: undefined,
+        createPartFeature: undefined,
         createPartReference: undefined,
-        editPartPriceId: undefined,
         editPartReferenceId: undefined,
       }),
       to: ".",
@@ -104,8 +98,9 @@ function RouteComponent() {
           form={formPart}
           validationSchema={validationSchemaPart}
           isLoading={isLoadingPart}
-          editPartPriceId={editPartPriceId}
           createBlueprint={createBlueprint}
+          createPartComponent={createPartComponent}
+          createPartFeature={createPartFeature}
           createPartReference={createPartReference}
           editPartReferenceId={editPartReferenceId}
         />

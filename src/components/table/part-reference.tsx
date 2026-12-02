@@ -39,6 +39,7 @@ interface PartReferencesTableProps extends PublicBaseTableProps<TPartFormPartRef
   createPartReference?: boolean;
   editPartReferenceId?: number;
   editPartId?: number;
+  isPartLoading: boolean;
 }
 
 const columnHelper = createTableColumnHelper<TPartFormPartReference>();
@@ -49,6 +50,7 @@ export default function PartReferencesTable({
   createPartReference,
   editPartReferenceId,
   editPartId,
+  isPartLoading,
   ...props
 }: PartReferencesTableProps) {
   const { showToastOnTransaction, showToastOnTRPCMutation } = useAppContext();
@@ -160,6 +162,12 @@ export default function PartReferencesTable({
       <CreateEditPartReferenceDialog
         createPartReference={createPartReference}
         editingPartReference={editingPartReference}
+        isEditingPartReferenceMissing={
+          editPartReferenceId !== undefined &&
+          !isPartLoading &&
+          partReferences !== undefined &&
+          editingPartReference === undefined
+        }
         editingPartId={editPartId}
       />
     </>

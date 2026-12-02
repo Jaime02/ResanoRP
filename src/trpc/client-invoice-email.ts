@@ -7,8 +7,7 @@ import { handleMutationError } from "@/lib/handlers";
 import { CLIENT_INVOICE_EMAIL_DELETED_CLIENT_MESSAGE, CLIENT_INVOICE_EMAIL_TAKEN_MESSAGE } from "@/messages/client";
 import { requiredIdObjectSchema } from "@/schemas";
 import { createClientInvoiceEmailSchema } from "@/schemas/client-invoice-email";
-import { router } from "@/trpc";
-import { adminProcedure } from "@/trpc";
+import { router, adminProcedure } from "@/trpc";
 
 const uniqueConstraints = [
   {

@@ -23,18 +23,19 @@ import { openAndConfirmAlertDialog } from "@/tests/utils/components/alert-dialog
 import { assertFormLoaded, getFormInputByLabel } from "@/tests/utils/components/form";
 import { findTableRowByText } from "@/tests/utils/components/table";
 import { expectSingleSuccessToast } from "@/tests/utils/components/toast";
+import { MaintenanceTab } from "@/types";
 
 export async function workflowCreateMachine(page: Page, machineId: number, machineName: string, minDiameter?: number) {
   const tableMaintenanceMachine = page.getByTestId(TABLE_MACHINE_TEST_ID);
   const dialogCreateMachine = page.getByTestId(DIALOG_CREATE_MACHINE_TEST_ID);
 
-  await page.goto("/maintenance?tab=machine");
+  await page.goto(`/maintenance?tab=${MaintenanceTab.Machine}`);
 
   expect(await getMachineById(machineId)).toBeUndefined();
 
   await page.getByRole("button", { name: MACHINE_CREATE_TITLE }).click();
 
-  await expect(page).toHaveURL("/maintenance?tab=machine&createMachine=true");
+  await expect(page).toHaveURL(`/maintenance?tab=${MaintenanceTab.Machine}&createMachine=true`);
   await expect(dialogCreateMachine).toBeVisible();
 
   await getFormInputByLabel(dialogCreateMachine, NAME_LABEL).fill(machineName);
@@ -58,7 +59,7 @@ export async function workflowEditMachine(page: Page, machineId: number, current
   const tableMaintenanceMachine = page.getByTestId(TABLE_MACHINE_TEST_ID);
   const formMachine = page.getByTestId(FORM_MACHINE_TEST_ID);
 
-  await page.goto("/maintenance?tab=machine");
+  await page.goto(`/maintenance?tab=${MaintenanceTab.Machine}`);
 
   await (await findTableRowByText(tableMaintenanceMachine, currentName)).getByTestId(BUTTON_EDIT_TEST_ID).click();
 
@@ -79,7 +80,7 @@ export async function workflowEditMachine(page: Page, machineId: number, current
 export async function workflowDeleteMachine(page: Page, machineId: number, machineName: string) {
   const tableMaintenanceMachine = page.getByTestId(TABLE_MACHINE_TEST_ID);
 
-  await page.goto("/maintenance?tab=machine");
+  await page.goto(`/maintenance?tab=${MaintenanceTab.Machine}`);
 
   await expect(tableMaintenanceMachine.getByText(machineName, { exact: true })).toBeVisible();
 

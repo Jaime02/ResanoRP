@@ -3,7 +3,7 @@ import { eq } from "drizzle-orm";
 
 import type { TDatabase } from "@/db";
 import { getProductionOrderById } from "@/db/functions/production-order";
-import { dbTablePartFeature, dbTableQualityCheck } from "@/db/schema";
+import { dbTablePartFeature, dbTableProductionOrder, dbTableQualityCheck } from "@/db/schema";
 import { handleMutationError } from "@/lib/handlers";
 import { isWithinPartFeatureRange } from "@/schemas/part-feature";
 import { createQualityCheckSchema } from "@/schemas/quality-check";
@@ -39,6 +39,12 @@ export default router({
     .mutation(async ({ ctx, input }) =>
       ctx.db.transaction(async (tx) => {
         try {
+          // Locked, so the saves of a Orden de producción take turns to be dated
+          await tx
+            .select({ id: dbTableProductionOrder.id })
+            .from(dbTableProductionOrder)
+            .where(eq(dbTableProductionOrder.id, input.productionOrderId))
+            .for("no key update");
           const productionOrder = await getQualityControlProductionOrder(input.productionOrderId, tx);
           const partFeatures = await tx
             .select()
@@ -56,7 +62,12 @@ export default router({
             });
           }
 
-          const checkedAt = new Date();
+          const latestCheck = await tx.query.dbTableQualityCheck.findFirst({
+            where: { productionOrderId: productionOrder.id },
+            orderBy: { checkedAt: "desc" },
+          });
+          // The date alone tells the saves apart, each one is a column of the table, so no two can share it
+          const checkedAt = new Date(Math.max(Date.now(), (latestCheck?.checkedAt.getTime() ?? 0) + 1));
           const qualityChecks = await tx
             .insert(dbTableQualityCheck)
             .values(

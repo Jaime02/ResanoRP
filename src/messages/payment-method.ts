@@ -14,3 +14,4 @@ export const PAYMENT_METHOD_DUE_DAYS_COLUMN_LABEL = "Vencimiento (días)";
 export const PAYMENT_METHOD_GENERATES_RECEIPT_LABEL = "Genera recibo";
 export const PAYMENT_METHOD_CREATED_MESSAGE = "Forma de pago creada";
 export const PAYMENT_METHOD_EDITED_MESSAGE = "Forma de pago editada";
+export const PAYMENT_METHOD_NAME_TAKEN_MESSAGE = "Existe una Forma de pago con el mismo nombre";

@@ -7,7 +7,7 @@ import { groupStagedSellOrderLines, splitQuantityFifo } from "@/lib/sell-order-l
 import log from "@/logging/log";
 import { LogMessages, LoggerLevels } from "@/logging/types";
 import { DELIVERY_NOTE_CREATED_MESSAGE, LINES_ADDED_TO_DELIVERY_NOTE_MESSAGE } from "@/messages/delivery-note";
-import { useQueryClientDefaultDeliveryMethod, useQueryClientSplitSellOrdersInDeliveryNotes } from "@/queries/client";
+import { useQueryClientById } from "@/queries/client";
 import { useQueryPendingSellOrderLines } from "@/queries/sell-order-line";
 import type { TPendingSellOrderLine } from "@/queries/sell-order-line";
 import { appendLinesToDeliveryNoteSchema, createDeliveryNoteWithLinesSchema } from "@/schemas/delivery-note";
@@ -112,19 +112,9 @@ export function useStageSellOrderLinesForm({ defaultClientId, onSubmit }: UseSta
   // The schema leaves out the lines at 0 of a part, so it would silently skip a whole part set to 0
   const hasEmptyStagedPart = stagedPartRows.some((row) => row.quantity === 0);
 
-  const { data: defaultDeliveryMethodOfClient, isLoading: isLoadingDefaultDeliveryMethod } =
-    useQueryClientDefaultDeliveryMethod(clientId);
-
-  const suggestedDeliveryMethodId = useMemo(() => {
-    if (clientId === null || defaultDeliveryMethodOfClient == null) {
-      return null;
-    }
-    return defaultDeliveryMethodOfClient.id;
-  }, [clientId, defaultDeliveryMethodOfClient]);
-
-  const { data: clientSplitSellOrders, isLoading: isLoadingClientSplitSellOrders } =
-    useQueryClientSplitSellOrdersInDeliveryNotes(clientId);
-  const splitSellOrdersInDeliveryNotes = clientSplitSellOrders?.splitSellOrdersInDeliveryNotes === true;
+  const { data: client, isLoading: isLoadingClient } = useQueryClientById(clientId ?? undefined);
+  const suggestedDeliveryMethodId = client?.defaultDeliveryMethodId ?? null;
+  const splitSellOrdersInDeliveryNotes = client?.splitSellOrdersInDeliveryNotes === true;
 
   const stagedSellOrderId = splitSellOrdersInDeliveryNotes
     ? pendingSellOrderLines?.find((line) => stagedSellOrderLines?.some((staged) => staged.id === line.id) === true)
@@ -226,8 +216,7 @@ export function useStageSellOrderLinesForm({ defaultClientId, onSubmit }: UseSta
 
   const isSubmitting = useSelector(form.store, (state) => state.isSubmitting);
 
-  const isLoading =
-    isLoadingPendingSellOrders || isLoadingDefaultDeliveryMethod || isLoadingClientSplitSellOrders || isSubmitting;
+  const isLoading = isLoadingPendingSellOrders || isLoadingClient || isSubmitting;
 
   return {
     form,

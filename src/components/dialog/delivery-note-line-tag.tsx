@@ -15,6 +15,7 @@ import {
   DIALOG_TAG_PRINT_CONTENT_TEST_ID,
   INPUT_TAG_PART_QUANTITY_TEST_ID,
 } from "@/lib/test-ids";
+import { NO_PRINT_TAG_SEARCH } from "@/lib/use-drop-print-tag-search";
 import { ACTIONS_LABEL, PRINT_LABEL, TOTAL_LABEL } from "@/messages/common";
 import {
   ADD_LABEL_GROUP_LABEL,
@@ -42,7 +43,7 @@ export default function DialogPartTag({
     async () =>
       navigate({
         replace: true,
-        search: (prev) => ({ ...prev, printTagDeliveryNoteLineId: undefined, printTagSellOrderLineId: undefined }),
+        search: (prev) => ({ ...prev, ...NO_PRINT_TAG_SEARCH }),
         to: ".",
       }),
     [navigate],

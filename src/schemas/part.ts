@@ -7,11 +7,14 @@ import {
   fileNameSchema,
   nullableIdSchema,
   optionalFileSchema,
+  optionalIdSchema,
   requiredIdSchema,
   stringSchema,
   tableStateSchema,
   nullableDateSchema,
 } from "@/schemas";
+import { dropParamsOfHiddenTabs } from "@/schemas/utils";
+import { PartTab } from "@/types";
 
 const basePartSchema = z.object({
   coatingId: nullableIdSchema,
@@ -94,3 +97,23 @@ export type TPartPopoverFilterId = (typeof PART_POPOVER_FILTER_IDS)[number];
 
 export const tablePartStateSchema = tableStateSchema({ filtersSchema: partFiltersSchema });
 export type TTablePartState = z.infer<typeof tablePartStateSchema>;
+
+// Of every page that shows the Artículo form
+export const partFormSearchSchema = z
+  .object({
+    createBlueprint: z.boolean().optional().catch(undefined),
+    createPartComponent: z.boolean().optional().catch(undefined),
+    createPartFeature: z.boolean().optional().catch(undefined),
+    createPartReference: z.boolean().optional().catch(undefined),
+    editPartReferenceId: optionalIdSchema.catch(undefined),
+    tab: stringSchema().optional().catch(undefined),
+  })
+  .transform((search) =>
+    dropParamsOfHiddenTabs(search, PartTab.Info, {
+      createBlueprint: PartTab.Blueprints,
+      createPartComponent: PartTab.Components,
+      createPartFeature: PartTab.Blueprints,
+      createPartReference: PartTab.Info,
+      editPartReferenceId: PartTab.Info,
+    }),
+  );

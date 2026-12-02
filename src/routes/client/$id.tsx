@@ -33,7 +33,7 @@ import {
 } from "@/messages/client";
 import { CLIENT_LABEL, RESTORE_LABEL, DELETE_LABEL } from "@/messages/common";
 import trpc from "@/trpc/trpc-client";
-import { FormMode } from "@/types";
+import { FormMode, MaintenanceTab } from "@/types";
 
 const routeParamsSchema = z.object({
   id: z.coerce.number().int().positive(),
@@ -76,7 +76,7 @@ function RouteComponent() {
         testId={DIALOG_ERROR_GET_CLIENT_BY_ID_QUERY_TEST_ID}
         title={CLIENT_FETCH_ERROR_TITLE}
         errorMessage={CLIENT_FETCH_ERROR_MESSAGE}
-        onClose={() => void navigate({ search: { tab: "client" }, to: "/maintenance" })}
+        onClose={() => void navigate({ search: { tab: MaintenanceTab.Client }, to: "/maintenance" })}
       />
     );
   }
@@ -91,7 +91,7 @@ function RouteComponent() {
       className="items-center"
     >
       <div className="flex flex-row items-center gap-2">
-        <ButtonLink to="/maintenance" search={{ tab: "client" }}>
+        <ButtonLink to="/maintenance" search={{ tab: MaintenanceTab.Client }}>
           {VIEW_CLIENTS_LABEL}
         </ButtonLink>
         {client?.deletedAt && (

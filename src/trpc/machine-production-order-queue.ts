@@ -17,8 +17,7 @@ import {
   removeProductionOrderFromMachineQueueSchema,
 } from "@/schemas/machine-production-order-queue";
 import { ProductionOrderStatus } from "@/schemas/production-order";
-import { router } from "@/trpc";
-import { procedure } from "@/trpc";
+import { router, procedure } from "@/trpc";
 
 const uniqueConstraints = [
   {

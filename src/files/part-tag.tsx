@@ -4,8 +4,7 @@ import { Fragment } from "react";
 
 import ResanoLogo from "@/components/images/ResanoLogo";
 import { Separator } from "@/components/ui/separator";
-import { renderPdf } from "@/files";
-import { AutoFitText } from "@/files";
+import { renderPdf, AutoFitText } from "@/files";
 import { formatDate, formatPartUnits } from "@/lib/formatters";
 import { allocateTagSellOrders, getTagClientText, getTagSellOrderQuantityText } from "@/lib/part-tag";
 import type { TTagSellOrder } from "@/lib/part-tag";

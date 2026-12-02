@@ -93,10 +93,10 @@ export default function TableDeliveryNote({
         id: "client",
         enableColumnFilter: true,
         enableSorting: true,
-        enableResizing: true,
         size: 300,
         meta: {
           dataType: CellDataType.Combobox,
+          fillWidth: true,
           renderFilter: ({ value, onChange }) => (
             <ComboboxClient
               testId={COMBOBOX_FILTER_CLIENT_TEST_ID}

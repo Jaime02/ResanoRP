@@ -24,6 +24,7 @@ import {
   SHOW_DELETED_DELIVERY_METHODS_LABEL,
   DELIVERY_METHOD_CREATED_MESSAGE,
   DELIVERY_METHOD_EDITED_MESSAGE,
+  DELIVERY_METHOD_NAME_TAKEN_MESSAGE,
 } from "@/messages/delivery-method";
 import { mockClients, mockDeliveryMethods, mockDeliveryNotes } from "@/tests/mock-data";
 import { closeDialog, openAndConfirmAlertDialog } from "@/tests/utils/components/alert-dialog";
@@ -51,9 +52,9 @@ import {
   workflowRejectRenameToTakenName,
   workflowReuseDeletedName,
 } from "@/tests/workflows/unique-name";
+import { MaintenanceTab } from "@/types";
 
-const MAINTENANCE_DELIVERY_METHOD_URL = "/maintenance?tab=deliveryMethod";
-const NAME_TAKEN_MESSAGE = "Existe un Transporte con el mismo nombre";
+const MAINTENANCE_DELIVERY_METHOD_URL = `/maintenance?tab=${MaintenanceTab.DeliveryMethod}`;
 
 test("manage the Transportes", async ({ page, db }) => {
   const activeDeliveryMethods = mockDeliveryMethods.filter((deliveryMethod) => deliveryMethod.deletedAt === null);
@@ -96,7 +97,7 @@ test("manage the Transportes", async ({ page, db }) => {
       insertDuplicate: async (name) => db.insert(dbTableDeliveryMethod).values({ name }),
       constraintName: DELIVERY_METHOD_NAME_CONSTRAINT,
       table: dbTableDeliveryMethod,
-      errorMessage: NAME_TAKEN_MESSAGE,
+      errorMessage: DELIVERY_METHOD_NAME_TAKEN_MESSAGE,
     });
 
     await workflowRejectRenameToTakenName({
@@ -109,7 +110,7 @@ test("manage the Transportes", async ({ page, db }) => {
       getName: async (id) => (await db.query.dbTableDeliveryMethod.findFirst({ where: { id } }))?.name,
       table: dbTableDeliveryMethod,
       constraintName: DELIVERY_METHOD_NAME_CONSTRAINT,
-      errorMessage: NAME_TAKEN_MESSAGE,
+      errorMessage: DELIVERY_METHOD_NAME_TAKEN_MESSAGE,
     });
 
     expect(await db.query.dbTableDeliveryMethod.findMany({ orderBy: { id: "asc" } })).toEqual(mockDeliveryMethods);
@@ -182,7 +183,7 @@ test("manage the Transportes", async ({ page, db }) => {
         const popoverDeleted = getPopoverContent(page);
         await expect(popoverDeleted).toContainText(STATUS_DELETED_LABEL);
         await popoverDeleted.getByTestId(BUTTON_LINK_DELIVERY_METHODS_TEST_ID).click();
-        await expect(page).toHaveURL(/\/maintenance\?tab=deliveryMethod/);
+        await expect(page).toHaveURL(MAINTENANCE_DELIVERY_METHOD_URL);
         await expect(tableDeliveryMethod).toBeVisible();
         await page.goBack();
         await expect(dialogCreateEditDeliveryNote).toBeVisible();
@@ -217,7 +218,7 @@ test("manage the Transportes", async ({ page, db }) => {
           dbTableDeliveryMethod,
           deliveryMethod.name,
         ),
-        errorMessage: NAME_TAKEN_MESSAGE,
+        errorMessage: DELIVERY_METHOD_NAME_TAKEN_MESSAGE,
       });
     }
   });

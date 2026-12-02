@@ -45,7 +45,7 @@ const columnSql = (column: PgColumn) =>
  * filter keeps, or more than MAX_SUBSET_ROWS. An extra row is as wrong as a missing one, since a `not` turns one into
  * the other, so a filter is only translated where Postgres and TanStack DB compare the same values the same way
  */
-export async function loadTableSubset(request: TSubsetRequest, isAdmin: boolean) {
+export async function loadTableSubset(request: TSubsetRequest, isAdmin: boolean, maxLookupKeys = MAX_LOOKUP_KEYS) {
   const dbTable = Object.values(dbSchema).find((value) => is(value, PgTable) && getTableName(value) === request.table);
   if (dbTable === undefined || !is(dbTable, PgTable)) throw new Error(`Unknown table ${request.table}`);
   if (ADMIN_ONLY_TABLES.has(dbTable) && !isAdmin) return [];
@@ -92,7 +92,7 @@ export async function loadTableSubset(request: TSubsetRequest, isAdmin: boolean)
         return refuse("in without a column and a list");
       }
       const items: Array<unknown> = list.value.filter((item) => item !== null && item !== undefined);
-      if (items.length > MAX_LOOKUP_KEYS) return refuse(`in with ${items.length} keys`);
+      if (items.length > maxLookupKeys) return refuse(`in with ${items.length} keys`);
       if (items.some((item) => typeof item !== EQUALITY_TYPES[column.columnType])) {
         return refuse(`in on ${column.columnType}`);
       }

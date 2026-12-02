@@ -9,14 +9,23 @@ import { BACKOFFICE_LABEL } from "@/messages/backoffice";
 import { optionalIdSchema } from "@/schemas";
 import { tableAuditLogStateSchema } from "@/schemas/audit-log";
 import { tableUserStateSchema } from "@/schemas/user";
+import { dropParamsOfHiddenTabs } from "@/schemas/utils";
+import { BackofficeTab } from "@/types";
 
-const routeSearchSchema = z.object({
-  createUser: z.boolean().optional().catch(undefined),
-  editUserId: optionalIdSchema.catch(undefined),
-  [TABLE_AUDIT_LOG_TEST_ID]: tableAuditLogStateSchema.optional().catch(undefined),
-  [TABLE_USER_TEST_ID]: tableUserStateSchema.optional().catch(undefined),
-  tab: z.string().optional().catch(undefined),
-});
+const routeSearchSchema = z
+  .object({
+    createUser: z.boolean().optional().catch(undefined),
+    editUserId: optionalIdSchema.catch(undefined),
+    [TABLE_AUDIT_LOG_TEST_ID]: tableAuditLogStateSchema.optional().catch(undefined),
+    [TABLE_USER_TEST_ID]: tableUserStateSchema.optional().catch(undefined),
+    tab: z.string().optional().catch(undefined),
+  })
+  .transform((search) =>
+    dropParamsOfHiddenTabs(search, BackofficeTab.Audit, {
+      createUser: BackofficeTab.Users,
+      editUserId: BackofficeTab.Users,
+    }),
+  );
 
 export const Route = createFileRoute("/backoffice")({
   beforeLoad: () => ({

@@ -8,8 +8,9 @@ import { mockConfigurations } from "@/tests/mock-data";
 import { InputElementType, assertFormLoaded, getFormInputByLabel } from "@/tests/utils/components/form";
 import { expectSingleSuccessToast } from "@/tests/utils/components/toast";
 import { test } from "@/tests/utils/fixtures";
+import { MaintenanceTab } from "@/types";
 
-const MAINTENANCE_CONFIGURATION_URL = "/maintenance?tab=configuration";
+const MAINTENANCE_CONFIGURATION_URL = `/maintenance?tab=${MaintenanceTab.Configuration}`;
 
 test("edit the Configuración", async ({ page }) => {
   const [mockConfiguration] = mockConfigurations;

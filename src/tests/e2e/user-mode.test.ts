@@ -24,6 +24,7 @@ import {
   FORM_MACHINE_SELECTION_TEST_ID,
   FORM_SELL_ORDER_TEST_ID,
   PICKER_TREATMENT_HISTORY_PART_TEST_ID,
+  POPOVER_CONTENT_TEST_ID,
   SPAN_CURRENT_USER_MODE_TEST_ID,
   SPAN_SELL_ORDER_LINES_TOTAL_TEST_ID,
   TABLE_DELIVERY_NOTE_LINE_TEST_ID,
@@ -32,11 +33,13 @@ import {
   TABLE_MACHINE_PRODUCTION_HISTORY_TEST_ID,
   TABLE_SELL_ORDER_LINE_TEST_ID,
   TABLE_SELL_ORDER_TEST_ID,
+  TABLE_TREATMENT_PENDING_TEST_ID,
   TOOLTIP_PART_REFERENCES_TEST_ID,
 } from "@/lib/test-ids";
 import { ADMIN_LOGIN_ERROR_CODES, ADMIN_SESSION_AUDIT_PATHS } from "@/logging/audit";
 import { LogMessages, LoggerLevels } from "@/logging/types";
 import {
+  CLIENT_LABEL,
   MACHINE_LABEL,
   PART_LABEL,
   PRICE_LABEL,
@@ -65,7 +68,6 @@ import {
   mockDeliveryNotes,
   mockInvoices,
   mockMachines,
-  mockPartPrices,
   mockPartProduction,
   mockPartReferences,
   mockParts,
@@ -244,8 +246,8 @@ const getSellOrderReference = (sellOrderLineId: number) => {
 async function assertSellOrderPage(page: Page, sellOrderId: number, userMode: UserMode) {
   const isAdmin = userMode === UserMode.Admin;
   const path = `/sell-order/${sellOrderId}`;
-  // The other user modes ignore the search params that open the creation of a Línea and its price
-  await page.goto(isAdmin ? path : `${path}?createSellOrderLine=true&editPartPriceId=${mockPartPrices[0].id}`);
+  // The other user modes ignore the search param that opens the creation of a Línea
+  await page.goto(isAdmin ? path : `${path}?createSellOrderLine=true`);
   await expect(page, path).toHaveURL((url) => url.pathname === path);
 
   const formSellOrder = page.getByTestId(FORM_SELL_ORDER_TEST_ID);
@@ -332,6 +334,27 @@ for (const { userMode, machineId, allowedPaths, blockedPaths } of [
 
     // Only the Administrador creates Artículos, in another tab so the form behind the picker keeps its values
     await page.goto("/treatment");
+
+    // The Referencias of a pending Orden de producción without Línea link to their Cliente too
+    const rowWithReferences = getTableRows(page.getByTestId(TABLE_TREATMENT_PENDING_TEST_ID))
+      .filter({ has: page.getByTestId(TOOLTIP_PART_REFERENCES_TEST_ID) })
+      .first();
+    await rowWithReferences.getByTestId(TOOLTIP_PART_REFERENCES_TEST_ID).hover();
+    const popoverReferences = page.getByTestId(POPOVER_CONTENT_TEST_ID);
+    await expect(popoverReferences.getByRole("columnheader", { name: CLIENT_LABEL })).toBeVisible();
+    const productionOrderId = Number(await rowWithReferences.getAttribute("data-testid"));
+    const { partId } = mockProductionOrders.find(({ id }) => id === productionOrderId)!;
+    for (const { clientId } of mockPartReferences.filter((partReference) => partReference.partId === partId)) {
+      if (clientId === null) continue;
+      const client = getMockClientById(clientId)!;
+      await expect(popoverReferences).toContainText(client.name);
+      const linkClient = popoverReferences.getByRole("link", { name: client.name });
+      await expect(linkClient).toHaveCount(userMode === UserMode.Admin ? 1 : 0);
+      if (userMode === UserMode.Admin) {
+        await expect(linkClient).toHaveAttribute("href", `/client/${client.id}`);
+      }
+    }
+
     const { dialogPickerPartContent } = await openPartPicker(
       page,
       page.getByTestId(PICKER_TREATMENT_HISTORY_PART_TEST_ID),

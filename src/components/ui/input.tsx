@@ -21,7 +21,7 @@ export function Input({ testId, className, isValid = true, value, ...props }: In
         "field-sizing-content rounded-md outline-none dark:bg-border/30",
         "selection:bg-primary selection:text-primary-foreground placeholder:text-muted-foreground",
         "aria-invalid:border-destructive aria-invalid:ring-destructive/60",
-        "h-10 w-base-input max-w-full px-3 py-2",
+        "min-w-base-input h-9 max-w-full px-3",
         "border-2 border-primary disabled:border disabled:border-border",
         props.readOnly === true
           ? "cursor-not-allowed border-border bg-muted caret-transparent"

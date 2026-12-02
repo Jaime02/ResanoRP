@@ -1,9 +1,10 @@
 import { flexRender, useTable } from "@tanstack/react-table";
-import type { Cell, ColumnDef, ExpandedState, Row } from "@tanstack/react-table";
+import type { Cell, Column, ColumnDef, ExpandedState, Row } from "@tanstack/react-table";
 import { ChevronLeftIcon, ChevronRightIcon, ChevronsLeftIcon, ChevronsRightIcon } from "lucide-react";
 import { Fragment, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 
 import BaseTableHead from "@/components/table/base-table-head";
+import { NUMBER_CLASS_NAME } from "@/components/table/class-names";
 import { baseTableFeatures, isCellEditable } from "@/components/table/column-helper";
 import { CustomFiltersContext } from "@/components/table/custom-filters-context";
 import EditableCell from "@/components/table/editable-cell";
@@ -11,7 +12,7 @@ import expanderCustomFiltersColumn, { EXPANDER_COLUMN_ID } from "@/components/ta
 import NoDataRow from "@/components/table/no-data-row";
 import type { TOnRadioSelectedRowChange } from "@/components/table/radio-column";
 import radioColumn from "@/components/table/radio-column";
-import { TABLE_ROW_HEIGHT_PX } from "@/components/table/row-height";
+import { TABLE_HEADER_HEIGHT_PX, TABLE_ROW_HEIGHT_PX } from "@/components/table/row-height";
 import SkeletonRow from "@/components/table/skeleton-row";
 import VirtualizedRows from "@/components/table/virtualized-rows";
 import { Button } from "@/components/ui/button";
@@ -78,6 +79,7 @@ export interface PublicBaseTableProps<TRow extends TBaseModel, TState extends TT
   isLoading?: boolean;
   rowCount?: number | null;
   virtualized?: boolean;
+  visibleRowsCount?: number;
   state?: TState;
   defaultState?: TState;
   onStateChange?: (updater: React.SetStateAction<TTableState | undefined>) => void;
@@ -95,9 +97,15 @@ interface BaseTableProps<TRow extends TBaseModel, TState extends TTableState> ex
 export type TBaseTableFeatures = typeof baseTableFeatures;
 
 // A table wider than its content gives the extra width only to columns without a `width`, so leaving it out of the
-// resizable ones makes them take that space while the rest stay as narrow as their content
-const getColumnSizeStyle = (canResize: boolean, size: string): React.CSSProperties =>
-  canResize ? { minWidth: size, maxWidth: size } : { width: size };
+// resizable and fillWidth ones makes them take that space while the rest stay as narrow as their content
+const getColumnSizeStyle = <TRow extends TBaseModel>(
+  column: Column<TBaseTableFeatures, TRow>,
+  size: string,
+): React.CSSProperties => {
+  if (column.getCanResize()) return { minWidth: size, maxWidth: size };
+  if (column.columnDef.meta?.fillWidth === true) return { minWidth: size };
+  return { width: size };
+};
 
 export default function BaseTable<TRow extends TBaseModel, TState extends TTableState>({
   testId,
@@ -130,6 +138,7 @@ export default function BaseTable<TRow extends TBaseModel, TState extends TTable
   isLoading = false,
   rowCount,
   virtualized = false,
+  visibleRowsCount,
   onStateChange,
 }: BaseTableProps<TRow, TState>) {
   const [expandedState, setExpandedState] = useState<ExpandedState>({});
@@ -246,6 +255,11 @@ export default function BaseTable<TRow extends TBaseModel, TState extends TTable
   );
   const scrollRowsCount = state?.pagination?.pageSize ?? 10;
   const loadingRowsCount = skeletonRowsCount ?? scrollRowsCount;
+  // Leaves the subrows out, unlike a page, so that the height stays the same however many rows have one
+  const unpaginatedMaxHeight =
+    visibleRowsCount === undefined
+      ? "none"
+      : `calc(var(--header-height, ${TABLE_HEADER_HEIGHT_PX}px) + var(--row-height) * ${visibleRowsCount})`;
 
   useLayoutEffect(() => {
     // Centered tables re-center as they resize, so the left edge is held in place during the drag to keep the
@@ -291,11 +305,12 @@ export default function BaseTable<TRow extends TBaseModel, TState extends TTable
         if (entry.target === head) {
           root.style.setProperty("--header-height", `${height}px`);
         } else if (entry.target === body) {
-          const subrowsHeight = Array.from(
-            body.querySelectorAll<HTMLElement>(":scope > tr[data-row-type='subrow']"),
-            (subrow) => subrow.offsetHeight,
-          ).reduce((total, subrowHeight) => total + subrowHeight, 0);
-          root.style.setProperty("--subrows-height", `${subrowsHeight}px`);
+          // Subrows, row headers and rows taller than a line (e.g. stacked references) would otherwise push a full
+          // page past the max height and make it scroll
+          const extraHeight = Array.from(body.querySelectorAll<HTMLElement>(":scope > tr[data-row-type]"), (tr) =>
+            tr.dataset.rowType === "row" ? Math.max(tr.offsetHeight - TABLE_ROW_HEIGHT_PX, 0) : tr.offsetHeight,
+          ).reduce((total, height) => total + height, 0);
+          root.style.setProperty("--rows-extra-height", `${extraHeight}px`);
         } else if (entry.target === tableElement) {
           tableWidth = entry.borderBoxSize[0]?.inlineSize ?? 0;
         } else {
@@ -391,13 +406,13 @@ export default function BaseTable<TRow extends TBaseModel, TState extends TTable
               testId={cell.column.id}
               colSpan={spansExpanderCell ? 2 : undefined}
               rowSpan={rowGroupSpan}
-              style={getColumnSizeStyle(cell.column.getCanResize(), size)}
+              style={getColumnSizeStyle(cell.column, size)}
               className={cn(
                 cell.column.columnDef.meta?.dataType !== undefined &&
                   [CellDataType.Number, CellDataType.Price, CellDataType.Decimal].includes(
                     cell.column.columnDef.meta.dataType,
                   )
-                  ? "text-right tabular-nums"
+                  ? NUMBER_CLASS_NAME
                   : undefined,
                 cell.column.columnDef.meta?.cellClassName,
               )}
@@ -434,7 +449,7 @@ export default function BaseTable<TRow extends TBaseModel, TState extends TTable
       style={Object.fromEntries([
         ["--row-height", `${TABLE_ROW_HEIGHT_PX}px`],
         ["--scroll-rows", String(scrollRowsCount)],
-        ...(state?.pagination === null ? [["--scroll-max-height", "none"]] : []),
+        ...(state?.pagination === null ? [["--scroll-max-height", unpaginatedMaxHeight]] : []),
       ])}
     >
       {((title !== undefined && title !== null) ||
@@ -516,7 +531,7 @@ export default function BaseTable<TRow extends TBaseModel, TState extends TTable
             table={table}
             hasRows={rows ? rows.length > 0 : false}
             thStyle={(header) =>
-              showsNoDataRow ? {} : getColumnSizeStyle(header.column.getCanResize(), `var(--col-${header.index}-size)`)
+              showsNoDataRow ? {} : getColumnSizeStyle(header.column, `var(--col-${header.index}-size)`)
             }
             onStateChange={navigateOnStateChange}
           />

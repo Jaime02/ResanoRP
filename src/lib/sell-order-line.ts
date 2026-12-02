@@ -1,12 +1,19 @@
+import { differenceInAppCalendarWeeks, endOfAppDay } from "@/lib/dates";
 import { STATUS_DELETED_LABEL, STATUS_PENDING_LABEL, STATUS_COMPLETED_LABEL } from "@/messages/common";
 import {
+  DELIVERY_DUE_LABEL,
+  DELIVERY_LATER_LABEL,
+  DELIVERY_NEXT_WEEK_LABEL,
+  DELIVERY_THIS_WEEK_LABEL,
   SELL_ORDER_LINE_COMPLETED_TOOLTIP_MESSAGE,
+  SELL_ORDER_LINE_DELETED_TOOLTIP_MESSAGE,
   SELL_ORDER_LINE_IN_PRODUCTION_LABEL,
   SELL_ORDER_LINE_IN_PRODUCTION_TOOLTIP_MESSAGE,
   SELL_ORDER_LINE_IN_TREATMENT_LABEL,
   SELL_ORDER_LINE_IN_TREATMENT_TOOLTIP_MESSAGE,
   SELL_ORDER_LINE_ORDER_DELETED_LABEL,
   SELL_ORDER_LINE_ORDER_DELETED_TOOLTIP_MESSAGE,
+  SELL_ORDER_LINE_PENDING_PRODUCTION_LABEL,
   SELL_ORDER_LINE_PENDING_PRODUCTION_TOOLTIP_MESSAGE,
   SELL_ORDER_LINE_PENDING_SHIPMENT_TOOLTIP_MESSAGE,
   SELL_ORDER_LINE_PENDING_TREATMENT_LABEL,
@@ -16,6 +23,32 @@ import {
 } from "@/messages/sell-order";
 import { ProductionOrderStatus } from "@/schemas/production-order";
 import { SellOrderLineStatus } from "@/schemas/sell-order-line";
+import type { TStatusDisplay } from "@/types";
+
+export enum DeliveryDateUrgency {
+  Due = "DUE",
+  ThisWeek = "THIS_WEEK",
+  NextWeek = "NEXT_WEEK",
+  Later = "LATER",
+}
+
+export const DELIVERY_DATE_URGENCY_DISPLAY: Record<
+  DeliveryDateUrgency,
+  { label: string; className: string | undefined }
+> = {
+  [DeliveryDateUrgency.Due]: { label: DELIVERY_DUE_LABEL, className: "text-status-error" },
+  [DeliveryDateUrgency.ThisWeek]: { label: DELIVERY_THIS_WEEK_LABEL, className: "text-status-warning" },
+  [DeliveryDateUrgency.NextWeek]: { label: DELIVERY_NEXT_WEEK_LABEL, className: "text-success" },
+  [DeliveryDateUrgency.Later]: { label: DELIVERY_LATER_LABEL, className: undefined },
+};
+
+export function getDeliveryDateUrgency(deliveryDate: Date, now: Date): DeliveryDateUrgency {
+  if (deliveryDate <= endOfAppDay(now)) return DeliveryDateUrgency.Due;
+  const weeksAhead = differenceInAppCalendarWeeks(deliveryDate, now);
+  if (weeksAhead === 0) return DeliveryDateUrgency.ThisWeek;
+  if (weeksAhead === 1) return DeliveryDateUrgency.NextWeek;
+  return DeliveryDateUrgency.Later;
+}
 
 // A return has a negative quantity, so what is left of it to deliver goes from its quantity up to 0.
 // An over-delivery is not stored in the pendingQuantity, so it is also kept within what was not delivered yet
@@ -124,11 +157,24 @@ export function computeSellOrderLineStatus({
   );
 }
 
-export function getSellOrderLineStatusDisplay(status: SellOrderLineStatus): {
-  statusText: string;
-  statusClassName: string;
-  tooltipDescription: string | null;
-} {
+// The statuses a Línea that is still to be delivered can have
+export const PENDING_SELL_ORDER_LINE_STATUSES = [
+  SellOrderLineStatus.Pending,
+  SellOrderLineStatus.ProductionPending,
+  SellOrderLineStatus.InProduction,
+  SellOrderLineStatus.PendingTreatment,
+  SellOrderLineStatus.InTreatment,
+  SellOrderLineStatus.ProductionFinished,
+];
+
+export const SELL_ORDER_LINE_STATUSES = [
+  ...PENDING_SELL_ORDER_LINE_STATUSES,
+  SellOrderLineStatus.Completed,
+  SellOrderLineStatus.SellOrderDeleted,
+  SellOrderLineStatus.Deleted,
+];
+
+export function getSellOrderLineStatusDisplay(status: SellOrderLineStatus): TStatusDisplay {
   if (status === SellOrderLineStatus.Pending) {
     return {
       statusText: STATUS_PENDING_LABEL,
@@ -138,7 +184,7 @@ export function getSellOrderLineStatusDisplay(status: SellOrderLineStatus): {
   }
   if (status === SellOrderLineStatus.ProductionPending) {
     return {
-      statusText: STATUS_PENDING_LABEL,
+      statusText: SELL_ORDER_LINE_PENDING_PRODUCTION_LABEL,
       statusClassName: "text-status-warning",
       tooltipDescription: SELL_ORDER_LINE_PENDING_PRODUCTION_TOOLTIP_MESSAGE,
     };
@@ -185,5 +231,9 @@ export function getSellOrderLineStatusDisplay(status: SellOrderLineStatus): {
       tooltipDescription: SELL_ORDER_LINE_ORDER_DELETED_TOOLTIP_MESSAGE,
     };
   }
-  return { statusText: STATUS_DELETED_LABEL, statusClassName: "text-status-error", tooltipDescription: null };
+  return {
+    statusText: STATUS_DELETED_LABEL,
+    statusClassName: "text-status-error",
+    tooltipDescription: SELL_ORDER_LINE_DELETED_TOOLTIP_MESSAGE,
+  };
 }

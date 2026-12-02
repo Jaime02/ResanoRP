@@ -64,7 +64,7 @@ import { PRICES_TITLE } from "@/messages/part-price";
 import { PRODUCTION_HISTORY_TITLE } from "@/messages/production-order";
 import type { TPartForm } from "@/queries/part";
 import trpc from "@/trpc/trpc-client";
-import { FormMode, TableMode } from "@/types";
+import { FormMode, PartTab, TableMode } from "@/types";
 
 const formModeToTableModeMap: Record<FormMode, TableMode> = {
   [FormMode.Create]: TableMode.Disabled,
@@ -81,7 +81,6 @@ interface FormPartProps extends Pick<
   part?: TPartForm;
   tab?: string;
   showCreatePartPrice?: boolean;
-  editPartPriceId?: number;
   createBlueprint?: boolean;
   createPartReference?: boolean;
   createPartFeature?: boolean;
@@ -91,15 +90,12 @@ interface FormPartProps extends Pick<
   rightHeaderComponents?: React.ReactNode;
 }
 
-const defaultTab = "info";
-
 export default function FormPart({
   testId = FORM_PART_TEST_ID,
   formMode,
-  tab = defaultTab,
+  tab = PartTab.Info,
   showCreatePartPrice = true,
   part,
-  editPartPriceId,
   createBlueprint,
   createPartReference,
   createPartFeature,
@@ -119,7 +115,7 @@ export default function FormPart({
     (value: string) => {
       void navigate({
         replace: true,
-        search: (prev) => ({ ...prev, tab: value !== defaultTab ? value : undefined }),
+        search: (prev) => ({ ...prev, tab: value !== PartTab.Info ? value : undefined }),
         to: ".",
       });
     },
@@ -137,6 +133,7 @@ export default function FormPart({
             createPartReference={createPartReference}
             editPartReferenceId={editPartReferenceId}
             editPartId={part?.id}
+            isPartLoading={isLoading}
             title={PART_REFERENCES_TITLE}
           />
         )}
@@ -251,7 +248,7 @@ export default function FormPart({
       </>
     ),
     label: GENERAL_LABEL,
-    value: "info",
+    value: PartTab.Info,
   };
 
   const sections =
@@ -288,7 +285,7 @@ export default function FormPart({
               </div>
             ),
             label: BLUEPRINTS_TITLE,
-            value: "blueprints",
+            value: PartTab.Blueprints,
           },
           ...(isAdmin
             ? [
@@ -299,7 +296,6 @@ export default function FormPart({
                       tableMode={formModeToTableModeMap[formMode]}
                       partId={part?.id}
                       partPrices={part?.prices}
-                      editPartPriceId={editPartPriceId}
                       skipQueries={isLoading}
                       skeletonRowsCount={2}
                       collapsibleCreatePartPrice={false}
@@ -308,7 +304,7 @@ export default function FormPart({
                     />
                   ),
                   label: PRICES_TITLE,
-                  value: "prices",
+                  value: PartTab.Prices,
                 },
               ]
             : []),
@@ -328,7 +324,7 @@ export default function FormPart({
               />
             ),
             label: MATERIALS_LABEL,
-            value: "materials",
+            value: PartTab.Materials,
           },
           {
             content: (
@@ -343,7 +339,7 @@ export default function FormPart({
               />
             ),
             label: PART_COMPONENTS_TITLE,
-            value: "components",
+            value: PartTab.Components,
           },
           {
             content: (
@@ -363,7 +359,7 @@ export default function FormPart({
               </>
             ),
             label: HISTORY_LABEL,
-            value: "history",
+            value: PartTab.History,
           },
         ];
 

@@ -35,9 +35,10 @@ import { assertFormLoaded, getFormInputByLabel, InputElementType } from "@/tests
 import { findTableRowByText } from "@/tests/utils/components/table";
 import { expectSingleSuccessToast, getToasts } from "@/tests/utils/components/toast";
 import { readPrintJobs } from "@/tests/utils/mock-printer";
+import { MaintenanceTab } from "@/types";
 import { PrinterKind } from "@/types/printer";
 
-export const MAINTENANCE_PRINTER_URL = "/maintenance?tab=printer";
+export const MAINTENANCE_PRINTER_URL = `/maintenance?tab=${MaintenanceTab.Printer}`;
 
 export interface TPrinterFields {
   name: string;

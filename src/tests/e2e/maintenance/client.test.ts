@@ -56,6 +56,7 @@ import {
   CLIENT_CREATED_MESSAGE,
   INVOICE_EMAIL_DELETED_MESSAGE,
   CLIENT_PRISMA_ACCOUNT_ERROR_MESSAGE,
+  CLIENT_NAME_TAKEN_MESSAGE,
 } from "@/messages/client";
 import {
   STATUS_DELETED_LABEL,
@@ -121,13 +122,13 @@ import {
   workflowRejectRestoreOfTaken,
 } from "@/tests/workflows/deleted-filter";
 import { workflowRejectCreateWithTakenName, workflowRejectRenameToTakenName } from "@/tests/workflows/unique-name";
+import { MaintenanceTab, PartTab } from "@/types";
 import type { BaseClient } from "@/types/client";
 
 const activeClients = mockClients.filter((client) => client.deletedAt === null);
 const activeDeliveryMethods = mockDeliveryMethods.filter((deliveryMethod) => deliveryMethod.deletedAt === null);
 const activePaymentMethods = mockPaymentMethods.filter((paymentMethod) => paymentMethod.deletedAt === null);
 const NEW_CLIENT_ID = Math.max(...mockClients.map((client) => client.id)) + 1;
-const NAME_TAKEN_MESSAGE = "Existe un Cliente con el mismo nombre";
 
 let tableMaintenanceClient: Locator;
 let dialogCreateClient: Locator;
@@ -280,7 +281,7 @@ test("manage the clients", { annotation: TestAnnotations.ResetSellOrders }, asyn
       await assertFormLoaded(formClient);
       await formClient.getByRole("button", { name: VIEW_CLIENTS_LABEL }).click();
 
-      await expect(page).toHaveURL("/maintenance?tab=client");
+      await expect(page).toHaveURL(`/maintenance?tab=${MaintenanceTab.Client}`);
       await expect(getClientRows(client.name)).toHaveCount(1);
     }
   });
@@ -628,7 +629,7 @@ test(
           db.insert(dbTableClient).values({ ...getRequiredClientFields(activeClients[0]), name }),
         constraintName: CLIENT_NAME_CONSTRAINT,
         table: dbTableClient,
-        errorMessage: NAME_TAKEN_MESSAGE,
+        errorMessage: CLIENT_NAME_TAKEN_MESSAGE,
       });
 
       await workflowRejectRenameToTakenName({
@@ -641,7 +642,7 @@ test(
         getName: async (id) => (await getClientById(id))?.name,
         table: dbTableClient,
         constraintName: CLIENT_NAME_CONSTRAINT,
-        errorMessage: NAME_TAKEN_MESSAGE,
+        errorMessage: CLIENT_NAME_TAKEN_MESSAGE,
       });
 
       for (const client of activeClients) {
@@ -666,10 +667,10 @@ test(
           formClient.getByTestId(BUTTON_RESTORE_TEST_ID),
           DIALOG_RESTORE_MODEL_CONTENT_TEST_ID,
         );
-        await expectSingleToast(page, NAME_TAKEN_MESSAGE);
+        await expectSingleToast(page, CLIENT_NAME_TAKEN_MESSAGE);
         expectUniqueViolationRejected(
           uniqueNameViolation(CLIENT_NAME_CONSTRAINT, dbTableClient, client.name),
-          NAME_TAKEN_MESSAGE,
+          CLIENT_NAME_TAKEN_MESSAGE,
         );
 
         expect((await getClientById(client.id))?.deletedAt).toBeInstanceOf(Date);
@@ -683,7 +684,7 @@ test(
         page,
         id: activeClients[0].id,
         uniqueViolation: uniqueNameViolation(CLIENT_NAME_CONSTRAINT, dbTableClient, activeClients[0].name),
-        errorMessage: NAME_TAKEN_MESSAGE,
+        errorMessage: CLIENT_NAME_TAKEN_MESSAGE,
       });
     });
   },
@@ -872,7 +873,7 @@ test("a deleted client keeps its history, but its references and prices are hidd
 
       const partPrices = mockPartPrices.filter((partPrice) => partPrice.partId === part.id);
       const visiblePartPrices = partPrices.filter((partPrice) => !isOfDeletedClient(partPrice));
-      await page.goto(`/part/${part.id}?tab=prices`);
+      await page.goto(`/part/${part.id}?tab=${PartTab.Prices}`);
       await assertFormLoaded(formPart);
       const tablePartPrices = formPart.getByTestId(TABLE_PART_PRICES_TEST_ID);
       await assertTableRowCount(tablePartPrices, visiblePartPrices.length);

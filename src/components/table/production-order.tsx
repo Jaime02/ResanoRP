@@ -1,7 +1,7 @@
 import { useDbClient } from "@tanstack/react-db";
 import { useNavigate } from "@tanstack/react-router";
 import type { Row } from "@tanstack/react-table";
-import { FunnelIcon, ListIcon, ListOrderedIcon, PlusIcon, XIcon } from "lucide-react";
+import { FunnelIcon, PlusIcon, XIcon } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import machineProductionOrderQueueCollection from "@/collections/machine-production-order-queue";
@@ -18,8 +18,8 @@ import {
   DEFAULT_MACHINE_COLUMN_SIZE,
   createTableColumnHelper,
 } from "@/components/table/column-helper";
+import { TableCellStatus, TableHeaderStatus } from "@/components/table/table-status";
 import TooltipPartReferences from "@/components/tooltip/part-references";
-import TooltipProductionOrderStatus from "@/components/tooltip/production-order-status";
 import { Button } from "@/components/ui/button";
 import { ButtonCopyLayout } from "@/components/ui/button-copy";
 import ButtonLink from "@/components/ui/button-link";
@@ -30,30 +30,30 @@ import { TableCell, TableRow } from "@/components/ui/table";
 import { useAppContext } from "@/contexts/app-context";
 import FormProductionOrder from "@/form/forms/production-order";
 import { formatDate, formatPartDimension } from "@/lib/formatters";
-import { getProductionOrderPendingQuantity, isProductionFinished } from "@/lib/production-order";
+import {
+  getProductionOrderPendingQuantity,
+  isProductionFinished,
+  PRODUCTION_ORDER_STATUSES,
+  getProductionOrderStatusDisplay,
+} from "@/lib/production-order";
 import { serializeProductionOrder } from "@/lib/serializers";
 import {
-  BUTTON_TOGGLE_PAGINATION_TEST_ID,
   BUTTON_UNASSIGN_MACHINE_TEST_ID,
   COMBOBOX_ASSIGN_MACHINE_TEST_ID,
   COMBOBOX_FILTER_MACHINE_TEST_ID,
   TABLE_PRODUCTION_ORDER_TEST_ID,
   getDivAssignedMachineTestId,
 } from "@/lib/test-ids";
-import { useTableStateSearch } from "@/lib/use-table-state-search";
 import { BLUEPRINTS_TITLE } from "@/messages/blueprint";
 import {
   ACTIONS_LABEL,
   CLIENT_LABEL,
   DESCRIPTION_LABEL,
   MACHINE_LABEL,
-  PAGINATE_LABEL,
   PART_LABEL,
   PENDING_LABEL,
   REFERENCE_LABEL,
-  SHOW_ALL_LABEL,
   SIZE_LABEL,
-  STATUS_LABEL,
 } from "@/messages/common";
 import {
   ASSIGN_LABEL,
@@ -74,9 +74,9 @@ import {
   getProductionOrderStatus,
   useQueryProductionOrderTable,
 } from "@/queries/production-order";
-import type { TTableState } from "@/schemas";
 import type { TProductionOrderFilters, TTableProductionOrderState } from "@/schemas/production-order";
 import { ProductionOrderStatus } from "@/schemas/production-order";
+import { getFilterValue } from "@/schemas/utils";
 import trpc from "@/trpc/trpc-client";
 import { CellDataType, FormMode, TableMode } from "@/types";
 
@@ -107,8 +107,6 @@ export default function TableProductionOrder({
   const { isAdmin, showToastOnTransaction, showToastOnTRPCMutation } = useAppContext();
   const navigate = useNavigate();
   const dbClient = useDbClient();
-  const navigateOnStateSearch = useTableStateSearch<TTableState>(testId, props.defaultState);
-  const navigateOnStateChange = props.onStateChange ?? navigateOnStateSearch;
   const [hoveredProductionOrderId, setHoveredProductionOrderId] = useState<number | null>(null);
   const [pinnedProductionOrderId, setPinnedProductionOrderId] = useState<number | null>(null);
   const hoverTimeoutRef = useRef<ReturnType<typeof setTimeout>>(undefined);
@@ -130,22 +128,31 @@ export default function TableProductionOrder({
     [navigate],
   );
 
+  const filters = state?.filters ?? props.defaultState?.filters;
+  // A status filter keeps the list short enough to show it whole
+  const statuses = getFilterValue(filters, "statuses");
+  // Completed ones pile up over time, so a list that can include them is paginated
+  const isPaginated = (statuses?.length ?? 0) === 0 || statuses?.includes(ProductionOrderStatus.Completed) === true;
+  const pagination = isPaginated ? (state?.pagination ?? undefined) : null;
+
   const {
     data: productionOrders,
     rowCount,
     isLoading: isLoadingProductionOrders,
   } = useQueryProductionOrderTable({
-    filters: state?.filters ?? props.defaultState?.filters,
-    pagination: state?.pagination !== undefined ? state.pagination : props.defaultState?.pagination,
+    filters,
+    pagination,
     sorts: state?.sorts ?? props.defaultState?.sorts,
   });
 
   const columns = useMemo(
     () => [
       columnHelper.accessor((row) => getProductionOrderStatus(row), {
-        cell: ({ cell }) => <TooltipProductionOrderStatus status={cell.getValue()} />,
+        cell: ({ cell }) => <TableCellStatus {...getProductionOrderStatusDisplay(cell.getValue())} />,
         enableColumnFilter: true,
-        header: STATUS_LABEL,
+        header: () => (
+          <TableHeaderStatus statuses={PRODUCTION_ORDER_STATUSES} getDisplay={getProductionOrderStatusDisplay} />
+        ),
         id: "status",
         size: 180,
         meta: { dataType: CellDataType.Enum, enumName: "ProductionOrderStatus", filterFieldName: "statuses" },
@@ -392,12 +399,12 @@ export default function TableProductionOrder({
         <BaseTable
           defaultState={DEFAULT_STATE}
           testId={testId}
-          state={state}
+          state={{ ...state, pagination }}
           tableMode={tableMode}
           columns={columns}
           rows={productionOrders}
           rowCount={rowCount}
-          virtualized={state?.pagination === null}
+          virtualized={pagination === null}
           isLoading={props.isLoading === true || isLoadingProductionOrders}
           renderSubRows={ProductionOrderSubRow}
           getRowVariant={(row) => (row.urgent ? "urgent" : undefined)}
@@ -414,30 +421,11 @@ export default function TableProductionOrder({
           }}
           isRowSelected={(row) => row.id === pinnedProductionOrderId}
           headerExtraComponents={
-            <>
-              <Button
-                testId={BUTTON_TOGGLE_PAGINATION_TEST_ID}
-                variant="secondary"
-                onClick={() =>
-                  navigateOnStateChange((prev) => {
-                    if (prev?.pagination === null) {
-                      // eslint-disable-next-line @typescript-eslint/no-unused-vars
-                      const { pagination, ...rest } = prev;
-                      return rest;
-                    }
-                    return { ...prev, pagination: null };
-                  })
-                }
-              >
-                {state?.pagination === null ? <ListOrderedIcon /> : <ListIcon />}
-                {state?.pagination === null ? PAGINATE_LABEL : SHOW_ALL_LABEL}
-              </Button>
-              {isAdmin && (
-                <ButtonLink variant="success" to="/create-production-order">
-                  <PlusIcon /> {PRODUCTION_ORDER_CREATE_TITLE}
-                </ButtonLink>
-              )}
-            </>
+            isAdmin && (
+              <ButtonLink variant="success" to="/create-production-order">
+                <PlusIcon /> {PRODUCTION_ORDER_CREATE_TITLE}
+              </ButtonLink>
+            )
           }
           title={({ rowCount }) => <>{rowCount} Órdenes de producción</>}
           {...props}

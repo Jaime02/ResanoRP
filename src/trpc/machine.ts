@@ -11,19 +11,21 @@ import {
 } from "@/db/schema";
 import { handleMutationError } from "@/lib/handlers";
 import { isProductionFinished } from "@/lib/production-order";
+import { MACHINE_NAME_TAKEN_MESSAGE } from "@/messages/machine";
 import { ASSIGN_PRODUCTION_ORDER_REQUIRES_STOP_MESSAGE } from "@/messages/production-order";
 import { requiredIdObjectSchema } from "@/schemas";
 import { createMachineSchema, updateMachineSchema } from "@/schemas/machine";
-import { updateMachineProductionOrderSchema } from "@/schemas/machine-production-order";
-import { stopMachineProductionOrderSchema } from "@/schemas/machine-production-order";
+import {
+  updateMachineProductionOrderSchema,
+  stopMachineProductionOrderSchema,
+} from "@/schemas/machine-production-order";
 import { updateMachineActiveProductionOrderSchema } from "@/schemas/production-order";
-import { router } from "@/trpc";
-import { adminProcedure, procedure } from "@/trpc";
+import { router, adminProcedure, procedure } from "@/trpc";
 
 const uniqueConstraints = [
   {
     constraintName: MACHINE_NAME_CONSTRAINT,
-    errorMessage: "Existe una Máquina con el mismo nombre",
+    errorMessage: MACHINE_NAME_TAKEN_MESSAGE,
   },
 ];
 

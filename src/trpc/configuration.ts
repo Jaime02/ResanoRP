@@ -4,8 +4,7 @@ import { eq } from "drizzle-orm";
 import { dbTableConfiguration } from "@/db/schema";
 import { handleMutationError } from "@/lib/handlers";
 import { updateConfigurationSchema } from "@/schemas/configuration";
-import { router } from "@/trpc";
-import { adminProcedure } from "@/trpc";
+import { router, adminProcedure } from "@/trpc";
 
 export default router({
   update: adminProcedure

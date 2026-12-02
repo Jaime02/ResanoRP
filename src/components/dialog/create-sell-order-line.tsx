@@ -12,14 +12,12 @@ interface CreateSellOrderLineDialogProps {
   open: boolean;
   sellOrderId?: number;
   currentClientId?: number | null;
-  editPartPriceId?: number;
 }
 
 export default function CreateSellOrderLineDialog({
   open,
   sellOrderId,
   currentClientId,
-  editPartPriceId,
 }: CreateSellOrderLineDialogProps) {
   const navigate = useNavigate();
 
@@ -51,7 +49,6 @@ export default function CreateSellOrderLineDialog({
     >
       <FormSellOrderLine
         currentClientId={currentClientId}
-        editPartPriceId={editPartPriceId}
         isCustomLine={isCustomLine}
         changeIsCustomLine={changeIsCustomLine}
       />

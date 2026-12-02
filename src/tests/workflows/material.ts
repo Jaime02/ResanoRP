@@ -19,6 +19,7 @@ import { openCombobox } from "@/tests/utils/components/combobox";
 import { assertFormLoaded } from "@/tests/utils/components/form";
 import { getPopoverContent } from "@/tests/utils/components/popover";
 import { assertTableRowCount, getTableRowByTestId } from "@/tests/utils/components/table";
+import { PartTab } from "@/types";
 import type { BaseMaterial } from "@/types/material";
 import type { BasePart } from "@/types/part";
 
@@ -102,7 +103,7 @@ export async function assertPartsMaterialsState(page: Page, parts: Array<BasePar
       (material) => getExpectedInactiveMaterialMessage(material, deleted) === null,
     );
 
-    await page.goto(`/part/${part.id}?tab=materials`);
+    await page.goto(`/part/${part.id}?tab=${PartTab.Materials}`);
     await assertFormLoaded(formPart);
     await assertTableRowCount(tablePartMaterials, partMaterials.length);
     for (const material of partMaterials) {

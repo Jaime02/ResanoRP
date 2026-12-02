@@ -63,6 +63,7 @@ import { TestAnnotations, test } from "@/tests/utils/fixtures";
 import { getMockSellOrderLines } from "@/tests/utils/mock-data-utils";
 import { readSyncedAuditLogIds } from "@/tests/utils/powersync";
 import { workflowDeleteSellOrderLine, workflowOpenSellOrder } from "@/tests/workflows/sell-order";
+import { MaintenanceTab } from "@/types";
 
 const EDITED_VAT_PERCENTAGES = [10, 11];
 const LONG_AGO = new Date("2000-01-01");
@@ -93,7 +94,7 @@ test("the Backoffice shows the audit log in a readable way and clears the errors
   const [firstVatPercentage, otherBrowserVatPercentage] = EDITED_VAT_PERCENTAGES;
 
   await test.step("the audit log lists the mutation of this browser", async () => {
-    await page.goto("/maintenance?tab=configuration");
+    await page.goto(`/maintenance?tab=${MaintenanceTab.Configuration}`);
     await editVatPercentage(page, firstVatPercentage);
 
     await page.getByTestId(BUTTON_LINK_BACKOFFICE_TEST_ID).click();
@@ -103,7 +104,7 @@ test("the Backoffice shows the audit log in a readable way and clears the errors
 
   await test.step("the audit log shows at once the mutation of another browser, with its toast message", async () => {
     const otherPage = await openPage({ userMode: UserMode.Admin });
-    await otherPage.goto("/maintenance?tab=configuration");
+    await otherPage.goto(`/maintenance?tab=${MaintenanceTab.Configuration}`);
     await editVatPercentage(otherPage, otherBrowserVatPercentage);
 
     await assertTableRowCount(tableAuditLog, EDITED_VAT_PERCENTAGES.length);

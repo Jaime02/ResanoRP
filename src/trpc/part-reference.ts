@@ -3,15 +3,15 @@ import { and, eq, isNotNull } from "drizzle-orm";
 
 import { PART_REFERENCE_CONSTRAINT, dbTablePartReference } from "@/db/schema";
 import { handleMutationError } from "@/lib/handlers";
+import { PART_REFERENCE_TAKEN_MESSAGE } from "@/messages/part";
 import { requiredIdObjectSchema } from "@/schemas";
 import { createPartReferenceSchema, updatePartReferenceSchema } from "@/schemas/part-reference";
-import { router } from "@/trpc";
-import { adminProcedure } from "@/trpc";
+import { router, adminProcedure } from "@/trpc";
 
 const uniqueConstraints = [
   {
     constraintName: PART_REFERENCE_CONSTRAINT,
-    errorMessage: "El Cliente ya tiene una Referencia con ese nombre",
+    errorMessage: PART_REFERENCE_TAKEN_MESSAGE,
   },
 ];
 

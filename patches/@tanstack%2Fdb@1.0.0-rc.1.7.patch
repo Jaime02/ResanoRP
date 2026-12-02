@@ -1,0 +1,62 @@
+diff --git a/dist/cjs/index.cjs b/dist/cjs/index.cjs
+index 7bed73fba114f8c28fa40ad2b8a82373a6ae5e01..d1f702f1c0f1b8ac19a33eacf8e8d2d6198648bf 100644
+--- a/dist/cjs/index.cjs	
++++ b/dist/cjs/index.cjs
+@@ -319,3 +319,4 @@ exports.withCollectionConfigFactory = require_client.withCollectionConfigFactory
+ exports.withCollectionSyncConfigCleanup = require_index.withCollectionSyncConfigCleanup;
+ exports.withCollectionSyncConfigFactory = require_index.withCollectionSyncConfigFactory;
+ exports.withFlatChangeTracking = require_proxy.withFlatChangeTracking;
++exports.withPublicationContext = require("./scheduler.cjs").withPublicationContext;
+diff --git a/dist/cjs/index.d.cts b/dist/cjs/index.d.cts
+index 413465d2c4d878e6342136a73a9d60e0b226fa82..a7b34764e05c4bdf0c6a24e4123b04910bff8a90 100644
+--- a/dist/cjs/index.d.cts	
++++ b/dist/cjs/index.d.cts
+@@ -51,3 +51,4 @@ export { compareTemporalValues } from './utils/comparison.cjs';
+ export { makeComparator } from './utils/comparison.cjs';
+ /** @internal Shared production warning and error gate for first-party adapters. */
+ export { devBuild } from "./error-message.cjs";
++export { withPublicationContext } from './scheduler.cjs';
+diff --git a/dist/cjs/live-query-observer-client.cjs b/dist/cjs/live-query-observer-client.cjs
+index 66a125d34744ebe0869051d0bdd1c18ec1330315..15b96524e2af6c097301477334104a7c532f3840 100644
+--- a/dist/cjs/live-query-observer-client.cjs	
++++ b/dist/cjs/live-query-observer-client.cjs
+@@ -47,7 +47,7 @@ var LiveQueryObserverClient = class {
+ 	}
+ 	getServerSnapshot(preloadRequested) {
+ 		preloadRequested &&= this.client._isSsrStreamingEnabled();
+-		if (typeof window !== `undefined` && !this.authoritative && this.queryHash) {
++		if (typeof window !== `undefined` && !this.authoritative && this.queryHash && this.collection) {
+ 			const waiting = this.client._waitForSsrLiveQuery(this.queryHash, true);
+ 			if (waiting) throw waiting;
+ 			const query = this.client._getLiveQuery(this.queryHash, true);
+diff --git a/dist/esm/index.d.ts b/dist/esm/index.d.ts
+index 53dc921c0eb2b1fde168ed3fd6e6b232ba33828e..b213d6b409973cecf5c811deb1a8e02364d0993c 100644
+--- a/dist/esm/index.d.ts	
++++ b/dist/esm/index.d.ts
+@@ -51,3 +51,4 @@ export { compareTemporalValues } from './utils/comparison.js';
+ export { makeComparator } from './utils/comparison.js';
+ /** @internal Shared production warning and error gate for first-party adapters. */
+ export { devBuild } from './error-message.js';
++export { withPublicationContext } from './scheduler.js';
+diff --git a/dist/esm/index.js b/dist/esm/index.js
+index c186f83ea28a3f73ad4fc9d913e1502370d6befc..7f5667eabbbfd3a36031e23168b642b5fc982db6 100644
+--- a/dist/esm/index.js	
++++ b/dist/esm/index.js
+@@ -52,3 +52,4 @@ import { add, and, avg, caseWhen, coalesce, concat, count, divide, eq, gt, gte,
+ import { compareTemporalValues, makeComparator } from "./utils/comparison.js";
+ import { devBuild } from "./error-message.js";
+ export { AggregateFunctionNotInSelectError, BTreeIndex, BaseIndex, BaseQueryBuilder, BasicIndex, CannotCombineEmptyExpressionListError, CollectionConfigurationError, CollectionHasSubscribersError, CollectionImpl, CollectionInErrorStateError, CollectionInputNotFoundError, CollectionIsInErrorStateError, CollectionOperationError, CollectionPreloadAbortedError, CollectionReloadCrashedError, CollectionReloadDuringSyncEntryError, CollectionRequiresConfigError, CollectionRequiresSyncConfigError, CollectionStateError, DatabaseRequiredError, DbClient, DebounceCallDroppedError, DeduplicatedLoadSubset, DeleteKeyNotFoundError, DistinctRequiresSelectError, DuplicateDbInstanceError, DuplicateKeyError, DuplicateKeySyncError, DuplicateTransactionIdError, EmptyReferencePathError, FnSelectWithGroupByError, GetKeyRequiredError, GroupByError, GroupingOperatorRequiredError, HavingRequiresGroupByError, public_ir_exports as IR, IncludeOperatorRequiredError, InvalidCollectionStatusTransitionError, InvalidJoinCondition, InvalidJoinConditionLeftSourceError, InvalidJoinConditionRightSourceError, InvalidJoinConditionSameSourceError, InvalidJoinConditionSourceMismatchError, InvalidKeyError, InvalidPoolOptionError, InvalidSchemaError, InvalidSourceError, InvalidSourceTypeError, InvalidStorageDataFormatError, InvalidStorageObjectFormatError, InvalidSyncPersistenceCapabilityError, InvalidWhereExpressionError, JoinCollectionNotFoundError, JoinConditionMustBeEqualityError, JoinError, KeyUpdateNotAllowedError, LimitOffsetRequireOrderByError, LiveQueryObserverDisposedError, LiveQueryWindowControllerDisposedError, LoadSubsetOperationAbortedError, LocalStorageCollectionError, MissingAliasInputsError, MissingDeleteHandlerError, MissingHandlerError, MissingInsertHandlerError, MissingMutationFunctionError, MissingUpdateArgumentError, MissingUpdateHandlerError, NameRequiredError, NegativeActiveSubscribersError, NoKeysPassedToDeleteError, NoKeysPassedToUpdateError, NoPendingSyncTransactionCommitError, NoPendingSyncTransactionWriteError, NonAggregateExpressionNotInGroupByError, NonRetriableError, ObjectStoreNotFoundError, OnMutateMustBeSynchronousError, OnlyOneSourceAllowedError, PacedTransactionManualCommitError, Query, QueryBuilderError, QueryCompilationError, QueryMustHaveFromClauseError, QueryOptimizerError, QueueCapacityExceededError, QueueDisposedError, ReverseIndex, SYNC_PERSISTENCE_PROTOCOL, SYNC_PERSISTENCE_VERSION, SchemaMustBeSynchronousError, SchemaValidationError, SerializationError, SetWindowFindOneLimitError, SetWindowReentrancyError, SetWindowRequiresOrderByError, SourceCollectionIdReuseError, StorageError, StorageKeyRequiredError, SubQueryMustHaveFromClauseError, SyncCleanupError, SyncQueueInvariantError, SyncRowReusedWithoutPreviousValueError, SyncTransactionAbortedError, SyncTransactionAlreadyCommittedError, SyncTransactionAlreadyCommittedWriteError, TanStackDBError, ThrottleCallDroppedError, TransactionAlreadyCompletedRollbackError, TransactionError, TransactionNotPendingCommitError, TransactionNotPendingMutateError, TransactionScope, UndefinedKeyError, UnhashableQueryIRError, UnknownExpressionTypeError, UnknownFunctionError, UnknownHavingExpressionTypeError, UnsafeAliasPathError, UnsupportedAggregateFunctionError, UnsupportedFnSelectResultError, UnsupportedFromTypeError, UnsupportedJoinSourceTypeError, UnsupportedJoinTypeError, UnsupportedRootScalarSelectError, UpdateKeyNotFoundError, add, and, avg, bindLiveQueryWindow, canonicalizeQueryIR, caseWhen, claimLiveQuerySourceIds, clear, clearQueryPatterns, coalesce, collectionOptions, collectionOptionsClaim, compareTemporalValues, compileExpression, compileQuery, compileSingleRowExpression, concat, configPool, configureIndexDevMode, count, createArrayChangeProxy, createChangeProxy, createCollection, createEffect, createIndexedDB, createLiveQueryCollection, createLiveQueryObserver, createLiveQuerySourceIdClaims, createLiveQueryWindowController, createObjectStore, createOptimisticAction, createPacedMutations, createTransaction, debounceStrategy, deepEquals, deleteByKey, deleteDatabase, devBuild, divide, eq, equalPersistedSnapshotValues, executeTransaction, extractFieldPath, extractSimpleComparisons, extractValue, fetchNextLiveQueryWindowPage, findIndexForField, findProblems, getActiveTransaction, getAll, getAllKeys, getByKey, getIndexDevModeConfig, getLiveQueryHash, getLiveQueryKey, getLiveQueryStatusFlags, getLoadSubsetDemandKey, getPreparedLiveQueryIdentity, getPreparedLiveQuerySources, getPublicCollection, getQueryIdentity, getQueryPatterns, getSourceObjectToken, getStableQueryBuilderHash, getStableQueryIRHash, getStableValueHash, groupKeys, grouping as groupingCompiler, gt, gte, hasVirtualProps, identifyLiveQuery, ilike, inArray, include, includesRuntime, indexedDBCollectionOptions, isCollection, isCollectionOptions, isDevModeEnabled, isFailedStatus, isNull, isSingleResultCollection, isUndefined, length, like, liveQueryCollectionOptions, localOnlyCollectionOptions, localStorageCollectionOptions, lower, lt, lte, makeComparator, materialize, max, min, multiply, not, openDatabase, operators, optimizeExpressionWithIndexes, or, parseLoadSubsetOptions, parseOrderByExpression, parseWhereExpression, pooledLiveQueries, prepareLiveQueryValue, put, queryOnce, queueStrategy, readLiveQueryWindowPageShape, rejectLiveQueryInput, releaseDeferredOnReclaim, reportUncaught, resolveLiveQueryValue, resumeDeferredLiveQueryCollections, safeRandomUUID, subtract, sum, syncWriteNamesWholeRow, throttleStrategy, toArray, toBooleanPredicate, toBoundaryError, trackQuery, upper, validateSyncPersistenceCapability, walkExpression, whenSyncAccepted, withAcceptedReceipt, withArrayChangeTracking, withChangeTracking, withCollectionConfigFactory, withCollectionSyncConfigCleanup, withCollectionSyncConfigFactory, withFlatChangeTracking };
++export { withPublicationContext } from "./scheduler.js";
+diff --git a/dist/esm/live-query-observer-client.js b/dist/esm/live-query-observer-client.js
+index 2a325462a7e3ae0820c793e01d85ec84a34e4404..b82b06141d7de06e1a1e9c3f417cb4677f5965eb 100644
+--- a/dist/esm/live-query-observer-client.js	
++++ b/dist/esm/live-query-observer-client.js
+@@ -47,7 +47,7 @@ var LiveQueryObserverClient = class {
+ 	}
+ 	getServerSnapshot(preloadRequested) {
+ 		preloadRequested &&= this.client._isSsrStreamingEnabled();
+-		if (typeof window !== `undefined` && !this.authoritative && this.queryHash) {
++		if (typeof window !== `undefined` && !this.authoritative && this.queryHash && this.collection) {
+ 			const waiting = this.client._waitForSsrLiveQuery(this.queryHash, true);
+ 			if (waiting) throw waiting;
+ 			const query = this.client._getLiveQuery(this.queryHash, true);

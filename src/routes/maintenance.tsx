@@ -23,31 +23,51 @@ import { tableMaterialStateSchema } from "@/schemas/material";
 import { tablePaymentMethodStateSchema } from "@/schemas/payment-method";
 import { tablePrinterStateSchema } from "@/schemas/printer";
 import { tableRawMaterialStateSchema } from "@/schemas/raw-material";
+import { dropParamsOfHiddenTabs } from "@/schemas/utils";
+import { MaintenanceTab } from "@/types";
 
-const routeSearchSchema = z.object({
-  createClient: z.boolean().optional().catch(undefined),
-  createMaterial: z.boolean().optional().catch(undefined),
-  createCoating: z.boolean().optional().catch(undefined),
-  createDeliveryMethod: z.boolean().optional().catch(undefined),
-  createMachine: z.boolean().optional().catch(undefined),
-  createPaymentMethod: z.boolean().optional().catch(undefined),
-  createPrinter: z.boolean().optional().catch(undefined),
-  createRawMaterial: z.boolean().optional().catch(undefined),
-  editCoatingId: optionalIdSchema.catch(undefined),
-  editDeliveryMethodId: optionalIdSchema.catch(undefined),
-  editPaymentMethodId: optionalIdSchema.catch(undefined),
-  editPrinterId: optionalIdSchema.catch(undefined),
-  editRawMaterialId: optionalIdSchema.catch(undefined),
-  [TABLE_CLIENT_TEST_ID]: tableClientStateSchema.optional().catch(undefined),
-  [TABLE_COATING_TEST_ID]: tableCoatingStateSchema.optional().catch(undefined),
-  [TABLE_DELIVERY_METHOD_TEST_ID]: tableDeliveryMethodStateSchema.optional().catch(undefined),
-  [TABLE_MACHINE_TEST_ID]: tableMachineStateSchema.optional().catch(undefined),
-  [TABLE_MATERIAL_TEST_ID]: tableMaterialStateSchema.optional().catch(undefined),
-  [TABLE_PAYMENT_METHOD_TEST_ID]: tablePaymentMethodStateSchema.optional().catch(undefined),
-  [TABLE_PRINTER_TEST_ID]: tablePrinterStateSchema.optional().catch(undefined),
-  [TABLE_RAW_MATERIAL_TEST_ID]: tableRawMaterialStateSchema.optional().catch(undefined),
-  tab: z.string().optional().catch(undefined),
-});
+const routeSearchSchema = z
+  .object({
+    createClient: z.boolean().optional().catch(undefined),
+    createMaterial: z.boolean().optional().catch(undefined),
+    createCoating: z.boolean().optional().catch(undefined),
+    createDeliveryMethod: z.boolean().optional().catch(undefined),
+    createMachine: z.boolean().optional().catch(undefined),
+    createPaymentMethod: z.boolean().optional().catch(undefined),
+    createPrinter: z.boolean().optional().catch(undefined),
+    createRawMaterial: z.boolean().optional().catch(undefined),
+    editCoatingId: optionalIdSchema.catch(undefined),
+    editDeliveryMethodId: optionalIdSchema.catch(undefined),
+    editPaymentMethodId: optionalIdSchema.catch(undefined),
+    editPrinterId: optionalIdSchema.catch(undefined),
+    editRawMaterialId: optionalIdSchema.catch(undefined),
+    [TABLE_CLIENT_TEST_ID]: tableClientStateSchema.optional().catch(undefined),
+    [TABLE_COATING_TEST_ID]: tableCoatingStateSchema.optional().catch(undefined),
+    [TABLE_DELIVERY_METHOD_TEST_ID]: tableDeliveryMethodStateSchema.optional().catch(undefined),
+    [TABLE_MACHINE_TEST_ID]: tableMachineStateSchema.optional().catch(undefined),
+    [TABLE_MATERIAL_TEST_ID]: tableMaterialStateSchema.optional().catch(undefined),
+    [TABLE_PAYMENT_METHOD_TEST_ID]: tablePaymentMethodStateSchema.optional().catch(undefined),
+    [TABLE_PRINTER_TEST_ID]: tablePrinterStateSchema.optional().catch(undefined),
+    [TABLE_RAW_MATERIAL_TEST_ID]: tableRawMaterialStateSchema.optional().catch(undefined),
+    tab: z.string().optional().catch(undefined),
+  })
+  .transform((search) =>
+    dropParamsOfHiddenTabs(search, MaintenanceTab.Client, {
+      createClient: MaintenanceTab.Client,
+      createMaterial: MaintenanceTab.Material,
+      createCoating: MaintenanceTab.Coating,
+      createDeliveryMethod: MaintenanceTab.DeliveryMethod,
+      createMachine: MaintenanceTab.Machine,
+      createPaymentMethod: MaintenanceTab.PaymentMethod,
+      createPrinter: MaintenanceTab.Printer,
+      createRawMaterial: MaintenanceTab.RawMaterial,
+      editCoatingId: MaintenanceTab.Coating,
+      editDeliveryMethodId: MaintenanceTab.DeliveryMethod,
+      editPaymentMethodId: MaintenanceTab.PaymentMethod,
+      editPrinterId: MaintenanceTab.Printer,
+      editRawMaterialId: MaintenanceTab.RawMaterial,
+    }),
+  );
 
 export const Route = createFileRoute("/maintenance")({
   beforeLoad: () => ({

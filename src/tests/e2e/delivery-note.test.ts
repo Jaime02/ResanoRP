@@ -133,6 +133,7 @@ import {
   workflowOpenCreateDeliveryNoteLine,
   workflowOpenEditDeliveryNote,
 } from "@/tests/workflows/delivery-note";
+import { workflowOpenAndCloseEditPartPrice } from "@/tests/workflows/part";
 import { expectTagField, getTagNamePrefix, workflowPrintTag } from "@/tests/workflows/tag";
 import { ToastType } from "@/types/toast";
 
@@ -147,8 +148,15 @@ test.beforeEach(({ page }) => {
 });
 
 test("manage the delivery notes", { annotation: TestAnnotations.ResetTags }, async ({ page, db }) => {
+  await test.step("drop the new line param of a url without a delivery note to edit", async () => {
+    for (const path of ["/delivery-note", "/create-delivery-note"]) {
+      await page.goto(`${path}?createDeliveryNoteLine=true`);
+      await expect(page).toHaveURL(path);
+    }
+  });
+
   await test.step("show query error dialog when navigating to unexisting delivery note", async () => {
-    await page.goto(`/delivery-note?editDeliveryNoteId=${mockDeliveryNotes.length + 1}`);
+    await page.goto(`/delivery-note?editDeliveryNoteId=${mockDeliveryNotes.length + 1}&createDeliveryNoteLine=true`);
 
     await expect(dialogCreateEditDeliveryNote).not.toBeVisible();
     const dialogGetDeliveryNoteByIdQueryError = page.getByTestId(DIALOG_ERROR_GET_DELIVERY_NOTE_BY_ID_QUERY_TEST_ID);
@@ -720,6 +728,7 @@ test("manage the delivery notes", { annotation: TestAnnotations.ResetTags }, asy
     const dialogPickerPartPriceContent = getPickerDialogContent(page, INPUT_PICKER_PART_PRICE_TEST_ID);
     const tablePickerPartPrice = dialogPickerPartPriceContent.getByTestId(TABLE_PICKER_PART_PRICES_TEST_ID);
     await expect(getTableSkeletonRows(tablePickerPartPrice)).toHaveCount(0);
+    await workflowOpenAndCloseEditPartPrice(page, tablePickerPartPrice, pickedPartPrice.id);
     await getTableRowByTestId(tablePickerPartPrice, pickedPartPrice.id).getByTestId(BUTTON_SUCCESS_TEST_ID).click();
     await expect(dialogPickerPartPriceContent).not.toBeVisible();
 
@@ -954,12 +963,11 @@ test("manage the delivery notes", { annotation: TestAnnotations.ResetTags }, asy
         await expect(
           getFormInputByLabel(dialogCreateDeliveryNoteLine, PRICE_LABEL, InputElementType.Number),
         ).toHaveValue(formatPrice(clientPartPrice.price, { replaceNBSP: true }));
-        await expect(
-          getTableRowByTestId(
-            dialogCreateDeliveryNoteLine.getByTestId(RADIO_TABLE_PART_PRICES_TEST_ID),
-            clientPartPrice.id,
-          ),
-        ).toBeVisible();
+        await workflowOpenAndCloseEditPartPrice(
+          page,
+          dialogCreateDeliveryNoteLine.getByTestId(RADIO_TABLE_PART_PRICES_TEST_ID),
+          clientPartPrice.id,
+        );
 
         await dialogCreateDeliveryNoteLine.getByTestId(BUTTON_SUBMIT_TEST_ID).click();
 

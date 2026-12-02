@@ -25,6 +25,7 @@ import {
   PAYMENT_METHOD_DUE_DAYS_LABEL,
   PAYMENT_METHOD_CREATED_MESSAGE,
   PAYMENT_METHOD_EDITED_MESSAGE,
+  PAYMENT_METHOD_NAME_TAKEN_MESSAGE,
 } from "@/messages/payment-method";
 import { mockClients, mockInvoices, mockPaymentMethods, mockSellOrders } from "@/tests/mock-data";
 import { closeDialog, openAndConfirmAlertDialog } from "@/tests/utils/components/alert-dialog";
@@ -50,9 +51,9 @@ import {
   workflowRejectRenameToTakenName,
   workflowReuseDeletedName,
 } from "@/tests/workflows/unique-name";
+import { MaintenanceTab } from "@/types";
 
-const MAINTENANCE_PAYMENT_METHOD_URL = "/maintenance?tab=paymentMethod";
-const NAME_TAKEN_MESSAGE = "Existe una Forma de pago con el mismo nombre";
+const MAINTENANCE_PAYMENT_METHOD_URL = `/maintenance?tab=${MaintenanceTab.PaymentMethod}`;
 
 test("manage the Formas de pago", async ({ page, db }) => {
   const activePaymentMethods = mockPaymentMethods.filter((paymentMethod) => paymentMethod.deletedAt === null);
@@ -154,7 +155,7 @@ test("manage the Formas de pago", async ({ page, db }) => {
       insertDuplicate: async (name) => db.insert(dbTablePaymentMethod).values({ name }),
       constraintName: PAYMENT_METHOD_NAME_CONSTRAINT,
       table: dbTablePaymentMethod,
-      errorMessage: NAME_TAKEN_MESSAGE,
+      errorMessage: PAYMENT_METHOD_NAME_TAKEN_MESSAGE,
     });
 
     await workflowRejectRenameToTakenName({
@@ -167,7 +168,7 @@ test("manage the Formas de pago", async ({ page, db }) => {
       getName: async (id) => (await db.query.dbTablePaymentMethod.findFirst({ where: { id } }))?.name,
       table: dbTablePaymentMethod,
       constraintName: PAYMENT_METHOD_NAME_CONSTRAINT,
-      errorMessage: NAME_TAKEN_MESSAGE,
+      errorMessage: PAYMENT_METHOD_NAME_TAKEN_MESSAGE,
     });
   });
 
@@ -267,7 +268,7 @@ test("manage the Formas de pago", async ({ page, db }) => {
         page,
         id: paymentMethod.id,
         uniqueViolation: uniqueNameViolation(PAYMENT_METHOD_NAME_CONSTRAINT, dbTablePaymentMethod, paymentMethod.name),
-        errorMessage: NAME_TAKEN_MESSAGE,
+        errorMessage: PAYMENT_METHOD_NAME_TAKEN_MESSAGE,
       });
     }
   });

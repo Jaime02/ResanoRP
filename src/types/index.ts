@@ -34,6 +34,33 @@ export enum TablePartPickerMode {
   PickParts,
 }
 
+export enum PartTab {
+  Info = "info",
+  Blueprints = "blueprints",
+  Prices = "prices",
+  Materials = "materials",
+  Components = "components",
+  History = "history",
+}
+
+export enum MaintenanceTab {
+  Client = "client",
+  DeliveryMethod = "deliveryMethod",
+  PaymentMethod = "paymentMethod",
+  Machine = "machine",
+  Coating = "coating",
+  Material = "material",
+  RawMaterial = "rawMaterial",
+  Printer = "printer",
+  Configuration = "configuration",
+}
+
+export enum BackofficeTab {
+  Audit = "audit",
+  Errors = "errors",
+  Users = "users",
+}
+
 declare module "@tanstack/react-table" {
   interface ColumnMeta<TFeatures, TData, TValue> {
     dataType?: CellDataType;
@@ -42,6 +69,8 @@ declare module "@tanstack/react-table" {
     filterFieldName?: string;
     cellClassName?: string;
     mergeRowGroup?: boolean;
+    // Takes the width the table has beyond its content, so data wider than `size` on another page fits without a shift
+    fillWidth?: boolean;
     renderFilter?: (props: {
       value: number | undefined;
       onChange: (value: number | null) => void;
@@ -66,3 +95,9 @@ type SerializeDateField<T> = T extends Date ? string : T;
 export type SerializeDateFields<T> = {
   [K in keyof T]: SerializeDateField<T[K]>;
 };
+
+export interface TStatusDisplay {
+  statusText: string;
+  statusClassName: string;
+  tooltipDescription: string | null;
+}

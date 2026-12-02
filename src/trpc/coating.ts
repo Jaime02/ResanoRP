@@ -3,14 +3,14 @@ import { and, eq, isNotNull } from "drizzle-orm";
 
 import { COATING_NAME_CONSTRAINT, dbTableCoating, dbTablePart } from "@/db/schema";
 import { handleMutationError } from "@/lib/handlers";
+import { COATING_NAME_TAKEN_MESSAGE } from "@/messages/coating";
 import { createModelWithNameSchema, requiredIdObjectSchema, updateModelWithNameSchema } from "@/schemas";
-import { router } from "@/trpc";
-import { adminProcedure } from "@/trpc";
+import { router, adminProcedure } from "@/trpc";
 
 const uniqueConstraints = [
   {
     constraintName: COATING_NAME_CONSTRAINT,
-    errorMessage: "Existe un Tratamiento con el mismo nombre",
+    errorMessage: COATING_NAME_TAKEN_MESSAGE,
   },
 ];
 

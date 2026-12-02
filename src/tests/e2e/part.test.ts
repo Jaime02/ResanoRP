@@ -66,6 +66,7 @@ import {
   DIALOG_EDIT_BLUEPRINT_TEST_ID,
   DIALOG_EDIT_PART_PRICE_TEST_ID,
   DIALOG_ERROR_GET_PART_BY_ID_QUERY_TEST_ID,
+  DIALOG_ERROR_GET_PART_REFERENCE_BY_ID_QUERY_TEST_ID,
   DIALOG_PART_COMPONENT_BLUEPRINTS_TEST_ID,
   DIALOG_PART_SET_BLUEPRINTS_TEST_ID,
   DIALOG_PART_STOCK_TEST_ID,
@@ -154,6 +155,8 @@ import {
   PART_REFERENCE_CREATED_MESSAGE,
   PART_REFERENCE_DELETED_MESSAGE,
   PART_COMPONENT_EDITED_MESSAGE,
+  PART_REFERENCE_TAKEN_MESSAGE,
+  PART_FEATURE_NAME_TAKEN_MESSAGE,
 } from "@/messages/part";
 import {
   PRICES_TITLE,
@@ -251,6 +254,7 @@ import {
 } from "@/tests/workflows/part";
 import { gotoProductionOrdersWithStatuses } from "@/tests/workflows/production";
 import { workflowOpenSellOrderLinePartPicker } from "@/tests/workflows/sell-order";
+import { PartTab } from "@/types";
 import type { BaseMaterial } from "@/types/material";
 import { COMPATIBLE_MATERIALS_PAGE_SIZE } from "@/types/material";
 import type { BasePart } from "@/types/part";
@@ -264,7 +268,6 @@ const activePartReferences = mockPartReferences.filter(
   (partReference) => partReference.deletedAt === null && activeParts.some((part) => part.id === partReference.partId),
 );
 const NEW_PART_ID = Math.max(...mockParts.map((part) => part.id)) + 1;
-const REFERENCE_TAKEN_MESSAGE = "El Cliente ya tiene una Referencia con ese nombre";
 
 const expectReferenceTaken = (clientId: number, reference: string) =>
   expectUniqueViolationRejected(
@@ -272,7 +275,7 @@ const expectReferenceTaken = (clientId: number, reference: string) =>
       [dbTablePartReference.clientId, clientId],
       [dbTablePartReference.reference, reference],
     ]),
-    REFERENCE_TAKEN_MESSAGE,
+    PART_REFERENCE_TAKEN_MESSAGE,
   );
 
 // The part form also lists the deleted Referencias, so they can be restored
@@ -451,7 +454,7 @@ test("manage the parts", { annotation: TestAnnotations.ResetBlueprints }, async 
 
   await test.step("open the price calculator from the prices tab of every part", async () => {
     for (const part of activeParts) {
-      await page.goto(`/part/${part.id}?tab=prices`);
+      await page.goto(`/part/${part.id}?tab=${PartTab.Prices}`);
       await assertFormLoaded(formPart);
 
       await formPart.getByTestId(BUTTON_LINK_CALCULATE_PRICE_TEST_ID).click();
@@ -679,7 +682,7 @@ test("edit, delete and create the prices of every part", async ({ page }) => {
     const partPrices = mockPartPrices.filter((partPrice) => partPrice.partId === part.id);
     const tablePartPricesRows = getTableRows(tablePartPrices);
 
-    await page.goto(`/part/${part.id}?tab=prices`);
+    await page.goto(`/part/${part.id}?tab=${PartTab.Prices}`);
     await assertFormLoaded(formPart);
     await assertTableRowCount(tablePartPrices, partPrices.length);
 
@@ -776,7 +779,7 @@ test("keep the unsaved changes of a price while its client changes, but reload i
   const syncedPrice = "4.56";
   const syncedClientName = "Synced Client Name";
 
-  await page.goto(`/part/${partPrice.partId}?tab=prices`);
+  await page.goto(`/part/${partPrice.partId}?tab=${PartTab.Prices}`);
   await assertFormLoaded(formPart);
   await getTableRowByTestId(tablePartPrices, partPrice.id).getByTestId(BUTTON_EDIT_TEST_ID).click();
   await expect(dialogEditPartPrice).toBeVisible();
@@ -827,7 +830,7 @@ test("remove every material of every part and add the compatible ones back", asy
       ).toEqual([...assignedMaterialIds].sort((a, b) => a - b));
     };
 
-    await page.goto(`/part/${part.id}?tab=materials`);
+    await page.goto(`/part/${part.id}?tab=${PartTab.Materials}`);
     await assertFormLoaded(formPart);
     await assertPartMaterials();
 
@@ -860,7 +863,7 @@ test("keep a material when its delete dialog is dismissed, and list every materi
     const partMaterials = getMockPartMaterials(part);
     const material = partMaterials[0];
 
-    await page.goto(`/part/${part.id}?tab=materials`);
+    await page.goto(`/part/${part.id}?tab=${PartTab.Materials}`);
     await assertFormLoaded(formPart);
     await getTableRowByTestId(tablePartMaterials, material.id).getByTestId(BUTTON_DELETE_TEST_ID).click();
     const dialog = page.getByTestId(DIALOG_DELETE_MODEL_CONTENT_TEST_ID);
@@ -898,7 +901,7 @@ test("keep a material when its delete dialog is dismissed, and list every materi
       .values(materials.map((material) => ({ materialId: material.id, partId: part.id })));
     const partMaterialsCount = getMockPartMaterials(part).length + materials.length;
 
-    await page.goto(`/part/${part.id}?tab=materials`);
+    await page.goto(`/part/${part.id}?tab=${PartTab.Materials}`);
     await assertFormLoaded(formPart);
     await assertTableRowCount(tablePartMaterials, partMaterialsCount);
     await expect(getTableRows(tablePartMaterials)).toHaveCount(partMaterialsCount);
@@ -966,7 +969,7 @@ test("list, create, edit and delete the features of every part", async ({ page, 
   for (const part of activeParts) {
     const partFeatures = mockPartFeatures.filter((partFeature) => partFeature.partId === part.id);
 
-    await page.goto(`/part/${part.id}?tab=blueprints`);
+    await page.goto(`/part/${part.id}?tab=${PartTab.Blueprints}`);
     await assertFormLoaded(formPart);
 
     await assertTableRowCount(tablePartFeatures, partFeatures.length);
@@ -1041,7 +1044,6 @@ test("list, create, edit and delete the features of every part", async ({ page, 
 test("a part cannot have two features with the same name, but different parts can", async ({ page, db }) => {
   const tablePartFeatures = formPart.getByTestId(TABLE_PART_FEATURES_TEST_ID);
   const dialogCreatePartFeature = page.getByTestId(DIALOG_CREATE_PART_FEATURE_TEST_ID);
-  const duplicatedErrorMessage = "El Artículo ya tiene una Característica con ese nombre";
   const getPartFeatures = (partId: number) => mockPartFeatures.filter((partFeature) => partFeature.partId === partId);
   const part = activeParts.find((activePart) => getPartFeatures(activePart.id).length >= 2)!;
   expect(part, "Wrong test set up: Some part should have at least two features").toBeDefined();
@@ -1053,7 +1055,7 @@ test("a part cannot have two features with the same name, but different parts ca
         [dbTablePartFeature.partId, part.id],
         [dbTablePartFeature.feature, firstFeature.feature],
       ]),
-      duplicatedErrorMessage,
+      PART_FEATURE_NAME_TAKEN_MESSAGE,
     );
   const createPartFeature = async (feature: string) => {
     await formPart.getByTestId(BUTTON_CREATE_PART_FEATURE_TEST_ID).click();
@@ -1061,12 +1063,12 @@ test("a part cannot have two features with the same name, but different parts ca
     await dialogCreatePartFeature.getByTestId(BUTTON_SUBMIT_TEST_ID).click();
   };
 
-  await page.goto(`/part/${part.id}?tab=blueprints`);
+  await page.goto(`/part/${part.id}?tab=${PartTab.Blueprints}`);
   await assertFormLoaded(formPart);
   await assertTableRowCount(tablePartFeatures, getPartFeatures(part.id).length);
 
   await createPartFeature(firstFeature.feature);
-  await expectSingleToast(page, duplicatedErrorMessage);
+  await expectSingleToast(page, PART_FEATURE_NAME_TAKEN_MESSAGE);
   expectDuplicatedRejected();
   await expect(dialogCreatePartFeature).toBeVisible();
   await closeDialog(dialogCreatePartFeature);
@@ -1075,7 +1077,7 @@ test("a part cannot have two features with the same name, but different parts ca
   const inputSecondFeature = getEditableCellById(getTableRowByTestId(tablePartFeatures, secondFeature.id), "feature");
   await inputSecondFeature.fill(firstFeature.feature);
   await inputSecondFeature.blur();
-  await expectSingleToast(page, duplicatedErrorMessage);
+  await expectSingleToast(page, PART_FEATURE_NAME_TAKEN_MESSAGE);
   expectDuplicatedRejected();
   expect((await db.query.dbTablePartFeature.findFirst({ where: { id: secondFeature.id } }))?.feature).toBe(
     secondFeature.feature,
@@ -1087,7 +1089,7 @@ test("a part cannot have two features with the same name, but different parts ca
   );
 
   // Another part can use the same name
-  await page.goto(`/part/${otherPart.id}?tab=blueprints`);
+  await page.goto(`/part/${otherPart.id}?tab=${PartTab.Blueprints}`);
   await assertFormLoaded(formPart);
   await createPartFeature(firstFeature.feature);
   await expect(dialogCreatePartFeature).toBeHidden();
@@ -1104,7 +1106,7 @@ test("a feature can have a range of up to 2 decimals whose minimum cannot exceed
   const part = activeParts[0];
   const feature = "Diámetro con tolerancia";
 
-  await page.goto(`/part/${part.id}?tab=blueprints`);
+  await page.goto(`/part/${part.id}?tab=${PartTab.Blueprints}`);
   await assertFormLoaded(formPart);
   await formPart.getByTestId(BUTTON_CREATE_PART_FEATURE_TEST_ID).click();
   await getFormInputByLabel(dialogCreatePartFeature, PART_FEATURE_FORM_LABEL).fill(feature);
@@ -1137,7 +1139,7 @@ test("the range of a feature that has quality checks cannot change but its name 
   expect(checkedFeature, "Wrong test set up: Some ranged Característica should have checks").toBeDefined();
   const renamedFeature = `${checkedFeature.feature} renombrada`;
 
-  await page.goto(`/part/${checkedFeature.partId}?tab=blueprints`);
+  await page.goto(`/part/${checkedFeature.partId}?tab=${PartTab.Blueprints}`);
   await assertFormLoaded(formPart);
   const row = getTableRowByTestId(formPart.getByTestId(TABLE_PART_FEATURES_TEST_ID), checkedFeature.id);
   const inputMin = getEditableCellById(row, "minValue");
@@ -1211,7 +1213,7 @@ test(
       mockBlueprints.some((blueprint) => blueprint.partId === activePart.id),
     )!;
     const mockBlueprint = mockBlueprints.find((blueprint) => blueprint.partId === part.id)!;
-    const url = `/part/${part.id}?tab=blueprints`;
+    const url = `/part/${part.id}?tab=${PartTab.Blueprints}`;
     const dialogCreateBlueprint = page.getByTestId(DIALOG_CREATE_BLUEPRINT_TEST_ID);
     const dialogEditBlueprint = page.getByTestId(DIALOG_EDIT_BLUEPRINT_TEST_ID);
 
@@ -1266,7 +1268,7 @@ test(
       const mockPartBlueprints = mockBlueprints.filter((blueprint) => blueprint.partId === part.id);
       expect(await getBlueprintsByPartId(part.id)).toHaveLength(mockPartBlueprints.length);
 
-      await page.goto(`/part/${part.id}?tab=blueprints`);
+      await page.goto(`/part/${part.id}?tab=${PartTab.Blueprints}`);
       await assertFormLoaded(formPart);
 
       // Its folder is created if it has none yet
@@ -1658,6 +1660,16 @@ for (const partReference of activePartReferences) {
 }
 
 test("update every part reference", async ({ page, db }) => {
+  await test.step("editing a reference that does not exist shows an error and leaves a clean url", async () => {
+    const path = `/part/${activePartReferences[0].partId}`;
+    await page.goto(`${path}?editPartReferenceId=${mockPartReferences.length + 1}`);
+
+    const dialogError = page.getByTestId(DIALOG_ERROR_GET_PART_REFERENCE_BY_ID_QUERY_TEST_ID);
+    await expect(dialogError).toBeVisible();
+    await closeDialog(dialogError);
+    await expect(page).toHaveURL(path);
+  });
+
   for (const partReference of activePartReferences) {
     const newClient = activeClients.find((client) => client.id !== partReference.clientId)!;
     const newReference = `UPDATED-REF-${partReference.id}`;
@@ -1745,7 +1757,7 @@ test("create a part reference for every part, unique for each client", async ({ 
     // The same Cliente cannot reuse the reference
     await submitPartReference(newReference, newClient.name);
 
-    await expectSingleToast(page, REFERENCE_TAKEN_MESSAGE);
+    await expectSingleToast(page, PART_REFERENCE_TAKEN_MESSAGE);
     expectReferenceTaken(newClient.id, newReference);
     await expectUniqueViolation(
       db.insert(dbTablePartReference).values({
@@ -1798,7 +1810,7 @@ test("create a part reference for every part, unique for each client", async ({ 
         rowOtherClientReference.getByTestId(BUTTON_RESTORE_TEST_ID),
         DIALOG_RESTORE_MODEL_CONTENT_TEST_ID,
       );
-      await expectSingleToast(page, REFERENCE_TAKEN_MESSAGE);
+      await expectSingleToast(page, PART_REFERENCE_TAKEN_MESSAGE);
       expectReferenceTaken(otherClient.id, newReference);
       await expect(rowOtherClientReference.getByTestId(TOOLTIP_DELETED_TEST_ID)).toBeVisible();
       expect((await getPartReferenceById(otherClientReference!.id))?.deletedAt).toBeInstanceOf(Date);
@@ -1861,7 +1873,7 @@ test("list, page, filter and keep up to date the compatible materials of a part"
     return { insertMaterials, rawMaterials, shape };
   };
   const gotoPartMaterials = async (partId = part.id) => {
-    await page.goto(`/part/${partId}?tab=materials`);
+    await page.goto(`/part/${partId}?tab=${PartTab.Materials}`);
     await assertFormLoaded(formPart);
   };
 
@@ -2056,7 +2068,10 @@ test("page through the production history of a part, without storing its page in
     }
   }
 
-  for (const url of [`/part/${productionOrder.partId}?tab=history`, `/production-order/${productionOrder.id}`]) {
+  for (const url of [
+    `/part/${productionOrder.partId}?tab=${PartTab.History}`,
+    `/production-order/${productionOrder.id}`,
+  ]) {
     await page.goto(url);
     const initialUrl = page.url();
 
@@ -2121,14 +2136,14 @@ for (const userMode of [UserMode.Admin, UserMode.User]) {
       );
       await expectShown(page.getByRole("tab", { name: PRICES_TITLE }), isAdmin);
 
-      await page.goto(`/part/${part.id}?tab=blueprints`);
+      await page.goto(`/part/${part.id}?tab=${PartTab.Blueprints}`);
       await assertFormLoaded(formPart);
       await assertTableRowCount(tablePartFeatures, partFeaturesCount);
       await expectShown(formPart.getByTestId(BUTTON_ADD_BLUEPRINT_TEST_ID), isAdmin);
       await expectShown(formPart.getByTestId(BUTTON_CREATE_PART_FEATURE_TEST_ID), isAdmin);
       await expectShown(tablePartFeatures.getByTestId(BUTTON_DELETE_TEST_ID), isAdmin && partFeaturesCount > 0);
 
-      await page.goto(`/part/${part.id}?tab=materials`);
+      await page.goto(`/part/${part.id}?tab=${PartTab.Materials}`);
       await assertFormLoaded(formPart);
       await assertTableRowCount(tablePartMaterials, partMaterialsCount);
       await expectShown(tablePartMaterials.getByTestId(BUTTON_DELETE_TEST_ID), isAdmin && partMaterialsCount > 0);
@@ -2161,7 +2176,7 @@ test("a deleted part cannot get new prices", async ({ page }) => {
   expect(deletedParts.length, "Wrong test set up: Some Artículo should be deleted").toBeGreaterThan(0);
 
   for (const deletedPart of deletedParts) {
-    await page.goto(`/part/${deletedPart.id}?tab=prices`);
+    await page.goto(`/part/${deletedPart.id}?tab=${PartTab.Prices}`);
     await assertFormLoaded(formPart);
     await assertTableRowCount(
       tablePartPrices,
@@ -2196,7 +2211,7 @@ test(
     });
 
     await test.step("upload the blueprint, which its card shows", async () => {
-      await page.goto(`/part/${partId}?tab=blueprints`);
+      await page.goto(`/part/${partId}?tab=${PartTab.Blueprints}`);
       await assertFormLoaded(formPart);
       await formPart.getByTestId(BUTTON_ADD_BLUEPRINT_TEST_ID).click();
       const dialogCreateBlueprint = page.getByTestId(DIALOG_CREATE_BLUEPRINT_TEST_ID);
@@ -2259,13 +2274,16 @@ test("create a part with its blueprint", { annotation: TestAnnotations.ResetBlue
   const inputFileName = getFormInputByLabel(formPart, NAME_LABEL);
   const inputBlueprintFile = getFormInputByLabel(formPart, BLUEPRINT_LABEL, InputElementType.File);
   const blueprintPath = path.join(MOCK_DATA_PATH, "sample.pdf");
+  await expect(inputFileName).not.toBeEditable();
   await setInputFiles(page, inputBlueprintFile, blueprintPath);
   await expect(inputFileName).toHaveValue("sample");
+  await expect(inputFileName).toBeEditable();
 
   // Clearing the Plano clears its name too
   await inputBlueprintFile.getByTestId(BUTTON_CLEAR_TEST_ID).click();
   await expect(inputBlueprintFile).toHaveText(DROP_FILE_PLACEHOLDER);
   await expect(inputFileName).toHaveValue("");
+  await expect(inputFileName).not.toBeEditable();
   await setInputFiles(page, inputBlueprintFile, blueprintPath);
   await expect(inputFileName).toHaveValue("sample");
 
@@ -2284,7 +2302,7 @@ test("create a part with its blueprint", { annotation: TestAnnotations.ResetBlue
   expect(blueprint).toMatchObject({ fileName: blueprintFileName, partId });
   expect(await getBlueprintPath({ checkIfFileExists: true, fileName: blueprintFileName, partId })).toBeTruthy();
 
-  await page.goto(`/part/${partId}?tab=blueprints`);
+  await page.goto(`/part/${partId}?tab=${PartTab.Blueprints}`);
   await expect(formPart.getByTestId(getCardBlueprintTestId(blueprint.id))).toContainText(blueprintFileName);
 });
 
@@ -2520,7 +2538,7 @@ test("manage multi-level part sets", { annotation: TestAnnotations.ResetBlueprin
       }
     }
 
-    await page.goto(`/part/${deletedSetPart.id}?tab=components&createPartComponent=true`);
+    await page.goto(`/part/${deletedSetPart.id}?tab=${PartTab.Components}&createPartComponent=true`);
     await assertFormLoaded(formPart);
     await assertTableRowCount(
       formPart.getByTestId(TABLE_PART_COMPONENTS_TEST_ID),

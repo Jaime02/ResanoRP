@@ -35,6 +35,7 @@ import {
   RAW_MATERIALS_LABEL,
 } from "@/messages/maintenance";
 import { MATERIALS_LABEL } from "@/messages/material";
+import { MaintenanceTab } from "@/types";
 
 export default function OtherModels() {
   const navigate = useNavigate();
@@ -65,13 +66,11 @@ export default function OtherModels() {
     from: "/maintenance",
   });
 
-  const defaultTab = "client";
-
   const handleTabChange = useCallback(
     async (value: string) => {
       await navigate({
         replace: true,
-        search: (prev) => ({ ...prev, tab: value !== defaultTab ? value : undefined }),
+        search: (prev) => ({ ...prev, tab: value !== MaintenanceTab.Client ? value : undefined }),
         to: ".",
       });
     },
@@ -79,63 +78,63 @@ export default function OtherModels() {
   );
 
   return (
-    <Tabs value={tab ?? defaultTab} onValueChange={handleTabChange}>
+    <Tabs value={tab ?? MaintenanceTab.Client} onValueChange={handleTabChange}>
       <TabsList className="self-center">
-        <TabsTrigger value="client">{CLIENTS_LABEL}</TabsTrigger>
-        <TabsTrigger value="deliveryMethod">{DELIVERY_METHODS_LABEL}</TabsTrigger>
-        <TabsTrigger value="paymentMethod">{PAYMENT_METHODS_LABEL}</TabsTrigger>
-        <TabsTrigger value="machine">{MACHINES_LABEL}</TabsTrigger>
-        <TabsTrigger value="coating">{COATINGS_LABEL}</TabsTrigger>
-        <TabsTrigger value="material">{MATERIALS_LABEL}</TabsTrigger>
-        <TabsTrigger value="rawMaterial">{RAW_MATERIALS_LABEL}</TabsTrigger>
-        <TabsTrigger value="printer">{PRINTERS_LABEL}</TabsTrigger>
-        <TabsTrigger value="configuration">{CONFIGURATION_LABEL}</TabsTrigger>
+        <TabsTrigger value={MaintenanceTab.Client}>{CLIENTS_LABEL}</TabsTrigger>
+        <TabsTrigger value={MaintenanceTab.DeliveryMethod}>{DELIVERY_METHODS_LABEL}</TabsTrigger>
+        <TabsTrigger value={MaintenanceTab.PaymentMethod}>{PAYMENT_METHODS_LABEL}</TabsTrigger>
+        <TabsTrigger value={MaintenanceTab.Machine}>{MACHINES_LABEL}</TabsTrigger>
+        <TabsTrigger value={MaintenanceTab.Coating}>{COATINGS_LABEL}</TabsTrigger>
+        <TabsTrigger value={MaintenanceTab.Material}>{MATERIALS_LABEL}</TabsTrigger>
+        <TabsTrigger value={MaintenanceTab.RawMaterial}>{RAW_MATERIALS_LABEL}</TabsTrigger>
+        <TabsTrigger value={MaintenanceTab.Printer}>{PRINTERS_LABEL}</TabsTrigger>
+        <TabsTrigger value={MaintenanceTab.Configuration}>{CONFIGURATION_LABEL}</TabsTrigger>
       </TabsList>
-      <TabsContent value="client">
+      <TabsContent value={MaintenanceTab.Client}>
         <TableClient createClient={createClient} state={tableClientState} />
       </TabsContent>
-      <TabsContent value="deliveryMethod">
+      <TabsContent value={MaintenanceTab.DeliveryMethod}>
         <TableMaintenanceDeliveryMethod
           editDeliveryMethodId={editDeliveryMethodId}
           createDeliveryMethod={createDeliveryMethod}
           state={tableDeliveryMethodState}
         />
       </TabsContent>
-      <TabsContent value="paymentMethod">
+      <TabsContent value={MaintenanceTab.PaymentMethod}>
         <TableMaintenancePaymentMethod
           editPaymentMethodId={editPaymentMethodId}
           createPaymentMethod={createPaymentMethod}
           state={tablePaymentMethodState}
         />
       </TabsContent>
-      <TabsContent value="machine">
+      <TabsContent value={MaintenanceTab.Machine}>
         <TableMaintenanceMachine createMachine={createMachine} state={tableMachineState} />
       </TabsContent>
-      <TabsContent value="coating">
+      <TabsContent value={MaintenanceTab.Coating}>
         <TableMaintenanceCoating
           editCoatingId={editCoatingId}
           createCoating={createCoating}
           state={tableCoatingState}
         />
       </TabsContent>
-      <TabsContent value="material">
+      <TabsContent value={MaintenanceTab.Material}>
         <TableMaintenanceMaterial createMaterial={createMaterial} state={tableMaterialState} />
       </TabsContent>
-      <TabsContent value="rawMaterial">
+      <TabsContent value={MaintenanceTab.RawMaterial}>
         <TableMaintenanceRawMaterial
           editRawMaterialId={editRawMaterialId}
           createRawMaterial={createRawMaterial}
           state={tableRawMaterialState}
         />
       </TabsContent>
-      <TabsContent value="printer">
+      <TabsContent value={MaintenanceTab.Printer}>
         <TableMaintenancePrinter
           editPrinterId={editPrinterId}
           createPrinter={createPrinter}
           state={tablePrinterState}
         />
       </TabsContent>
-      <TabsContent value="configuration">
+      <TabsContent value={MaintenanceTab.Configuration}>
         <MaintenanceConfiguration />
         <ButtonLink testId={BUTTON_LINK_BACKOFFICE_TEST_ID} to="/backoffice" className="self-start">
           {BACKOFFICE_LABEL}

@@ -16,6 +16,7 @@ import {
 } from "@/messages/backoffice";
 import { NO_DATA_MESSAGE } from "@/messages/common";
 import { getFilterValue } from "@/schemas/utils";
+import { BackofficeTab } from "@/types";
 
 interface BackofficeProps {
   errors: Array<string>;
@@ -45,8 +46,6 @@ function ErrorsLog({ lines }: { lines: Array<string> }) {
   );
 }
 
-const DEFAULT_TAB = "audit";
-
 export default function Backoffice({ errors }: BackofficeProps) {
   const navigate = useNavigate();
   const {
@@ -60,29 +59,29 @@ export default function Backoffice({ errors }: BackofficeProps) {
 
   return (
     <Tabs
-      value={tab ?? DEFAULT_TAB}
+      value={tab ?? BackofficeTab.Audit}
       onValueChange={(value: string) =>
         void navigate({
           replace: true,
-          search: (prev) => ({ ...prev, tab: value !== DEFAULT_TAB ? value : undefined }),
+          search: (prev) => ({ ...prev, tab: value !== BackofficeTab.Audit ? value : undefined }),
           to: ".",
         })
       }
     >
       <TabsList className="self-center">
-        <TabsTrigger value="audit">{AUDIT_LOG_LABEL}</TabsTrigger>
-        <TabsTrigger value="errors">{ERRORS_LOG_LABEL}</TabsTrigger>
-        <TabsTrigger value="users">{USERS_LABEL}</TabsTrigger>
+        <TabsTrigger value={BackofficeTab.Audit}>{AUDIT_LOG_LABEL}</TabsTrigger>
+        <TabsTrigger value={BackofficeTab.Errors}>{ERRORS_LOG_LABEL}</TabsTrigger>
+        <TabsTrigger value={BackofficeTab.Users}>{USERS_LABEL}</TabsTrigger>
       </TabsList>
-      <TabsContent value="audit" className="mx-0">
+      <TabsContent value={BackofficeTab.Audit} className="mx-0">
         <p className="text-muted-foreground">{getAuditLogStartNote(String(formatDate(auditLogStart)))}</p>
         <TableAuditLog state={tableAuditLogState} />
       </TabsContent>
-      <TabsContent value="errors" className="mx-0">
+      <TabsContent value={BackofficeTab.Errors} className="mx-0">
         <p className="text-muted-foreground">{getLogLinesNote(BACKOFFICE_MAX_LINES)}</p>
         <ErrorsLog lines={errors} />
       </TabsContent>
-      <TabsContent value="users">
+      <TabsContent value={BackofficeTab.Users}>
         <TableUser createUser={createUser} editUserId={editUserId} state={tableUserState} />
       </TabsContent>
     </Tabs>

@@ -25,6 +25,7 @@ import {
   RAW_MATERIAL_PRICE_LABEL,
   RAW_MATERIAL_CREATED_MESSAGE,
   RAW_MATERIAL_EDITED_MESSAGE,
+  RAW_MATERIAL_NAME_TAKEN_MESSAGE,
 } from "@/messages/material";
 import { mockMaterials, mockRawMaterials } from "@/tests/mock-data";
 import { closeDialog, openAndConfirmAlertDialog } from "@/tests/utils/components/alert-dialog";
@@ -57,10 +58,10 @@ import {
   workflowRejectRenameToTakenName,
   workflowReuseDeletedName,
 } from "@/tests/workflows/unique-name";
+import { MaintenanceTab } from "@/types";
 import type { BaseRawMaterial } from "@/types/raw-material";
 
-const MAINTENANCE_RAW_MATERIAL_URL = "/maintenance?tab=rawMaterial";
-const NAME_TAKEN_MESSAGE = "Existe una Materia Prima con el mismo nombre";
+const MAINTENANCE_RAW_MATERIAL_URL = `/maintenance?tab=${MaintenanceTab.RawMaterial}`;
 
 test("filter the Materias primas by name ignoring accents and case", async ({ page }) => {
   const brass = mockRawMaterials.find((rawMaterial) => rawMaterial.name.endsWith("Latón"))!;
@@ -111,7 +112,7 @@ test("manage the Materias primas", async ({ page, db }) => {
       insertDuplicate: async (name) => db.insert(dbTableRawMaterial).values({ name }),
       constraintName: RAW_MATERIAL_NAME_CONSTRAINT,
       table: dbTableRawMaterial,
-      errorMessage: NAME_TAKEN_MESSAGE,
+      errorMessage: RAW_MATERIAL_NAME_TAKEN_MESSAGE,
     });
 
     await workflowRejectRenameToTakenName({
@@ -124,7 +125,7 @@ test("manage the Materias primas", async ({ page, db }) => {
       getName: async (id) => (await db.query.dbTableRawMaterial.findFirst({ where: { id } }))?.name,
       table: dbTableRawMaterial,
       constraintName: RAW_MATERIAL_NAME_CONSTRAINT,
-      errorMessage: NAME_TAKEN_MESSAGE,
+      errorMessage: RAW_MATERIAL_NAME_TAKEN_MESSAGE,
     });
   });
 
@@ -225,7 +226,7 @@ test("manage the Materias primas", async ({ page, db }) => {
         await db.query.dbTableMaterial.findMany({ columns: { deletedAt: true, id: true }, orderBy: { id: "asc" } }),
       ).toEqual(mockMaterials.map(({ deletedAt, id }) => ({ deletedAt, id })));
 
-      await page.goto("/maintenance?tab=material");
+      await page.goto(`/maintenance?tab=${MaintenanceTab.Material}`);
       for (const material of mockMaterials.filter(({ id }) => !deleted.materialIds.has(id))) {
         const rowMaterial = getTableRowByTestId(tableMaterial, material.id);
         const message = getExpectedInactiveMaterialMessage(material, deleted);
@@ -255,7 +256,7 @@ test("manage the Materias primas", async ({ page, db }) => {
         page,
         id: rawMaterial.id,
         uniqueViolation: uniqueNameViolation(RAW_MATERIAL_NAME_CONSTRAINT, dbTableRawMaterial, rawMaterial.name),
-        errorMessage: NAME_TAKEN_MESSAGE,
+        errorMessage: RAW_MATERIAL_NAME_TAKEN_MESSAGE,
       });
     }
   });

@@ -6,22 +6,26 @@ import sellOrderLineCollection, { restoreSellOrderLine } from "@/collections/sel
 import DialogBlueprintViewer from "@/components/dialog/blueprint-viewer";
 import CreateSellOrderLineDialog from "@/components/dialog/create-sell-order-line";
 import BaseTable from "@/components/table/base-table";
+import { NUMBER_CLASS_NAME } from "@/components/table/class-names";
 import {
   DEFAULT_DESCRIPTION_COLUMN_SIZE,
   DEFAULT_STATUS_COLUMN_SIZE,
   createTableColumnHelper,
 } from "@/components/table/column-helper";
 import EditablePartPriceCell from "@/components/table/editable-part-price-cell";
-import TooltipSellOrderLineStatus from "@/components/tooltip/sell-order-line-status";
+import { TableCellStatus, TableHeaderStatus } from "@/components/table/table-status";
 import { ButtonCopyLayout } from "@/components/ui/button-copy";
 import ButtonLink from "@/components/ui/button-link";
 import { ModelActions } from "@/components/ui/model-actions";
 import { useAppContext } from "@/contexts/app-context";
-import type { TSellOrderForm } from "@/form/hooks/use-sell-order";
-import type { TSellOrderLineForm, TUseSellOrderStatusProps } from "@/form/hooks/use-sell-order";
+import type { TSellOrderForm, TSellOrderLineForm, TUseSellOrderStatusProps } from "@/form/hooks/use-sell-order";
 import { formatDate, formatPrice } from "@/lib/formatters";
 import { formatCents, getLineTotalInCents, getLinesTotalInCents } from "@/lib/prices";
-import { computeSellOrderLineStatus } from "@/lib/sell-order-line";
+import {
+  SELL_ORDER_LINE_STATUSES,
+  computeSellOrderLineStatus,
+  getSellOrderLineStatusDisplay,
+} from "@/lib/sell-order-line";
 import { serializeSellOrderLine } from "@/lib/serializers";
 import {
   BUTTON_ADD_SELL_ORDER_LINE_TEST_ID,
@@ -41,7 +45,6 @@ import {
   PART_LABEL,
   PRICE_LABEL,
   QUANTITY_LABEL,
-  STATUS_LABEL,
   STATUS_PENDING_LABEL,
   TOTAL_LABEL,
   UNKNOWN_ERROR_MESSAGE,
@@ -68,7 +71,6 @@ interface TableSellOrderLineProps {
   sellOrder?: TSellOrderForm;
   createSellOrderLine?: boolean;
   currentClientId?: number | null;
-  editPartPriceId?: number;
   className?: string;
 }
 
@@ -127,7 +129,6 @@ export default function TableSellOrderLine({
   sellOrder,
   createSellOrderLine,
   currentClientId,
-  editPartPriceId,
   className,
 }: TableSellOrderLineProps) {
   const dbClient = useDbClient();
@@ -142,17 +143,21 @@ export default function TableSellOrderLine({
       columnHelper.display({
         id: "status",
         size: DEFAULT_STATUS_COLUMN_SIZE,
-        header: STATUS_LABEL,
+        header: () => (
+          <TableHeaderStatus statuses={SELL_ORDER_LINE_STATUSES} getDisplay={getSellOrderLineStatusDisplay} />
+        ),
         cell: ({ row }) =>
           isProductionOrdersReady && (
-            <TooltipSellOrderLineStatus
-              status={computeSellOrderLineStatus({
-                productionOrderStatuses: getLineProductionOrders(productionOrders, row.original.id).map(
-                  ({ status }) => status,
-                ),
-                sellOrder: sellOrder!,
-                sellOrderLine: row.original,
-              })}
+            <TableCellStatus
+              {...getSellOrderLineStatusDisplay(
+                computeSellOrderLineStatus({
+                  productionOrderStatuses: getLineProductionOrders(productionOrders, row.original.id).map(
+                    ({ status }) => status,
+                  ),
+                  sellOrder: sellOrder!,
+                  sellOrderLine: row.original,
+                }),
+              )}
             />
           ),
       }),
@@ -193,7 +198,7 @@ export default function TableSellOrderLine({
               meta: {
                 dataType: CellDataType.Picker,
                 editable: true,
-                cellClassName: "text-right tabular-nums",
+                cellClassName: NUMBER_CLASS_NAME,
                 renderEditableCell: ({ cell, onRowEdit, value, setValue, onBlur }) => (
                   <EditablePartPriceCell
                     price={cell.row.original.partPrice}
@@ -366,7 +371,6 @@ export default function TableSellOrderLine({
         open={createSellOrderLine === true}
         sellOrderId={sellOrder?.id}
         currentClientId={currentClientId}
-        editPartPriceId={editPartPriceId}
       />
     </>
   );

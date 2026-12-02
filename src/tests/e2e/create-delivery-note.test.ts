@@ -2,7 +2,7 @@ import fs from "node:fs";
 
 import { expect } from "@playwright/test";
 import type { Locator } from "@playwright/test";
-import { addDays } from "date-fns";
+import { addDays, isMonday } from "date-fns";
 import { eq, inArray, sql } from "drizzle-orm";
 
 import { UserMode } from "@/contexts/app-context";
@@ -24,7 +24,14 @@ import {
 import { formatDate, formatPrice } from "@/lib/formatters";
 import { getTagClientText, PartTagSource, TAG_BARE_QUANTITY_MIN_SELL_ORDERS } from "@/lib/part-tag";
 import { formatCents, getLineTotalInCents } from "@/lib/prices";
-import { groupStagedSellOrderLines, sortPendingSellOrderLines } from "@/lib/sell-order-line";
+import {
+  DELIVERY_DATE_URGENCY_DISPLAY,
+  PENDING_SELL_ORDER_LINE_STATUSES,
+  getSellOrderLineStatusDisplay,
+  DeliveryDateUrgency,
+  groupStagedSellOrderLines,
+  sortPendingSellOrderLines,
+} from "@/lib/sell-order-line";
 import {
   ALERT_DIALOG_CONFIRMATION_CANCEL_DELIVERY_NOTE_CONTENT_TEST_ID,
   BUTTON_ADD_LINES_TO_EXISTING_DELIVERY_NOTE_TEST_ID,
@@ -32,6 +39,7 @@ import {
   BUTTON_CLOSE_TEST_ID,
   BUTTON_DISCARD_SERVED_LINES_TEST_ID,
   BUTTON_DOWNLOAD_PENDING_SELL_ORDERS_TEST_ID,
+  BUTTON_EDIT_TEST_ID,
   BUTTON_EXPANDER_TEST_ID,
   BUTTON_PRINT_PENDING_SELL_ORDERS_TEST_ID,
   BUTTON_PRINT_PENDING_SELL_ORDERS_WITHOUT_CHECKBOXES_TEST_ID,
@@ -61,6 +69,7 @@ import {
   SELL_ORDERS_TEST_ID,
   SPAN_DELIVERY_NOTE_LINES_TOTAL_TEST_ID,
   TABLE_DELIVERY_NOTE_LINE_TEST_ID,
+  TABLE_DELIVERY_NOTE_TEST_ID,
   TABLE_PART_DELIVERY_NOTE_CONSUMPTIONS_TEST_ID,
   TABLE_PENDING_DELIVERY_NOTE_LINE_TEST_ID,
   TABLE_PENDING_DELIVERY_NOTE_TEST_ID,
@@ -69,15 +78,10 @@ import {
   TABLE_STAGED_SELL_ORDER_LINES_TEST_ID,
   TOOLTIP_SPLIT_SELL_ORDERS_TEST_ID,
 } from "@/lib/test-ids";
+import { TODAY_CHECK_INTERVAL_MS } from "@/lib/use-now";
 import { LogMessages } from "@/logging/types";
 import { CLIENT_EDITED_MESSAGE } from "@/messages/client";
-import {
-  CLOSE_LABEL,
-  NEXT_PAGE_LABEL,
-  PREVIOUS_PAGE_LABEL,
-  STATUS_PENDING_LABEL,
-  TOTAL_LABEL,
-} from "@/messages/common";
+import { CLOSE_LABEL, NEXT_PAGE_LABEL, STATUS_PENDING_LABEL, TOTAL_LABEL } from "@/messages/common";
 import {
   ACCOUNTED_DELIVERY_NOTE_MESSAGE,
   CLIENT_SPLITS_SELL_ORDERS_MESSAGE,
@@ -117,20 +121,19 @@ import {
   selectComboboxOption,
 } from "@/tests/utils/components/combobox";
 import { InputElementType, assertFormLoaded, getFormInputByLabel, retypeInput } from "@/tests/utils/components/form";
-import { closePopover, openPopover } from "@/tests/utils/components/popover";
+import { closePopover, getPopoverContent, openPopover } from "@/tests/utils/components/popover";
 import {
   assertTableRowCount,
   getDivDisabledMessage,
   getEditableCellById,
   getPartPriceInput,
   getTableNoDataRow,
+  getTableHeaderCells,
   getTablePagerButton,
   getTableRowByTestId,
   getTableRows,
   getTableSubrowById,
   getSettledBackgroundColor,
-  getElementCenter,
-  pressTablePagerButton,
 } from "@/tests/utils/components/table";
 import { expectSingleToast, getToasts, getToastType, expectSingleSuccessToast } from "@/tests/utils/components/toast";
 import {
@@ -162,6 +165,7 @@ import {
   workflowDeleteDeliveryNote,
   workflowEditDeliveryNoteLineQuantity,
   workflowOpenCreateDeliveryNoteForClient,
+  workflowOpenCreateDeliveryNoteLine,
   workflowOpenEditDeliveryNote,
   workflowPrepareAppendStagedLinesToDeliveryNote,
   workflowStageSingleSellOrderLine,
@@ -169,11 +173,13 @@ import {
 import { workflowPickInvoiceClient } from "@/tests/workflows/invoice";
 import { assertPartStockConsumption } from "@/tests/workflows/part-stock";
 import { workflowOpenSellOrder, workflowEditSellOrderLineCell } from "@/tests/workflows/sell-order";
+import { workflowExpectStatusLegend } from "@/tests/workflows/status-legend";
 import { expectTagField, getTagNamePrefix, getTagSellOrderText, workflowPrintTag } from "@/tests/workflows/tag";
+import { PartTab } from "@/types";
 import { type BaseClient, CLIENT_FIELD_LABELS } from "@/types/client";
 import type { BaseDeliveryNote } from "@/types/delivery-note";
 import type { BaseDeliveryNoteLine } from "@/types/delivery-note-line";
-import { type BaseSellOrderLine, PENDING_SELL_ORDER_LINES_PAGE_SIZE } from "@/types/sell-order-line";
+import { type BaseSellOrderLine, PENDING_SELL_ORDER_LINES_VISIBLE_ROWS_COUNT } from "@/types/sell-order-line";
 import { ToastType } from "@/types/toast";
 
 let tablePendingSellOrderLines: Locator;
@@ -552,6 +558,16 @@ for (const client of clientsWithPendingLines) {
         await expect(pendingSellOrderLineRow).toHaveCount(0);
       });
 
+      await test.step("a line can be added from the latest delivery notes and from the delivery note page", async () => {
+        await getTableRowByTestId(page.getByTestId(TABLE_DELIVERY_NOTE_TEST_ID), deliveryNoteLine.deliveryNoteId)
+          .getByTestId(BUTTON_EDIT_TEST_ID)
+          .click();
+        await workflowOpenCreateDeliveryNoteLine(page);
+
+        await page.goto(`/delivery-note/${deliveryNoteLine.deliveryNoteId}`);
+        await workflowOpenCreateDeliveryNoteLine(page);
+      });
+
       await test.step("edit the delivery note line, which has no part", async () => {
         const dialogCreateEditDeliveryNote = await workflowOpenEditDeliveryNote(page, deliveryNoteLine.deliveryNoteId);
         const deliveryNoteLineRow = getTableRowByTestId(
@@ -711,7 +727,7 @@ for (const client of clientsWithPendingLines) {
       await expect(getTableRowByTestId(tablePendingSellOrderLines, returnSellOrderLine.id)).toHaveCount(0);
       expect(await getStock()).toBe(previousStock);
 
-      await page.goto(`/part/${partId}?tab=history`);
+      await page.goto(`/part/${partId}?tab=${PartTab.History}`);
       await expect(
         page.getByTestId(TABLE_PART_DELIVERY_NOTE_CONSUMPTIONS_TEST_ID).getByText(PART_RETURNED_MESSAGE(170)),
       ).toBeVisible();
@@ -1329,13 +1345,18 @@ for (const client of clientsWithPendingLines) {
 
 {
   const client = clientsWithPendingLines[0];
-  test(`the pending and staged lines of ${client.name} are paged without changing the url`, async ({ db, page }) => {
+  test(`the pending lines of ${client.name} scroll in their table, and all the staged rows are shown at once`, async ({
+    baseURL,
+    browser,
+    db,
+    page,
+  }) => {
     // Each line is of its own part, so every one of them is also a row of its own once staged
     const parts = await db
       .insert(dbTablePart)
       .values(
-        Array.from({ length: PENDING_SELL_ORDER_LINES_PAGE_SIZE + 1 }, (_, index) => ({
-          description: `Paged ${index}`,
+        Array.from({ length: PENDING_SELL_ORDER_LINES_VISIBLE_ROWS_COUNT + 1 }, (_, index) => ({
+          description: `Scrolled ${index}`,
         })),
       )
       .returning();
@@ -1346,7 +1367,7 @@ for (const client of clientsWithPendingLines) {
           clientDescription: part.description,
           clientId: client.id,
           partId: part.id,
-          reference: `PAGED-${part.id}`,
+          reference: `SCROLLED-${part.id}`,
         })),
       )
       .returning();
@@ -1354,7 +1375,7 @@ for (const client of clientsWithPendingLines) {
       .insert(dbTableSellOrder)
       .values({ clientId: client.id, receptionDate: MOCK_INITIAL_DATE })
       .returning();
-    const pagedLines = await db
+    const scrolledLines = await db
       .insert(dbTableSellOrderLine)
       .values(
         partReferences.map((partReference) => ({
@@ -1367,8 +1388,8 @@ for (const client of clientsWithPendingLines) {
       )
       .returning();
     const mockPendingSellOrderLines = await getMockPendingSellOrderLines(client.id);
-    const pendingCount = mockPendingSellOrderLines.length + pagedLines.length;
-    const stagedRowsCount = getMockStagedPartRows(mockPendingSellOrderLines).length + pagedLines.length;
+    const pendingCount = mockPendingSellOrderLines.length + scrolledLines.length;
+    const stagedRowsCount = getMockStagedPartRows(mockPendingSellOrderLines).length + scrolledLines.length;
     const pendingRows = getTableRows(tablePendingSellOrderLines);
 
     await workflowOpenCreateDeliveryNoteForClient(page, client);
@@ -1378,32 +1399,37 @@ for (const client of clientsWithPendingLines) {
       await assertComboboxValue(page.getByTestId(COMBOBOX_CLIENT_TEST_ID), String(client.id));
       await assertTableRowCount(tablePendingSellOrderLines, pendingCount);
     });
-    const url = page.url();
 
-    await test.step("the pending lines are paged, and a full page fits without scrolling", async () => {
-      await assertTableRowCount(tablePendingSellOrderLines, pendingCount);
-      await expect(pendingRows).toHaveCount(PENDING_SELL_ORDER_LINES_PAGE_SIZE);
-      expect(await tablePendingSellOrderLines.evaluate((element) => element.scrollHeight > element.clientHeight)).toBe(
-        false,
-      );
-      const firstPageRow = getTableRowByTestId(tablePendingSellOrderLines, await getTestId(pendingRows.first()));
-
-      await getTablePagerButton(tablePendingSellOrderLines, NEXT_PAGE_LABEL).click();
-      await expect(firstPageRow).toHaveCount(0);
-      await expect(pendingRows).toHaveCount(
-        Math.min(PENDING_SELL_ORDER_LINES_PAGE_SIZE, pendingCount - PENDING_SELL_ORDER_LINES_PAGE_SIZE),
-      );
-      await expect(page).toHaveURL(url);
+    await test.step("every pending line is shown at once, in a table that scrolls instead of growing", async () => {
+      await expect(pendingRows).toHaveCount(pendingCount);
+      await expect(getTablePagerButton(tablePendingSellOrderLines, NEXT_PAGE_LABEL)).toHaveCount(0);
+      await expect
+        .poll(async () => tablePendingSellOrderLines.evaluate((element) => element.scrollHeight > element.clientHeight))
+        .toBe(true);
     });
 
-    await test.step("every line is staged across the pages, and all the staged rows are shown at once", async () => {
+    await test.step("the server-rendered table is as tall as the hydrated one", async () => {
+      await using context = await browser.newContext({
+        baseURL,
+        ignoreHTTPSErrors: true,
+        javaScriptEnabled: false,
+        storageState: await page.context().storageState(),
+      });
+      const serverPage = await context.newPage();
+      await serverPage.goto(page.url());
+      const serverTable = serverPage.getByTestId(TABLE_PENDING_SELL_ORDERS_TEST_ID);
+      await expect(getTableRows(serverTable)).toHaveCount(pendingCount);
+      const { height } = (await tablePendingSellOrderLines.boundingBox())!;
+      await expect.poll(async () => (await serverTable.boundingBox())?.height).toBe(height);
+    });
+
+    await test.step("every line is staged, and all the staged rows are shown at once", async () => {
       for (let remaining = pendingCount; remaining > 0; remaining--) {
         await pendingRows.first().getByTestId(BUTTON_SUCCESS_TEST_ID).click();
         await assertTableRowCount(tablePendingSellOrderLines, remaining - 1);
       }
       await assertTableRowCount(tableStagedSellOrderLines, stagedRowsCount);
       await expect(getTableRows(tableStagedSellOrderLines)).toHaveCount(stagedRowsCount);
-      await expect(page).toHaveURL(url);
     });
   });
 }
@@ -1833,7 +1859,7 @@ for (const client of clientsWithPendingLines) {
   });
 }
 
-test("the pending lines of a reference are grouped under the notes of its part, page by page", async ({ db, page }) => {
+test("the pending lines of a reference are grouped under the notes of its part", async ({ db, page }) => {
   const [client] = await db
     .insert(dbTableClient)
     .values({
@@ -1858,35 +1884,36 @@ test("the pending lines of a reference are grouped under the notes of its part, 
     .insert(dbTableSellOrder)
     .values({ clientId: client.id, clientReference: "AGRUPADO-1", receptionDate: new Date() })
     .returning();
-  // The other reference is due first, so it opens the first page and the lines of the noted one run onto the second
+  // The other reference is due first, so its line comes before the group of the noted one
   const [otherLine, ...notedLines] = await db
     .insert(dbTableSellOrderLine)
     .values(
       [
         { partReferenceId: otherPartReference.id, requestedDeliveryDate: addDays(MOCK_INITIAL_DATE, -1) },
-        ...Array.from({ length: PENDING_SELL_ORDER_LINES_PAGE_SIZE }, (_, index) => ({
+        // Today, this Sunday, next Monday and the Monday after it
+        ...[0, 6, 7, 14].map((days) => ({
           partReferenceId: notedPartReference.id,
-          requestedDeliveryDate: addDays(MOCK_INITIAL_DATE, index),
+          requestedDeliveryDate: addDays(MOCK_INITIAL_DATE, days),
         })),
       ].map((line) => ({ ...line, partPrice: "12.5", pendingQuantity: 1, quantity: 1, sellOrderId: sellOrder.id })),
     )
     .returning();
-  const firstPageNotedLines = notedLines.slice(0, PENDING_SELL_ORDER_LINES_PAGE_SIZE - 1);
   const lastNotedLine = notedLines.at(-1)!;
   const otherRow = getTableRowByTestId(tablePendingSellOrderLines, otherLine.id);
   const firstNotedRow = getTableRowByTestId(tablePendingSellOrderLines, notedLines[0].id);
+  const lastNotedRow = getTableRowByTestId(tablePendingSellOrderLines, lastNotedLine.id);
 
   await test.step("the lines of a reference share one Referencia and Descripción cell and one stripe", async () => {
     await workflowOpenCreateDeliveryNoteForClient(page, client);
     const notedStripe = await firstNotedRow.getAttribute("data-stripe");
     expect(notedStripe).not.toBeNull();
     await expect(otherRow).not.toHaveAttribute("data-stripe", notedStripe!);
-    for (const [index, line] of firstPageNotedLines.entries()) {
+    for (const [index, line] of notedLines.entries()) {
       const row = getTableRowByTestId(tablePendingSellOrderLines, line.id);
       await expect(row).toHaveAttribute("data-stripe", notedStripe!);
       for (const columnId of ["reference", "description"]) {
         await (index === 0
-          ? expect(row.getByTestId(columnId)).toHaveAttribute("rowspan", String(firstPageNotedLines.length))
+          ? expect(row.getByTestId(columnId)).toHaveAttribute("rowspan", String(notedLines.length))
           : expect(row.getByTestId(columnId)).toHaveCount(0));
       }
       const partNotesHeader = getTableSubrowById(tablePendingSellOrderLines, line.id);
@@ -1895,15 +1922,51 @@ test("the pending lines of a reference are grouped under the notes of its part, 
     await expect(firstNotedRow.getByTestId("reference")).toHaveText(notedPartReference.reference);
   });
 
-  await test.step("hovering any line of a group, even one loaded under a resting mouse, gives the whole group the hover colour", async () => {
+  await test.step("each Fecha de entrega is coloured by the week it is due in", async () => {
+    expect(isMonday(MOCK_INITIAL_DATE), "Wrong test set up: The clock has to start on a Monday").toBe(true);
+    const expectedUrgencies = [
+      DeliveryDateUrgency.Due,
+      DeliveryDateUrgency.Due,
+      DeliveryDateUrgency.ThisWeek,
+      DeliveryDateUrgency.NextWeek,
+      DeliveryDateUrgency.Later,
+    ];
+    for (const [index, line] of [otherLine, ...notedLines].entries()) {
+      const deliveryDateCell = getTableRowByTestId(tablePendingSellOrderLines, line.id).getByTestId(
+        "requestedDeliveryDate",
+      );
+      await expect(deliveryDateCell.getByText(formatDate(line.requestedDeliveryDate)!)).toHaveAttribute(
+        "data-urgency",
+        expectedUrgencies[index],
+      );
+    }
+
+    await getTableHeaderCells(tablePendingSellOrderLines)
+      .getByRole("button", { name: DELIVERY_LABEL, exact: true })
+      .hover();
+    for (const urgency of Object.values(DeliveryDateUrgency)) {
+      await expect(getPopoverContent(page).getByText(DELIVERY_DATE_URGENCY_DISPLAY[urgency].label)).toHaveAttribute(
+        "data-value",
+        urgency,
+      );
+    }
+
+    await page.mouse.move(0, 0);
+    await expect(getPopoverContent(page)).toHaveCount(0);
+    await workflowExpectStatusLegend(
+      page,
+      tablePendingSellOrderLines,
+      PENDING_SELL_ORDER_LINE_STATUSES,
+      getSellOrderLineStatusDisplay,
+    );
+  });
+
+  await test.step("hovering any line of a group gives the whole group the hover colour", async () => {
     await page.mouse.move(0, 0);
     const unhoveredColor = await getSettledBackgroundColor(firstNotedRow);
-    const lastFirstPageRow = getTableRowByTestId(tablePendingSellOrderLines, firstPageNotedLines.at(-1)!.id);
     // The centre of a row can fall on a merged cell, which belongs to the first row of its group
-    const lastFirstPageCell = lastFirstPageRow.getByTestId("pendingQuantity");
-    await lastFirstPageCell.hover();
-    const pointer = await getElementCenter(lastFirstPageCell);
-    const hoveredColor = await getSettledBackgroundColor(lastFirstPageRow);
+    await lastNotedRow.getByTestId("pendingQuantity").hover();
+    const hoveredColor = await getSettledBackgroundColor(lastNotedRow);
     expect(hoveredColor).not.toBe(unhoveredColor);
     // The merged cells belong to the first row of the group, so they take its colour
     expect(await getSettledBackgroundColor(firstNotedRow)).toBe(hoveredColor);
@@ -1911,31 +1974,10 @@ test("the pending lines of a reference are grouped under the notes of its part, 
 
     await page.mouse.move(0, 0);
     expect(await getSettledBackgroundColor(firstNotedRow)).toBe(unhoveredColor);
-
-    await getTablePagerButton(tablePendingSellOrderLines, NEXT_PAGE_LABEL).click();
-    await expect(getTableRows(tablePendingSellOrderLines)).toHaveCount(1);
-    await page.mouse.move(pointer.x, pointer.y);
-    await pressTablePagerButton(tablePendingSellOrderLines, PREVIOUS_PAGE_LABEL);
-    await expect(lastFirstPageRow).toBeVisible();
-    expect(await getSettledBackgroundColor(lastFirstPageRow)).toBe(unhoveredColor);
-    expect(await getSettledBackgroundColor(firstNotedRow)).toBe(unhoveredColor);
-    await page.mouse.move(pointer.x + 1, pointer.y);
-    expect(await getSettledBackgroundColor(lastFirstPageRow)).toBe(hoveredColor);
-    expect(await getSettledBackgroundColor(firstNotedRow)).toBe(hoveredColor);
-    await page.mouse.move(0, 0);
-  });
-
-  await test.step("the group that runs onto the next page is headed by the notes of its part again", async () => {
-    await getTablePagerButton(tablePendingSellOrderLines, NEXT_PAGE_LABEL).click();
-    await expect(getTableRows(tablePendingSellOrderLines)).toHaveCount(1);
-    await expect(getTableSubrowById(tablePendingSellOrderLines, lastNotedLine.id)).toHaveText(partNotes!);
-    await expect(getTableRowByTestId(tablePendingSellOrderLines, lastNotedLine.id).getByTestId("reference")).toHaveText(
-      notedPartReference.reference,
-    );
   });
 
   await test.step("odd and even rows of a table without groups both take the hover colour", async () => {
-    await getTableRowByTestId(tablePendingSellOrderLines, lastNotedLine.id).getByTestId(BUTTON_SUCCESS_TEST_ID).click();
+    await lastNotedRow.getByTestId(BUTTON_SUCCESS_TEST_ID).click();
     await otherRow.getByTestId(BUTTON_SUCCESS_TEST_ID).click();
     const stagedRows = getTableRows(tableStagedSellOrderLines);
     await expect(stagedRows).toHaveCount(2);
@@ -1951,6 +1993,19 @@ test("the pending lines of a reference are grouped under the notes of its part, 
       hoveredColors.push(hoveredColor);
     }
     expect(hoveredColors[0]).toBe(hoveredColors[1]);
+  });
+
+  await test.step("a page left open recolours its dates once the day changes", async () => {
+    await page.clock.setSystemTime(addDays(MOCK_INITIAL_DATE, 7));
+    await page.clock.runFor(TODAY_CHECK_INTERVAL_MS);
+    // Next Monday is today by now, and this Sunday is overdue
+    for (const line of notedLines.slice(1, 3)) {
+      await expect(
+        getTableRowByTestId(tablePendingSellOrderLines, line.id)
+          .getByTestId("requestedDeliveryDate")
+          .getByText(formatDate(line.requestedDeliveryDate)!),
+      ).toHaveAttribute("data-urgency", DeliveryDateUrgency.Due);
+    }
   });
 });
 

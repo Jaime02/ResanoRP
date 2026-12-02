@@ -21,7 +21,7 @@ import {
 } from "@/db/schema";
 import { isSameAppDay } from "@/lib/dates";
 import { formatPartUnits } from "@/lib/formatters";
-import { getSellOrderLineStatusDisplay } from "@/lib/sell-order-line";
+import { SELL_ORDER_LINE_STATUSES, getSellOrderLineStatusDisplay } from "@/lib/sell-order-line";
 import {
   BUTTON_CLEAR_TEST_ID,
   BUTTON_DELETE_TEST_ID,
@@ -74,6 +74,7 @@ import { expectRejectedMutation, holdRequestAndExpectRejection } from "@/tests/u
 import { inAnotherTab, setUserMode, test } from "@/tests/utils/fixtures";
 import { getMockSellOrderLineById, getMockTreatmentQuantities } from "@/tests/utils/mock-data-utils";
 import { gotoProductionOrdersWithStatuses } from "@/tests/workflows/production";
+import { workflowExpectStatusLegend } from "@/tests/workflows/status-legend";
 import {
   assertFillPendingButton,
   getMockProducedQuantity,
@@ -917,13 +918,9 @@ test("the status of a sell order line follows the status of its production order
     const dbSellOrderLine = (await getSellOrderLineById(sellOrderLine.id))!;
     expect(await getSellOrderLineStatus({ sellOrderLine: dbSellOrderLine })).toBe(expectedStatus);
 
-    const { statusText, tooltipDescription } = getSellOrderLineStatusDisplay(expectedStatus);
     await page.goto(`/sell-order/${sellOrderLine.sellOrderId}`);
     const status = rowSellOrderLine.getByTestId("status");
-    await expect(status).toHaveText(statusText);
-    // Some statuses share their text, the description tells them apart
-    await status.getByRole("button").hover();
-    await expect(page.getByText(tooltipDescription!, { exact: true })).toBeVisible();
+    await expect(status).toHaveText(getSellOrderLineStatusDisplay(expectedStatus).statusText);
   };
 
   await test.step("a machine running its production order, it is in production", async () => {
@@ -1016,14 +1013,11 @@ test("a line whose production orders are all deleted is pending", async ({ page,
 
   expect(await getSellOrderLineStatus({ sellOrderLine })).toBe(SellOrderLineStatus.Pending);
   await page.goto(`/sell-order/${sellOrderLine.sellOrderId}`);
-  const status = getTableRowByTestId(
-    page.getByTestId(FORM_SELL_ORDER_TEST_ID).getByTestId(TABLE_SELL_ORDER_LINE_TEST_ID),
-    sellOrderLine.id,
-  ).getByTestId("status");
-  await status.getByRole("button").hover();
-  await expect(
-    page.getByText(getSellOrderLineStatusDisplay(SellOrderLineStatus.Pending).tooltipDescription!, { exact: true }),
-  ).toBeVisible();
+  const tableSellOrderLine = page.getByTestId(FORM_SELL_ORDER_TEST_ID).getByTestId(TABLE_SELL_ORDER_LINE_TEST_ID);
+  const status = getTableRowByTestId(tableSellOrderLine, sellOrderLine.id).getByTestId("status");
+  await expect(status).toHaveText(getSellOrderLineStatusDisplay(SellOrderLineStatus.Pending).statusText);
+  await expect(status.getByRole("button")).toHaveCount(0);
+  await workflowExpectStatusLegend(page, tableSellOrderLine, SELL_ORDER_LINE_STATUSES, getSellOrderLineStatusDisplay);
 });
 
 test("parts without a production order can be sent to the treatment", async ({ page }) => {

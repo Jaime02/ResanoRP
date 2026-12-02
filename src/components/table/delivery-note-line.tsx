@@ -7,6 +7,7 @@ import deliveryNoteLineCollection from "@/collections/delivery-note-line";
 import CreateDeliveryNoteLineDialog from "@/components/dialog/create-delivery-note-line";
 import DialogPartTag from "@/components/dialog/delivery-note-line-tag";
 import BaseTable from "@/components/table/base-table";
+import { NUMBER_CLASS_NAME } from "@/components/table/class-names";
 import { createTableColumnHelper } from "@/components/table/column-helper";
 import EditablePartPriceCell from "@/components/table/editable-part-price-cell";
 import { Button } from "@/components/ui/button";
@@ -120,7 +121,7 @@ export default function TableDeliveryNoteLine({
               id: "unitPrice",
               meta: {
                 dataType: CellDataType.Picker,
-                cellClassName: "text-right tabular-nums",
+                cellClassName: NUMBER_CLASS_NAME,
                 // The input keeps the value it starts with, so a Línea from a Pedido de venta waits for the price of
                 // the Pedido de venta to load
                 editable: (line) => line.sellOrderLineId === null || line.sellOrderLine !== undefined,

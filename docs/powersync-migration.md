@@ -448,10 +448,10 @@ query shows rows the browser does not have yet when it hydrates. A preload that 
 - On the server a collection never creates the PowerSync client, which needs `window`: it is ready at once and answers
   every subset from Postgres. A subset Postgres cannot answer exactly fails the preload instead of rendering wrong rows.
 - Nine loaders preload: the parts, sell orders and delivery notes lists (`index.tsx` of each), invoicing
-  (`src/routes/invoicing.tsx`), the last delivery notes of `src/routes/create-delivery-note.tsx`, the part, delivery
+  (`src/routes/invoicing.tsx`), the last delivery notes of `src/routes/create-delivery-note.tsx` (and the pending lines and Cliente of a `clientId` in its URL), the part, delivery
   note and sell order pages (`$id.tsx` of each), and the root, for the machine of the user mode in the cookie. Each
   shares its query builder with the hook of the component (`partTableQueries`, `sellOrderTableQueries`,
-  `deliveryNoteTableQueries`, `invoiceTableQueries`, `partFormQuery`, `deliveryNoteByIdQuery`, `sellOrderByIdQuery`,
+  `deliveryNoteTableQueries`, `invoiceTableQueries`, `partFormQuery`, `deliveryNoteByIdQuery`, `sellOrderByIdQuery`, `pendingSellOrderLinesQuery`, `clientByIdQuery`,
   `machineByIdQuery`), because a component only picks a preloaded result up when it builds the same query, and a
   builder applies the table's default sort itself so both build the same one. The sell order page does not preload the production statuses of
   its lines, which the browser loads after it appears.

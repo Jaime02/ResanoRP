@@ -11,3 +11,4 @@ export const DELIVERY_METHOD_RESTORED_MESSAGE = "Transporte restaurado";
 export const SHOW_DELETED_DELIVERY_METHODS_LABEL = "Ver Transportes eliminados";
 export const DELIVERY_METHOD_CREATED_MESSAGE = "Transporte creado";
 export const DELIVERY_METHOD_EDITED_MESSAGE = "Transporte editado";
+export const DELIVERY_METHOD_NAME_TAKEN_MESSAGE = "Existe un Transporte con el mismo nombre";

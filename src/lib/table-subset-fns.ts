@@ -1,5 +1,5 @@
 import type { IR, LoadSubsetOptions } from "@tanstack/react-db";
-import { createServerFn } from "@tanstack/react-start";
+import { createServerFn, createServerOnlyFn } from "@tanstack/react-start";
 import { getCookie } from "@tanstack/react-start/server";
 import { z } from "zod";
 
@@ -79,3 +79,11 @@ export const loadTableSubsetFn = createServerFn({ method: "POST" })
     const { loadTableSubset } = await import("@/db/functions/table-subset");
     return loadTableSubset(data, isAdminSession(getCookie(ADMIN_SESSION_COOKIE_NAME)));
   });
+
+// A server render has no PowerSync to wait for, so a lookup is only held to the rows a subset may return, as its keys
+// come from those rows
+export const loadTableSubsetOnServer = createServerOnlyFn(async (request: TSubsetRequest) => {
+  const { loadTableSubset, MAX_SUBSET_ROWS } = await import("@/db/functions/table-subset");
+  const data = subsetRequestSchema.parse(request);
+  return loadTableSubset(data, isAdminSession(getCookie(ADMIN_SESSION_COOKIE_NAME)), MAX_SUBSET_ROWS);
+});

@@ -3,15 +3,15 @@ import { and, eq, isNotNull } from "drizzle-orm";
 
 import { PAYMENT_METHOD_NAME_CONSTRAINT, dbTableClient, dbTablePaymentMethod } from "@/db/schema";
 import { handleMutationError } from "@/lib/handlers";
+import { PAYMENT_METHOD_NAME_TAKEN_MESSAGE } from "@/messages/payment-method";
 import { requiredIdObjectSchema } from "@/schemas";
 import { createPaymentMethodSchema, updatePaymentMethodSchema } from "@/schemas/payment-method";
-import { router } from "@/trpc";
-import { adminProcedure } from "@/trpc";
+import { router, adminProcedure } from "@/trpc";
 
 const uniqueConstraints = [
   {
     constraintName: PAYMENT_METHOD_NAME_CONSTRAINT,
-    errorMessage: "Existe una Forma de pago con el mismo nombre",
+    errorMessage: PAYMENT_METHOD_NAME_TAKEN_MESSAGE,
   },
 ];
 

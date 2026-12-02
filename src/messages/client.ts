@@ -34,3 +34,4 @@ export const CLIENT_INVOICE_EMAIL_TAKEN_MESSAGE = "El Cliente ya tiene ese corre
 export const CLIENT_INVOICE_EMAIL_DELETED_CLIENT_MESSAGE =
   "No se pueden añadir correos de facturación a un Cliente eliminado";
 export const CLIENT_PRISMA_ACCOUNT_ERROR_MESSAGE = "Debe empezar por 430 y tener como máximo 9 dígitos";
+export const CLIENT_NAME_TAKEN_MESSAGE = "Existe un Cliente con el mismo nombre";

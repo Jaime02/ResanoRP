@@ -20,6 +20,7 @@
     "benchmark/**"
   ],
   "rules": {
+    "import/no-duplicates": "error",
     "import/no-relative-parent-imports": "warn",
     "react/no-children-prop": "off",
     "typescript/no-unnecessary-type-assertion": "error",

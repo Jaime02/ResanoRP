@@ -64,6 +64,7 @@ export const LogMessages = {
   printerFileReadFailed: "Error reading the file to print on a Printer",
   printerPingFailed: "Error reaching a Printer",
   printerPrintFailed: "Error sending a file to a Printer",
+  printerPrinted: "Sent a file to a Printer",
   sellOrderClientIdNotFound: "Failed to retrieve clientId for sell order",
   sellOrderFileNotFound: "Sell order file does not exist",
   sellOrderLineValidationFailed: "Validation error when editing Sell Order Line",

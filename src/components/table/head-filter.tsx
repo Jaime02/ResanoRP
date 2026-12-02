@@ -16,8 +16,7 @@ import { getHeadFilterClearTestId } from "@/lib/test-ids";
 import log from "@/logging/log";
 import { LogMessages, LoggerLevels } from "@/logging/types";
 import { FROM_LABEL, SEARCH_PLACEHOLDER, TO_LABEL } from "@/messages/common";
-import type { DateRangeFilter, TBaseModel, TTableState } from "@/schemas";
-import type { TFilterValue } from "@/schemas";
+import type { DateRangeFilter, TBaseModel, TTableState, TFilterValue } from "@/schemas";
 import { replaceFilters } from "@/schemas/utils";
 import { CellDataType } from "@/types";
 

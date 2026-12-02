@@ -16,14 +16,12 @@ import { TablePartPickerMode } from "@/types";
 
 interface FormSellOrderLineProps {
   currentClientId?: number | null;
-  editPartPriceId?: number;
   isCustomLine: boolean;
   changeIsCustomLine: (isCustomLine: boolean) => void;
 }
 
 export default function FormSellOrderLine({
   currentClientId,
-  editPartPriceId,
   isCustomLine,
   changeIsCustomLine,
 }: FormSellOrderLineProps) {
@@ -67,7 +65,6 @@ export default function FormSellOrderLine({
         idPrefix={DIALOG_CREATE_SELL_ORDER_LINE_TEST_ID}
         priceFieldName="partPrice"
         currentClientId={currentClientId}
-        editPartPriceId={editPartPriceId}
         isCustomLine={isCustomLine}
       />
       <form.AppField

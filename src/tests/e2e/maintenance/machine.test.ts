@@ -35,6 +35,7 @@ import {
   MACHINE_MIN_DIAMETER_LABEL,
   MACHINE_CREATED_MESSAGE,
   MACHINE_EDITED_MESSAGE,
+  MACHINE_NAME_TAKEN_MESSAGE,
 } from "@/messages/machine";
 import { ProductionOrderStatus } from "@/schemas/production-order";
 import {
@@ -62,11 +63,11 @@ import {
 } from "@/tests/workflows/deleted-filter";
 import { workflowCreateMachine, workflowDeleteMachine, workflowEditMachine } from "@/tests/workflows/machine";
 import { workflowRejectCreateWithTakenName, workflowRejectRenameToTakenName } from "@/tests/workflows/unique-name";
+import { MaintenanceTab } from "@/types";
 import { MACHINE_PRODUCTION_HISTORY_PAGE_SIZE } from "@/types/machine";
 import type { BaseMachineProductionOrderQueue } from "@/types/machine-production-order-queue";
 
-const MAINTENANCE_MACHINE_URL = "/maintenance?tab=machine";
-const NAME_TAKEN_MESSAGE = "Existe una Máquina con el mismo nombre";
+const MAINTENANCE_MACHINE_URL = `/maintenance?tab=${MaintenanceTab.Machine}`;
 const NEW_MACHINE_ID = Math.max(...mockMachines.map((machine) => machine.id)) + 1;
 
 const activeMachines = mockMachines.filter((machine) => machine.deletedAt === null);
@@ -148,7 +149,7 @@ test("manage the machines", async ({ page, db, toasts }) => {
   });
 
   await test.step("open create dialog when createMachine search param is true", async () => {
-    await page.goto("/maintenance?tab=machine&createMachine=true");
+    await page.goto(`/maintenance?tab=${MaintenanceTab.Machine}&createMachine=true`);
     await expect(dialogCreateMachine).toBeVisible();
   });
 
@@ -266,7 +267,7 @@ test("manage the machines", async ({ page, db, toasts }) => {
       insertDuplicate: async (name) => db.insert(dbTableMachine).values({ name }),
       constraintName: MACHINE_NAME_CONSTRAINT,
       table: dbTableMachine,
-      errorMessage: NAME_TAKEN_MESSAGE,
+      errorMessage: MACHINE_NAME_TAKEN_MESSAGE,
     });
 
     await workflowRejectRenameToTakenName({
@@ -279,7 +280,7 @@ test("manage the machines", async ({ page, db, toasts }) => {
       getName: async (id) => (await getMachineById(id))?.name,
       table: dbTableMachine,
       constraintName: MACHINE_NAME_CONSTRAINT,
-      errorMessage: NAME_TAKEN_MESSAGE,
+      errorMessage: MACHINE_NAME_TAKEN_MESSAGE,
     });
 
     for (const machine of machines) {
@@ -302,10 +303,10 @@ test("manage the machines", async ({ page, db, toasts }) => {
         formMachine.getByTestId(BUTTON_RESTORE_TEST_ID),
         DIALOG_RESTORE_MODEL_CONTENT_TEST_ID,
       );
-      await expectSingleToast(page, NAME_TAKEN_MESSAGE);
+      await expectSingleToast(page, MACHINE_NAME_TAKEN_MESSAGE);
       expectUniqueViolationRejected(
         uniqueNameViolation(MACHINE_NAME_CONSTRAINT, dbTableMachine, machine.name),
-        NAME_TAKEN_MESSAGE,
+        MACHINE_NAME_TAKEN_MESSAGE,
       );
 
       expect((await getMachineById(machine.id))?.deletedAt).toBeInstanceOf(Date);
@@ -323,7 +324,7 @@ test("manage the machines", async ({ page, db, toasts }) => {
         dbTableMachine,
         `${activeMachines[0].name} actualizado`,
       ),
-      errorMessage: NAME_TAKEN_MESSAGE,
+      errorMessage: MACHINE_NAME_TAKEN_MESSAGE,
     });
   });
 });
