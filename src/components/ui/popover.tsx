@@ -12,9 +12,8 @@ function Popover({ ...props }: React.ComponentProps<typeof BasePopover.Root>) {
 function PopoverTrigger({
   ...props
 }: React.ComponentProps<typeof BasePopover.Trigger> & React.ComponentProps<typeof Button>) {
-  return (
-    <BasePopover.Trigger render={(_props) => <Button testId={POPOVER_TRIGGER_TEST_ID} {..._props} />} {...props} />
-  );
+  // Not a render callback: the React Compiler outlines one that captures nothing, and Base UI warns when the minified name starts with a capital
+  return <BasePopover.Trigger render={<Button testId={POPOVER_TRIGGER_TEST_ID} />} {...props} />;
 }
 
 function PopoverContent({

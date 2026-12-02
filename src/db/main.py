@@ -14,6 +14,7 @@ from migration_scripts.firebird_migrate import (
     firebird_migrate_caracteristicas,
     firebird_migrate_facturas,
     firebird_migrate_pvpespeciales,
+    firebird_migrate_part_prices,
 )
 from migration_scripts.raio_migrate import (
     raio_migrate_coatings,
@@ -54,13 +55,14 @@ def migrate():
     client_id_map = firebird_migrate_clientes(pagos_ids)
 
     firebird_migrate_articulos(coatings, raw_materials, materials)
-    firebird_migrate_tarifas()
+    firebird_migrate_tarifas(client_id_map)
     firebird_migrate_pedventas(pagos_ids, client_id_map)
     firebird_migrate_facturas(client_id_map, pagos_ids)
     firebird_migrate_albaran(pagos_ids, client_id_map)
     firebird_migrate_caracteristicas()
     raio_migrate_caracteristicas()
     firebird_migrate_pvpespeciales(client_id_map)
+    firebird_migrate_part_prices(client_id_map)
     migrate_ofertas()
 
     machines, production_orders = raio_migrate_machines_production_orders()

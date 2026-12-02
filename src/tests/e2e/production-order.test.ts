@@ -53,7 +53,7 @@ import {
 } from "@/lib/test-ids";
 import { translatedEnums } from "@/lib/translations";
 import { BLUEPRINTS_EMPTY_MESSAGE } from "@/messages/blueprint";
-import { STATUS_PENDING_LABEL, PART_LABEL, POSITIVE_QUANTITY_MESSAGE } from "@/messages/common";
+import { DESCRIPTION_LABEL, STATUS_PENDING_LABEL, PART_LABEL, POSITIVE_QUANTITY_MESSAGE } from "@/messages/common";
 import {
   PRODUCTION_ORDERS_LABEL,
   PRODUCTION_ORDER_NOT_ASSIGNABLE_MESSAGE,
@@ -103,6 +103,7 @@ import {
   getTableRowByTestId,
   getTableRows,
   getTableSubrowById,
+  getElementCenter,
 } from "@/tests/utils/components/table";
 import { expectSingleSuccessToast } from "@/tests/utils/components/toast";
 import {
@@ -1361,6 +1362,26 @@ test("hovering a production order shows the blueprints of its part beside the ta
     await expect(rowWithoutBlueprints).not.toHaveAttribute("data-selected");
     await expect(noBlueprints).toBeVisible();
     await rowWithBlueprints.hover();
+    await expect(cardBlueprint).toBeVisible();
+  });
+
+  await test.step("a row loaded under a resting mouse shows its blueprints once the mouse moves", async () => {
+    const getPartDescription = (productionOrder: BaseProductionOrder) =>
+      mockParts.find((part) => part.id === productionOrder.partId)!.description;
+    // An accessor column without an id takes its header as id
+    const inputFilterDescription = tableProductionOrders.getByTestId(getInputFilterTestId(DESCRIPTION_LABEL));
+    const firstRow = getTableRows(tableProductionOrders).first();
+
+    await inputFilterDescription.fill(getPartDescription(productionOrderWithoutBlueprints));
+    await expect(rowWithBlueprints).toHaveCount(0);
+    await firstRow.hover();
+    await expect(noBlueprints).toBeVisible();
+    const pointer = await getElementCenter(firstRow);
+
+    await inputFilterDescription.fill(getPartDescription(productionOrderWithBlueprints));
+    await expect(rowWithBlueprints).toBeVisible();
+    await expect(cardBlueprint).not.toBeVisible();
+    await page.mouse.move(pointer.x + 1, pointer.y);
     await expect(cardBlueprint).toBeVisible();
   });
 });

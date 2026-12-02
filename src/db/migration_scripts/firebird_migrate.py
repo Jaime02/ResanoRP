@@ -12,7 +12,7 @@ from . import IdMap
 from .connections import fetch_id, get_postgres_cursor, get_read_cursor, project_root, require_env
 from .logger import logger
 from .firebird_fetch import *
-from .models import Material
+from .models import Material, PartPrice
 from .raio_fetch import get_raio_part_by_reference, get_raio_production_orders
 from .raio_models import RaioPart
 from .secrets import (
@@ -20,6 +20,7 @@ from .secrets import (
     IGNORED_PART_IDS,
     MERGED_CLIENTS,
     MERGED_PAYMENT_METHODS,
+    PART_PRICES,
 )
 from .postgres_utils import (
     get_sell_order_line_id,
@@ -207,11 +208,28 @@ def firebird_migrate_articulos(
             )
 
 
-def firebird_migrate_tarifas():
+def get_migrated_part_prices(client_id_map: IdMap) -> list[PartPrice]:
+    # The Clientes that are ignored or unused are not migrated, so neither are their prices
+    return [
+        part_price
+        for part_price in PART_PRICES
+        if part_price.client_id is None or part_price.client_id in client_id_map
+    ]
+
+
+def firebird_migrate_tarifas(client_id_map: IdMap):
     tarifas = fetch_tarifas()
     tqdm.write(f"Found {len(tarifas)} tarifas")
+    # PART_PRICES repeats these tarifas with their Cliente or date, so keeping them would duplicate the price
+    covered_tarifas = {
+        (part_price.reference, part_price.price)
+        for part_price in get_migrated_part_prices(client_id_map)
+        if part_price.client_id is not None or part_price.created_at is not None
+    }
     with get_postgres_cursor() as postgres_cursor:
         for tarifa in tqdm(tarifas, desc="Tarifas", dynamic_ncols=True):
+            if (tarifa.articulo, tarifa.price) in covered_tarifas:
+                continue
             part_id = get_part_id_by_reference(tarifa.articulo)
             if part_id:
                 postgres_cursor.execute(
@@ -569,6 +587,20 @@ def firebird_migrate_pvpespeciales(client_id_map: IdMap):
             postgres_cursor.execute(
                 'INSERT INTO part_price ("price", "partId", "quantity", "clientId") VALUES (%s, %s, %s, %s)',
                 (row.precio, part_id, row.lote, new_client_id),
+            )
+
+
+def firebird_migrate_part_prices(client_id_map: IdMap):
+    with get_postgres_cursor() as postgres_cursor:
+        for part_price in tqdm(get_migrated_part_prices(client_id_map), desc="Part prices", dynamic_ncols=True):
+            if not (part_id := get_part_id_by_reference(part_price.reference)):
+                if not is_unmigrated_articulo(part_price.reference):
+                    logger.warning(f"Part price for a missing part reference '{part_price.reference}'")
+                continue
+            new_client_id = client_id_map[part_price.client_id] if part_price.client_id is not None else None
+            postgres_cursor.execute(
+                'INSERT INTO part_price ("price", "partId", "quantity", "clientId", "createdAt") VALUES (%s, %s, %s, %s, %s)',
+                (part_price.price, part_id, part_price.quantity, new_client_id, part_price.created_at),
             )
 
 

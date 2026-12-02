@@ -1,4 +1,5 @@
 from dataclasses import dataclass
+from datetime import date
 
 
 @dataclass
@@ -37,6 +38,16 @@ class Machine:
     name: str
     min_diameter: int | None = None
     max_diameter: int | None = None
+
+
+@dataclass
+class PartPrice:
+    # Articulo reference and old Cliente id, as in Prisma
+    reference: str
+    price: float
+    quantity: int | None = None
+    created_at: date | None = None
+    client_id: int | None = None
 
 
 @dataclass

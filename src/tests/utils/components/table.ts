@@ -98,6 +98,18 @@ export async function assertTableRowCount(table: Locator, count: number, options
   if (count === 0) await expect(getTableNoDataRow(table)).toBeVisible();
 }
 
+export async function getElementCenter(element: Locator): Promise<{ x: number; y: number }> {
+  const box = await element.boundingBox();
+  expect(box).not.toBeNull();
+  return { x: box!.x + box!.width / 2, y: box!.y + box!.height / 2 };
+}
+
+// Rows that appear under a mouse that does not move never receive a mouseenter, and clicking the button would move it
+export async function pressTablePagerButton(table: Locator, name: TTablePagerButtonName) {
+  await getTablePagerButton(table, name).focus();
+  await table.page().keyboard.press("Enter");
+}
+
 // Rows fade into their hover colour, so the colour is read again until two reads in a row agree
 export async function getSettledBackgroundColor(element: Locator): Promise<string> {
   let previous: string | undefined;

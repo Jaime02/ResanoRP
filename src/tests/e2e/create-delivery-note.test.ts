@@ -71,7 +71,13 @@ import {
 } from "@/lib/test-ids";
 import { LogMessages } from "@/logging/types";
 import { CLIENT_EDITED_MESSAGE } from "@/messages/client";
-import { CLOSE_LABEL, NEXT_PAGE_LABEL, STATUS_PENDING_LABEL, TOTAL_LABEL } from "@/messages/common";
+import {
+  CLOSE_LABEL,
+  NEXT_PAGE_LABEL,
+  PREVIOUS_PAGE_LABEL,
+  STATUS_PENDING_LABEL,
+  TOTAL_LABEL,
+} from "@/messages/common";
 import {
   ACCOUNTED_DELIVERY_NOTE_MESSAGE,
   CLIENT_SPLITS_SELL_ORDERS_MESSAGE,
@@ -123,6 +129,8 @@ import {
   getTableRows,
   getTableSubrowById,
   getSettledBackgroundColor,
+  getElementCenter,
+  pressTablePagerButton,
 } from "@/tests/utils/components/table";
 import { expectSingleToast, getToasts, getToastType, expectSingleSuccessToast } from "@/tests/utils/components/toast";
 import {
@@ -1887,12 +1895,14 @@ test("the pending lines of a reference are grouped under the notes of its part, 
     await expect(firstNotedRow.getByTestId("reference")).toHaveText(notedPartReference.reference);
   });
 
-  await test.step("hovering any line of a group gives the whole group the hover colour", async () => {
+  await test.step("hovering any line of a group, even one loaded under a resting mouse, gives the whole group the hover colour", async () => {
     await page.mouse.move(0, 0);
     const unhoveredColor = await getSettledBackgroundColor(firstNotedRow);
     const lastFirstPageRow = getTableRowByTestId(tablePendingSellOrderLines, firstPageNotedLines.at(-1)!.id);
     // The centre of a row can fall on a merged cell, which belongs to the first row of its group
-    await lastFirstPageRow.getByTestId("pendingQuantity").hover();
+    const lastFirstPageCell = lastFirstPageRow.getByTestId("pendingQuantity");
+    await lastFirstPageCell.hover();
+    const pointer = await getElementCenter(lastFirstPageCell);
     const hoveredColor = await getSettledBackgroundColor(lastFirstPageRow);
     expect(hoveredColor).not.toBe(unhoveredColor);
     // The merged cells belong to the first row of the group, so they take its colour
@@ -1901,6 +1911,18 @@ test("the pending lines of a reference are grouped under the notes of its part, 
 
     await page.mouse.move(0, 0);
     expect(await getSettledBackgroundColor(firstNotedRow)).toBe(unhoveredColor);
+
+    await getTablePagerButton(tablePendingSellOrderLines, NEXT_PAGE_LABEL).click();
+    await expect(getTableRows(tablePendingSellOrderLines)).toHaveCount(1);
+    await page.mouse.move(pointer.x, pointer.y);
+    await pressTablePagerButton(tablePendingSellOrderLines, PREVIOUS_PAGE_LABEL);
+    await expect(lastFirstPageRow).toBeVisible();
+    expect(await getSettledBackgroundColor(lastFirstPageRow)).toBe(unhoveredColor);
+    expect(await getSettledBackgroundColor(firstNotedRow)).toBe(unhoveredColor);
+    await page.mouse.move(pointer.x + 1, pointer.y);
+    expect(await getSettledBackgroundColor(lastFirstPageRow)).toBe(hoveredColor);
+    expect(await getSettledBackgroundColor(firstNotedRow)).toBe(hoveredColor);
+    await page.mouse.move(0, 0);
   });
 
   await test.step("the group that runs onto the next page is headed by the notes of its part again", async () => {

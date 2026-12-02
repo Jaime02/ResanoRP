@@ -310,6 +310,7 @@ export default function BaseTable<TRow extends TBaseModel, TState extends TTable
   }, []);
 
   const [hoveredRowGroupStart, setHoveredRowGroupStart] = useState<number | null>(null);
+  const hoveredRowIdRef = useRef<string | null>(null);
   const tableRows = table.getRowModel().rows;
   // A row that continues the group of the previous one has a span of 0, so its merged cells are left to the first row
   const rowGroups: Array<{ span: number; stripe: "odd" | "even"; start: number }> = [];
@@ -344,19 +345,21 @@ export default function BaseTable<TRow extends TBaseModel, TState extends TTable
         highlightOnHover={highlightRowOnHover}
         variant={getRowVariant?.(row.original)}
         stripe={rowGroups[rowIndex]?.stripe}
-        data-group-hover={
-          hoveredRowGroupStart !== null && rowGroups[rowIndex]?.start === hoveredRowGroupStart ? true : undefined
-        }
-        onMouseEnter={
+        data-group-hover={getRowGroupKey ? rowGroups[rowIndex]?.start === hoveredRowGroupStart : undefined}
+        // Not mouseenter: rows rendered under a still pointer never receive it
+        onMouseMove={
           (onRowHover || getRowGroupKey) &&
           (() => {
-            onRowHover?.(row.original);
             setHoveredRowGroupStart(rowGroups[rowIndex]?.start ?? null);
+            if (hoveredRowIdRef.current === row.id) return;
+            hoveredRowIdRef.current = row.id;
+            onRowHover?.(row.original);
           })
         }
         onMouseLeave={
           (onRowHover || getRowGroupKey) &&
           (() => {
+            hoveredRowIdRef.current = null;
             onRowHover?.(null);
             setHoveredRowGroupStart(null);
           })
