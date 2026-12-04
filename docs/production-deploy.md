@@ -112,7 +112,8 @@ bun run bundle-production                # envs/production.zip, the whole folder
   PostgreSQL).
 - Installs `@powersync/service-image` with npm, at the version of the `journeyapps/powersync-service` image in
   `docker/docker-compose.base.yml`, so Docker and production run the same PowerSync.
-- Installs Playwright Chromium into `envs/production/browsers`.
+- Installs the headless shell of Playwright's Chromium into `envs/production/browsers`, the only Chromium a headless
+  launch starts, and deletes the full Chromium an older run left there.
 - Builds the app (`copy-pdf-worker`, `build:css`, `vite build`) and copies `.output` and `public`.
 - Builds `src/scripts/production-migrate.ts` into `migrate.js` and copies the migrations in `src/db/migrations/` (section 8).
 - Copies the data migration's Python files, `requirements.txt` and `fbclient.dll` into `src/db`, for `refresh.cmd`

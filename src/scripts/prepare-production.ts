@@ -168,11 +168,16 @@ fs.cpSync("./src/db", migrationPath, {
 // The production machine has no source and no internet to build from, so everything it runs ships inside the folder
 await downloadBinaries();
 installPowerSync();
-// Printing a tag renders it in Chromium, so the browser ships too instead of being installed on the server
-execSync("bunx playwright install chromium", {
-  env: { ...process.env, PLAYWRIGHT_BROWSERS_PATH: path.resolve(productionPath, "browsers") },
+// Printing a tag renders it in Chromium, so the browser ships too instead of being installed on the server. Headless
+// without a channel, Playwright only starts the headless shell, so the full Chromium, ~200 MB of the zip, is left out
+const browsersPath = path.resolve(productionPath, "browsers");
+execSync("bunx playwright install --only-shell chromium", {
+  env: { ...process.env, PLAYWRIGHT_BROWSERS_PATH: browsersPath },
   stdio: "inherit",
 });
+for (const folder of fs.readdirSync(browsersPath).filter((name) => name.startsWith("chromium-"))) {
+  fs.rmSync(path.join(browsersPath, folder), { force: true, recursive: true });
+}
 
 execSync("bun ./src/scripts/copy-pdf-worker.ts", { stdio: "inherit" });
 execSync("bun run build:css", { stdio: "inherit" });
