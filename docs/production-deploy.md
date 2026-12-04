@@ -220,9 +220,10 @@ A deploy keeps the data. A refresh is only needed to replace it.
 
 1. Dev machine: `bun run prepare-production`, then `bun run bundle-production`.
 2. Server: `net stop ResanoRP`, dump the database with `pg_dump -Fc` into a new folder of `backups\` as
-   `production.dump`, `net stop ResanoRP-db` (Windows can not overwrite the binaries of a running process), unzip the
-   new `production.zip` over `C:\ResanoRP` (it brings no machine folder, see section 3) and run `start.cmd` as
-   administrator.
+   `production.dump`, `net stop ResanoRP-db` (Windows can not overwrite the binaries of a running process), delete the
+   `drizzle\` folder, unzip the new `production.zip` over `C:\ResanoRP` (it brings no machine folder, see section 3)
+   and run `start.cmd` as administrator. An unzip deletes no file, so a migration that failed would stay in `drizzle\`
+   and run again on every start, even after unzipping the previous version.
 
 The zip's `.env` replaces the server's, so change settings in `envs/.env.production` on the dev machine.
 
@@ -236,7 +237,7 @@ The zip's `.env` replaces the server's, so change settings in `envs/.env.product
 
 `migrate.js` runs on every start of `ResanoRP`, so a restored older backup is upgraded too. The pending migrations run
 in one transaction: if one fails, the database stays as it was, `start.cmd` reports that the app did not answer and
-`service-logs\` has the error. Deploy a fixed version, or unzip the previous one again.
+`service-logs\` has the error. Deploy a fixed version, or the previous one again, the same way.
 
 A database that has tables but no record of migrations is from before them, at an unknown schema, so `migrate.js`
 refuses it the same way. Run `refresh.cmd`: after the first deploy with migrations, and after restoring a backup taken

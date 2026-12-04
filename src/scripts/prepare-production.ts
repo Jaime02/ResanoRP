@@ -3,6 +3,8 @@ import { createHash } from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
 
+import { MIGRATIONS_FOLDER, PRODUCTION_MIGRATIONS_FOLDER } from "@/db/migrate";
+
 const productionPath = "./envs/production";
 const binPath = path.join(productionPath, "bin");
 const downloadsPath = path.join(binPath, "downloads");
@@ -151,8 +153,9 @@ execFileSync(
   ],
   { stdio: "inherit" },
 );
-fs.rmSync(path.join(productionPath, "drizzle"), { force: true, recursive: true });
-fs.cpSync("./src/db/migrations", path.join(productionPath, "drizzle"), { recursive: true });
+const migrationsPath = path.join(productionPath, PRODUCTION_MIGRATIONS_FOLDER);
+fs.rmSync(migrationsPath, { force: true, recursive: true });
+fs.cpSync(MIGRATIONS_FOLDER, migrationsPath, { recursive: true });
 fs.rmSync(migrationPath, { force: true, recursive: true });
 fs.cpSync("./src/db", migrationPath, {
   recursive: true,

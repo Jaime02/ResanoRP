@@ -138,6 +138,8 @@ export function AppContextProvider({ children }: { children: ReactNode }) {
   );
 
   const isClosingAdminSession = useRef(false);
+  // Each check renews the session cookie, so one answered after the logout would bring the session back
+  const adminSessionChecks = useRef(new Set<Promise<boolean>>());
 
   // The server only takes the Administrador from its session cookie. Saving the new user mode before the logout
   // answers would let a navigation abort the logout, and the browser would keep the session while it shows another mode.
@@ -147,6 +149,7 @@ export function AppContextProvider({ children }: { children: ReactNode }) {
       if (isClosingAdminSession.current) return;
       isClosingAdminSession.current = true;
       try {
+        await Promise.all(adminSessionChecks.current);
         await closeAdminSession();
       } catch (error) {
         toasterError({ title: ADMIN_LOGOUT_FAILED_MESSAGE });
@@ -180,9 +183,11 @@ export function AppContextProvider({ children }: { children: ReactNode }) {
   // The server only checks the session when it renders a page, so one that ended while the page stayed open still
   // shows the Administrador. Read from the cookie, as the user mode can change while a request is on the way.
   const leaveEndedAdminSession = useCallback(async () => {
-    if (AppContextStorage.load().userMode !== UserMode.Admin) return;
+    if (isClosingAdminSession.current || AppContextStorage.load().userMode !== UserMode.Admin) return;
     // A failed check, like one aborted by leaving the page, says nothing about the session
-    const isSessionOpen = await checkAdminSessionFn().catch(() => true);
+    const check = checkAdminSessionFn().catch(() => true);
+    adminSessionChecks.current.add(check);
+    const isSessionOpen = await check.finally(() => adminSessionChecks.current.delete(check));
     const { userMode, userModeMachineId } = AppContextStorage.load();
     if (isSessionOpen || userMode !== UserMode.Admin) return;
     await saveClosingAdminSession(new AppContextStorage(undefined, userModeMachineId));

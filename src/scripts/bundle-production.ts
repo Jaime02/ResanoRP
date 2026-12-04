@@ -1,6 +1,8 @@
 import { execFileSync } from "node:child_process";
 import path from "node:path";
 
+import { PRODUCTION_MIGRATIONS_FOLDER } from "@/db/migrate";
+
 const productionPath = "./envs/production";
 const bundlePath = "./envs/production.zip";
 // backups, caddy, pgdata, LOGS, the live data folders and the client's root.crt belong to the machine they were made on.
@@ -24,7 +26,7 @@ const entries = [
   "refresh.cmd",
   "uninstall.cmd",
   "migrate.js",
-  "drizzle",
+  PRODUCTION_MIGRATIONS_FOLDER,
   "src",
   "supervisor.ts",
   "resanorp-service.xml",

@@ -634,6 +634,54 @@ test(
       expect(await getDeliveryNoteLinesByDeliveryNoteId(deliveryNote.id)).toHaveLength(deliveryNoteLinesCount);
     });
 
+    await test.step("leaving the Administrador while a session check is on the way closes the session", async () => {
+      // The check is the only server function whose answer renews the session. Answered after the logout, it would
+      // bring the session back, so it is held until the logout is answered, or for a while if the logout waits for it
+      const LOGOUT_WAIT_MS = 1000;
+      let releaseCheck!: () => void;
+      const checkReleased = new Promise<void>((resolve) => {
+        releaseCheck = resolve;
+      });
+      let isCheckHeld = false;
+      let isCheckAnswered = false;
+      const holdCheck = async (route: Route) => {
+        if (route.request().method() !== "GET") {
+          await route.fallback();
+          return;
+        }
+        // Chromium adds Sec-Fetch-Site after the route sees the request, and the CSRF check of the server functions needs it
+        const response = await route.fetch({
+          headers: { ...(await route.request().allHeaders()), "sec-fetch-site": "same-origin" },
+        });
+        const isCheck = response.headers()["set-cookie"]?.includes(ADMIN_SESSION_COOKIE_NAME) === true;
+        if (isCheck) {
+          isCheckHeld = true;
+          await checkReleased;
+        }
+        await route.fulfill({ response });
+        isCheckAnswered ||= isCheck;
+      };
+
+      await setUserMode(page, UserMode.Admin);
+      await page.goto("/");
+      await expect(page.getByTestId(SPAN_CURRENT_USER_MODE_TEST_ID)).toHaveText(UserMode.Admin);
+      await page.route(SERVER_FUNCTIONS_URL, holdCheck);
+      await page.getByRole("link", { name: DELIVERY_NOTES_LABEL, exact: true }).click();
+      await expect.poll(() => isCheckHeld).toBe(true);
+      expectAuditLog({ path: ADMIN_SESSION_AUDIT_PATHS.logout, ok: true });
+      // The logout is the only server function the page posts without data
+      const logoutAnswered = page.waitForResponse(
+        (response) => response.request().method() === "POST" && response.request().postData() === null,
+      );
+      await page.getByTestId(BUTTON_LOGOUT_TEST_ID).click();
+      await Promise.race([logoutAnswered, new Promise((resolve) => setTimeout(resolve, LOGOUT_WAIT_MS))]);
+      releaseCheck();
+      await expect.poll(() => isCheckAnswered).toBe(true);
+      await expect(dialogLogin).toBeVisible();
+      await page.unroute(SERVER_FUNCTIONS_URL, holdCheck);
+      expect(await getAdminSessionCookie()).toBeUndefined();
+    });
+
     await test.step("with a wrong password", async () => {
       await dialogLogin.getByRole("button", { name: UserMode.Admin }).click();
       await inputAdminPassword.fill(`${process.env.ADMIN_PASSWORD}-incorrecta`);
