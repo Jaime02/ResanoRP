@@ -172,7 +172,7 @@ export function TablePendingSellOrderLines({
   stagedSellOrderLines,
   stageSellOrderLine,
   canStageSellOrderLine,
-  headerExtraComponents,
+  headerEndContent,
   ...props
 }: TablePendingSellOrderLinesProps) {
   const { isAdmin } = useAppContext();
@@ -337,9 +337,9 @@ export function TablePendingSellOrderLines({
       disabledMessage={clientId === null ? SELECT_CLIENT_FOR_PENDING_SELL_ORDERS_MESSAGE : undefined}
       noDataMessage={NO_PENDING_SELL_ORDERS_MESSAGE}
       skeletonRowsCount={3}
-      headerExtraComponents={
+      headerEndContent={
         <>
-          {headerExtraComponents}
+          {headerEndContent}
           <div data-testid={POPOVER_PENDING_SELL_ORDER_LINES_SETTINGS_TEST_ID}>
             <Popover>
               <PopoverTrigger variant="secondary" size="icon">

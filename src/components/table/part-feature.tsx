@@ -105,7 +105,7 @@ export default function TablePartFeatures({
         rows={partFeatures}
         defaultState={DEFAULT_STATE}
         tableMode={tableMode}
-        headerExtraComponents={
+        headerEndContent={
           tableMode === TableMode.Editable ? (
             <ButtonLink
               testId={BUTTON_CREATE_PART_FEATURE_TEST_ID}

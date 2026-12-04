@@ -115,7 +115,7 @@ export default function TablePartComponents({
         rows={partComponents}
         tableMode={tableMode}
         noDataMessage={PART_NO_COMPONENTS_MESSAGE}
-        headerExtraComponents={
+        headerEndContent={
           tableMode === TableMode.Editable && showCreatePartComponent ? (
             <ButtonLink
               testId={BUTTON_CREATE_PART_COMPONENT_TEST_ID}

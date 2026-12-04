@@ -183,7 +183,7 @@ export default function TableSellOrder({ testId = TABLE_SELL_ORDER_TEST_ID, stat
           defaultState={DEFAULT_STATE}
         />
       }
-      headerExtraComponents={
+      headerEndContent={
         <ButtonLink variant="success" to="/create-sell-order">
           <PlusIcon /> {SELL_ORDER_CREATE_TITLE}
         </ButtonLink>

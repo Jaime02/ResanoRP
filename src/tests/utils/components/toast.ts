@@ -45,8 +45,12 @@ export async function clearToasts(page: Page) {
   await expect(toasts).toHaveCount(0);
 }
 
-export async function expectSingleSuccessOrErrorToast(page: Page, successTitle: string, expectedErrorMessage?: string) {
-  await (expectedErrorMessage === undefined
+export async function expectSingleSuccessOrErrorToast(
+  page: Page,
+  successTitle: string,
+  expectedError?: Parameters<typeof expectSingleToast>[1],
+) {
+  await (expectedError === undefined
     ? expectSingleSuccessToast(page, successTitle)
-    : expectSingleToast(page, expectedErrorMessage));
+    : expectSingleToast(page, expectedError));
 }

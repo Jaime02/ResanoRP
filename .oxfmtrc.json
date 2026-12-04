@@ -15,7 +15,8 @@
     "node_modules/**",
     "coverage/**",
     "pdf.worker.min.mjs",
-    "benchmark/**"
+    "benchmark/**",
+    "src/db/migrations/**"
   ],
   "sortPackageJson": {
     "sortScripts": true

@@ -251,7 +251,7 @@ export default function TableDeliveryNoteLine({
             onSuccess: { title: DELIVERY_NOTE_LINE_EDITED_MESSAGE },
           });
         }}
-        headerExtraComponents={
+        headerEndContent={
           ![TableMode.ReadOnly, TableMode.Picker].includes(tableMode) && (
             <ButtonLink
               testId={BUTTON_ADD_DELIVERY_NOTE_LINE_TEST_ID}

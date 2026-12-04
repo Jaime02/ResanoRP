@@ -63,7 +63,7 @@ export default function PickerPart({
           onStateChange={setState}
           pickerMode={pickerMode}
           onRowSelect={onRowSelect}
-          headerExtraComponents={
+          headerEndContent={
             isAdmin ? (
               <ButtonLink
                 testId={BUTTON_CREATE_PART_TEST_ID}

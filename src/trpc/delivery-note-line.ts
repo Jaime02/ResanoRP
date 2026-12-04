@@ -11,6 +11,7 @@ import { resetChangedDeliveryNoteInvoice } from "@/db/functions/invoice";
 import { getSellOrderLineForUpdate } from "@/db/functions/sell-order-line";
 import { dbTableDeliveryNoteLine, dbTableInvoice, dbTableSellOrderLine } from "@/db/schema";
 import { handleMutationError } from "@/lib/handlers";
+import { DELIVERY_NOTE_LINE_PRICE_ADMIN_ONLY_MESSAGE } from "@/messages/delivery-note";
 import { requiredIdObjectSchema } from "@/schemas";
 import {
   createDeliveryNoteLineSchema,
@@ -29,7 +30,7 @@ export default router({
           if (input.unitPrice !== null && !ctx.isAdmin) {
             throw new TRPCError({
               code: "FORBIDDEN",
-              message: "Solo el Administrador puede poner el precio de una Línea del Albarán",
+              message: DELIVERY_NOTE_LINE_PRICE_ADMIN_ONLY_MESSAGE,
             });
           }
           await resetChangedDeliveryNoteInvoice({ deliveryNoteId: input.deliveryNoteId, isAdmin: ctx.isAdmin }, tx);

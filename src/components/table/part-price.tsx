@@ -177,7 +177,7 @@ export default function TablePartPrice({
         columns={columns}
         rows={partPrices}
         defaultState={DEFAULT_STATE}
-        headerExtraComponents={title === null ? undefined : calculatePriceLink}
+        headerEndContent={title === null ? undefined : calculatePriceLink}
         {...props}
       />
       {showCreatePartPrice && (

@@ -122,6 +122,14 @@ function installPowerSync() {
   });
 }
 
+// Development and tests push the schema, so a change without its migration would only fail on the server
+const pendingMigration = JSON.parse(
+  execSync("bun run db:generate --explain --output json", { encoding: "utf8", stdio: ["ignore", "pipe", "inherit"] }),
+) as { status: string };
+if (pendingMigration.status !== "no_changes") {
+  throw new Error("src/db/schema.ts has changes without a migration: run bun run db:generate");
+}
+
 fs.copyFileSync("./docker/Caddyfile", path.join(productionPath, "Caddyfile"));
 fs.copyFileSync("./src/scripts/trust-cert.ps1", path.join(productionPath, "trust-cert.ps1"));
 fs.copyFileSync("./src/scripts/production-supervisor.ts", path.join(productionPath, "supervisor.ts"));
@@ -132,17 +140,25 @@ fs.writeFileSync(
   fs.readFileSync("./envs/.env.production", "utf8").replaceAll("./envs/production", "."),
 );
 
-// refresh.cmd runs the migration on the server, against an empty database built from this schema
-fs.writeFileSync(
-  path.join(productionPath, "schema.sql"),
-  execFileSync("bun", ["run", "drizzle-kit", "export", "--dialect", "postgresql", "--schema", "./src/db/schema.ts"]),
+// The server has no node_modules, so the migrator ships as one file next to the migrations it applies
+execFileSync(
+  "bun",
+  [
+    "build",
+    "./src/scripts/production-migrate.ts",
+    "--target=bun",
+    `--outfile=${path.join(productionPath, "migrate.js")}`,
+  ],
+  { stdio: "inherit" },
 );
+fs.rmSync(path.join(productionPath, "drizzle"), { force: true, recursive: true });
+fs.cpSync("./src/db/migrations", path.join(productionPath, "drizzle"), { recursive: true });
 fs.rmSync(migrationPath, { force: true, recursive: true });
 fs.cpSync("./src/db", migrationPath, {
   recursive: true,
   filter: (source) =>
     fs.statSync(source).isDirectory()
-      ? !source.endsWith("__pycache__")
+      ? !["__pycache__", "migrations"].includes(path.basename(source))
       : [".py", ".txt", ".dll"].includes(path.extname(source)),
 });
 

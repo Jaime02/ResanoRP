@@ -56,6 +56,7 @@ export interface PublicBaseTableProps<TRow extends TBaseModel, TState extends TT
   onRowEdit?: (cell: Cell<TBaseTableFeatures, TRow>, value: unknown) => void | Promise<void>;
   onRowChange?: (cell: Cell<TBaseTableFeatures, TRow>, value: unknown) => void;
   title?: string | TTitleFunction | null;
+  headerStartContent?: React.ReactNode;
   onExpandedChange?: (expandedState: ExpandedState) => void;
   radioSelectedRowId?: TRow["id"] | null;
   onRadioSelectedRowChange?: TOnRadioSelectedRowChange<TRow>;
@@ -66,7 +67,7 @@ export interface PublicBaseTableProps<TRow extends TBaseModel, TState extends TT
     previousRow?: Row<TBaseTableFeatures, TRow>;
   }) => React.ReactNode;
   getRowGroupKey?: (row: TRow) => number | string | undefined;
-  headerExtraComponents?: React.ReactNode;
+  headerEndContent?: React.ReactNode;
   customFiltersComponent?: React.ReactNode;
   className?: string;
   tableClassName?: string;
@@ -113,6 +114,7 @@ export default function BaseTable<TRow extends TBaseModel, TState extends TTable
   onRowEdit,
   onRowChange,
   title,
+  headerStartContent,
   columns,
   rows,
   state,
@@ -124,7 +126,7 @@ export default function BaseTable<TRow extends TBaseModel, TState extends TTable
   renderSubRows,
   renderRowHeader,
   getRowGroupKey,
-  headerExtraComponents,
+  headerEndContent,
   customFiltersComponent,
   className,
   tableClassName,
@@ -453,7 +455,8 @@ export default function BaseTable<TRow extends TBaseModel, TState extends TTable
       ])}
     >
       {((title !== undefined && title !== null) ||
-        headerExtraComponents !== undefined ||
+        headerStartContent !== undefined ||
+        headerEndContent !== undefined ||
         isPaginationUnknown ||
         table.getPageCount() > 1) && (
         <div className="flex flex-wrap items-center justify-end gap-3">
@@ -468,6 +471,7 @@ export default function BaseTable<TRow extends TBaseModel, TState extends TTable
                   })}
             </Header>
           )}
+          {headerStartContent !== undefined && <div className="flex-auto">{headerStartContent}</div>}
           {isPaginationUnknown && <Skeleton className="h-10 w-75 shrink-0" />}
           {!isPaginationUnknown && table.getPageCount() > 1 && (
             <div className="flex shrink-0 items-center justify-center gap-2">
@@ -511,8 +515,8 @@ export default function BaseTable<TRow extends TBaseModel, TState extends TTable
               </Button>
             </div>
           )}
-          {headerExtraComponents !== undefined && (
-            <div className="flex max-w-full shrink-0 flex-wrap justify-end gap-2">{headerExtraComponents}</div>
+          {headerEndContent !== undefined && (
+            <div className="flex max-w-full shrink-0 flex-wrap justify-end gap-2">{headerEndContent}</div>
           )}
         </div>
       )}

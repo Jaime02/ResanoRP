@@ -94,7 +94,7 @@ export default function TableUser({ editUserId, createUser, ...props }: TableUse
         columns={columns}
         rows={users}
         isLoading={props.isLoading === true || isLoadingUsers}
-        headerExtraComponents={
+        headerEndContent={
           <ButtonLink variant="success" to="." search={(prev) => ({ ...prev, createUser: true })}>
             <PlusIcon /> {USER_CREATE_TITLE}
           </ButtonLink>

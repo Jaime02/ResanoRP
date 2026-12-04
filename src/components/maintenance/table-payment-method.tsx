@@ -149,7 +149,7 @@ export default function TableMaintenancePaymentMethod({
             onStateChange={props.onStateChange}
           />
         }
-        headerExtraComponents={
+        headerEndContent={
           <ButtonLink variant="success" to="." search={(prev) => ({ ...prev, createPaymentMethod: true })}>
             <PlusIcon /> {PAYMENT_METHOD_CREATE_TITLE}
           </ButtonLink>

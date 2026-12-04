@@ -60,7 +60,7 @@ function TagPart({ reference, partDescription, coatingName }: TagPartProps) {
   const coating = coatingName !== undefined ? `${COATING_LABEL}: ${coatingName}` : undefined;
   return (
     // Safe, so a part too long for the tag is cut at the bottom and its label stays
-    <div className="flex min-h-0 flex-1 flex-col justify-center-safe gap-1 overflow-hidden">
+    <div className="flex min-h-0 flex-1 flex-col justify-center-safe gap-2 overflow-hidden">
       <TagLabel>{PART_LABEL}:</TagLabel>
       {heading !== undefined && (
         <AutoFitText
@@ -76,7 +76,7 @@ function TagPart({ reference, partDescription, coatingName }: TagPartProps) {
         <AutoFitText
           className="leading-tight font-bold"
           idealChars={60}
-          maxLines={2}
+          maxLines={coating !== undefined ? 1 : 2}
           maxPt={20}
           minPt={16}
           value={description}
@@ -96,8 +96,8 @@ interface TagSellOrdersProps {
 
 // The more Pedidos share the box, the less height each row has, so its text shrinks
 const TAG_SELL_ORDER_SIZES = [
-  { idealChars: 20, maxPt: 18, minPt: 15 },
-  { idealChars: 24, maxPt: 16, minPt: 12 },
+  { idealChars: 20, maxPt: 20, minPt: 17 },
+  { idealChars: 24, maxPt: 18, minPt: 14 },
 ] as const;
 
 // More Pedidos than rows go in the next column
@@ -261,7 +261,9 @@ function PartTagTemplate({ clientName, sellOrders, partQuantity, isLast, page, .
 }
 
 // The heading of the tag is the reference or, without it, the description, so one of them is always needed
-type TTagArticle = { reference: string; partDescription?: string } | { reference?: undefined; partDescription: string };
+export type TTagArticle =
+  | { reference: string; partDescription?: string }
+  | { reference?: undefined; partDescription: string };
 
 type PrintTagPartProps = TTagArticle &
   Omit<PartTagTemplateProps, "reference" | "partDescription" | "partQuantity" | "isLast" | "page"> & {

@@ -56,6 +56,8 @@ export const SELL_ORDER_LINE_ALREADY_DELIVERED_MESSAGE = (sellOrderLineId: numbe
   `La Línea de pedido de venta ${sellOrderLineId} ya está entregada por completo`;
 export const ACCOUNTED_DELIVERY_NOTE_MESSAGE = (deliveryNoteId: number) =>
   `El Albarán ${deliveryNoteId} pertenece a una Factura contabilizada, solo el Administrador puede cambiar sus líneas`;
+export const DELIVERY_NOTE_LINE_PRICE_ADMIN_ONLY_MESSAGE =
+  "Solo el Administrador puede poner el precio de una Línea del Albarán";
 export const SELL_ORDER_LINE_NOT_OF_CLIENT_MESSAGE = (sellOrderLineId: number) =>
   `La Línea de pedido de venta ${sellOrderLineId} no es del Cliente del Albarán`;
 export const CLIENT_SPLITS_SELL_ORDERS_MESSAGE = "Este Cliente no admite Pedidos distintos en el mismo Albarán";

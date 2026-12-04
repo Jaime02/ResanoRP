@@ -28,7 +28,7 @@ export default function DialogClearLog() {
 
   return (
     <AlertDialog open={isOpen} onOpenChange={setIsOpen}>
-      <AlertDialogTrigger testId={BUTTON_CLEAR_ERRORS_LOG_TEST_ID} className="self-end" onClick={() => setIsOpen(true)}>
+      <AlertDialogTrigger testId={BUTTON_CLEAR_ERRORS_LOG_TEST_ID} onClick={() => setIsOpen(true)}>
         <Trash2Icon /> {CLEAR_LOG_LABEL}
       </AlertDialogTrigger>
       <AlertDialogContent data-testid={DIALOG_CLEAR_LOG_CONTENT_TEST_ID}>

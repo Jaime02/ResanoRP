@@ -145,6 +145,12 @@ function initializePowerSync() {
   if (result.status !== 0) throw new Error("powersync/init.sql failed");
 }
 
+// Before the app starts, so a new version and a restored backup both get the schema this bundle expects
+function migrateDatabase() {
+  const result = spawnSync(path.join(bin, "bun.exe"), ["migrate.js"], { cwd: root, stdio: "inherit" });
+  if (result.status !== 0) throw new Error("The database migrations failed");
+}
+
 // Windows runs recovery actions only when a service crashes, and pg_ctl's service ends without crashing when PostgreSQL
 // exits. Every planned stop of the database stops this service first, so a stopped database here is always unplanned
 function watchDatabaseService() {
@@ -199,5 +205,6 @@ process.on("SIGBREAK", stop);
 await waitForDatabase();
 createDatabase();
 initializePowerSync();
+migrateDatabase();
 for (const service of services) start(service);
 watchDatabaseService();

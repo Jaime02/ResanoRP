@@ -125,7 +125,7 @@ export default function TableMaintenanceMachine({ createMachine, ...props }: Tab
             onStateChange={props.onStateChange}
           />
         }
-        headerExtraComponents={
+        headerEndContent={
           <ButtonLink variant="success" to="." search={(prev) => ({ ...prev, createMachine: true })}>
             <PlusIcon /> {MACHINE_CREATE_TITLE}
           </ButtonLink>

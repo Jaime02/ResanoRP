@@ -199,7 +199,7 @@ export default function TableMachineProductionHistory({
     <BaseTable
       testId={testId}
       columns={getColumns(printControls)}
-      headerExtraComponents={<ComboboxPrinter printControls={printControls} />}
+      headerEndContent={<ComboboxPrinter printControls={printControls} />}
       rows={partProductions}
       rowCount={rowCount}
       defaultState={DEFAULT_STATE}

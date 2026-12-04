@@ -273,7 +273,7 @@ export default function DialogMaterialLots({ material, onClose }: DialogMaterial
               rows={visibleMaterialLots}
               isLoading={isLoading}
               noDataMessage={NO_MATERIAL_LOTS_MESSAGE}
-              headerExtraComponents={
+              headerEndContent={
                 <>
                   <FieldLayoutContainer className="flex-row items-center gap-2">
                     <Checkbox

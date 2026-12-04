@@ -190,7 +190,7 @@ export default function TableInvoice({
         isLoading={props.isLoading === true || isLoadingInvoices}
         defaultState={DEFAULT_STATE}
         renderSubRows={InvoiceSubRow}
-        headerExtraComponents={
+        headerEndContent={
           isAdmin && (
             <>
               <DialogAccountInvoices />

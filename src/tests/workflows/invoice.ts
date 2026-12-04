@@ -207,7 +207,11 @@ export async function workflowDeleteInvoice(page: Page, invoiceId: number) {
 }
 
 // The table has to be opened already
-export async function workflowUnaccountInvoice(page: Page, invoiceId: number, expectedErrorMessage?: string) {
+export async function workflowUnaccountInvoice(
+  page: Page,
+  invoiceId: number,
+  expectedError?: Parameters<typeof expectSingleSuccessOrErrorToast>[2],
+) {
   await openAndConfirmAlertDialog(
     page,
     getTableRowByTestId(page.getByTestId(TABLE_INVOICE_TEST_ID), invoiceId).getByTestId(
@@ -215,7 +219,7 @@ export async function workflowUnaccountInvoice(page: Page, invoiceId: number, ex
     ),
     DIALOG_UNACCOUNT_INVOICE_CONTENT_TEST_ID,
   );
-  await expectSingleSuccessOrErrorToast(page, INVOICE_UNACCOUNTED_MESSAGE, expectedErrorMessage);
+  await expectSingleSuccessOrErrorToast(page, INVOICE_UNACCOUNTED_MESSAGE, expectedError);
 }
 
 export async function confirmAccountInvoices(page: Page) {

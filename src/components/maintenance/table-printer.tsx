@@ -143,7 +143,7 @@ export default function TableMaintenancePrinter({ editPrinterId, createPrinter, 
         columns={columns}
         rows={printers}
         isLoading={props.isLoading === true || isLoadingPrinters}
-        headerExtraComponents={
+        headerEndContent={
           <ButtonLink variant="success" to="." search={(prev) => ({ ...prev, createPrinter: true })}>
             <PlusIcon /> {PRINTER_CREATE_TITLE}
           </ButtonLink>

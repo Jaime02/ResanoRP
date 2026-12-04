@@ -145,7 +145,7 @@ export default function PartReferencesTable({
         columns={columns}
         rows={partReferences}
         defaultState={DEFAULT_STATE}
-        headerExtraComponents={
+        headerEndContent={
           tableMode === TableMode.Editable ? (
             <ButtonLink
               testId={BUTTON_ADD_REFERENCE_TEST_ID}

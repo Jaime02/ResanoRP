@@ -201,7 +201,7 @@ function RouteComponent() {
           canStageSellOrderLine={canStageSellOrderLine}
           isLoading={isLoading}
           className="self-center"
-          headerExtraComponents={
+          headerEndContent={
             <>
               <form.AppField
                 name="clientId"

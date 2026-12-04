@@ -420,7 +420,7 @@ export default function TableProductionOrder({
             setPinnedProductionOrderId(pinnedProductionOrderId === row.id ? null : row.id);
           }}
           isRowSelected={(row) => row.id === pinnedProductionOrderId}
-          headerExtraComponents={
+          headerEndContent={
             isAdmin && (
               <ButtonLink variant="success" to="/create-production-order">
                 <PlusIcon /> {PRODUCTION_ORDER_CREATE_TITLE}

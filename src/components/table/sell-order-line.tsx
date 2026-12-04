@@ -349,7 +349,7 @@ export default function TableSellOrderLine({
             onSuccess: { title: SELL_ORDER_LINE_EDITED_MESSAGE },
           });
         }}
-        headerExtraComponents={
+        headerEndContent={
           ![TableMode.ReadOnly, TableMode.Picker].includes(tableMode) && (
             <ButtonLink
               testId={BUTTON_ADD_SELL_ORDER_LINE_TEST_ID}

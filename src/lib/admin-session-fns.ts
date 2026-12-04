@@ -4,7 +4,7 @@ import { z } from "zod";
 
 import { AdminLoginResult, createAdminLoginThrottle } from "@/lib/admin-login";
 import { ADMIN_SESSION_COOKIE_NAME, getAdminSessionToken, isAdminSession } from "@/lib/admin-session";
-import { setAdminSessionCookie } from "@/lib/admin-session-cookie";
+import { renewAdminSession, setAdminSessionCookie } from "@/lib/admin-session-cookie";
 import { ADMIN_LOGIN_ERROR_CODES, ADMIN_SESSION_AUDIT_PATHS, writeAuditEntry } from "@/logging/audit";
 
 const throttleAdminLogin = createAdminLoginThrottle();
@@ -33,6 +33,9 @@ export const loginAdminFn = createServerFn({
     await writeAuditEntry({ path: ADMIN_SESSION_AUDIT_PATHS.login, ok: true, ip });
     return result;
   });
+
+// A page left open is not loaded again, so it renews its session here as a page load does
+export const checkAdminSessionFn = createServerFn().handler(() => renewAdminSession());
 
 export const logoutAdminFn = createServerFn({
   method: "POST",

@@ -68,8 +68,7 @@ def refresh(backup_path: Path):
         f"CREATE DATABASE {DATABASE}",
     )
     psql(DATABASE, "-f", PRODUCTION_PATH / "powersync" / "init.sql")
-    # From the bundle, not from the backup: production has no migrations, so the new version's schema comes from here
-    psql(DATABASE, "-f", PRODUCTION_PATH / "schema.sql")
+    subprocess.run([PRODUCTION_PATH / "bin" / "bun.exe", "migrate.js"], check=True, cwd=PRODUCTION_PATH)
     # The audit log and the Usuarios are of this server, not data of the migration, so they outlive a refresh. With
     # their id sequences, or the next row would take an id already used
     run_pg(

@@ -9,12 +9,12 @@ import type { ReactNode } from "react";
 import { awaitSynced } from "@/collections/base";
 import { AppContext, AppContextStorage, UserMode } from "@/contexts/app-context";
 import type { ShowToastOnTRPCMutationProps, TBaseMutationResult } from "@/contexts/app-context";
-import { logoutAdminFn } from "@/lib/admin-session-fns";
+import { checkAdminSessionFn, logoutAdminFn } from "@/lib/admin-session-fns";
 import { forgetPowerSyncToken } from "@/lib/powersync";
 import log from "@/logging/log";
 import { LogMessages, LoggerLevels } from "@/logging/types";
 import { ERROR_TITLE, UNKNOWN_ERROR_MESSAGE } from "@/messages/common";
-import { ADMIN_LOGOUT_FAILED_MESSAGE } from "@/messages/home";
+import { ADMIN_LOGOUT_FAILED_MESSAGE, ADMIN_SESSION_ENDED_MESSAGE } from "@/messages/home";
 import { useQueryMachineById } from "@/queries/machine";
 import type { BaseMachine } from "@/types/machine";
 import type { TToast } from "@/types/toast";
@@ -65,18 +65,20 @@ export function AppContextProvider({ children }: { children: ReactNode }) {
 
   const isDocumentHydrated = useHydrated();
 
+  const closeToasts = useCallback(() => activeToasts.current.forEach((toast) => toaster.close(toast.id)), []);
+
   useEffect(() => {
     // Close all existing toasts on route change. A navigation to the current href is not one, and closing
     // on it would drop the toast of a mutation that resolves while such a navigation is in flight.
     const unsubscribe = router.subscribe("onBeforeLoad", ({ hrefChanged }) => {
       if (hrefChanged) {
-        activeToasts.current.forEach((toast) => toaster.close(toast.id));
+        closeToasts();
       }
     });
     return () => {
       unsubscribe();
     };
-  }, [router]);
+  }, [router, closeToasts]);
 
   const setSelectedMachine = useCallback(
     (machine: BaseMachine | null) => {
@@ -175,6 +177,36 @@ export function AppContextProvider({ children }: { children: ReactNode }) {
     [saveClosingAdminSession],
   );
 
+  // The server only checks the session when it renders a page, so one that ended while the page stayed open still
+  // shows the Administrador. Read from the cookie, as the user mode can change while a request is on the way.
+  const leaveEndedAdminSession = useCallback(async () => {
+    if (AppContextStorage.load().userMode !== UserMode.Admin) return;
+    // A failed check, like one aborted by leaving the page, says nothing about the session
+    const isSessionOpen = await checkAdminSessionFn().catch(() => true);
+    const { userMode, userModeMachineId } = AppContextStorage.load();
+    if (isSessionOpen || userMode !== UserMode.Admin) return;
+    await saveClosingAdminSession(new AppContextStorage(undefined, userModeMachineId));
+    // A logout that failed, or one still on the way from another check, saved nothing yet
+    if (AppContextStorage.load().userMode === UserMode.Admin) return;
+    // The redirect to the login closes every toast, so the reason is shown after it, and also on / where none comes
+    await router.navigate({ to: "/" });
+    closeToasts();
+    toasterError({ title: ADMIN_SESSION_ENDED_MESSAGE });
+  }, [router, saveClosingAdminSession, closeToasts, toasterError]);
+
+  const isAdmin = persistedState.userMode === UserMode.Admin;
+
+  useEffect(() => {
+    if (!isAdmin) return;
+    const onFocus = () => void leaveEndedAdminSession();
+    window.addEventListener("focus", onFocus);
+    const unsubscribe = router.subscribe("onResolved", onFocus);
+    return () => {
+      window.removeEventListener("focus", onFocus);
+      unsubscribe();
+    };
+  }, [isAdmin, leaveEndedAdminSession, router]);
+
   // A deleted Machine can no longer operate, so its session is closed and the user mode has to be picked again
   const isUserModeMachineDeleted = !isLoadingUserModeMachine && userModeMachine?.deletedAt != null;
 
@@ -208,11 +240,13 @@ export function AppContextProvider({ children }: { children: ReactNode }) {
           errorMessage = error.message;
         }
         toasterError({ title: ERROR_TITLE, description: errorMessage });
+        // Rejections for an ended session come with different messages, so any failure asks the server
+        void leaveEndedAdminSession();
         void log(LoggerLevels.error, LogMessages.clientError, { error });
         return null;
       }
     },
-    [toasterSuccess, toasterError],
+    [toasterSuccess, toasterError, leaveEndedAdminSession],
   );
 
   const showToastOnTransaction = useCallback(
@@ -229,13 +263,14 @@ export function AppContextProvider({ children }: { children: ReactNode }) {
         const message = error instanceof Error ? error.message : undefined;
         void log(LoggerLevels.error, LogMessages.clientError, { error });
         toasterError({ title: ERROR_TITLE, description: message });
+        void leaveEndedAdminSession();
         return;
       }
       if (onSuccess) {
         toasterSuccess(onSuccess);
       }
     },
-    [toasterSuccess, toasterError],
+    [toasterSuccess, toasterError, leaveEndedAdminSession],
   );
 
   return (
@@ -247,7 +282,7 @@ export function AppContextProvider({ children }: { children: ReactNode }) {
         setUserModeMachine: setSelectedMachine,
         toaster: { error: toasterError, info: toasterInfo, success: toasterSuccess },
         userMode: persistedState.userMode,
-        isAdmin: persistedState.userMode === UserMode.Admin,
+        isAdmin,
         userModeMachine,
         isLoadingUserModeMachine,
         showToastOnTRPCMutation,

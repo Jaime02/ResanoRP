@@ -340,7 +340,7 @@ export default function TablePart({
           onStateChange={props.onStateChange}
         />
       }
-      headerExtraComponents={
+      headerEndContent={
         tableMode === TableMode.Editable ? (
           <ButtonLink variant="success" to="." search={(prev) => ({ ...prev, createPart: true })}>
             <PlusIcon /> {PART_CREATE_TITLE}

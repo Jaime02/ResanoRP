@@ -102,7 +102,7 @@ export default function TableQualityControl({
           )}
         </div>
       }
-      headerExtraComponents={
+      headerEndContent={
         readOnly ? undefined : <DialogQualityCheck productionOrderId={productionOrderId} partFeatures={features} />
       }
     />

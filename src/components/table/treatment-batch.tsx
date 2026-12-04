@@ -228,7 +228,7 @@ export default function TableTreatmentBatch({ batch }: { batch: TTreatmentBatch 
       onRowChange={(cell, value) =>
         setReceiveQuantities((previous) => new Map(previous).set(cell.row.original.id, value as number | null))
       }
-      headerExtraComponents={
+      headerEndContent={
         !batch.isReceived && (
           <Button
             testId={BUTTON_RECEIVE_TREATMENT_TEST_ID}

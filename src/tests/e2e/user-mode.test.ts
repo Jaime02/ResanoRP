@@ -3,6 +3,8 @@ import type { Locator, Page, Route } from "@playwright/test";
 import { eq } from "drizzle-orm";
 
 import { AppContextStorage, UserMode } from "@/contexts/app-context";
+import { getCoatingById } from "@/db/functions/coating";
+import { getDeliveryNoteLinesByDeliveryNoteId } from "@/db/functions/delivery-note-line";
 import { dbTableClient, dbTableInvoice } from "@/db/schema";
 import { ADMIN_SESSION_COOKIE_NAME } from "@/lib/admin-session";
 import {
@@ -18,6 +20,7 @@ import {
   BUTTON_SUBMIT_TEST_ID,
   DIALOG_CREATE_EDIT_DELIVERY_NOTE_TEST_ID,
   DIALOG_CREATE_SELL_ORDER_LINE_TEST_ID,
+  DIALOG_DELETE_MODEL_CONTENT_TEST_ID,
   EDITABLE_CELL_INPUT_TEST_ID,
   FORM_ADMIN_PASSWORD_TEST_ID,
   FORM_LOGIN_TEST_ID,
@@ -33,6 +36,7 @@ import {
   TABLE_MACHINE_PRODUCTION_HISTORY_TEST_ID,
   TABLE_SELL_ORDER_LINE_TEST_ID,
   TABLE_SELL_ORDER_TEST_ID,
+  TABLE_COATING_TEST_ID,
   TABLE_TREATMENT_PENDING_TEST_ID,
   TOOLTIP_PART_REFERENCES_TEST_ID,
 } from "@/lib/test-ids";
@@ -47,9 +51,14 @@ import {
   TOTAL_LABEL,
   ADMIN_ONLY_MESSAGE,
 } from "@/messages/common";
-import { DELIVERY_NOTES_LABEL, DELIVERY_NOTE_CREATE_TITLE } from "@/messages/delivery-note";
+import {
+  DELIVERY_NOTES_LABEL,
+  DELIVERY_NOTE_CREATE_TITLE,
+  DELIVERY_NOTE_LINE_PRICE_ADMIN_ONLY_MESSAGE,
+} from "@/messages/delivery-note";
 import {
   ADMIN_LOGOUT_FAILED_MESSAGE,
+  ADMIN_SESSION_ENDED_MESSAGE,
   SERVE_PARTS_LABEL,
   WRONG_PASSWORD_MESSAGE,
   ENTER_PASSWORD_LABEL,
@@ -64,6 +73,7 @@ import {
 import { TREATMENT_LABEL } from "@/messages/treatment";
 import {
   MOCK_INITIAL_DATE,
+  mockCoatings,
   mockDeliveryNoteLines,
   mockDeliveryNotes,
   mockInvoices,
@@ -75,10 +85,12 @@ import {
   mockSellOrders,
 } from "@/tests/mock-data";
 import { expectAuditLog, expectAuditedRequest } from "@/tests/utils/audit-log";
+import { openAndConfirmAlertDialog } from "@/tests/utils/components/alert-dialog";
 import { assertFormLoaded, getFormInputByLabel } from "@/tests/utils/components/form";
 import { openPartPicker } from "@/tests/utils/components/picker";
 import {
   assertTableRowCount,
+  findTableRowByText,
   getTableNoDataRow,
   getTableRowByTestId,
   getTableRows,
@@ -99,8 +111,10 @@ import {
   getMockSellOrderById,
   getMockSellOrderLineById,
 } from "@/tests/utils/mock-data-utils";
+import { workflowFillCustomDeliveryNoteLine, workflowOpenEditDeliveryNote } from "@/tests/workflows/delivery-note";
 import { workflowUnaccountInvoice } from "@/tests/workflows/invoice";
 import { TRPC_URL } from "@/trpc/trpc-client";
+import { MaintenanceTab } from "@/types";
 import { ToastType } from "@/types/toast";
 
 const activeMachines = mockMachines.filter((machine) => machine.deletedAt === null);
@@ -507,16 +521,19 @@ test(
 
     const getAdminSessionCookie = async () =>
       (await page.context().cookies()).find((cookie) => cookie.name === ADMIN_SESSION_COOKIE_NAME);
+    // Replaces the toast of the rejected change, once the page has gone to the login
+    const sessionEndedToast = { title: ADMIN_SESSION_ENDED_MESSAGE, type: ToastType.Error };
     // The page only offers the change to the Administrador, so the session changes while its request is on the way
     const assertAdminChangeRejected = async (
       changeSession: () => Promise<void>,
       userConfig: Parameters<typeof clientLogEvent>[2],
+      expectedToast: Parameters<typeof workflowUnaccountInvoice>[2] = ADMIN_ONLY_MESSAGE,
     ) => {
       await page.goto("/invoicing");
       await holdRequestAndExpectRejection({
         page,
         procedurePath: "invoice.unaccount",
-        send: async () => workflowUnaccountInvoice(page, accountedInvoice.id, ADMIN_ONLY_MESSAGE),
+        send: async () => workflowUnaccountInvoice(page, accountedInvoice.id, expectedToast),
         meanwhile: changeSession,
         code: "FORBIDDEN",
         message: ADMIN_ONLY_MESSAGE,
@@ -539,12 +556,82 @@ test(
           await page.context().addCookies([AppContextStorage.testCookie(baseURL!, UserMode.Admin)]);
         },
         { userMode: UserMode.Admin },
+        sessionEndedToast,
       );
 
-      // The page drops that user mode too, so it has to be picked again
-      await page.reload();
+      // The rejection drops that user mode too, so it has to be picked again
       await expect(dialogLogin).toBeVisible();
       await expect(page.getByTestId(SPAN_CURRENT_USER_MODE_TEST_ID)).not.toHaveText(UserMode.Admin);
+    });
+
+    await test.step("a session that ended asks for the user mode again", async () => {
+      const clearAdminSession = async () => page.context().clearCookies({ name: ADMIN_SESSION_COOKIE_NAME });
+
+      await setUserMode(page, UserMode.Admin);
+      await clearAdminSession();
+      await page.goto("/");
+      await expect(dialogLogin).toBeVisible();
+
+      // While the page stays open, each navigation renews the session, and the one after it ended finds it out
+      await setUserMode(page, UserMode.Admin);
+      await page.goto("/");
+      await expect(page.getByTestId(SPAN_CURRENT_USER_MODE_TEST_ID)).toHaveText(UserMode.Admin);
+      const sessionCookie = await getAdminSessionCookie();
+      await page.getByRole("link", { name: DELIVERY_NOTES_LABEL, exact: true }).click();
+      await expect.poll(async () => (await getAdminSessionCookie())?.expires).toBeGreaterThan(sessionCookie!.expires);
+      await clearAdminSession();
+      await page.goBack();
+      await expectSingleToast(page, sessionEndedToast);
+      await expect(dialogLogin).toBeVisible();
+      await expect(page.getByTestId(SPAN_CURRENT_USER_MODE_TEST_ID)).not.toHaveText(UserMode.Admin);
+
+      // A change the server rejects for it asks again too, before any navigation
+      const coating = mockCoatings.find((mockCoating) => mockCoating.deletedAt === null)!;
+      await setUserMode(page, UserMode.Admin);
+      await page.goto(`/maintenance?tab=${MaintenanceTab.Coating}`);
+      await holdRequestAndExpectRejection({
+        page,
+        procedurePath: "coating.delete",
+        send: async () =>
+          openAndConfirmAlertDialog(
+            page,
+            (await findTableRowByText(page.getByTestId(TABLE_COATING_TEST_ID), coating.name)).getByTestId(
+              BUTTON_DELETE_TEST_ID,
+            ),
+            DIALOG_DELETE_MODEL_CONTENT_TEST_ID,
+          ),
+        meanwhile: clearAdminSession,
+        code: "FORBIDDEN",
+        message: ADMIN_ONLY_MESSAGE,
+        serverError: null,
+        userConfig: { userMode: UserMode.Admin },
+      });
+      await expectSingleToast(page, sessionEndedToast);
+      await expect(dialogLogin).toBeVisible();
+      expect((await getCoatingById(coating.id))?.deletedAt).toBeNull();
+
+      // And when the rejection has a message of its own, from a mutation that is not admin-only
+      const deliveryNote = mockDeliveryNotes.find((mockDeliveryNote) => mockDeliveryNote.invoiceId === null)!;
+      const deliveryNoteLinesCount = (await getDeliveryNoteLinesByDeliveryNoteId(deliveryNote.id)).length;
+      await setUserMode(page, UserMode.Admin);
+      await workflowOpenEditDeliveryNote(page, deliveryNote.id);
+      const buttonSubmitLine = await workflowFillCustomDeliveryNoteLine(page, {
+        description: "Portes",
+        quantity: 1,
+        unitPrice: "5",
+      });
+      await holdRequestAndExpectRejection({
+        page,
+        procedurePath: "deliveryNoteLine.create",
+        send: async () => buttonSubmitLine.click(),
+        meanwhile: clearAdminSession,
+        code: "FORBIDDEN",
+        message: DELIVERY_NOTE_LINE_PRICE_ADMIN_ONLY_MESSAGE,
+        userConfig: { userMode: UserMode.Admin },
+      });
+      await expectSingleToast(page, sessionEndedToast);
+      await expect(dialogLogin).toBeVisible();
+      expect(await getDeliveryNoteLinesByDeliveryNoteId(deliveryNote.id)).toHaveLength(deliveryNoteLinesCount);
     });
 
     await test.step("with a wrong password", async () => {

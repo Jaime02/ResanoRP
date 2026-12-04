@@ -182,7 +182,7 @@ export default function TableDeliveryNote({
             onStateChange={props.onStateChange}
           />
         }
-        headerExtraComponents={
+        headerEndContent={
           tableMode == TableMode.Editable ? (
             <ButtonLink variant="success" to="." search={(prev) => ({ ...prev, createDeliveryNote: true })}>
               <PlusIcon /> {DELIVERY_NOTE_CREATE_TITLE}

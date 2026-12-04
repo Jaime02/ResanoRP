@@ -88,7 +88,9 @@ How forms validate, reset and are tested: [docs/forms.md](docs/forms.md).
 
 ## Database
 
-The schema is in `src/db/schema.ts` and managed with Drizzle (`drizzle.config.ts`).
+The schema is in `src/db/schema.ts` and managed with Drizzle (`drizzle.config.ts`). A schema change needs a migration
+for production (`bun run db:generate`, see [docs/production-deploy.md](docs/production-deploy.md)). Development and
+tests push the schema directly.
 
 - `bun run prisma` starts the Prisma environment (`envs/.env.prisma`), used for schema work and the data migration.
 - `bun run reset-env:prisma` resets that environment.

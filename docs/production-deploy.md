@@ -19,8 +19,10 @@ is unzipped on the server. The server needs no internet and no source code.
 2. creates the `POSTGRES_DB` database if it is missing (`initdb` only creates `postgres`),
 3. runs `powersync/init.sql`, which is idempotent: the `powersync_storage` database, the `powersync` publication, the
    `powersync_role` role with the PostgreSQL password, and its grants,
-4. starts PowerSync, the app and Caddy, and restarts any of them 3 s after it exits,
-5. every 30 s, starts `ResanoRP-db` if it is stopped. Windows would not restart it: `pg_ctl`'s service ends without
+4. applies the pending database migrations (`migrate.js`, section 8). If one fails, the supervisor exits and nothing
+   starts,
+5. starts PowerSync, the app and Caddy, and restarts any of them 3 s after it exits,
+6. every 30 s, starts `ResanoRP-db` if it is stopped. Windows would not restart it: `pg_ctl`'s service ends without
    crashing when PostgreSQL exits. Every planned stop stops `ResanoRP` first, so the supervisor never undoes one.
 
 Before every Caddy start it deletes Caddy's intermediate certificate, so an intermediate that expired while Caddy was
@@ -56,7 +58,8 @@ so unzipping a new version over the folder keeps them.
 | `supervisor.ts`                                                                                  | zip     | Copy of `src/scripts/production-supervisor.ts`                                                        |
 | `.env`, `Caddyfile`, `trust-cert.ps1`                                                            | zip     | Configuration (section 4), copy of `docker/Caddyfile`, copy of `src/scripts/trust-cert.ps1`           |
 | `install.cmd`, `uninstall.cmd`, `start.cmd`                                                      | zip     | Section 6                                                                                             |
-| `refresh.cmd`, `schema.sql`, `src\db\`                                                           | zip     | The data refresh and its migration (section 8)                                                        |
+| `migrate.js`, `drizzle\`                                                                         | zip     | The database migrations (section 8)                                                                   |
+| `refresh.cmd`, `src\db\`                                                                         | zip     | The data refresh and its migration (section 8)                                                        |
 | `venv\`                                                                                          | machine | Python packages for `refresh.cmd`                                                                     |
 | `backup.cmd`, `cleanup-backups.ps1`, `restore.cmd`                                               | zip     | Section 9                                                                                             |
 | `client\setup.cmd`                                                                               | zip     | Section 7                                                                                             |
@@ -101,6 +104,7 @@ bun run bundle-production                # envs/production.zip, the whole folder
 
 `prepare-production` (`src/scripts/prepare-production.ts`):
 
+- Stops if `src/db/schema.ts` has changes without a migration (section 8), as development and tests push the schema.
 - Downloads the runtimes once into `envs/production/bin` (cached in `bin\downloads`, left out of the zip). Versions are
   pinned in the script: Bun, Node (runs PowerSync), Caddy, PostgreSQL (EnterpriseDB binaries without pgAdmin,
   StackBuilder and docs) and WinSW. Bun, Node and Caddy are checked against their published checksums; EnterpriseDB
@@ -110,8 +114,9 @@ bun run bundle-production                # envs/production.zip, the whole folder
   `docker/docker-compose.base.yml`, so Docker and production run the same PowerSync.
 - Installs Playwright Chromium into `envs/production/browsers`.
 - Builds the app (`copy-pdf-worker`, `build:css`, `vite build`) and copies `.output` and `public`.
-- Writes `schema.sql` (`drizzle-kit export` of `src/db/schema.ts`) and copies the migration's Python files,
-  `requirements.txt` and `fbclient.dll` into `src/db`, for `refresh.cmd` (section 8).
+- Builds `src/scripts/production-migrate.ts` into `migrate.js` and copies the migrations in `src/db/migrations/` (section 8).
+- Copies the data migration's Python files, `requirements.txt` and `fbclient.dll` into `src/db`, for `refresh.cmd`
+  (section 8).
 
 Every file the server needs must be listed in `entries` of `src/scripts/bundle-production.ts`, and a new file in
 `envs/production` that is versioned must be added to the exceptions in `.gitignore`.
@@ -184,7 +189,7 @@ answer `yes`, `src\db\refresh_production.py`:
 
 1. stops `ResanoRP` and dumps the database to `backups\<yyyyMMdd-HHmmss>\production.dump`,
 2. moves the data folders into that backup and leaves them empty,
-3. drops and recreates `POSTGRES_DB` and drops `powersync_storage`, runs `init.sql` and `schema.sql`, then restores
+3. drops and recreates `POSTGRES_DB` and drops `powersync_storage`, runs `init.sql` and `migrate.js`, then restores
    the `audit_log` and `user` rows of the dump, as the audit log and the Usuarios outlive a refresh,
 4. runs the migration (`migrate()` in `src\db\main.py`; its log is `src\db\migration.log`). It seeds the Usuarios of
    `secrets.py` only into an empty `user` table, so the ones the Backoffice deleted or changed stay so,
@@ -211,13 +216,33 @@ If a later step fails it stops with an error and leaves `ResanoRP` stopped. The 
 
 ### Deploying
 
-There are no database migrations in production. A schema change (a new column, a new table) only reaches it through
-a refresh, which builds the database from the bundle's `schema.sql`. So every deploy is a refresh.
+A deploy keeps the data. A refresh is only needed to replace it.
 
 1. Dev machine: `bun run prepare-production`, then `bun run bundle-production`.
-2. Server: `net stop ResanoRP` and `net stop ResanoRP-db` (Windows can not overwrite the binaries of a running
-   process), unzip the new `production.zip` over `C:\ResanoRP` (it brings no machine folder, see section 3), run
-   `start.cmd`, then `refresh.cmd`, both as administrator.
+2. Server: `net stop ResanoRP`, dump the database with `pg_dump -Fc` into a new folder of `backups\` as
+   `production.dump`, `net stop ResanoRP-db` (Windows can not overwrite the binaries of a running process), unzip the
+   new `production.zip` over `C:\ResanoRP` (it brings no machine folder, see section 3) and run `start.cmd` as
+   administrator.
+
+The zip's `.env` replaces the server's, so change settings in `envs/.env.production` on the dev machine.
+
+### Schema changes
+
+1. Change `src/db/schema.ts` and run `bun run db:generate --name <what-changed>`. It writes
+   `src/db/migrations/<timestamp>_<name>/migration.sql`, and asks whether a new column or table is a renamed one.
+2. Read the SQL and edit it where needed. PowerSync does not see the value a new column gets in the existing rows, so
+   add `UPDATE "<table>" SET "<column>" = "<column>";` after a `--> statement-breakpoint` line.
+3. Try it on a copy of a production backup, then commit it and deploy. A new table also needs its sync stream.
+
+`migrate.js` runs on every start of `ResanoRP`, so a restored older backup is upgraded too. The pending migrations run
+in one transaction: if one fails, the database stays as it was, `start.cmd` reports that the app did not answer and
+`service-logs\` has the error. Deploy a fixed version, or unzip the previous one again.
+
+A database that has tables but no record of migrations is from before them, at an unknown schema, so `migrate.js`
+refuses it the same way. Run `refresh.cmd`: after the first deploy with migrations, and after restoring a backup taken
+before it (also the rollback of a refresh that fails then).
+
+Never edit or delete a migration that has been deployed.
 
 ## 9. Backups and restore
 
@@ -282,6 +307,11 @@ leftover replication slot), the supervisor starting the three processes, the app
 `backup.cmd` with its retention, `restore.cmd` staging, a crashed app restarted in ~3 s, and `taskkill /T` leaving no
 orphan processes. Also the Windows share connection logic (`docs/printers.md`) against test targets.
 
+The migrations, with a real bundle and migrated data: an empty database, sample migrations (new columns, a new table
+with its stream) reaching the sync stream, a column without the `UPDATE` not reaching it, a failing batch leaving the
+database as it was, backups with migrations imported, and the database steps of a refresh. The refusal of a database
+from before the migrations has not been run yet.
+
 Not yet verified on a server:
 
 - the service parts of `install.cmd`: `pg_ctl register` as NetworkService, WinSW install/start/stop and its kill of the
@@ -299,6 +329,8 @@ Not yet verified on a server:
 | `src/scripts/prepare-production.ts`                                                                                                                                        | (builds the folder) |
 | `src/scripts/bundle-production.ts`                                                                                                                                         | (zips it)           |
 | `src/scripts/production-supervisor.ts`                                                                                                                                     | `supervisor.ts`     |
+| `src/scripts/production-migrate.ts`                                                                                                                                        | `migrate.js`        |
+| `src/db/migrations/`                                                                                                                                                       | `drizzle\`          |
 | `envs/production/install.cmd`, `uninstall.cmd`, `start.cmd`, `refresh.cmd`, `backup.cmd`, `cleanup-backups.ps1`, `restore.cmd`, `resanorp-service.xml`, `client/setup.cmd` | same names          |
 | `src/db/` (the Python files, `requirements.txt`, `fbclient.dll`)                                                                                                           | `src\db\`           |
 | `docker/Caddyfile`                                                                                                                                                         | `Caddyfile`         |

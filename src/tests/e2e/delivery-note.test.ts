@@ -60,6 +60,7 @@ import {
   DELIVERY_NOTE_LINE_CREATED_MESSAGE,
   DELIVERY_NOTE_LINE_PRICE_EDITED_MESSAGE,
   DELIVERY_NOTE_LINE_EDITED_MESSAGE,
+  DELIVERY_NOTE_LINE_PRICE_ADMIN_ONLY_MESSAGE,
   DELIVERY_NOTE_LINE_VALIDATION_ERROR_MESSAGE,
   DELIVERY_NOTE_CREATED_MESSAGE,
 } from "@/messages/delivery-note";
@@ -577,11 +578,10 @@ test("manage the delivery notes", { annotation: TestAnnotations.ResetTags }, asy
       send: async () => buttonSubmitLine.click(),
       meanwhile: async () => setUserMode(page, UserMode.User),
     });
-    const priceForbiddenMessage = "Solo el Administrador puede poner el precio de una Línea del Albarán";
-    await assertRejected(priceForbiddenMessage);
+    await assertRejected(DELIVERY_NOTE_LINE_PRICE_ADMIN_ONLY_MESSAGE);
     expectRejectedMutation({
       code: "FORBIDDEN",
-      message: priceForbiddenMessage,
+      message: DELIVERY_NOTE_LINE_PRICE_ADMIN_ONLY_MESSAGE,
       procedurePath: "deliveryNoteLine.create",
       userConfig: { userMode: UserMode.User },
     });

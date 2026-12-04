@@ -14,6 +14,7 @@
     "build:start": "bun run build && bun run start",
     "bundle-production": "bun ./src/scripts/bundle-production.ts",
     "copy-pdf-worker": "bun ./src/scripts/copy-pdf-worker.ts",
+    "db:generate": "drizzle-kit generate --dialect postgresql --schema ./src/db/schema.ts --out ./src/db/migrations",
     "dev": "bun run dev:up && bun run dev:server",
     "dev:fresh": "docker compose -p resanorp-development --project-directory . -f docker/docker-compose.base.yml -f docker/docker-compose.development.yml --env-file ./envs/.env.development --profile development down -v && bun run dev:up && bun run dev:seed && bun run dev:server",
     "dev:seed": "bun --env-file=./envs/.env.development ./src/scripts/run-reset-env-and-seed.ts",

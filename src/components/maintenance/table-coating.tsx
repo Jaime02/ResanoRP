@@ -124,7 +124,7 @@ export default function TableMaintenanceCoating({
             onStateChange={props.onStateChange}
           />
         }
-        headerExtraComponents={
+        headerEndContent={
           <ButtonLink variant="success" to="." search={(prev) => ({ ...prev, createCoating: true })}>
             <PlusIcon /> {COATING_CREATE_TITLE}
           </ButtonLink>

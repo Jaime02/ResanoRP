@@ -24,17 +24,23 @@ mapPrototype.getOrInsertComputed ??= function (this: Map<unknown, unknown>, key,
 if (process.env.ENV_PATH === undefined) {
   throw new Error("Environment variable ENV_PATH is not set");
 }
-// Caddy serves PowerSync with a certificate of its own authority
-tls.setDefaultCACertificates([
-  ...tls.getCACertificates("default"),
-  fs.readFileSync(path.join(process.env.ENV_PATH, "caddy/caddy/pki/authorities/local/root.crt"), "utf-8"),
-]);
+const caddyRootCertificate = fs.readFileSync(
+  path.join(process.env.ENV_PATH, "caddy/caddy/pki/authorities/local/root.crt"),
+  "utf-8",
+);
+// Caddy serves PowerSync with a certificate of its own authority. Bun ignores setDefaultCACertificates,
+// so the requests of the client get the certificate too
+tls.setDefaultCACertificates([...tls.getCACertificates("default"), caddyRootCertificate]);
 
 // The ids of the audit log rows the PowerSync service sends to a browser with or without an admin session
 export async function readSyncedAuditLogIds(baseURL: string, isAdmin: boolean, months: Array<number>) {
   const client = new PowerSyncClient({
     endpoint: `${baseURL}${POWERSYNC_PATH}`,
     getToken: async () => createPowerSyncToken(isAdmin),
+    fetch: async (input, init) => {
+      const request: RequestInit & { tls: { ca: string } } = { ...init, tls: { ca: caddyRootCertificate } };
+      return fetch(input, request);
+    },
   });
   const ids = new Set<string>();
   const unlisten = client.listen(getTableName(dbTableAuditLog), {

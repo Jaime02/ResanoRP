@@ -124,7 +124,7 @@ export default function TableMaintenanceDeliveryMethod({
             onStateChange={props.onStateChange}
           />
         }
-        headerExtraComponents={
+        headerEndContent={
           <ButtonLink variant="success" to="." search={(prev) => ({ ...prev, createDeliveryMethod: true })}>
             <PlusIcon /> {DELIVERY_METHOD_CREATE_TITLE}
           </ButtonLink>

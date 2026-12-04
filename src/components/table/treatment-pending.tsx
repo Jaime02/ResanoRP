@@ -167,7 +167,7 @@ export default function TableTreatmentPending({ state }: { state?: TTableTreatme
       onRowChange={(cell, value) =>
         setSendQuantities((previous) => new Map(previous).set(cell.row.original.id, value as number | null))
       }
-      headerExtraComponents={
+      headerEndContent={
         <>
           <DialogSendPartTreatment />
           <Button

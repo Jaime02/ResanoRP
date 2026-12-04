@@ -23,25 +23,31 @@ interface BackofficeProps {
 }
 
 function ErrorsLog({ lines }: { lines: Array<string> }) {
-  if (lines.length === 0) return <p>{NO_DATA_MESSAGE}</p>;
   return (
     <>
-      <DialogClearLog />
-      <ul data-testid={LIST_ERRORS_LOG_TEST_ID} className="flex flex-col gap-2">
-        {lines.map((line, index) => {
-          const { timestamp, level, message, ...meta } = parseLogLine(line);
-          return (
-            <li key={index} className="border-t border-border pt-1">
-              <div>
-                {String(timestamp)} [{String(level)}] {String(message)}
-              </div>
-              {Object.keys(meta).length > 0 && (
-                <pre className="font-mono text-sm break-all whitespace-pre-wrap">{JSON.stringify(meta, null, 2)}</pre>
-              )}
-            </li>
-          );
-        })}
-      </ul>
+      <div className="flex items-center justify-between gap-2">
+        <p className="text-muted-foreground">{getLogLinesNote(BACKOFFICE_MAX_LINES)}</p>
+        {lines.length > 0 && <DialogClearLog />}
+      </div>
+      {lines.length === 0 ? (
+        <p>{NO_DATA_MESSAGE}</p>
+      ) : (
+        <ul data-testid={LIST_ERRORS_LOG_TEST_ID} className="flex flex-col gap-2">
+          {lines.map((line, index) => {
+            const { timestamp, level, message, ...meta } = parseLogLine(line);
+            return (
+              <li key={index} className="border-t border-border pt-1">
+                <div>
+                  {String(timestamp)} [{String(level)}] {String(message)}
+                </div>
+                {Object.keys(meta).length > 0 && (
+                  <pre className="font-mono text-sm break-all whitespace-pre-wrap">{JSON.stringify(meta, null, 2)}</pre>
+                )}
+              </li>
+            );
+          })}
+        </ul>
+      )}
     </>
   );
 }
@@ -74,11 +80,14 @@ export default function Backoffice({ errors }: BackofficeProps) {
         <TabsTrigger value={BackofficeTab.Users}>{USERS_LABEL}</TabsTrigger>
       </TabsList>
       <TabsContent value={BackofficeTab.Audit} className="mx-0">
-        <p className="text-muted-foreground">{getAuditLogStartNote(String(formatDate(auditLogStart)))}</p>
-        <TableAuditLog state={tableAuditLogState} />
+        <TableAuditLog
+          headerStartContent={
+            <p className="text-muted-foreground">{getAuditLogStartNote(String(formatDate(auditLogStart)))}</p>
+          }
+          state={tableAuditLogState}
+        />
       </TabsContent>
       <TabsContent value={BackofficeTab.Errors} className="mx-0">
-        <p className="text-muted-foreground">{getLogLinesNote(BACKOFFICE_MAX_LINES)}</p>
         <ErrorsLog lines={errors} />
       </TabsContent>
       <TabsContent value={BackofficeTab.Users}>
