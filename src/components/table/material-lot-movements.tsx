@@ -12,7 +12,7 @@ import {
   MATERIAL_LOT_QUANTITY_MESSAGE,
   NO_MATERIAL_USED_MESSAGE,
 } from "@/messages/material-lot";
-import { PRODUCTION_ORDER_LABEL } from "@/messages/production-order";
+import { ORDER_LABEL } from "@/messages/production-order";
 import type { TQueryMaterialLotMovement } from "@/queries/material-lot";
 
 export function MaterialCertificateLink({ materialLot }: { materialLot?: { id: number; hasCertificate: boolean } }) {
@@ -49,7 +49,7 @@ const quantityColumn = columnHelper.accessor(
 const COLUMNS = [
   dateColumn,
   quantityColumn,
-  columnHelper.accessor("productionOrderId", { header: PRODUCTION_ORDER_LABEL, id: "productionOrderId" }),
+  columnHelper.accessor("productionOrderId", { header: ORDER_LABEL, id: "productionOrderId" }),
 ];
 
 interface TableMaterialLotMovementsProps {

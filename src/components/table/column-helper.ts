@@ -30,7 +30,7 @@ export function isCellEditable<TData extends RowData>(cell: Cell<typeof baseTabl
   return typeof editable === "function" ? editable(cell.row.original) : editable === true;
 }
 
-export const DEFAULT_CLIENT_COLUMN_SIZE = 300;
+export const DEFAULT_CLIENT_COLUMN_SIZE = 280;
 export const DEFAULT_DESCRIPTION_COLUMN_SIZE = 350;
 export const DEFAULT_REFERENCE_COLUMN_SIZE = 160;
 export const DEFAULT_SELL_ORDER_COLUMN_SIZE = 150;

@@ -34,7 +34,7 @@ import {
   QUANTITY_LABEL,
   REFERENCE_LABEL,
 } from "@/messages/common";
-import { NO_PRODUCTIONS_MESSAGE, PRINT_LABEL_LABEL, PRODUCTION_ORDER_LABEL } from "@/messages/production-order";
+import { NO_PRODUCTIONS_MESSAGE, ORDER_LABEL, PRINT_LABEL_LABEL } from "@/messages/production-order";
 import { SELL_ORDER_LABEL } from "@/messages/sell-order";
 import type { TPartProductionHistory } from "@/queries/part-production";
 import { useQueryPartProductionHistory } from "@/queries/part-production";
@@ -68,7 +68,6 @@ function getColumns(printControls: TPrintControls) {
       },
       header: REFERENCE_LABEL,
       size: DEFAULT_REFERENCE_COLUMN_SIZE,
-      enableResizing: true,
     }),
     columnHelper.display({
       cell: ({ row }) => row.original.productionOrder?.part?.description,
@@ -82,7 +81,7 @@ function getColumns(printControls: TPrintControls) {
           {row.original.productionOrder?.id}
         </ButtonLink>
       ),
-      header: PRODUCTION_ORDER_LABEL,
+      header: ORDER_LABEL,
     }),
     columnHelper.display({
       cell: ({ row }) => {
@@ -97,7 +96,6 @@ function getColumns(printControls: TPrintControls) {
       },
       header: SELL_ORDER_LABEL,
       size: DEFAULT_SELL_ORDER_COLUMN_SIZE,
-      enableResizing: true,
     }),
     columnHelper.display({
       cell: ({ row }) => (

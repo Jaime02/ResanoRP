@@ -742,7 +742,7 @@ test(
         procedurePath: "materialLot.move",
         userConfig: { machineId: machine.id, userMode: UserMode.Machine },
       });
-      await workflowCloseDialog(getMaterialMovementDialog(page, MaterialLotMovementMode.Take));
+      await expect(getMaterialMovementDialog(page, MaterialLotMovementMode.Take)).not.toBeVisible();
       remainingOf.set(usedMaterialLot.id, 0);
       await assertRemaining();
     });

@@ -165,6 +165,7 @@ import {
   PART_PRICE_DELETED_MESSAGE,
   PART_PRICE_CREATED_MESSAGE,
 } from "@/messages/part-price";
+import { ORDER_LABEL } from "@/messages/production-order";
 import type { TTablePartState } from "@/schemas/part";
 import { ProductionOrderStatus } from "@/schemas/production-order";
 import { sanitizePath } from "@/schemas/utils";
@@ -2093,6 +2094,7 @@ test("page through the production history of a part, without storing its page in
   ]) {
     await page.goto(url);
     const initialUrl = page.url();
+    await expect(tablePartProductionHistory.getByRole("columnheader", { name: ORDER_LABEL })).toBeVisible();
 
     await expect(tablePager.getByText(`Página 1 de ${pageCount}`, { exact: true })).toBeVisible();
     await expectPartProductions(partProductions.slice(0, PART_PRODUCTION_HISTORY_PAGE_SIZE));

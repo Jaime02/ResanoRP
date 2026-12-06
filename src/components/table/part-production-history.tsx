@@ -14,7 +14,7 @@ import ButtonLink from "@/components/ui/button-link";
 import { formatDate } from "@/lib/formatters";
 import { TABLE_PART_PRODUCTION_HISTORY_TEST_ID } from "@/lib/test-ids";
 import { CLIENT_LABEL, DATE_LABEL, MACHINE_LABEL, QUANTITY_LABEL } from "@/messages/common";
-import { PRODUCTION_ORDER_LABEL } from "@/messages/production-order";
+import { ORDER_LABEL } from "@/messages/production-order";
 import { SELL_ORDER_LABEL } from "@/messages/sell-order";
 import type { TPartProductionHistory } from "@/queries/part-production";
 import { useQueryPartProductionHistory } from "@/queries/part-production";
@@ -43,7 +43,7 @@ const columns = [
         {row.original.productionOrder?.id}
       </ButtonLink>
     ),
-    header: PRODUCTION_ORDER_LABEL,
+    header: ORDER_LABEL,
   }),
   columnHelper.display({
     cell: ({ row }) => {

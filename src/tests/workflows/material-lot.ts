@@ -45,6 +45,7 @@ import {
   NO_MATERIAL_LOTS_MESSAGE,
   NO_MATERIAL_USED_MESSAGE,
 } from "@/messages/material-lot";
+import { ORDER_LABEL } from "@/messages/production-order";
 import {
   mockMaterialLotMovements,
   mockMaterialLots,
@@ -410,6 +411,7 @@ export async function assertMaterialLotMovementsTable(
   }
   const sortedMovements = [...movements].sort((a, b) => b.date.getTime() - a.date.getTime() || b.id - a.id);
   await assertTableRowCount(table, sortedMovements.length);
+  await expect(table.getByRole("columnheader", { name: ORDER_LABEL })).toBeVisible();
   for (const [position, movement] of sortedMovements.entries()) {
     const materialLot = materialLots.find(({ id }) => id === movement.materialLotId)!;
     const row = getTableRowByPosition(table, position);

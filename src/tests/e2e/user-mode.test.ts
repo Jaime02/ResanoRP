@@ -64,6 +64,7 @@ import {
   ENTER_PASSWORD_LABEL,
 } from "@/messages/home";
 import { PART_CREATE_TITLE } from "@/messages/part";
+import { ORDER_LABEL } from "@/messages/production-order";
 import {
   SELL_ORDER_CREATE_TITLE,
   SELL_ORDER_STATUS_CLIENT_DELETED_LABEL,
@@ -403,6 +404,7 @@ for (const { userMode, machineId, allowedPaths, blockedPaths } of [
       );
       await assertTableRowCount(tableMachineProductionHistory, machineProductions.length);
       await expect(tableMachineProductionHistory.getByRole("columnheader", { name: REFERENCE_LABEL })).toBeVisible();
+      await expect(tableMachineProductionHistory.getByRole("columnheader", { name: ORDER_LABEL })).toBeVisible();
       await expect(tableMachineProductionHistory.getByRole("columnheader", { name: MACHINE_LABEL })).toHaveCount(0);
 
       for (const production of machineProductions) {

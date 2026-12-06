@@ -11,7 +11,8 @@ import {
   FORM_CLIENT_TEST_ID,
   TABLE_CLIENT_TEST_ID,
 } from "@/lib/test-ids";
-import { CLIENT_DELETED_MESSAGE, CLIENT_DELETE_TITLE } from "@/messages/client";
+import { CLIENT_DELETED_MESSAGE } from "@/messages/client";
+import { DELETE_LABEL } from "@/messages/common";
 import type { TBaseModel } from "@/schemas";
 import { mockClients, mockDeliveryMethods, mockPaymentMethods } from "@/tests/mock-data";
 import { openAndConfirmAlertDialog } from "@/tests/utils/components/alert-dialog";
@@ -61,7 +62,7 @@ export async function workflowAssertClientFormData(formClient: Locator, client: 
     checked: client.splitSellOrdersInDeliveryNotes,
   });
 
-  const buttonDeleteClient = formClient.getByRole("button", { name: CLIENT_DELETE_TITLE });
+  const buttonDeleteClient = formClient.getByRole("button", { name: DELETE_LABEL, exact: true });
   const buttonRestoreClient = formClient.getByTestId(BUTTON_RESTORE_TEST_ID);
   if (client.deletedAt === null) {
     await expect(buttonDeleteClient).toBeEnabled();
