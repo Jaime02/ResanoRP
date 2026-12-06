@@ -747,10 +747,11 @@ test(
       await assertRemaining();
     });
 
-    await test.step("the page of the Orden de producción offers the same for each Material of its Artículo", async () => {
+    await test.step("the page of the Orden de producción offers it for each Material of its Artículo that still has stock", async () => {
       await setUserMode(page, UserMode.Admin);
       await page.goto(`/production-order/${productionOrder.id}`);
       for (const materialId of getMockPartMaterialIds(productionOrder.partId)) {
+        if (!getMockPickableMaterialLots(materialId).some(({ id }) => remainingOf.get(id)! > 0)) continue;
         await expect(
           getMaterialMovementButton(getPartMaterial(page.locator("body"), materialId), MaterialLotMovementMode.Take),
         ).toBeVisible();
