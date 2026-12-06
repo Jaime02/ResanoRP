@@ -138,8 +138,12 @@ export function formatPrinterAddress(printer: { kind: PrinterKind; address: stri
 
 export const MATERIAL_LOT_LABEL_SEPARATOR = " · ";
 
+// A Colada used without taking stock shows only the Colada, unless it has none and the quantity is all there is to show
 export function formatUsedMaterialLot(materialLot: { heat: string | null; unit: MaterialLotUnit }, taken: number) {
-  return [materialLot.heat, MATERIAL_LOT_QUANTITY_MESSAGE(taken, materialLot.unit)]
+  return [
+    materialLot.heat,
+    taken === 0 && materialLot.heat !== null ? null : MATERIAL_LOT_QUANTITY_MESSAGE(taken, materialLot.unit),
+  ]
     .filter((part) => part !== null)
     .join(MATERIAL_LOT_LABEL_SEPARATOR);
 }

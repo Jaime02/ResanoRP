@@ -567,3 +567,7 @@ export function getTableTreatmentBatchTestId(sentAtTime: number) {
 export function getUsedMaterialLotTestId(materialLotId: number) {
   return `${USED_MATERIAL_LOT_TEST_ID_PREFIX}${materialLotId}`;
 }
+
+export function getButtonRemoveUsedMaterialLotTestId(materialLotId: number) {
+  return `button-remove-used-material-lot-${materialLotId}`;
+}

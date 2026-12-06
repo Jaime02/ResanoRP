@@ -5,6 +5,7 @@ import type { ComboboxProps } from "@/components/ui/combobox";
 import { Combobox } from "@/components/ui/combobox";
 import { Label } from "@/components/ui/label";
 import FieldLayoutContainer from "@/form/components/field-layout-container";
+import { getNumericPartWidth } from "@/lib/machine";
 import { CHECKBOX_COMPATIBLE_MACHINES_TEST_ID } from "@/lib/test-ids";
 import log from "@/logging/log";
 import { LogMessages, LoggerLevels } from "@/logging/types";
@@ -34,9 +35,7 @@ export default function ComboboxMachine({
   const [filter, setFilter] = useState<string | undefined>(undefined);
   const [onlyCompatible, setOnlyCompatible] = useState(true);
 
-  // The width is free text, parts without a numeric width can't rule out any machine
-  const numericPartWidth = partWidth == null ? Number.NaN : Number(partWidth);
-  const compatiblePartWidth = onlyCompatible && !Number.isNaN(numericPartWidth) ? numericPartWidth : undefined;
+  const compatiblePartWidth = onlyCompatible ? getNumericPartWidth(partWidth) : undefined;
 
   const queryFilters = useMemo(() => {
     const filters: NonNullable<Parameters<typeof useQueryMachines>[number]>["filters"] = [];

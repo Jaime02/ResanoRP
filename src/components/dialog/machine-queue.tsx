@@ -19,7 +19,7 @@ import {
 import {
   PRODUCTION_ORDERS_LABEL,
   QUEUE_LABEL,
-  QUEUE_PRIORITY_MESSAGE,
+  PRODUCTION_ORDER_QUEUE_DESCRIPTION,
   QUEUE_TITLE_PREFIX,
 } from "@/messages/production-order";
 import type { TMachineProductionOrderQueueItem } from "@/queries/machine";
@@ -54,7 +54,7 @@ export default function DialogMachineProductionOrderQueue({
             {QUEUE_TITLE_PREFIX} {userModeMachine?.name ?? "..."}
           </DialogTitle>
         </DialogHeader>
-        <DialogDescription>{QUEUE_PRIORITY_MESSAGE}</DialogDescription>
+        <DialogDescription>{PRODUCTION_ORDER_QUEUE_DESCRIPTION}</DialogDescription>
         <TableMachineProductionOrderQueue
           productionOrdersQueue={productionOrdersQueue}
           activeProductionOrderId={activeProductionOrderId}

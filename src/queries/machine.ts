@@ -1,5 +1,5 @@
 import type { InitialQueryBuilder } from "@tanstack/react-db";
-import { useLiveQuery, and, gte, inArray, isNull, lte, not, or, eq, materialize, sum } from "@tanstack/react-db";
+import { useLiveQuery, inArray, isNull, not, eq, materialize, sum } from "@tanstack/react-db";
 
 import blueprintCollection from "@/collections/blueprint";
 import clientCollection from "@/collections/client";
@@ -12,6 +12,7 @@ import productionOrderCollection from "@/collections/production-order";
 import sellOrderCollection from "@/collections/sell-order";
 import sellOrderLineCollection from "@/collections/sell-order-line";
 import shapeCollection from "@/collections/shape";
+import { isMachineCompatible } from "@/lib/machine";
 import { optionalLiveQuery } from "@/lib/preload-live-queries";
 import { includesIgnoringAccents } from "@/lib/utils";
 import type { TSort } from "@/schemas";
@@ -43,12 +44,7 @@ export function useQueryMachines({ filters, sorts }: TBaseQueryProps<TMachineFil
       }
       const compatiblePartWidth = getFilterValue(filters, "compatiblePartWidth");
       if (compatiblePartWidth != null) {
-        query = query.where(({ machine }) =>
-          and(
-            or(isNull(machine.minDiameter), lte(machine.minDiameter, compatiblePartWidth)),
-            or(isNull(machine.maxDiameter), gte(machine.maxDiameter, compatiblePartWidth)),
-          ),
-        );
+        query = query.fn.where(({ machine }) => isMachineCompatible(machine, compatiblePartWidth));
       }
       if (getFilterValue(filters, "deletedAt") !== true) {
         query = query.where(({ machine }) => isNull(machine.deletedAt));

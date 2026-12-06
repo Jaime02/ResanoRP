@@ -2,7 +2,7 @@ import fs from "node:fs/promises";
 import path from "node:path";
 
 import { TRPCError } from "@trpc/server";
-import { eq, sql } from "drizzle-orm";
+import { and, eq, sql } from "drizzle-orm";
 
 import type { TDatabase } from "@/db";
 import { dbTableMaterialLot, dbTableMaterialLotMovement } from "@/db/schema";
@@ -12,7 +12,10 @@ import { handleMutationError } from "@/lib/handlers";
 import {
   MATERIAL_LOT_RECEIVED_BELOW_TAKEN_MESSAGE,
   MATERIAL_LOT_NOT_FOUND_MESSAGE,
+  MATERIAL_LOT_NOT_USED_BY_PRODUCTION_ORDER_MESSAGE,
+  MATERIAL_LOT_OF_DELETED_PRODUCTION_ORDER_MESSAGE,
   MATERIAL_LOT_STOCK_EXCEEDED_MESSAGE,
+  MATERIAL_LOT_TAKEN_BY_PRODUCTION_ORDER_MESSAGE,
   MATERIAL_LOT_UNIT_WITH_MOVEMENTS_MESSAGE,
   MATERIAL_LOT_WITH_MOVEMENTS_MESSAGE,
   MATERIAL_LOT_WITHOUT_STOCK_MESSAGE,
@@ -21,6 +24,7 @@ import { requiredIdObjectSchema } from "@/schemas";
 import {
   createMaterialLotFormDataSchema,
   createMaterialLotMovementSchema,
+  removeMaterialLotFromProductionOrderSchema,
   updateMaterialLotFormDataSchema,
 } from "@/schemas/material-lot";
 import { adminProcedure, procedure, router } from "@/trpc";
@@ -46,6 +50,13 @@ async function getMovedQuantity(materialLotId: number, tx: TDatabase) {
 
 async function hasMovements(materialLotId: number, tx: TDatabase) {
   return (await tx.query.dbTableMaterialLotMovement.findFirst({ where: { materialLotId } })) !== undefined;
+}
+
+async function hasStockMovements(materialLotId: number, tx: TDatabase) {
+  return (
+    (await tx.query.dbTableMaterialLotMovement.findFirst({ where: { materialLotId, quantity: { ne: 0 } } })) !==
+    undefined
+  );
 }
 
 async function saveCertificate(materialLotId: number, certificate: File) {
@@ -89,8 +100,9 @@ export default router({
       ctx.db.transaction(async (tx) => {
         try {
           const materialLot = await getLockedMaterialLot(id, tx);
-          // The movements are counted in the unit of their Lote, so changing it would change what they took
-          if (input.unit !== materialLot.unit && (await hasMovements(id, tx))) {
+          // The movements are counted in the unit of their Lote, so changing it would change what they took. A use
+          // without taking stock is 0 in any unit
+          if (input.unit !== materialLot.unit && (await hasStockMovements(id, tx))) {
             throw new TRPCError({ code: "BAD_REQUEST", message: MATERIAL_LOT_UNIT_WITH_MOVEMENTS_MESSAGE });
           }
           const movedQuantity = await getMovedQuantity(id, tx);
@@ -194,6 +206,49 @@ export default router({
             });
           }
           return { item: newMovement };
+        } catch (error) {
+          handleMutationError({ error });
+        }
+      }),
+    ),
+  // Only a Colada recorded as used without taking stock, as deleting a take would silently put its stock back
+  removeFromProductionOrder: procedure
+    .meta({ writes: [dbTableMaterialLotMovement] })
+    .input(removeMaterialLotFromProductionOrderSchema)
+    .mutation(async ({ ctx, input: { materialLotId, productionOrderId } }) =>
+      ctx.db.transaction(async (tx) => {
+        try {
+          // Locked like in move, so a take of the Lote at the same time cannot be removed with it
+          await getLockedMaterialLot(materialLotId, tx);
+          const productionOrder = await tx.query.dbTableProductionOrder.findFirst({ where: { id: productionOrderId } });
+          if (!productionOrder) {
+            throw new TRPCError({
+              code: "NOT_FOUND",
+              message: `Orden de producción con ID ${productionOrderId} no encontrada`,
+            });
+          }
+          if (productionOrder.deletedAt !== null) {
+            throw new TRPCError({ code: "BAD_REQUEST", message: MATERIAL_LOT_OF_DELETED_PRODUCTION_ORDER_MESSAGE });
+          }
+          const movements = await tx.query.dbTableMaterialLotMovement.findMany({
+            where: { materialLotId, productionOrderId },
+          });
+          if (movements.length === 0) {
+            throw new TRPCError({ code: "NOT_FOUND", message: MATERIAL_LOT_NOT_USED_BY_PRODUCTION_ORDER_MESSAGE });
+          }
+          if (movements.some(({ quantity }) => quantity !== 0)) {
+            throw new TRPCError({ code: "BAD_REQUEST", message: MATERIAL_LOT_TAKEN_BY_PRODUCTION_ORDER_MESSAGE });
+          }
+          const [removedMovement] = await tx
+            .delete(dbTableMaterialLotMovement)
+            .where(
+              and(
+                eq(dbTableMaterialLotMovement.materialLotId, materialLotId),
+                eq(dbTableMaterialLotMovement.productionOrderId, productionOrderId),
+              ),
+            )
+            .returning();
+          return { item: removedMovement };
         } catch (error) {
           handleMutationError({ error });
         }

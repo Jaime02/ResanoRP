@@ -29,6 +29,7 @@ export const LABEL_NOT_PRINTED_TITLE = "Etiqueta no impresa";
 export const MACHINE_ASSIGNED_MESSAGE = "Máquina asignada";
 export const MACHINE_UNASSIGNED_MESSAGE = "Máquina desasignada";
 export const ASSIGN_LABEL = "Asignar";
+export const getAssignToMachineLabel = (machineName: string) => `${ASSIGN_LABEL} a ${machineName}`;
 export const PRODUCTION_STATUS_PENDING_TOOLTIP_MESSAGE = "El artículo está pendiente de comenzar su producción";
 export const PRODUCTION_STATUS_IN_PRODUCTION_TOOLTIP_MESSAGE = "El artículo está siendo fabricado en alguna máquina";
 export const PRODUCTION_STATUS_PENDING_TREATMENT_TOOLTIP_MESSAGE =
@@ -42,7 +43,8 @@ export const PRODUCTION_STATUS_SELL_ORDER_DELETED_TOOLTIP_MESSAGE = "El Pedido d
 export const PRODUCTION_STATUS_DELETED_TOOLTIP_MESSAGE = "La orden de producción no debe ser fabricada";
 export const QUEUE_LABEL = "Cola";
 export const QUEUE_TITLE_PREFIX = "Cola de producción de";
-export const QUEUE_PRIORITY_MESSAGE = "Las Órdenes de producción superiores son más prioritarias que las inferiores";
+export const PRODUCTION_ORDER_QUEUE_DESCRIPTION =
+  "Las Órdenes de producción superiores son más prioritarias que las inferiores. Esta tabla sólo muestra las Órdenes de producción asignadas a esta máquina.";
 export const STOP_PRODUCTION_LABEL = "Detener producción";
 export const PRINT_LABEL_LABEL = "Imprimir etiqueta";
 export const NO_LABEL_PRINTED_MESSAGE =

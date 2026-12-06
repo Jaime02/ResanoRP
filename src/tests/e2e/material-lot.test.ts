@@ -3,13 +3,16 @@ import path from "node:path";
 
 import { expect } from "@playwright/test";
 import type { Page } from "@playwright/test";
+import { and, eq } from "drizzle-orm";
 
 import { UserMode } from "@/contexts/app-context";
 import {
   MATERIAL_LOT_MOVEMENT_USE_CONSTRAINT,
   MATERIAL_LOT_RECEIVED_QUANTITY_CONSTRAINT,
+  dbTableMaterial,
   dbTableMaterialLot,
   dbTableMaterialLotMovement,
+  dbTableProductionOrder,
 } from "@/db/schema";
 import { getMaterialCertificatePath } from "@/files/material-certificate";
 import { startOfAppDay } from "@/lib/dates";
@@ -30,8 +33,12 @@ import {
   MATERIAL_LOT_DELETED_MESSAGE,
   MATERIAL_LOT_EDITED_MESSAGE,
   MATERIAL_LOT_NOT_FOUND_MESSAGE,
+  MATERIAL_LOT_NOT_USED_BY_PRODUCTION_ORDER_MESSAGE,
+  MATERIAL_LOT_OF_DELETED_PRODUCTION_ORDER_MESSAGE,
   MATERIAL_LOT_RECEIVED_BELOW_TAKEN_MESSAGE,
+  MATERIAL_LOT_REMOVED_MESSAGE,
   MATERIAL_LOT_STOCK_EXCEEDED_MESSAGE,
+  MATERIAL_LOT_TAKEN_BY_PRODUCTION_ORDER_MESSAGE,
   MATERIAL_LOT_UNIT_WITH_MOVEMENTS_MESSAGE,
   MATERIAL_LOT_WITH_MOVEMENTS_MESSAGE,
   MATERIAL_LOT_WITHOUT_STOCK_MESSAGE,
@@ -50,6 +57,7 @@ import {
   mockMachines,
   mockMaterialLots,
   mockMaterials,
+  mockParts,
   mockProductionOrders,
 } from "@/tests/mock-data";
 import { assertFormSchemaErrors } from "@/tests/utils/components/form";
@@ -76,6 +84,7 @@ import {
   deleteDbMaterialLot,
   getDbMaterialLot,
   getDbMaterialLotMovements,
+  getDbMaterialLotMovementsOfProductionOrder,
   getDbMaterialLotRemaining,
   getFieldLabelTooltip,
   getMaterialLotLocators,
@@ -89,6 +98,8 @@ import {
   getMockPartMaterialIds,
   getMockPickableMaterialLots,
   getPartMaterial,
+  getRemoveUsedMaterialLotButton,
+  getUsedMaterialLot,
   getNewDbMaterialLotMovements,
   getNewDbMaterialLots,
   takeDbMaterialLotStock,
@@ -105,6 +116,7 @@ import {
 } from "@/tests/workflows/material-lot";
 import {
   workflowAssignMachineToProductionOrder,
+  workflowCreateProductionOrder,
   workflowOpenProduction,
   workflowStartProductionOrderFromQueue,
 } from "@/tests/workflows/production";
@@ -693,6 +705,9 @@ test(
       await expect(usedMaterial.getByTestId(getUsedMaterialLotTestId(usedMaterialLot.id))).toHaveText(
         formatUsedMaterialLot(usedMaterialLot, 0),
       );
+      // The Máquina can remove a Colada recorded as used, but not one it took stock from
+      await expect(getRemoveUsedMaterialLotButton(usedMaterial, usedMaterialLot.id)).toBeVisible();
+      await expect(getRemoveUsedMaterialLotButton(takenMaterial, takenMaterialLot.id)).toHaveCount(0);
 
       const newMovement = { date: expect.any(Date), id: expect.any(Number), productionOrderId: productionOrder.id };
       expect(await getNewDbMaterialLotMovements(db)).toEqual([
@@ -795,3 +810,205 @@ test(
     });
   },
 );
+
+test("a new Orden de producción records the Lotes with stock of its active Materiales, which any user removes until it takes from them", async ({
+  page,
+  db,
+}) => {
+  const getPickableMaterialLots = (partId: number) =>
+    getMockPartMaterialIds(partId)
+      .flatMap(getMockPickableMaterialLots)
+      .sort((a, b) => a.id - b.id);
+  const activeParts = mockParts.filter((part) => part.deletedAt === null);
+  const part = activeParts.find((mockPart) => {
+    const materialIds = getMockPartMaterialIds(mockPart.id);
+    return (
+      new Set(getPickableMaterialLots(mockPart.id).map(({ materialId }) => materialId)).size > 1 &&
+      mockMaterialLots.some(
+        (materialLot) => materialIds.includes(materialLot.materialId) && getMockMaterialLotRemaining(materialLot) === 0,
+      )
+    );
+  })!;
+  expect(part, "Wrong test set up: An Artículo should have two Materiales with stock and a used up Lote").toBeDefined();
+  const pickableMaterialLots = getPickableMaterialLots(part.id);
+  const [takenMaterialLot, unusedMaterialLot] = pickableMaterialLots;
+  const isUntouched = (materialLot: BaseMaterialLot) => getMockMaterialLotMovements(materialLot.id).length === 0;
+  const partOfUntouchedMaterialLot = activeParts.find((mockPart) =>
+    getPickableMaterialLots(mockPart.id).some(isUntouched),
+  )!;
+  expect(
+    partOfUntouchedMaterialLot,
+    "Wrong test set up: An Artículo should have a Lote with stock and no movements",
+  ).toBeDefined();
+  const untouchedMaterialLot = getPickableMaterialLots(partOfUntouchedMaterialLot.id).find(isUntouched)!;
+  const body = page.locator("body");
+  const removeProcedurePath = "materialLot.removeFromProductionOrder";
+
+  const createProductionOrder = async (partId: number) => {
+    await workflowCreateProductionOrder(page, { part: mockParts.find(({ id }) => id === partId)! });
+    return Number(new URL(page.url()).pathname.split("/").at(-1));
+  };
+  const getMovementsOfProductionOrder = async (productionOrderId: number) =>
+    (await getDbMaterialLotMovementsOfProductionOrder(db, productionOrderId))
+      .map(({ materialLotId, quantity }) => ({ materialLotId, quantity }))
+      .sort((a, b) => a.materialLotId - b.materialLotId || a.quantity - b.quantity);
+  const asUsed = (materialLots: Array<BaseMaterialLot>) =>
+    materialLots.map(({ id }) => ({ materialLotId: id, quantity: 0 }));
+  const setMaterialDeletedAt = async (materialId: number, deletedAt: Date | null) => {
+    await db.update(dbTableMaterial).set({ deletedAt }).where(eq(dbTableMaterial.id, materialId));
+  };
+
+  let productionOrderId = 0;
+  let productionOrderWithoutDeletedMaterialId = 0;
+  await test.step("only the Lotes with stock of the active Materiales are recorded, without taking stock", async () => {
+    const deletedMaterialId = takenMaterialLot.materialId;
+    await setMaterialDeletedAt(deletedMaterialId, new Date());
+    productionOrderWithoutDeletedMaterialId = await createProductionOrder(part.id);
+    await setMaterialDeletedAt(deletedMaterialId, null);
+    expect(await getMovementsOfProductionOrder(productionOrderWithoutDeletedMaterialId)).toEqual(
+      asUsed(pickableMaterialLots.filter(({ materialId }) => materialId !== deletedMaterialId)),
+    );
+
+    productionOrderId = await createProductionOrder(part.id);
+    expect(await getMovementsOfProductionOrder(productionOrderId)).toEqual(asUsed(pickableMaterialLots));
+    const { createdAt } = (await db.query.dbTableProductionOrder.findFirst({ where: { id: productionOrderId } }))!;
+    for (const movement of await getDbMaterialLotMovementsOfProductionOrder(db, productionOrderId)) {
+      expect(movement.date).toEqual(createdAt);
+    }
+    await expect(body.getByTestId(new RegExp(`^${USED_MATERIAL_LOT_TEST_ID_PREFIX}`))).toHaveCount(
+      pickableMaterialLots.length,
+    );
+    for (const materialLot of pickableMaterialLots) {
+      expect(await getDbMaterialLotRemaining(db, materialLot.id)).toBe(getMockMaterialLotRemaining(materialLot));
+      await expect(getUsedMaterialLot(body, materialLot.id)).toHaveText(formatUsedMaterialLot(materialLot, 0));
+    }
+  });
+
+  await test.step("a Lote removed meanwhile is not found, and the + records it again", async () => {
+    await setUserMode(page, UserMode.User);
+    await page.goto(`/production-order/${productionOrderId}`);
+    for (const materialLot of pickableMaterialLots) {
+      await expect(getRemoveUsedMaterialLotButton(body, materialLot.id)).toBeVisible();
+    }
+    await holdRequestWhile({
+      meanwhile: async () => {
+        await db
+          .delete(dbTableMaterialLotMovement)
+          .where(
+            and(
+              eq(dbTableMaterialLotMovement.materialLotId, unusedMaterialLot.id),
+              eq(dbTableMaterialLotMovement.productionOrderId, productionOrderId),
+            ),
+          );
+      },
+      page,
+      procedurePath: removeProcedurePath,
+      send: async () => getRemoveUsedMaterialLotButton(body, unusedMaterialLot.id).click(),
+    });
+    await expectRejectedToast(page, {
+      code: "NOT_FOUND",
+      message: MATERIAL_LOT_NOT_USED_BY_PRODUCTION_ORDER_MESSAGE,
+      procedurePath: removeProcedurePath,
+      userConfig: { userMode: UserMode.User },
+    });
+    await clearToasts(page);
+    await expect(getUsedMaterialLot(body, unusedMaterialLot.id)).toHaveCount(0);
+
+    await workflowMoveMaterial(page, getPartMaterial(body, unusedMaterialLot.materialId), {
+      mode: MaterialLotMovementMode.Take,
+      quantity: null,
+      materialLotOptionText: getMaterialLotOptionText(
+        unusedMaterialLot,
+        getMockMaterialLotRemaining(unusedMaterialLot),
+      ),
+    });
+    await expectSingleSuccessToast(page, MATERIAL_TAKEN_MESSAGE);
+    await expect(getUsedMaterialLot(body, unusedMaterialLot.id)).toHaveText(
+      formatUsedMaterialLot(unusedMaterialLot, 0),
+    );
+    await expect(getRemoveUsedMaterialLotButton(body, unusedMaterialLot.id)).toBeVisible();
+    expect(await getMovementsOfProductionOrder(productionOrderId)).toEqual(asUsed(pickableMaterialLots));
+  });
+
+  await test.step("any user removes a Lote the order did not use, but not one it took from meanwhile", async () => {
+    await holdRequestWhile({
+      meanwhile: async () => takeDbMaterialLotStock(db, takenMaterialLot.id, 1, productionOrderId),
+      page,
+      procedurePath: removeProcedurePath,
+      send: async () => getRemoveUsedMaterialLotButton(body, takenMaterialLot.id).click(),
+    });
+    await expectRejectedToast(page, {
+      code: "BAD_REQUEST",
+      message: MATERIAL_LOT_TAKEN_BY_PRODUCTION_ORDER_MESSAGE,
+      procedurePath: removeProcedurePath,
+      userConfig: { userMode: UserMode.User },
+    });
+    await clearToasts(page);
+    await expect(getUsedMaterialLot(body, takenMaterialLot.id)).toHaveText(formatUsedMaterialLot(takenMaterialLot, 1));
+    await expect(getRemoveUsedMaterialLotButton(body, takenMaterialLot.id)).toHaveCount(0);
+
+    const buttonRemoveUnusedMaterialLot = getRemoveUsedMaterialLotButton(body, unusedMaterialLot.id);
+    await holdRequestWhile({
+      // A second click while it is removed would only be rejected
+      meanwhile: async () => expect(buttonRemoveUnusedMaterialLot).toBeDisabled(),
+      page,
+      procedurePath: removeProcedurePath,
+      send: async () => buttonRemoveUnusedMaterialLot.click(),
+    });
+    await expectSingleSuccessToast(page, MATERIAL_LOT_REMOVED_MESSAGE);
+    await expect(getUsedMaterialLot(body, unusedMaterialLot.id)).toHaveCount(0);
+    expect(await getMovementsOfProductionOrder(productionOrderId)).toEqual(
+      [
+        ...asUsed(pickableMaterialLots.filter(({ id }) => id !== unusedMaterialLot.id)),
+        { materialLotId: takenMaterialLot.id, quantity: -1 },
+      ].sort((a, b) => a.materialLotId - b.materialLotId || a.quantity - b.quantity),
+    );
+    expect(await getDbMaterialLotRemaining(db, unusedMaterialLot.id)).toBe(
+      getMockMaterialLotRemaining(unusedMaterialLot),
+    );
+  });
+
+  await test.step("the Lotes of an Orden de producción deleted meanwhile stay", async () => {
+    const recordedMovements = await getMovementsOfProductionOrder(productionOrderWithoutDeletedMaterialId);
+    const [{ materialLotId }] = recordedMovements;
+    await page.goto(`/production-order/${productionOrderWithoutDeletedMaterialId}`);
+    await holdRequestWhile({
+      meanwhile: async () => {
+        await db
+          .update(dbTableProductionOrder)
+          .set({ deletedAt: new Date() })
+          .where(eq(dbTableProductionOrder.id, productionOrderWithoutDeletedMaterialId));
+      },
+      page,
+      procedurePath: removeProcedurePath,
+      send: async () => getRemoveUsedMaterialLotButton(body, materialLotId).click(),
+    });
+    await expectRejectedToast(page, {
+      code: "BAD_REQUEST",
+      message: MATERIAL_LOT_OF_DELETED_PRODUCTION_ORDER_MESSAGE,
+      procedurePath: removeProcedurePath,
+      userConfig: { userMode: UserMode.User },
+    });
+    // A deleted Orden de producción is read only
+    await expect(getRemoveUsedMaterialLotButton(body, materialLotId)).toHaveCount(0);
+    await expect(getUsedMaterialLot(body, materialLotId)).toBeVisible();
+    expect(await getMovementsOfProductionOrder(productionOrderWithoutDeletedMaterialId)).toEqual(recordedMovements);
+  });
+
+  await test.step("a Lote only recorded as used changes its unit, but is still not deleted", async () => {
+    const productionOrderOfUntouchedMaterialLotId = await createProductionOrder(partOfUntouchedMaterialLot.id);
+    expect(await getMovementsOfProductionOrder(productionOrderOfUntouchedMaterialLotId)).toContainEqual(
+      asUsed([untouchedMaterialLot])[0],
+    );
+    const editedMaterialLot = { ...untouchedMaterialLot, unit: getOtherMaterialLotUnit(untouchedMaterialLot.unit) };
+    await workflowOpenMaterialLots(page, untouchedMaterialLot.materialId);
+    await workflowSubmitMaterialLotForm(page, { unit: editedMaterialLot.unit }, untouchedMaterialLot.id);
+    await expectSingleSuccessToast(page, MATERIAL_LOT_EDITED_MESSAGE);
+    expect(await getDbMaterialLot(db, untouchedMaterialLot.id)).toEqual(editedMaterialLot);
+    await assertMaterialLotRow(getMaterialLotLocators(page).tableMaterialLots, {
+      deletable: false,
+      materialLot: editedMaterialLot,
+      remaining: getMockMaterialLotRemaining(untouchedMaterialLot),
+    });
+  });
+});

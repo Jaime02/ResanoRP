@@ -59,6 +59,7 @@ import {
   MATERIAL_LOT_DELETED_MESSAGE,
   MATERIAL_LOT_EDITED_MESSAGE,
   MATERIAL_LOT_MOVED_MESSAGE,
+  MATERIAL_LOT_REMOVED_MESSAGE,
 } from "@/messages/material-lot";
 import {
   PART_COMPONENT_CREATED_MESSAGE,
@@ -173,6 +174,7 @@ export const MUTATION_MESSAGES: Record<string, string | null> = {
   "materialLot.create": MATERIAL_LOT_CREATED_MESSAGE,
   "materialLot.delete": MATERIAL_LOT_DELETED_MESSAGE,
   "materialLot.move": MATERIAL_LOT_MOVED_MESSAGE,
+  "materialLot.removeFromProductionOrder": MATERIAL_LOT_REMOVED_MESSAGE,
   "materialLot.update": MATERIAL_LOT_EDITED_MESSAGE,
   "part.createWithPartReference": PART_CREATED_MESSAGE,
   "part.delete": PART_DELETED_MESSAGE,

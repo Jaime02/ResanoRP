@@ -58,8 +58,11 @@ export default function useMaterialLotForm({
     defaultValues,
     onSubmit: async ({ value }) => {
       // The server refuses it too, this only adds the Órdenes de producción to check before changing the unit
-      if (materialLot !== undefined && value.unit !== materialLot.unit && movements.length > 0) {
-        const productionOrderIds = [...new Set(movements.flatMap(({ productionOrderId }) => productionOrderId ?? []))];
+      const stockMovements = movements.filter(({ quantity }) => quantity !== 0);
+      if (materialLot !== undefined && value.unit !== materialLot.unit && stockMovements.length > 0) {
+        const productionOrderIds = [
+          ...new Set(stockMovements.flatMap(({ productionOrderId }) => productionOrderId ?? [])),
+        ];
         toaster.error({
           description: (
             <>

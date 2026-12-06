@@ -1,5 +1,5 @@
 import { TRPCError } from "@trpc/server";
-import { and, eq, isNotNull } from "drizzle-orm";
+import { and, eq, isNotNull, isNull, sql } from "drizzle-orm";
 
 import type { TDatabase } from "@/db";
 import { getClientById } from "@/db/functions/client";
@@ -10,7 +10,16 @@ import { getPartReferenceById, getPartReferencesByPartId } from "@/db/functions/
 import { getProductionOrderById } from "@/db/functions/production-order";
 import { getSellOrderById } from "@/db/functions/sell-order";
 import { getSellOrderLineById } from "@/db/functions/sell-order-line";
-import { dbTableMachine, dbTableMachineProductionOrderQueue, dbTableProductionOrder } from "@/db/schema";
+import {
+  dbTableMachine,
+  dbTableMachineProductionOrderQueue,
+  dbTableMaterial,
+  dbTableMaterialLot,
+  dbTableMaterialLotMovement,
+  dbTablePartMaterial,
+  dbTableProductionOrder,
+  dbTableRawMaterial,
+} from "@/db/schema";
 import { printTagPart } from "@/files/part-tag";
 import { handleMutationError } from "@/lib/handlers";
 import { getPartTagName, getTagSellOrder, PartTagSource } from "@/lib/part-tag";
@@ -59,9 +68,31 @@ async function assertSellOrderLineCanBeProduced(sellOrderLineId: number, partId:
   }
 }
 
+// The Lotes with stock of the active Materiales of the Artículo, the ones its Orden de producción could take from
+async function getPickableMaterialLotIds(partId: number, tx: TDatabase) {
+  const materialLots = await tx
+    .select({ id: dbTableMaterialLot.id })
+    .from(dbTableMaterialLot)
+    .innerJoin(dbTablePartMaterial, eq(dbTablePartMaterial.materialId, dbTableMaterialLot.materialId))
+    .innerJoin(dbTableMaterial, eq(dbTableMaterial.id, dbTableMaterialLot.materialId))
+    .innerJoin(dbTableRawMaterial, eq(dbTableRawMaterial.id, dbTableMaterial.rawMaterialId))
+    .leftJoin(dbTableMaterialLotMovement, eq(dbTableMaterialLotMovement.materialLotId, dbTableMaterialLot.id))
+    .where(
+      and(
+        eq(dbTablePartMaterial.partId, partId),
+        isNull(dbTableMaterial.deletedAt),
+        isNull(dbTableRawMaterial.deletedAt),
+      ),
+    )
+    .groupBy(dbTableMaterialLot.id)
+    .having(sql`${dbTableMaterialLot.receivedQuantity} + coalesce(sum(${dbTableMaterialLotMovement.quantity}), 0) > 0`)
+    .orderBy(dbTableMaterialLot.id);
+  return materialLots.map(({ id }) => id);
+}
+
 export default router({
   create: adminProcedure
-    .meta({ writes: [dbTableProductionOrder] })
+    .meta({ writes: [dbTableProductionOrder, dbTableMaterialLotMovement] })
     .input(createProductionOrderSchema)
     .mutation(async ({ ctx, input }) =>
       ctx.db.transaction(async (tx) => {
@@ -88,6 +119,18 @@ export default router({
               code: "INTERNAL_SERVER_ERROR",
               message: "Error al crear la Orden de producción",
             });
+          }
+          // Every Colada it could use is recorded without taking stock, and the users remove the ones it did not use
+          const materialLotIds = await getPickableMaterialLotIds(newProductionOrder.partId, tx);
+          if (materialLotIds.length > 0) {
+            await tx.insert(dbTableMaterialLotMovement).values(
+              materialLotIds.map((materialLotId) => ({
+                date: newProductionOrder.createdAt,
+                materialLotId,
+                productionOrderId: newProductionOrder.id,
+                quantity: 0,
+              })),
+            );
           }
           return { item: newProductionOrder };
         } catch (error) {

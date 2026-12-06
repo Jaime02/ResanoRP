@@ -26,8 +26,10 @@ import {
   TABLE_MATERIAL_LOT_MOVEMENTS_TEST_ID,
   TABLE_MATERIAL_TEST_ID,
   getButtonMaterialTestId,
+  getButtonRemoveUsedMaterialLotTestId,
   getDialogMaterialTestId,
   getPartMaterialTestId,
+  getUsedMaterialLotTestId,
 } from "@/lib/test-ids";
 import { SELECT_OPTION_PLACEHOLDER } from "@/messages/combobox";
 import { QUANTITY_LABEL } from "@/messages/common";
@@ -440,10 +442,23 @@ export async function deleteDbMaterialLot(db: TDatabase, materialLotId: number) 
 }
 
 // Takes stock as if another user had taken it meanwhile
-export async function takeDbMaterialLotStock(db: TDatabase, materialLotId: number, quantity: number) {
+export async function takeDbMaterialLotStock(
+  db: TDatabase,
+  materialLotId: number,
+  quantity: number,
+  productionOrderId: number | null = null,
+) {
   await db
     .insert(dbTableMaterialLotMovement)
-    .values({ date: new Date(), materialLotId, productionOrderId: null, quantity: -quantity });
+    .values({ date: new Date(), materialLotId, productionOrderId, quantity: -quantity });
+}
+
+export function getUsedMaterialLot(container: Locator, materialLotId: number) {
+  return container.getByTestId(getUsedMaterialLotTestId(materialLotId));
+}
+
+export function getRemoveUsedMaterialLotButton(container: Locator, materialLotId: number) {
+  return container.getByTestId(getButtonRemoveUsedMaterialLotTestId(materialLotId));
 }
 
 export function getFieldLabelTooltip(container: Locator, label: string) {

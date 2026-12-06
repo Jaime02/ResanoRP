@@ -1,12 +1,14 @@
-import { PlusIcon } from "lucide-react";
-import { useMemo } from "react";
+import { PlusIcon, XIcon } from "lucide-react";
+import { useMemo, useState } from "react";
 
 import DialogMaterialLotMovement from "@/components/dialog/material-lot-movement";
 import ShapeIcon from "@/components/icons/shape";
 import TooltipInactiveMaterial from "@/components/tooltip/inactive-material";
 import { Badge, BadgeList } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
+import { useAppContext } from "@/contexts/app-context";
 import FieldLabel from "@/form/components/field-label";
 import FieldLayoutContainer from "@/form/components/field-layout-container";
 import {
@@ -15,12 +17,14 @@ import {
   formatPartDimension,
   formatUsedMaterialLot,
 } from "@/lib/formatters";
-import { getPartMaterialTestId, getUsedMaterialLotTestId } from "@/lib/test-ids";
+import { getButtonRemoveUsedMaterialLotTestId, getPartMaterialTestId, getUsedMaterialLotTestId } from "@/lib/test-ids";
 import { COATING_LABEL, DESCRIPTION_LABEL, SIZE_LABEL } from "@/messages/common";
 import { MATERIALS_LABEL, NO_MATERIALS_ASSIGNED_MESSAGE } from "@/messages/material";
+import { MATERIAL_LOT_REMOVED_MESSAGE, REMOVE_MATERIAL_LOT_LABEL } from "@/messages/material-lot";
 import { PART_NO_SIZE_MESSAGE, PART_NOTES_LABEL } from "@/messages/part";
 import { useQueryMaterialLotMovements, useQueryMaterialLots } from "@/queries/material-lot";
 import type { TActiveProductionOrder } from "@/queries/production-order";
+import trpc from "@/trpc/trpc-client";
 import { MaterialLotMovementMode } from "@/types/material-lot";
 
 function ButtonTakeMaterialLot({ materialId, productionOrderId }: { materialId: number; productionOrderId: number }) {
@@ -43,24 +47,62 @@ function ButtonTakeMaterialLot({ materialId, productionOrderId }: { materialId: 
   );
 }
 
-function MaterialLotsUsed({ materialId, productionOrderId }: { materialId: number; productionOrderId: number }) {
+function MaterialLotsUsed({
+  materialId,
+  productionOrderId,
+  canRemove,
+}: {
+  materialId: number;
+  productionOrderId: number;
+  canRemove: boolean;
+}) {
+  const { showToastOnTRPCMutation } = useAppContext();
+  const [isRemoving, setIsRemoving] = useState(false);
   const { data: movements } = useQueryMaterialLotMovements({ productionOrderId });
   const usedMaterialLots = useMemo(() => {
     const takenOf = new Map<
       number,
-      { materialLot: NonNullable<(typeof movements)[number]["materialLot"]>; taken: number }
+      { materialLot: NonNullable<(typeof movements)[number]["materialLot"]>; taken: number; tookStock: boolean }
     >();
     for (const { materialLot, quantity } of movements) {
       if (materialLot?.materialId !== materialId) continue;
-      takenOf.set(materialLot.id, { materialLot, taken: (takenOf.get(materialLot.id)?.taken ?? 0) - quantity });
+      const previous = takenOf.get(materialLot.id);
+      takenOf.set(materialLot.id, {
+        materialLot,
+        taken: (previous?.taken ?? 0) - quantity,
+        tookStock: previous?.tookStock === true || quantity !== 0,
+      });
     }
     return [...takenOf.values()];
   }, [movements, materialId]);
 
-  return usedMaterialLots.map(({ materialLot, taken }) => (
-    <Badge key={materialLot.id} variant="secondary" testId={getUsedMaterialLotTestId(materialLot.id)}>
-      {formatUsedMaterialLot(materialLot, taken)}
-    </Badge>
+  const removeMaterialLot = async (materialLotId: number) => {
+    setIsRemoving(true);
+    await showToastOnTRPCMutation({
+      mutation: trpc.materialLot.removeFromProductionOrder.mutate({ materialLotId, productionOrderId }),
+      onSuccess: { title: MATERIAL_LOT_REMOVED_MESSAGE },
+    });
+    setIsRemoving(false);
+  };
+
+  return usedMaterialLots.map(({ materialLot, taken, tookStock }) => (
+    <div key={materialLot.id} className="flex items-center gap-2">
+      <Badge variant="secondary" testId={getUsedMaterialLotTestId(materialLot.id)}>
+        {formatUsedMaterialLot(materialLot, taken)}
+      </Badge>
+      {canRemove && !tookStock && (
+        <Button
+          testId={getButtonRemoveUsedMaterialLotTestId(materialLot.id)}
+          variant="destructive"
+          size="icon"
+          aria-label={REMOVE_MATERIAL_LOT_LABEL}
+          disabled={isRemoving}
+          onClick={() => void removeMaterialLot(materialLot.id)}
+        >
+          <XIcon />
+        </Button>
+      )}
+    </div>
   ));
 }
 
@@ -130,7 +172,11 @@ export default function PartFields({ part, productionOrderId, canTakeMaterial = 
                   )}
               </div>
               {productionOrderId !== undefined && (
-                <MaterialLotsUsed materialId={material.id} productionOrderId={productionOrderId} />
+                <MaterialLotsUsed
+                  materialId={material.id}
+                  productionOrderId={productionOrderId}
+                  canRemove={canTakeMaterial}
+                />
               )}
             </div>
           ))}

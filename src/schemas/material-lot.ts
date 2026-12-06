@@ -75,6 +75,11 @@ export const createMaterialLotMovementSchema = z
   });
 export type TCreateMaterialLotMovement = z.infer<typeof createMaterialLotMovementSchema>;
 
+export const removeMaterialLotFromProductionOrderSchema = z.object({
+  materialLotId: requiredIdSchema,
+  productionOrderId: requiredIdSchema,
+});
+
 // The quantity is typed without its sign. Only an Orden de producción can record that it used a Colada without taking
 // stock, with a quantity of 0 or none
 export function getMaterialLotMovementFormSchema(mode: MaterialLotMovementMode, productionOrderId: number | null) {

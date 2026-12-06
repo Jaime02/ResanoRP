@@ -65,6 +65,7 @@ import {
   PRODUCTION_ORDER_NOT_ASSIGNABLE_MESSAGE,
   QUANTITY_TO_PRODUCE_LABEL,
   SELL_ORDER_LINE_NOT_OF_PART_MESSAGE,
+  getAssignToMachineLabel,
   MACHINE_ASSIGNED_MESSAGE,
   MACHINE_UNASSIGNED_MESSAGE,
   PRODUCTION_ORDER_CREATED_MESSAGE,
@@ -663,7 +664,10 @@ test("a list without completed production orders renders the rows scrolled into 
   });
 });
 
-test("the assign machine combobox only lists the machines compatible with the part width", async ({ page, db }) => {
+test("the assign machine combobox and shortcut only offer the machines compatible with the part width", async ({
+  page,
+  db,
+}) => {
   const productionOrder = (await getProductionOrdersByStatuses([ProductionOrderStatus.Pending])).find(
     (pendingProductionOrder) =>
       !mockMachineProductionOrderQueues.some((queue) => queue.productionOrderId === pendingProductionOrder.id),
@@ -740,6 +744,35 @@ test("the assign machine combobox only lists the machines compatible with the pa
         getDivAssignedMachineTestId(machineInRange.id),
       ),
     ).toBeVisible();
+    expect((await getMachineProductionOrderQueue(machineInRange.id)).map((po) => po.id)).toContain(productionOrder.id);
+  });
+
+  await test.step("a machine assigns itself with one click only to a compatible production order without machines", async () => {
+    const row = getTableRowByTestId(tableProductionOrders, productionOrder.id);
+    const getButtonAssignToMachine = (machine: BaseMachine) =>
+      row.getByRole("button", { name: getAssignToMachineLabel(machine.name), exact: true });
+    const divAssignedMachineInRange = row.getByTestId(getDivAssignedMachineTestId(machineInRange.id));
+
+    await setUserMode(page, UserMode.Machine, machineInRange.id);
+    await page.reload();
+    await expect(divAssignedMachineInRange).toBeVisible();
+    await expect(getButtonAssignToMachine(machineInRange)).toBeHidden();
+
+    await divAssignedMachineInRange.getByTestId(BUTTON_UNASSIGN_MACHINE_TEST_ID).click();
+    await expectSingleSuccessToast(page, MACHINE_UNASSIGNED_MESSAGE);
+    await expect(getButtonAssignToMachine(machineInRange)).toBeVisible();
+
+    await setUserMode(page, UserMode.Machine, machineAboveWidth.id);
+    await page.reload();
+    await expect(comboboxAssignMachine).toBeVisible();
+    await expect(getButtonAssignToMachine(machineAboveWidth)).toBeHidden();
+
+    await setUserMode(page, UserMode.Machine, machineInRange.id);
+    await page.reload();
+    await getButtonAssignToMachine(machineInRange).click();
+    await expectSingleSuccessToast(page, MACHINE_ASSIGNED_MESSAGE);
+    await expect(divAssignedMachineInRange).toBeVisible();
+    await expect(getButtonAssignToMachine(machineInRange)).toBeHidden();
     expect((await getMachineProductionOrderQueue(machineInRange.id)).map((po) => po.id)).toContain(productionOrder.id);
   });
 });

@@ -27,9 +27,10 @@ import Header from "@/components/ui/header";
 import { ModelActions } from "@/components/ui/model-actions";
 import { ResizablePanel, ResizablePanelGroup, ResizablePanelSeparator } from "@/components/ui/resizable";
 import { TableCell, TableRow } from "@/components/ui/table";
-import { useAppContext } from "@/contexts/app-context";
+import { UserMode, useAppContext } from "@/contexts/app-context";
 import FormProductionOrder from "@/form/forms/production-order";
 import { formatDate, formatPartDimension } from "@/lib/formatters";
+import { getNumericPartWidth, isMachineCompatible } from "@/lib/machine";
 import {
   getProductionOrderPendingQuantity,
   isProductionFinished,
@@ -57,6 +58,7 @@ import {
 } from "@/messages/common";
 import {
   ASSIGN_LABEL,
+  getAssignToMachineLabel,
   MACHINE_ASSIGNED_MESSAGE,
   MACHINE_UNASSIGNED_MESSAGE,
   PRODUCTION_ORDER_DELETE_MESSAGE,
@@ -104,9 +106,27 @@ export default function TableProductionOrder({
   testId = TABLE_PRODUCTION_ORDER_TEST_ID,
   ...props
 }: TableProductionOrderProps) {
-  const { isAdmin, showToastOnTransaction, showToastOnTRPCMutation } = useAppContext();
+  const { isAdmin, userMode, userModeMachine, showToastOnTransaction, showToastOnTRPCMutation } = useAppContext();
   const navigate = useNavigate();
   const dbClient = useDbClient();
+  const machineUserMachine = userMode === UserMode.Machine ? userModeMachine : undefined;
+
+  const assignMachine = useCallback(
+    (productionOrderId: number, machineId: number) =>
+      void showToastOnTransaction({
+        transaction: () =>
+          dbClient
+            .collection(machineProductionOrderQueueCollection)
+            .insert(
+              { machineId, productionOrderId, timestamp: new Date() },
+              { optimistic: import.meta.env.VITE_ENV_NAME !== "test" },
+            ),
+        onSuccess: {
+          title: MACHINE_ASSIGNED_MESSAGE,
+        },
+      }),
+    [dbClient, showToastOnTransaction],
+  );
   const [hoveredProductionOrderId, setHoveredProductionOrderId] = useState<number | null>(null);
   const [pinnedProductionOrderId, setPinnedProductionOrderId] = useState<number | null>(null);
   const hoverTimeoutRef = useRef<ReturnType<typeof setTimeout>>(undefined);
@@ -245,36 +265,37 @@ export default function TableProductionOrder({
                 <>
                   {tableMode === TableMode.Editable &&
                     [ProductionOrderStatus.Pending, ProductionOrderStatus.InProduction].includes(status) && (
-                      <ComboboxMachine
-                        testId={COMBOBOX_ASSIGN_MACHINE_TEST_ID}
-                        onValueChange={(machine) => {
-                          if (!machine) {
-                            return;
-                          }
-                          void showToastOnTransaction({
-                            transaction: () =>
-                              dbClient.collection(machineProductionOrderQueueCollection).insert(
-                                {
-                                  machineId: machine.id,
-                                  productionOrderId: row.original.id,
-                                  timestamp: new Date(),
-                                },
-                                { optimistic: import.meta.env.VITE_ENV_NAME !== "test" },
-                              ),
-                            onSuccess: {
-                              title: MACHINE_ASSIGNED_MESSAGE,
-                            },
-                          });
-                        }}
-                        excludeItemIds={row.original.assignedMachines.map((machine) => machine.id)}
-                        partWidth={row.original.part?.width ?? null}
-                        placeholder={row.original.assignedMachines.length === 0 ? ASSIGN_LABEL : ""}
-                        className={row.original.assignedMachines.length === 0 ? "w-full" : "w-auto"}
-                        triggerProps={{
-                          size: row.original.assignedMachines.length === 0 ? undefined : "icon",
-                          variant: "success",
-                        }}
-                      />
+                      <>
+                        {machineUserMachine !== undefined &&
+                          row.original.assignedMachines.length === 0 &&
+                          isMachineCompatible(machineUserMachine, getNumericPartWidth(row.original.part?.width)) && (
+                            <Button
+                              variant="success"
+                              size="icon"
+                              className="shrink-0"
+                              title={getAssignToMachineLabel(machineUserMachine.name)}
+                              onClick={() => assignMachine(row.original.id, machineUserMachine.id)}
+                            >
+                              <PlusIcon />
+                            </Button>
+                          )}
+                        <ComboboxMachine
+                          testId={COMBOBOX_ASSIGN_MACHINE_TEST_ID}
+                          onValueChange={(machine) => {
+                            if (machine) {
+                              assignMachine(row.original.id, machine.id);
+                            }
+                          }}
+                          excludeItemIds={row.original.assignedMachines.map((machine) => machine.id)}
+                          partWidth={row.original.part?.width ?? null}
+                          placeholder={row.original.assignedMachines.length === 0 ? ASSIGN_LABEL : ""}
+                          className={row.original.assignedMachines.length === 0 ? "w-full" : "w-auto"}
+                          triggerProps={{
+                            size: row.original.assignedMachines.length === 0 ? undefined : "icon",
+                            variant: "success",
+                          }}
+                        />
+                      </>
                     )}
                   {row.original.assignedMachines.length > 0 && (
                     <div className="flex w-full flex-col gap-1">
@@ -385,7 +406,16 @@ export default function TableProductionOrder({
         id: "actions",
       }),
     ],
-    [tableMode, isAdmin, handleOpenEditDialog, dbClient, showToastOnTransaction, showToastOnTRPCMutation],
+    [
+      tableMode,
+      isAdmin,
+      machineUserMachine,
+      handleOpenEditDialog,
+      assignMachine,
+      dbClient,
+      showToastOnTransaction,
+      showToastOnTRPCMutation,
+    ],
   );
 
   const shownProductionOrderId = pinnedProductionOrderId ?? hoveredProductionOrderId;
