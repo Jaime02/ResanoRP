@@ -33,3 +33,5 @@ export const SHIPMENT_PENDING_QUANTITY_EXCEEDED_MESSAGE = (treatmentShipmentId: 
   `El envío ${treatmentShipmentId} solo tiene ${pendingQuantity} Artículos pendientes de recibir`;
 export const SHIPMENT_WITH_RECEPTIONS_MESSAGE =
   "El envío ya tiene Artículos recibidos, elimina primero sus recepciones";
+export const SEND_ALL_PENDING_LABEL = "Enviar todas las pendientes";
+export const RECEIVE_ALL_PENDING_LABEL = "Recibir todas las pendientes";

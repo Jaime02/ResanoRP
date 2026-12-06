@@ -13,3 +13,5 @@ export const ADMIN_SESSION_ENDED_MESSAGE = "La sesión de Administrador ha termi
 export const ADMIN_LOGIN_LOCKED_MESSAGE = "Demasiados intentos fallidos, espera un minuto";
 export const ENTER_PASSWORD_LABEL = "Introduce la contraseña";
 export const LOGIN_LABEL = "Iniciar sesión";
+export const LOGOUT_LABEL = "Cerrar sesión";
+export const getLoginAsMachineLabel = (machineName: string) => `Entrar como Máquina ${machineName}`;

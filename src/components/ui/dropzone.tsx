@@ -104,7 +104,7 @@ export function Dropzone({
           {onClear && files.length > 0 && (
             <Button
               testId={BUTTON_CLEAR_TEST_ID}
-              aria-label={CLEAR_SELECTION_LABEL}
+              title={CLEAR_SELECTION_LABEL}
               size="icon"
               variant="destructive"
               onClick={() => {

@@ -23,7 +23,7 @@ export function MaterialCertificateLink({ materialLot }: { materialLot?: { id: n
       href={`/api/files/material-certificate/${materialLot.id}`}
       target="_blank"
       rel="noreferrer"
-      aria-label={MATERIAL_LOT_CERTIFICATE_LABEL}
+      title={MATERIAL_LOT_CERTIFICATE_LABEL}
       className={buttonVariants({ size: "icon", variant: "secondary" })}
     >
       <FileTextIcon />

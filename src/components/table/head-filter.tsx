@@ -15,7 +15,7 @@ import PriceInput from "@/components/ui/price-input";
 import { getHeadFilterClearTestId } from "@/lib/test-ids";
 import log from "@/logging/log";
 import { LogMessages, LoggerLevels } from "@/logging/types";
-import { FROM_LABEL, SEARCH_PLACEHOLDER, TO_LABEL } from "@/messages/common";
+import { CLEAR_FILTER_LABEL, FILTER_LABEL, FROM_LABEL, SEARCH_PLACEHOLDER, TO_LABEL } from "@/messages/common";
 import type { DateRangeFilter, TBaseModel, TTableState, TFilterValue } from "@/schemas";
 import { replaceFilters } from "@/schemas/utils";
 import { CellDataType } from "@/types";
@@ -99,6 +99,7 @@ export function TableHeadFilter<TRow extends TBaseModel = TBaseModel>({
                 }}
                 size="icon"
                 variant="secondary"
+                title={FILTER_LABEL}
                 disabled={disabled}
                 {...props}
               >
@@ -130,6 +131,7 @@ export function TableHeadFilter<TRow extends TBaseModel = TBaseModel>({
             testId={testId !== undefined ? getHeadFilterClearTestId(testId) : undefined}
             size="icon"
             variant="destructive"
+            title={CLEAR_FILTER_LABEL}
             onClick={() => handleChange(null)}
           >
             <XIcon />

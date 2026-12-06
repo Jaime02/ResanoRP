@@ -8,6 +8,7 @@ import { TableHeadFilter } from "@/components/table/head-filter";
 import { Button } from "@/components/ui/button";
 import { TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { getButtonResizeTestId, getButtonSortTestId, getInputFilterTestId } from "@/lib/test-ids";
+import { SORT_LABEL } from "@/messages/common";
 import type { TBaseModel, TTableState } from "@/schemas";
 
 interface BaseTableHeadProps<TRow extends TBaseModel = TBaseModel> {
@@ -60,6 +61,7 @@ export default function BaseTableHead<TRow extends TBaseModel = TBaseModel>({
                           className="shrink-0"
                           size="icon"
                           variant="secondary"
+                          title={SORT_LABEL}
                           disabled={!hasRows}
                           onClick={header.column.getToggleSortingHandler()}
                         >

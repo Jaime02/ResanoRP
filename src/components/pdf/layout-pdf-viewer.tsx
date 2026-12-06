@@ -53,7 +53,7 @@ export default function LayoutPDFViewer<TBaseTypeFile>({
           <Button
             data-testid={BUTTON_PREVIOUS_FILE_TEST_ID}
             size="icon"
-            aria-label={PREVIOUS_PAGE_LABEL}
+            title={PREVIOUS_PAGE_LABEL}
             onClick={handlePrevious}
           >
             <ChevronLeftIcon />
@@ -61,7 +61,7 @@ export default function LayoutPDFViewer<TBaseTypeFile>({
           <span className="min-w-[8ch] text-center text-sm whitespace-nowrap tabular-nums">
             {BLUEPRINT_LABEL} {currentIndex + 1}/{files.length}
           </span>
-          <Button data-testid={BUTTON_NEXT_FILE_TEST_ID} size="icon" aria-label={NEXT_PAGE_LABEL} onClick={handleNext}>
+          <Button data-testid={BUTTON_NEXT_FILE_TEST_ID} size="icon" title={NEXT_PAGE_LABEL} onClick={handleNext}>
             <ChevronRightIcon />
           </Button>
         </div>

@@ -19,6 +19,7 @@ import {
   BLUEPRINTS_EMPTY_MESSAGE,
   DELETE_BLUEPRINT_MESSAGE,
   DELETE_BLUEPRINT_TITLE,
+  PRINT_BLUEPRINT_LABEL,
 } from "@/messages/blueprint";
 import type { TClientBlueprint, TPartForm } from "@/queries/part";
 
@@ -81,6 +82,7 @@ export default function LayoutBlueprintViewer({
                       <Button
                         testId={BUTTON_PRINT_BLUEPRINT_TEST_ID}
                         size="icon"
+                        title={PRINT_BLUEPRINT_LABEL}
                         disabled={disabled || isPrinting}
                         onClick={async () => printPdf(blueprint.fileUrl)}
                       >

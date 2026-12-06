@@ -21,6 +21,7 @@ import {
   ADD_LABEL_GROUP_LABEL,
   LABELS_LABEL,
   PRINT_LABELS_TITLE,
+  REMOVE_LABEL_GROUP_LABEL,
   UNITS_PER_LABEL_LABEL,
 } from "@/messages/delivery-note";
 import type { TPrintTagPartSellOrderLines } from "@/schemas/delivery-note-line";
@@ -120,6 +121,7 @@ export default function DialogPartTag({
                           <Button
                             variant="destructive"
                             size="icon"
+                            title={REMOVE_LABEL_GROUP_LABEL}
                             onClick={() => {
                               field.removeValue(i);
                             }}

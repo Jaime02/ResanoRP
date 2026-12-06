@@ -23,7 +23,7 @@ import {
 import { printTagPart } from "@/files/part-tag";
 import { handleMutationError } from "@/lib/handlers";
 import { getPartTagName, getTagSellOrder, PartTagSource } from "@/lib/part-tag";
-import { SELL_ORDER_LINE_NOT_OF_PART_MESSAGE } from "@/messages/production-order";
+import { PRODUCTION_ORDER_NOT_FOUND_MESSAGE, SELL_ORDER_LINE_NOT_OF_PART_MESSAGE } from "@/messages/production-order";
 import { requiredIdObjectSchema } from "@/schemas";
 import { tagPrintIdSchema } from "@/schemas/printer";
 import {
@@ -154,7 +154,7 @@ export default router({
           if (!updatedProductionOrder) {
             throw new TRPCError({
               code: "NOT_FOUND",
-              message: `Orden de producción con ID ${input.id} no encontrada`,
+              message: PRODUCTION_ORDER_NOT_FOUND_MESSAGE(input.id),
             });
           }
           return { item: updatedProductionOrder };
@@ -179,7 +179,7 @@ export default router({
           if (!deletedProductionOrder) {
             throw new TRPCError({
               code: "NOT_FOUND",
-              message: `Orden de producción con ID ${input.id} no encontrada`,
+              message: PRODUCTION_ORDER_NOT_FOUND_MESSAGE(input.id),
             });
           }
           await removeProductionOrdersFromMachines([deletedProductionOrder.id], tx);
@@ -222,7 +222,7 @@ export default router({
       if (!productionOrder) {
         throw new TRPCError({
           code: "NOT_FOUND",
-          message: `Orden de producción con ID ${input.productionOrderId} no encontrada`,
+          message: PRODUCTION_ORDER_NOT_FOUND_MESSAGE(input.productionOrderId),
         });
       }
 

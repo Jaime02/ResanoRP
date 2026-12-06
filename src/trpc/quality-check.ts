@@ -5,6 +5,7 @@ import type { TDatabase } from "@/db";
 import { getProductionOrderById } from "@/db/functions/production-order";
 import { dbTablePartFeature, dbTableProductionOrder, dbTableQualityCheck } from "@/db/schema";
 import { handleMutationError } from "@/lib/handlers";
+import { PRODUCTION_ORDER_NOT_FOUND_MESSAGE } from "@/messages/production-order";
 import { isWithinPartFeatureRange } from "@/schemas/part-feature";
 import { createQualityCheckSchema } from "@/schemas/quality-check";
 import { procedure, router } from "@/trpc";
@@ -14,7 +15,7 @@ async function getQualityControlProductionOrder(productionOrderId: number, tx: T
   if (!productionOrder) {
     throw new TRPCError({
       code: "NOT_FOUND",
-      message: `Orden de producción con ID ${productionOrderId} no encontrada`,
+      message: PRODUCTION_ORDER_NOT_FOUND_MESSAGE(productionOrderId),
     });
   }
   if (productionOrder.deletedAt !== null) {

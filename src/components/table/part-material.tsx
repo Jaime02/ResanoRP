@@ -168,6 +168,7 @@ export default function PartMaterialsTable({
       compatibleMaterialColumnHelper.display({
         cell: ({ row }) => (
           <ModelActions
+            successTitle={PART_ADD_MATERIAL_TITLE}
             onSuccess={() => {
               if (part) {
                 void showToastOnTransaction({

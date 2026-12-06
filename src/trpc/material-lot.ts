@@ -20,6 +20,7 @@ import {
   MATERIAL_LOT_WITH_MOVEMENTS_MESSAGE,
   MATERIAL_LOT_WITHOUT_STOCK_MESSAGE,
 } from "@/messages/material-lot";
+import { PRODUCTION_ORDER_NOT_FOUND_MESSAGE } from "@/messages/production-order";
 import { requiredIdObjectSchema } from "@/schemas";
 import {
   createMaterialLotFormDataSchema,
@@ -179,7 +180,7 @@ export default router({
             if (!productionOrder) {
               throw new TRPCError({
                 code: "NOT_FOUND",
-                message: `Orden de producción con ID ${input.productionOrderId} no encontrada`,
+                message: PRODUCTION_ORDER_NOT_FOUND_MESSAGE(input.productionOrderId),
               });
             }
           }
@@ -224,7 +225,7 @@ export default router({
           if (!productionOrder) {
             throw new TRPCError({
               code: "NOT_FOUND",
-              message: `Orden de producción con ID ${productionOrderId} no encontrada`,
+              message: PRODUCTION_ORDER_NOT_FOUND_MESSAGE(productionOrderId),
             });
           }
           if (productionOrder.deletedAt !== null) {

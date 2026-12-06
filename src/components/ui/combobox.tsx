@@ -133,12 +133,7 @@ export function Combobox<TItem extends TBaseModel>({
         {nullable && activeItem && !readOnly && (
           <BaseCombobox.Clear
             render={
-              <Button
-                testId={BUTTON_CLEAR_TEST_ID}
-                aria-label={CLEAR_SELECTION_LABEL}
-                variant="destructive"
-                size="icon"
-              >
+              <Button testId={BUTTON_CLEAR_TEST_ID} title={CLEAR_SELECTION_LABEL} variant="destructive" size="icon">
                 <XIcon />
               </Button>
             }

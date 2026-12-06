@@ -4,6 +4,7 @@ import * as React from "react";
 
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
+import { COLLAPSE_LABEL, EXPAND_LABEL } from "@/messages/common";
 
 function Collapsible({
   open,
@@ -32,11 +33,11 @@ function CollapsibleTrigger({ ...props }: React.ComponentProps<typeof BaseCollap
   return (
     <BaseCollapsible.Trigger
       {...props}
-      render={
-        <Button size="icon">
+      render={(triggerProps, { open }) => (
+        <Button {...triggerProps} size="icon" title={open ? COLLAPSE_LABEL : EXPAND_LABEL}>
           <ChevronRightIcon className="transition-all ease-out [[data-panel-open]>&]:rotate-90" />
         </Button>
-      }
+      )}
     />
   );
 }

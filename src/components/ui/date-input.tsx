@@ -8,7 +8,7 @@ import { APP_TIME_ZONE, startOfAppDay } from "@/lib/dates";
 import { formatDate } from "@/lib/formatters";
 import { BUTTON_CLEAR_TEST_ID } from "@/lib/test-ids";
 import { cn } from "@/lib/utils";
-import { SELECT_DATE_MESSAGE } from "@/messages/common";
+import { CLEAR_SELECTION_LABEL, SELECT_DATE_MESSAGE } from "@/messages/common";
 
 export interface DateInputProps {
   ref?: React.Ref<HTMLButtonElement>;
@@ -73,6 +73,7 @@ export default function DateInput({
       {nullable && date && !disabled && (
         <Button
           data-testid={BUTTON_CLEAR_TEST_ID}
+          title={CLEAR_SELECTION_LABEL}
           size="icon"
           variant="destructive"
           onClick={() => onValueChange?.(null)}

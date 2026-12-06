@@ -15,7 +15,8 @@ import ButtonLink from "@/components/ui/button-link";
 import Header from "@/components/ui/header";
 import { UserMode, useAppContext } from "@/contexts/app-context";
 import { BUTTON_LOGOUT_TEST_ID, SPAN_CURRENT_USER_MODE_TEST_ID, SPAN_CURRENT_USER_NAME_TEST_ID } from "@/lib/test-ids";
-import { UNKNOWN_MACHINE_LABEL } from "@/messages/common";
+import { BACK_LABEL, UNKNOWN_MACHINE_LABEL } from "@/messages/common";
+import { LOGOUT_LABEL } from "@/messages/home";
 import { useQueryUserByIp } from "@/queries/user";
 
 const DEFAULT_TITLE = "ResanoRP";
@@ -37,6 +38,7 @@ export default function Navbar() {
       }}
       variant="secondary"
       size="icon"
+      title={BACK_LABEL}
       showExternalLinkIcon={false}
       disabled={disabled}
     >
@@ -77,6 +79,7 @@ export default function Navbar() {
             testId={BUTTON_LOGOUT_TEST_ID}
             variant="destructive"
             size="icon"
+            title={LOGOUT_LABEL}
             onClick={() => void resetUserState()}
           >
             <LogOutIcon />

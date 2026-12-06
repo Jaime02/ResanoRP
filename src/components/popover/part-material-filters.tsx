@@ -14,7 +14,7 @@ import {
   INPUT_FILTER_MATERIAL_WIDTH_TEST_ID,
   POPOVER_PART_MATERIAL_FILTERS_TEST_ID,
 } from "@/lib/test-ids";
-import { CLEAR_FILTERS_LABEL, SEARCH_PLACEHOLDER, SHAPE_LABEL, SIZE_LABEL } from "@/messages/common";
+import { CLEAR_FILTERS_LABEL, FILTER_LABEL, SEARCH_PLACEHOLDER, SHAPE_LABEL, SIZE_LABEL } from "@/messages/common";
 import { RAW_MATERIAL_LABEL } from "@/messages/material";
 import type { TFilterValue } from "@/schemas";
 
@@ -47,7 +47,7 @@ export default function PopoverPartMaterialFilters({
   return (
     <div data-testid={POPOVER_PART_MATERIAL_FILTERS_TEST_ID} className="flex flex-row gap-1">
       <Popover>
-        <PopoverTrigger variant="secondary" size="icon">
+        <PopoverTrigger variant="secondary" size="icon" title={FILTER_LABEL}>
           <FunnelIcon />
         </PopoverTrigger>
         <PopoverContent>
@@ -84,7 +84,7 @@ export default function PopoverPartMaterialFilters({
       {(width !== null || rawMaterialId !== null || shapeId !== null) && (
         <Button
           testId={BUTTON_CLEAR_FILTERS_TEST_ID}
-          aria-label={CLEAR_FILTERS_LABEL}
+          title={CLEAR_FILTERS_LABEL}
           size="icon"
           variant="destructive"
           onClick={() =>

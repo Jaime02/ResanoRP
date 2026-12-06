@@ -7,6 +7,8 @@ export const PRODUCTION_ORDER_LABEL = "Orden de producción";
 export const ORDER_LABEL = "Orden";
 export const PRODUCTION_ORDER_CREATE_TITLE = "Crear Orden de producción";
 export const ACTIVE_PRODUCTION_ORDER_NOT_FOUND_MESSAGE = "Error: Orden de producción activa no encontrada";
+export const PRODUCTION_ORDER_NOT_FOUND_MESSAGE = (productionOrderId: number) =>
+  `Orden de producción con ID ${productionOrderId} no encontrada`;
 export const PRODUCTION_ORDER_DELETE_TITLE = "Eliminar Orden de producción";
 export const PRODUCTION_ORDER_DELETE_MESSAGE = "¿Estás seguro que quieres eliminar la Orden de producción?";
 export const PRODUCTION_ORDER_DELETED_MESSAGE = "Orden de producción eliminada";
@@ -65,3 +67,11 @@ export const SELL_ORDER_LINE_NOT_OF_PART_MESSAGE = (sellOrderLineId: number, par
 export const PRODUCTION_ORDER_NOT_ASSIGNABLE_MESSAGE = (productionOrderId: number, status: string) =>
   `La Orden de producción ${productionOrderId} no se puede asignar a una Máquina, su estado es "${status}"`;
 export const PRODUCTION_ORDER_TAG_GENERATED_MESSAGE = "Etiqueta de Orden de producción generada";
+export const OPEN_PRODUCTION_ORDER_LABEL = "Abrir Orden de producción";
+export const ASSIGN_ANOTHER_MACHINE_LABEL = "Asignar otra Máquina";
+export const UNASSIGN_MACHINE_LABEL = "Desasignar Máquina";
+export const ASSIGNED_MACHINE_LABEL = "Máquina asignada";
+export const PRODUCING_MACHINE_LABEL = "Máquina que la está fabricando";
+export const PRODUCED_MACHINE_LABEL = "Máquina que la fabricó";
+export const MOVE_TO_QUEUE_START_LABEL = "Mover al principio de la cola";
+export const START_PRODUCTION_LABEL = "Empezar a fabricar";

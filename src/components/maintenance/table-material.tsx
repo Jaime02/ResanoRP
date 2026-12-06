@@ -39,6 +39,7 @@ import {
   MATERIAL_CREATE_TITLE,
   SHOW_DELETED_MATERIALS_LABEL,
 } from "@/messages/material";
+import { MATERIAL_LOTS_TITLE } from "@/messages/material-lot";
 import { useQueryMaterials, type TQueryMaterial } from "@/queries/material";
 import type { TTableMaterialState } from "@/schemas/material";
 import trpc from "@/trpc/trpc-client";
@@ -143,6 +144,7 @@ export default function TableMaintenanceMaterial({ createMaterial, ...props }: T
                 testId={BUTTON_MATERIAL_LOTS_TEST_ID}
                 size="icon"
                 variant="secondary"
+                title={MATERIAL_LOTS_TITLE}
                 onClick={() =>
                   setLotsMaterial({
                     id: row.original.id,

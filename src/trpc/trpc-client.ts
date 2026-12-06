@@ -1,4 +1,4 @@
-import { createTRPCProxyClient, httpBatchLink, httpLink, splitLink, isNonJsonSerializable } from "@trpc/client";
+import { createTRPCClient, httpBatchLink, httpLink, splitLink, isNonJsonSerializable, routerType } from "@trpc/client";
 
 import type { AppRouter } from "@/routes/api/trpc/$";
 
@@ -10,7 +10,8 @@ async function cookieHeader() {
   };
 }
 
-export default createTRPCProxyClient<AppRouter>({
+export default createTRPCClient({
+  router: routerType<AppRouter>(),
   links: [
     splitLink({
       condition: (op) => isNonJsonSerializable(op.input),

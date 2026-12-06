@@ -5,8 +5,25 @@ import { ExternalLinkIcon } from "lucide-react";
 import type { ButtonProps } from "@/components/ui/button";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
+import { OPEN_CLIENT_LABEL } from "@/messages/client";
+import { GO_HOME_LABEL } from "@/messages/common";
+import { OPEN_MACHINE_LABEL } from "@/messages/machine";
+import { OPEN_PART_LABEL } from "@/messages/part";
+import { OPEN_PRODUCTION_ORDER_LABEL, PRODUCTION_ORDER_CREATE_TITLE } from "@/messages/production-order";
+import { VIEW_SELL_ORDER_LABEL } from "@/messages/sell-order";
 
-interface ButtonLinkProps extends LinkProps, Pick<ButtonProps, "onClick"> {
+// These links show a record's data (a reference, an id, a name) or only an icon, which does not say where they go
+const ROUTE_TITLES: Partial<Record<string, string>> = {
+  "/": GO_HOME_LABEL,
+  "/client/$id": OPEN_CLIENT_LABEL,
+  "/create-production-order": PRODUCTION_ORDER_CREATE_TITLE,
+  "/machine/$id": OPEN_MACHINE_LABEL,
+  "/part/$id": OPEN_PART_LABEL,
+  "/production-order/$id": OPEN_PRODUCTION_ORDER_LABEL,
+  "/sell-order/$id": VIEW_SELL_ORDER_LABEL,
+};
+
+interface ButtonLinkProps extends LinkProps, Pick<ButtonProps, "onClick" | "title"> {
   testId?: string;
   disabled?: boolean;
   children: React.ReactNode;
@@ -27,6 +44,7 @@ export default function ButtonLink({
   size,
   showExternalLinkIcon,
   onClick,
+  title,
   ...props
 }: ButtonLinkProps) {
   return (
@@ -38,6 +56,7 @@ export default function ButtonLink({
         variant={variant}
         size={size}
         onClick={onClick}
+        title={title ?? ROUTE_TITLES[String(props.to)]}
       >
         {children}
         {showExternalLinkIcon !== false && props.to !== "." && <ExternalLinkIcon />}

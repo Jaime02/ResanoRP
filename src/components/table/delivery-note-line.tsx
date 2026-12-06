@@ -43,6 +43,7 @@ import {
   DELIVERY_NOTE_LINE_EDITED_MESSAGE,
   DELIVERY_NOTE_LINE_PRICE_EDITED_MESSAGE,
   DELIVERY_NOTE_LINE_VALIDATION_ERROR_MESSAGE,
+  PRINT_LABELS_TITLE,
 } from "@/messages/delivery-note";
 import { SELL_ORDER_LABEL } from "@/messages/sell-order";
 import type { TDeliveryNoteLine } from "@/queries/delivery-note";
@@ -186,6 +187,7 @@ export default function TableDeliveryNoteLine({
                 disabled={row.original.quantity < 0}
                 size="icon"
                 variant="success"
+                title={PRINT_LABELS_TITLE}
                 onClick={async () =>
                   navigate({
                     replace: true,

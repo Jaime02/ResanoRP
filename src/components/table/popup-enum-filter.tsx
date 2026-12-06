@@ -6,6 +6,7 @@ import { Label } from "@/components/ui/label";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { getButtonClearFilterTestId, getCheckboxFilterTestId, getPopupEnumFilterTestId } from "@/lib/test-ids";
 import { translatedEnums } from "@/lib/translations";
+import { CLEAR_FILTER_LABEL, FILTER_LABEL } from "@/messages/common";
 
 interface PopupEnumFilterProps {
   enumName: keyof typeof translatedEnums;
@@ -25,7 +26,7 @@ export default function PopupEnumFilter({
   return (
     <div data-testid={getPopupEnumFilterTestId(filterFieldName)} className="flex flex-row gap-1">
       <Popover>
-        <PopoverTrigger variant="secondary" size="icon">
+        <PopoverTrigger variant="secondary" size="icon" title={FILTER_LABEL}>
           <FunnelIcon />
         </PopoverTrigger>
         <PopoverContent side="top">
@@ -58,6 +59,7 @@ export default function PopupEnumFilter({
             testId={getButtonClearFilterTestId(filterFieldName)}
             size="icon"
             variant="destructive"
+            title={CLEAR_FILTER_LABEL}
             onClick={() => handleChange(null)}
           >
             <XIcon />

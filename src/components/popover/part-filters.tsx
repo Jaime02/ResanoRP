@@ -14,6 +14,7 @@ import {
   POPOVER_PART_FILTERS_TEST_ID,
 } from "@/lib/test-ids";
 import { useTableStateSearch } from "@/lib/use-table-state-search";
+import { CLEAR_FILTERS_LABEL, FILTER_LABEL } from "@/messages/common";
 import { PART_CLIENT_FILTER_LABEL, SHOW_DELETED_PARTS_LABEL } from "@/messages/part";
 import type { TFilterValue, TTableState } from "@/schemas";
 import type { TPartFilters, TPartPopoverFilterId } from "@/schemas/part";
@@ -56,7 +57,7 @@ export default function PopoverPartFilters({
   return (
     <div data-testid={POPOVER_PART_FILTERS_TEST_ID} className="flex flex-row gap-1">
       <Popover>
-        <PopoverTrigger variant="secondary" size="icon">
+        <PopoverTrigger variant="secondary" size="icon" title={FILTER_LABEL}>
           <FunnelIcon />
         </PopoverTrigger>
         <PopoverContent>
@@ -89,6 +90,7 @@ export default function PopoverPartFilters({
           testId={BUTTON_CLEAR_FILTERS_TEST_ID}
           size="icon"
           variant="destructive"
+          title={CLEAR_FILTERS_LABEL}
           onClick={() => setFilterValues(Object.fromEntries(filterIds.map((filterId) => [filterId, null])))}
         >
           <XIcon />

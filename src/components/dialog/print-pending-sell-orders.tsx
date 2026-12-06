@@ -62,6 +62,7 @@ export default function DialogPrintPendingSellOrders({
         testId={BUTTON_PRINT_PENDING_SELL_ORDERS_TEST_ID}
         disabled={disabled || clientId === null}
         size="icon"
+        title={PRINT_PENDING_SELL_ORDERS_TITLE}
         onClick={() => {
           if (isAdmin) {
             setIsAskingForCheckboxes(true);

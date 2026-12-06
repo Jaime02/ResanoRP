@@ -31,9 +31,12 @@ import {
 import {
   ASSIGN_PRODUCTION_ORDER_NO_ACTIVE_MACHINE_MESSAGE,
   ASSIGN_PRODUCTION_ORDER_REQUIRES_STOP_MESSAGE,
+  MOVE_TO_QUEUE_START_LABEL,
   NO_QUEUED_PRODUCTION_ORDERS_MESSAGE,
+  PRODUCING_MACHINE_LABEL,
   PRODUCTION_ORDER_ASSIGNED_MESSAGE,
   PRODUCTION_ORDER_PRIORITIZED_MESSAGE,
+  START_PRODUCTION_LABEL,
 } from "@/messages/production-order";
 import { DELIVERY_LABEL } from "@/messages/sell-order";
 import type { TMachineProductionOrderQueueItem } from "@/queries/machine";
@@ -153,6 +156,7 @@ export default function TableMachineProductionOrderQueue({
                 <Button
                   testId={BUTTON_MOVE_PRODUCTION_ORDER_TO_QUEUE_START_TEST_ID}
                   size="icon"
+                  title={MOVE_TO_QUEUE_START_LABEL}
                   disabled={row.original.id === productionOrdersQueue?.at(0)?.id}
                   onClick={async () => {
                     if (!userModeMachine) {
@@ -173,6 +177,7 @@ export default function TableMachineProductionOrderQueue({
                   testId={BUTTON_START_PRODUCTION_ORDER_TEST_ID}
                   size="icon"
                   variant={row.original.id === activeProductionOrderId ? "default" : "success"}
+                  title={row.original.id === activeProductionOrderId ? PRODUCING_MACHINE_LABEL : START_PRODUCTION_LABEL}
                   onClick={async () => onAssignProductionOrderButtonClick(row.original.id)}
                   disabled={row.original.id === activeProductionOrderId}
                   clickable={row.original.id !== activeProductionOrderId}

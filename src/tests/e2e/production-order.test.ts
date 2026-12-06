@@ -61,6 +61,8 @@ import {
   NEXT_PAGE_LABEL,
 } from "@/messages/common";
 import {
+  ASSIGNED_MACHINE_LABEL,
+  UNASSIGN_MACHINE_LABEL,
   PRODUCTION_ORDERS_LABEL,
   PRODUCTION_ORDER_NOT_ASSIGNABLE_MESSAGE,
   QUANTITY_TO_PRODUCE_LABEL,
@@ -757,8 +759,11 @@ test("the assign machine combobox and shortcut only offer the machines compatibl
     await page.reload();
     await expect(divAssignedMachineInRange).toBeVisible();
     await expect(getButtonAssignToMachine(machineInRange)).toBeHidden();
+    await expect(
+      divAssignedMachineInRange.getByRole("button", { name: machineInRange.name, exact: true }),
+    ).toHaveAccessibleDescription(ASSIGNED_MACHINE_LABEL);
 
-    await divAssignedMachineInRange.getByTestId(BUTTON_UNASSIGN_MACHINE_TEST_ID).click();
+    await divAssignedMachineInRange.getByRole("button", { name: UNASSIGN_MACHINE_LABEL, exact: true }).click();
     await expectSingleSuccessToast(page, MACHINE_UNASSIGNED_MESSAGE);
     await expect(getButtonAssignToMachine(machineInRange)).toBeVisible();
 

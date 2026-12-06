@@ -34,7 +34,7 @@ import {
   QUANTITY_LABEL,
   REFERENCE_LABEL,
 } from "@/messages/common";
-import { NO_PRODUCTIONS_MESSAGE, PRODUCTION_ORDER_LABEL } from "@/messages/production-order";
+import { NO_PRODUCTIONS_MESSAGE, PRINT_LABEL_LABEL, PRODUCTION_ORDER_LABEL } from "@/messages/production-order";
 import { SELL_ORDER_LABEL } from "@/messages/sell-order";
 import type { TPartProductionHistory } from "@/queries/part-production";
 import { useQueryPartProductionHistory } from "@/queries/part-production";
@@ -159,6 +159,7 @@ function ButtonPrintPartProductionTag({
     <Button
       testId={BUTTON_PRINT_TAG_PART_PRODUCTION_TEST_ID}
       size="icon"
+      title={PRINT_LABEL_LABEL}
       disabled={isPrintingTag || printControls.isBusy || partQuantity <= 0}
       onClick={async () => printTag(productionOrderId, partQuantity)}
     >

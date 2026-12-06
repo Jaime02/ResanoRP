@@ -55,7 +55,7 @@ export default function ButtonModelAction({
         testId={dialogTriggerTestId}
         disabled={disabled}
         className={className}
-        aria-label={dialogTitle}
+        title={dialogTitle}
       >
         {icon}
         {triggerExtraComponents}

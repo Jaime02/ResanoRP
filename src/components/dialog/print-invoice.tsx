@@ -15,6 +15,7 @@ import {
   DIALOG_PRINT_INVOICE_CONTENT_TEST_ID,
 } from "@/lib/test-ids";
 import { DOWNLOAD_LABEL, PRINT_LABEL } from "@/messages/common";
+import { PRINT_INVOICE_LABEL } from "@/messages/invoice";
 import trpc from "@/trpc/trpc-client";
 
 function getInvoiceFileUrl(invoiceId: number) {
@@ -45,7 +46,12 @@ export default function DialogPrintInvoice({ invoiceId }: DialogPrintInvoiceProp
 
   return (
     <>
-      <Button testId={BUTTON_PRINT_INVOICE_TEST_ID} size="icon" onClick={() => void openPreview()}>
+      <Button
+        testId={BUTTON_PRINT_INVOICE_TEST_ID}
+        size="icon"
+        title={PRINT_INVOICE_LABEL}
+        onClick={() => void openPreview()}
+      >
         <PrinterIcon />
       </Button>
       <Dialog

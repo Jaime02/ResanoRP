@@ -211,6 +211,7 @@ export default function DialogMaterialLots({ material, onClose }: DialogMaterial
                   testId={BUTTON_MATERIAL_LOT_MOVEMENTS_TEST_ID}
                   size="icon"
                   variant="secondary"
+                  title={MATERIAL_LOT_MOVEMENTS_TITLE}
                   onClick={() => setMovementsMaterialLotId(row.original.id)}
                 >
                   <HistoryIcon />

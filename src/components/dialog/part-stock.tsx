@@ -16,7 +16,7 @@ import {
   DIALOG_PART_STOCK_TRIGGER_TEST_ID,
 } from "@/lib/test-ids";
 import { DATE_LABEL, UNKNOWN_LABEL, UPDATE_LABEL } from "@/messages/common";
-import { PART_STOCK_CURRENT_LABEL, PART_STOCK_UPDATE_QUANTITY_LABEL } from "@/messages/part";
+import { PART_STOCK_CURRENT_LABEL, PART_STOCK_UPDATE_QUANTITY_LABEL, STOCK_LABEL } from "@/messages/part";
 import type { TPartForm, TPartStockRecord } from "@/queries/part";
 
 interface DialogPartStockProps extends React.ComponentProps<typeof Dialog> {
@@ -42,7 +42,12 @@ export default function DialogPartStock({
 
   return (
     <Dialog {...props} open={isOpen} onOpenChange={setIsOpen}>
-      <DialogTrigger data-testid={DIALOG_PART_STOCK_TRIGGER_TEST_ID} variant="secondary" size="icon">
+      <DialogTrigger
+        data-testid={DIALOG_PART_STOCK_TRIGGER_TEST_ID}
+        variant="secondary"
+        size="icon"
+        title={STOCK_LABEL}
+      >
         <PackageOpenIcon />
       </DialogTrigger>
       <DialogContent data-testid={testId} isLoading={isLoading}>

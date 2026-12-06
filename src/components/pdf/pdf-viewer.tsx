@@ -8,6 +8,13 @@ import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import log from "@/logging/log";
 import { LogMessages, LoggerLevels } from "@/logging/types";
+import {
+  EXIT_FULL_SCREEN_LABEL,
+  FULL_SCREEN_LABEL,
+  ROTATE_LABEL,
+  ZOOM_IN_LABEL,
+  ZOOM_OUT_LABEL,
+} from "@/messages/common";
 
 let PDFViewerClient: ComponentType<PDFViewerClientProps>;
 
@@ -197,17 +204,23 @@ function PDFViewerToolbar({
         className,
       )}
     >
-      <Button size="icon" variant="secondary" onClick={zoomOut} disabled={disabled}>
+      <Button size="icon" variant="secondary" title={ZOOM_OUT_LABEL} onClick={zoomOut} disabled={disabled}>
         <ZoomOutIcon />
       </Button>
       <span className="w-[4ch] text-center text-sm text-muted-foreground">{`${Math.round(scale * 100)}%`}</span>
-      <Button size="icon" variant="secondary" onClick={zoomIn} disabled={disabled}>
+      <Button size="icon" variant="secondary" title={ZOOM_IN_LABEL} onClick={zoomIn} disabled={disabled}>
         <ZoomInIcon />
       </Button>
-      <Button size="icon" variant="secondary" onClick={rotateDocument} disabled={disabled}>
+      <Button size="icon" variant="secondary" title={ROTATE_LABEL} onClick={rotateDocument} disabled={disabled}>
         <RotateCwIcon />
       </Button>
-      <Button size="icon" variant="secondary" onClick={() => void toggleFullscreen()} disabled={disabled}>
+      <Button
+        size="icon"
+        variant="secondary"
+        title={fullScreen ? EXIT_FULL_SCREEN_LABEL : FULL_SCREEN_LABEL}
+        onClick={() => void toggleFullscreen()}
+        disabled={disabled}
+      >
         {fullScreen ? <Minimize2Icon /> : <Maximize2Icon />}
       </Button>
     </div>

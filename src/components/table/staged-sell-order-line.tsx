@@ -27,6 +27,7 @@ import {
 } from "@/lib/test-ids";
 import { BLUEPRINTS_OF_PART_TITLE } from "@/messages/blueprint";
 import { ACTIONS_LABEL, DESCRIPTION_LABEL, QUANTITY_LABEL, REFERENCE_LABEL } from "@/messages/common";
+import { PRINT_LABELS_TITLE, UNSTAGE_LINE_LABEL } from "@/messages/delivery-note";
 import { NO_SELECTED_PARTS_MESSAGE, SELL_ORDER_LABEL } from "@/messages/sell-order";
 import type { TTableSellOrderLineState } from "@/schemas/sell-order-line";
 import { CellDataType, TableMode } from "@/types";
@@ -135,6 +136,7 @@ export function TableStagedOrderLine({
                 />
                 <Button
                   testId={BUTTON_PRINT_TAG_TEST_ID}
+                  title={PRINT_LABELS_TITLE}
                   // Negated so a total left as NaN by a lone minus sign is disabled too
                   disabled={isLoading === true || !(row.original.quantity > 0)}
                   size="icon"
@@ -154,6 +156,7 @@ export function TableStagedOrderLine({
                 </Button>
                 <Button
                   testId={BUTTON_UNSTAGE_TEST_ID}
+                  title={UNSTAGE_LINE_LABEL}
                   disabled={isLoading}
                   variant="destructive"
                   size="icon"

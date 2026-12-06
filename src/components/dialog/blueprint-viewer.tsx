@@ -29,7 +29,7 @@ export default function DialogBlueprintViewer({
       {open === undefined && (
         <DialogTrigger
           testId={BUTTON_OPEN_BLUEPRINTS_TEST_ID}
-          aria-label={BLUEPRINTS_TITLE}
+          title={BLUEPRINTS_TITLE}
           variant="secondary"
           size="icon"
           disabled={blueprints === undefined || blueprints.length === 0}

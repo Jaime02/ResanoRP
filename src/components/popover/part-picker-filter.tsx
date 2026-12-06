@@ -9,7 +9,7 @@ import FieldLabel from "@/form/components/field-label";
 import FieldLayoutContainer from "@/form/components/field-layout-container";
 import { BUTTON_CLEAR_FILTERS_TEST_ID } from "@/lib/test-ids";
 import { useTableStateSearch } from "@/lib/use-table-state-search";
-import { PART_LABEL } from "@/messages/common";
+import { CLEAR_FILTER_LABEL, FILTER_LABEL, PART_LABEL } from "@/messages/common";
 import type { TTableState } from "@/schemas";
 import type { TDeliveryNoteFilters } from "@/schemas/delivery-note";
 import type { TSellOrderFilters } from "@/schemas/sell-order";
@@ -54,7 +54,7 @@ export default function PopoverPartPickerFilter({
   return (
     <div data-testid={testId} className="flex flex-row gap-1">
       <Popover>
-        <PopoverTrigger variant="secondary" size="icon">
+        <PopoverTrigger variant="secondary" size="icon" title={FILTER_LABEL}>
           <FunnelIcon />
         </PopoverTrigger>
         <PopoverContent>
@@ -71,7 +71,13 @@ export default function PopoverPartPickerFilter({
         </PopoverContent>
       </Popover>
       {partId != null && (
-        <Button testId={BUTTON_CLEAR_FILTERS_TEST_ID} size="icon" variant="destructive" onClick={() => setPartId(null)}>
+        <Button
+          testId={BUTTON_CLEAR_FILTERS_TEST_ID}
+          size="icon"
+          variant="destructive"
+          title={CLEAR_FILTER_LABEL}
+          onClick={() => setPartId(null)}
+        >
           <XIcon />
         </Button>
       )}

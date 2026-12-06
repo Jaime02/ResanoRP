@@ -28,6 +28,7 @@ import {
   ADMIN_ACCESS_TITLE,
   ADMIN_LOGIN_LOCKED_MESSAGE,
   ENTER_PASSWORD_LABEL,
+  getLoginAsMachineLabel,
   LOGIN_LABEL,
   SELECT_MACHINE_TITLE,
   SELECT_USER_TYPE_TITLE,
@@ -59,7 +60,12 @@ function MachineSelection() {
       ) : (
         <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
           {machines.map((machine) => (
-            <Button key={machine.id} className="justify-center" onClick={() => setUserModeMachine(machine)}>
+            <Button
+              key={machine.id}
+              className="justify-center"
+              title={getLoginAsMachineLabel(machine.name)}
+              onClick={() => setUserModeMachine(machine)}
+            >
               {machine.name}
             </Button>
           ))}

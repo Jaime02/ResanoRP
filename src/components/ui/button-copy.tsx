@@ -6,6 +6,7 @@ import { useAppContext } from "@/contexts/app-context";
 import { BUTTON_COPY_TEST_ID } from "@/lib/test-ids";
 import log from "@/logging/log";
 import { LogMessages, LoggerLevels } from "@/logging/types";
+import { COPY_LABEL } from "@/messages/common";
 
 interface ButtonCopyProps extends React.ComponentProps<typeof Button> {
   value?: string;
@@ -55,6 +56,7 @@ export default function ButtonCopy({ value, html, copiedTitle, ...props }: Butto
       testId={BUTTON_COPY_TEST_ID}
       variant={hasCopied ? "success" : "secondary"}
       size="icon"
+      title={COPY_LABEL}
       onClick={async () => handleCopy()}
       {...props}
     >

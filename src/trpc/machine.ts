@@ -12,7 +12,10 @@ import {
 import { handleMutationError } from "@/lib/handlers";
 import { isProductionFinished } from "@/lib/production-order";
 import { MACHINE_NAME_TAKEN_MESSAGE } from "@/messages/machine";
-import { ASSIGN_PRODUCTION_ORDER_REQUIRES_STOP_MESSAGE } from "@/messages/production-order";
+import {
+  ASSIGN_PRODUCTION_ORDER_REQUIRES_STOP_MESSAGE,
+  PRODUCTION_ORDER_NOT_FOUND_MESSAGE,
+} from "@/messages/production-order";
 import { requiredIdObjectSchema } from "@/schemas";
 import { createMachineSchema, updateMachineSchema } from "@/schemas/machine";
 import {
@@ -154,7 +157,7 @@ export default router({
           if (activeProductionOrder === undefined) {
             throw new TRPCError({
               code: "NOT_FOUND",
-              message: `Orden de producción con ID ${activeProductionOrderId} no encontrada`,
+              message: PRODUCTION_ORDER_NOT_FOUND_MESSAGE(activeProductionOrderId),
             });
           }
 
@@ -217,7 +220,7 @@ export default router({
           if (!(await getProductionOrderById(input.productionOrderId, tx))) {
             throw new TRPCError({
               code: "NOT_FOUND",
-              message: `Orden de producción con ID ${input.productionOrderId} no encontrada`,
+              message: PRODUCTION_ORDER_NOT_FOUND_MESSAGE(input.productionOrderId),
             });
           }
 
@@ -288,7 +291,7 @@ export default router({
           if (!updatedProductionOrder) {
             throw new TRPCError({
               code: "NOT_FOUND",
-              message: `Orden de producción con ID ${input.productionOrderId} no encontrada`,
+              message: PRODUCTION_ORDER_NOT_FOUND_MESSAGE(input.productionOrderId),
             });
           }
 

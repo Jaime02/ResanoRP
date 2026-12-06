@@ -34,6 +34,8 @@ function ButtonTakeMaterialLot({ materialId, productionOrderId }: { materialId: 
     [materialLots],
   );
 
+  if (availableMaterialLots.length === 0) return null;
+
   return (
     <DialogMaterialLotMovement
       mode={MaterialLotMovementMode.Take}
@@ -95,7 +97,7 @@ function MaterialLotsUsed({
           testId={getButtonRemoveUsedMaterialLotTestId(materialLot.id)}
           variant="destructive"
           size="icon"
-          aria-label={REMOVE_MATERIAL_LOT_LABEL}
+          title={REMOVE_MATERIAL_LOT_LABEL}
           disabled={isRemoving}
           onClick={() => void removeMaterialLot(materialLot.id)}
         >

@@ -59,6 +59,7 @@ import {
   mockMaterials,
   mockParts,
   mockProductionOrders,
+  mockRawMaterials,
 } from "@/tests/mock-data";
 import { assertFormSchemaErrors } from "@/tests/utils/components/form";
 import { getPopoverContent } from "@/tests/utils/components/popover";
@@ -803,9 +804,10 @@ test(
       await workflowAssignMachineToProductionOrder(page, productionOrderWithoutStock.id, otherIdleMachine);
       await workflowStartProductionOrderFromQueue(page, otherIdleMachine, productionOrderWithoutStock.id);
       for (const materialId of getMockPartMaterialIds(productionOrderWithoutStock.partId)) {
+        await expect(getPartMaterial(container, materialId)).toBeVisible();
         await expect(
           getMaterialMovementButton(getPartMaterial(container, materialId), MaterialLotMovementMode.Take),
-        ).toBeDisabled();
+        ).toHaveCount(0);
       }
     });
   },
@@ -815,8 +817,16 @@ test("a new Orden de producción records the Lotes with stock of its active Mate
   page,
   db,
 }) => {
+  const isMaterialActive = (materialId: number) => {
+    const material = mockMaterials.find(({ id }) => id === materialId)!;
+    return (
+      material.deletedAt === null &&
+      mockRawMaterials.find(({ id }) => id === material.rawMaterialId)!.deletedAt === null
+    );
+  };
   const getPickableMaterialLots = (partId: number) =>
     getMockPartMaterialIds(partId)
+      .filter(isMaterialActive)
       .flatMap(getMockPickableMaterialLots)
       .sort((a, b) => a.id - b.id);
   const activeParts = mockParts.filter((part) => part.deletedAt === null);

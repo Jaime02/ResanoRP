@@ -86,3 +86,4 @@ export const SHOW_TOTAL_QUANTITY_LABEL = "Mostrar cantidad total";
 export const WITH_COLUMNS_LABEL = "Con columnas";
 export const WITHOUT_COLUMNS_LABEL = "Sin columnas";
 export const SELL_ORDER_REFERENCE_TAKEN_MESSAGE = "El Cliente ya tiene un Pedido de venta con esa referencia";
+export const COPY_PENDING_SELL_ORDERS_LABEL = "Copiar Pedidos pendientes";

@@ -57,10 +57,14 @@ import {
   SIZE_LABEL,
 } from "@/messages/common";
 import {
+  ASSIGN_ANOTHER_MACHINE_LABEL,
   ASSIGN_LABEL,
+  ASSIGNED_MACHINE_LABEL,
   getAssignToMachineLabel,
   MACHINE_ASSIGNED_MESSAGE,
   MACHINE_UNASSIGNED_MESSAGE,
+  PRODUCED_MACHINE_LABEL,
+  PRODUCING_MACHINE_LABEL,
   PRODUCTION_ORDER_DELETE_MESSAGE,
   PRODUCTION_ORDER_DELETE_TITLE,
   PRODUCTION_ORDER_DELETED_MESSAGE,
@@ -68,6 +72,7 @@ import {
   PRODUCTION_ORDER_RESTORE_TITLE,
   PRODUCTION_ORDER_CREATE_TITLE,
   PRODUCTION_ORDER_RESTORED_MESSAGE,
+  UNASSIGN_MACHINE_LABEL,
 } from "@/messages/production-order";
 import { DELIVERY_LABEL } from "@/messages/sell-order";
 import type { TProductionOrderTableRow } from "@/queries/production-order";
@@ -255,7 +260,7 @@ export default function TableProductionOrder({
                 <div className="flex w-full flex-col gap-1">
                   {[...new Map(row.original.producedMachines.map((machine) => [machine.id, machine])).values()].map(
                     (machine) => (
-                      <Button key={machine.id} disabled clickable={false}>
+                      <Button key={machine.id} disabled clickable={false} title={PRODUCED_MACHINE_LABEL}>
                         {machine.name}
                       </Button>
                     ),
@@ -292,6 +297,8 @@ export default function TableProductionOrder({
                           className={row.original.assignedMachines.length === 0 ? "w-full" : "w-auto"}
                           triggerProps={{
                             size: row.original.assignedMachines.length === 0 ? undefined : "icon",
+                            title:
+                              row.original.assignedMachines.length === 0 ? undefined : ASSIGN_ANOTHER_MACHINE_LABEL,
                             variant: "success",
                           }}
                         />
@@ -305,7 +312,16 @@ export default function TableProductionOrder({
                           data-testid={getDivAssignedMachineTestId(machine.id)}
                           className="flex flex-row gap-1"
                         >
-                          <Button className="grow" disabled clickable={false}>
+                          <Button
+                            className="grow"
+                            disabled
+                            clickable={false}
+                            title={
+                              machine.activeProductionOrderId === row.original.id
+                                ? PRODUCING_MACHINE_LABEL
+                                : ASSIGNED_MACHINE_LABEL
+                            }
+                          >
                             {machine.activeProductionOrderId === row.original.id && <CogWorking />}
                             {machine.name}
                           </Button>
@@ -316,6 +332,7 @@ export default function TableProductionOrder({
                                 testId={BUTTON_UNASSIGN_MACHINE_TEST_ID}
                                 variant="destructive"
                                 size="icon"
+                                title={UNASSIGN_MACHINE_LABEL}
                                 onClick={async () => {
                                   void showToastOnTRPCMutation({
                                     mutation: trpc.machineProductionOrderQueue.delete.mutate({

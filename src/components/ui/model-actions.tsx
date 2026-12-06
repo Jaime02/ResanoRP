@@ -4,10 +4,12 @@ import ButtonDeleteModel from "@/components/table/button-delete-model";
 import ButtonRestoreModel from "@/components/table/button-restore-model";
 import { Button } from "@/components/ui/button";
 import { BUTTON_EDIT_TEST_ID, BUTTON_SUCCESS_TEST_ID } from "@/lib/test-ids";
+import { EDIT_LABEL, SELECT_LABEL } from "@/messages/common";
 
 interface ModelActionsProps {
   disabled?: boolean;
   onSuccess?: () => void;
+  successTitle?: string;
   onEdit?: () => void;
   deleteButton?: React.ComponentProps<typeof ButtonDeleteModel>;
   restoreButton?: React.ComponentProps<typeof ButtonRestoreModel>;
@@ -20,6 +22,7 @@ interface ModelActionsProps {
 export function ModelActions({
   disabled,
   onSuccess,
+  successTitle = SELECT_LABEL,
   onEdit,
   deleteButton,
   restoreButton,
@@ -32,12 +35,19 @@ export function ModelActions({
     <div className="flex justify-center gap-2">
       {extraComponentsStart}
       {onSuccess && (
-        <Button testId={buttonSuccessTestId} size="icon" variant="success" onClick={onSuccess} disabled={disabled}>
+        <Button
+          testId={buttonSuccessTestId}
+          size="icon"
+          variant="success"
+          title={successTitle}
+          onClick={onSuccess}
+          disabled={disabled}
+        >
           <PlusIcon />
         </Button>
       )}
       {onEdit && (
-        <Button testId={buttonEditTestId} size="icon" onClick={onEdit} disabled={disabled}>
+        <Button testId={buttonEditTestId} size="icon" title={EDIT_LABEL} onClick={onEdit} disabled={disabled}>
           <EditIcon />
         </Button>
       )}

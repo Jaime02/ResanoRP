@@ -477,7 +477,7 @@ export default function BaseTable<TRow extends TBaseModel, TState extends TTable
             <div className="flex shrink-0 items-center justify-center gap-2">
               <Button
                 size="icon"
-                aria-label={FIRST_PAGE_LABEL}
+                title={FIRST_PAGE_LABEL}
                 onClick={() => navigateToPage(() => 0)}
                 disabled={table.getCanPreviousPage() === false}
               >
@@ -485,7 +485,7 @@ export default function BaseTable<TRow extends TBaseModel, TState extends TTable
               </Button>
               <Button
                 size="icon"
-                aria-label={PREVIOUS_PAGE_LABEL}
+                title={PREVIOUS_PAGE_LABEL}
                 onClick={() => navigateToPage((currentPageIndex) => currentPageIndex - 1)}
                 disabled={table.getCanPreviousPage() === false}
               >
@@ -498,7 +498,7 @@ export default function BaseTable<TRow extends TBaseModel, TState extends TTable
                 )}
               </span>
               <Button
-                aria-label={NEXT_PAGE_LABEL}
+                title={NEXT_PAGE_LABEL}
                 size="icon"
                 onClick={() => navigateToPage((currentPageIndex) => currentPageIndex + 1)}
                 disabled={table.getCanNextPage() === false}
@@ -507,7 +507,7 @@ export default function BaseTable<TRow extends TBaseModel, TState extends TTable
               </Button>
               <Button
                 size="icon"
-                aria-label={LAST_PAGE_LABEL}
+                title={LAST_PAGE_LABEL}
                 onClick={() => navigateToPage(() => table.getPageCount() - 1)}
                 disabled={table.getCanNextPage() === false}
               >

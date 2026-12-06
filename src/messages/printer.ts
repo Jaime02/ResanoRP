@@ -36,3 +36,4 @@ export const PRINTER_FILE_UNAVAILABLE_MESSAGE = "No se pudo obtener el archivo a
 export const PRINTER_REACHABLE_MESSAGE = (printerName: string) => `${printerName} responde`;
 export const PRINTER_NOT_RESPONDING_MESSAGE = (printerName: string) => `${printerName} no responde`;
 export const PRINTER_UNREACHABLE_MESSAGE = (printerName: string) => `No se pudo enviar el archivo a ${printerName}`;
+export const PING_PRINTER_LABEL = "Comprobar conexión";

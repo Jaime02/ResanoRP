@@ -10,7 +10,10 @@ import {
 } from "@/db/schema";
 import { handleMutationError } from "@/lib/handlers";
 import { translatedEnums } from "@/lib/translations";
-import { PRODUCTION_ORDER_NOT_ASSIGNABLE_MESSAGE } from "@/messages/production-order";
+import {
+  PRODUCTION_ORDER_NOT_ASSIGNABLE_MESSAGE,
+  PRODUCTION_ORDER_NOT_FOUND_MESSAGE,
+} from "@/messages/production-order";
 import {
   addProductionOrderToMachineQueueSchema,
   moveProductionOrderToMachineQueueStartSchema,
@@ -45,7 +48,7 @@ export default router({
           if (!productionOrder) {
             throw new TRPCError({
               code: "NOT_FOUND",
-              message: `Orden de producción con ID ${input.productionOrderId} no encontrada`,
+              message: PRODUCTION_ORDER_NOT_FOUND_MESSAGE(input.productionOrderId),
             });
           }
           const productionOrderStatus = await dbGetProductionOrderStatus(productionOrder, tx);

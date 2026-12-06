@@ -119,7 +119,7 @@ function PartComponentTree({
               testId={BUTTON_PART_SET_NODE_BLUEPRINTS_TEST_ID}
               variant="secondary"
               size="icon"
-              aria-label={BLUEPRINTS_TITLE}
+              title={BLUEPRINTS_TITLE}
               disabled={component.blueprints.length === 0}
               onClick={() => onOpenBlueprints(component)}
             >

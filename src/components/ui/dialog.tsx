@@ -101,7 +101,7 @@ function DialogClose() {
   return (
     <BaseDialog.Close
       render={
-        <Button testId={BUTTON_CLOSE_TEST_ID} variant="secondary" size="icon" aria-label={CLOSE_LABEL}>
+        <Button testId={BUTTON_CLOSE_TEST_ID} variant="secondary" size="icon" title={CLOSE_LABEL}>
           <XIcon />
         </Button>
       }

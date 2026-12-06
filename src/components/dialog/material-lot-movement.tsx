@@ -74,7 +74,7 @@ export default function DialogMaterialLotMovement({
         testId={getButtonMaterialTestId(mode)}
         variant={variant}
         size={iconOnly === true ? "icon" : undefined}
-        aria-label={MODE_LABELS[mode]}
+        title={MODE_LABELS[mode]}
         disabled={disabled === true || materialLots.length === 0}
         onClick={() => setOpen(true)}
       >

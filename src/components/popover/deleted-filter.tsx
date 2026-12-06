@@ -7,6 +7,7 @@ import FieldLabel from "@/form/components/field-label";
 import FieldLayoutContainer from "@/form/components/field-layout-container";
 import { CHECKBOX_FILTER_DELETED_TEST_ID, POPOVER_DELETED_FILTER_TEST_ID } from "@/lib/test-ids";
 import { useTableStateSearch } from "@/lib/use-table-state-search";
+import { FILTER_LABEL } from "@/messages/common";
 import type { TTableState } from "@/schemas";
 import { replaceFilters } from "@/schemas/utils";
 
@@ -32,7 +33,7 @@ export default function PopoverDeletedFilter({
   return (
     <div data-testid={POPOVER_DELETED_FILTER_TEST_ID}>
       <Popover>
-        <PopoverTrigger variant="secondary" size="icon">
+        <PopoverTrigger variant="secondary" size="icon" title={FILTER_LABEL}>
           <FunnelIcon />
         </PopoverTrigger>
         <PopoverContent>

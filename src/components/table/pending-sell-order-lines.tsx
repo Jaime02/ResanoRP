@@ -51,6 +51,7 @@ import { cn } from "@/lib/utils";
 import {
   DESCRIPTION_LABEL,
   NOTES_LABEL,
+  OPTIONS_LABEL,
   PART_LABEL,
   PENDING_LABEL,
   QUANTITY_LABEL,
@@ -58,8 +59,10 @@ import {
   REFERENCE_LABEL,
   STATUS_LABEL,
 } from "@/messages/common";
+import { STAGE_LINE_LABEL } from "@/messages/delivery-note";
 import {
   DELIVERY_LABEL,
+  COPY_PENDING_SELL_ORDERS_LABEL,
   NO_PENDING_SELL_ORDERS_MESSAGE,
   PENDING_SELL_ORDERS_COPIED_MESSAGE,
   SELECT_CLIENT_FOR_PENDING_SELL_ORDERS_MESSAGE,
@@ -157,6 +160,7 @@ function ButtonCopyPendingSellOrderLines({ lines }: { lines?: Array<TPendingSell
   return (
     <ButtonCopy
       testId={BUTTON_COPY_PENDING_SELL_ORDERS_TEST_ID}
+      title={COPY_PENDING_SELL_ORDERS_LABEL}
       size="icon"
       disabled={lines === undefined || lines.length === 0}
       value={value}
@@ -290,6 +294,7 @@ export function TablePendingSellOrderLines({
                 />
                 <Button
                   testId={BUTTON_SUCCESS_TEST_ID}
+                  title={STAGE_LINE_LABEL}
                   variant="success"
                   size="icon"
                   clickable={stagedSellOrderLines && !stagedSellOrderLines.some((line) => line.id === row.original.id)}
@@ -333,7 +338,7 @@ export function TablePendingSellOrderLines({
           {headerEndContent}
           <div data-testid={POPOVER_PENDING_SELL_ORDER_LINES_SETTINGS_TEST_ID}>
             <Popover>
-              <PopoverTrigger variant="secondary" size="icon">
+              <PopoverTrigger variant="secondary" size="icon" title={OPTIONS_LABEL}>
                 <SettingsIcon />
               </PopoverTrigger>
               <PopoverContent>

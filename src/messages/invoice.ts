@@ -38,3 +38,4 @@ export const INVOICE_NOT_SENT_UNPRICED_MESSAGE = (deliveryNoteIds: Array<number>
   `No se ha enviado la Factura porque estos Albaranes tienen Líneas sin precio: ${deliveryNoteIds.join(", ")}`;
 export const NO_PENDING_INVOICES_TO_ACCOUNT_MESSAGE = "No hay Facturas pendientes de contabilizar";
 export const INVOICE_FILE_GENERATED_MESSAGE = "Factura generada";
+export const PRINT_INVOICE_LABEL = "Imprimir Factura";

@@ -6,6 +6,7 @@ import { dbGetProductionOrderStatus } from "@/db/functions/production-order";
 import { dbTableTreatmentReception, dbTableTreatmentShipment } from "@/db/schema";
 import { handleMutationError } from "@/lib/handlers";
 import { translatedEnums } from "@/lib/translations";
+import { PRODUCTION_ORDER_NOT_FOUND_MESSAGE } from "@/messages/production-order";
 import {
   PART_WITHOUT_COATING_MESSAGE,
   PRODUCTION_ORDER_NOT_SENDABLE_MESSAGE,
@@ -49,7 +50,7 @@ export default router({
             if (!productionOrder) {
               throw new TRPCError({
                 code: "NOT_FOUND",
-                message: `Orden de producción con ID ${item.productionOrderId} no encontrada`,
+                message: PRODUCTION_ORDER_NOT_FOUND_MESSAGE(item.productionOrderId),
               });
             }
             if (productionOrder.part.coatingId === null) {

@@ -242,9 +242,14 @@ function ButtonSendInvoice({ invoice }: ButtonSendInvoiceProps) {
   }
 
   return (
-    <Button testId={BUTTON_SEND_INVOICE_TEST_ID} size="icon" disabled={isSending} onClick={() => void sendInvoice()}>
+    <Button
+      testId={BUTTON_SEND_INVOICE_TEST_ID}
+      size="icon"
+      title={SEND_INVOICE_LABEL}
+      disabled={isSending}
+      onClick={() => void sendInvoice()}
+    >
       <MailIcon />
-      <span className="sr-only">{SEND_INVOICE_LABEL}</span>
     </Button>
   );
 }

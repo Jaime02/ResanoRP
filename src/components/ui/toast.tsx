@@ -37,7 +37,7 @@ export function ToastList() {
                 <Toast.Title data-testid={TOAST_TITLE_TEST_ID} className="grow font-bold text-nowrap" />
                 <Toast.Close
                   render={
-                    <Button data-testid={BUTTON_CLOSE_TEST_ID} size="icon" aria-label={CLOSE_LABEL} variant="outline">
+                    <Button data-testid={BUTTON_CLOSE_TEST_ID} size="icon" title={CLOSE_LABEL} variant="outline">
                       <XIcon className="text-black" />
                     </Button>
                   }

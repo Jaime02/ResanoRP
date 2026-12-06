@@ -33,9 +33,9 @@ export default function DialogUnaccountInvoice({ invoiceId, disabled }: DialogUn
           setIsOpen(true);
         }}
         disabled={disabled}
+        title={UNACCOUNT_INVOICE_TITLE}
       >
         <Undo2Icon />
-        <span className="sr-only">{UNACCOUNT_INVOICE_TITLE}</span>
       </AlertDialogTrigger>
       <AlertDialogContent data-testid={DIALOG_UNACCOUNT_INVOICE_CONTENT_TEST_ID}>
         <AlertDialogTitle>{UNACCOUNT_INVOICE_TITLE}</AlertDialogTitle>

@@ -6,6 +6,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from 
 import { BUTTON_CLEAR_TEST_ID, BUTTON_TRIGGER_TEST_ID, getPickerContentTestId } from "@/lib/test-ids";
 import { cn } from "@/lib/utils";
 import { SELECT_OPTION_PLACEHOLDER } from "@/messages/combobox";
+import { CLEAR_SELECTION_LABEL } from "@/messages/common";
 
 interface TParams {
   activeItemId: number | null;
@@ -85,6 +86,7 @@ export default function Picker<T extends TParams>({
       {clearable && formattedActiveItem !== null && (
         <Button
           data-testid={BUTTON_CLEAR_TEST_ID}
+          title={CLEAR_SELECTION_LABEL}
           size="icon"
           variant="destructive"
           onClick={() => {

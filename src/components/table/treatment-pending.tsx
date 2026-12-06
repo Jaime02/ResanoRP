@@ -37,6 +37,7 @@ import {
   PENDING_TO_SEND_TITLE,
   PRODUCED_QUANTITY_LABEL,
   SEND_LABEL,
+  SEND_ALL_PENDING_LABEL,
   SEND_TO_TREATMENT_LABEL,
   SENT_QUANTITY_LABEL,
 } from "@/messages/treatment";
@@ -116,6 +117,7 @@ export default function TableTreatmentPending({ state }: { state?: TTableTreatme
                 />
                 <Button
                   testId={BUTTON_SEND_ALL_PENDING_TEST_ID}
+                  title={SEND_ALL_PENDING_LABEL}
                   variant="success"
                   size="icon"
                   clickable={!isSendQuantityFilled(row.original)}

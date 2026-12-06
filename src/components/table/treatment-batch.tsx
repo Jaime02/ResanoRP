@@ -44,6 +44,7 @@ import {
   SENT_QUANTITY_LABEL,
   SHIPMENT_DELETED_MESSAGE,
   RECEIVE_LABEL,
+  RECEIVE_ALL_PENDING_LABEL,
   RECEPTIONS_LABEL,
   WITHOUT_ORDER_LABEL,
 } from "@/messages/treatment";
@@ -180,6 +181,7 @@ export default function TableTreatmentBatch({ batch }: { batch: TTreatmentBatch 
                 {row.original.pendingQuantity > 0 && (
                   <Button
                     testId={BUTTON_RECEIVE_ALL_PENDING_TEST_ID}
+                    title={RECEIVE_ALL_PENDING_LABEL}
                     variant="success"
                     size="icon"
                     clickable={!isReceiveQuantityFilled(row.original)}

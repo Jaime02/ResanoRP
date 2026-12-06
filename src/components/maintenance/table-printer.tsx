@@ -26,6 +26,7 @@ import {
   PRINTER_DELETE_MESSAGE,
   PRINTER_DELETE_TITLE,
   PRINTER_DELETED_MESSAGE,
+  PING_PRINTER_LABEL,
   PRINTER_FOR_TAGS_LABEL,
   PRINTER_REACHABLE_MESSAGE,
 } from "@/messages/printer";
@@ -52,6 +53,7 @@ function ButtonPingPrinter({ printerId, printerName }: { printerId: number; prin
       testId={BUTTON_PING_PRINTER_TEST_ID}
       size="icon"
       variant="secondary"
+      title={PING_PRINTER_LABEL}
       disabled={isPinging}
       onClick={async () => {
         setIsPinging(true);
