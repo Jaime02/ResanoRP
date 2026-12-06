@@ -2,7 +2,6 @@ import { and, eq, gte, inArray, isNull, lte, materialize, not, or, sum, useLiveQ
 import type { InitialQueryBuilder, Ref } from "@tanstack/react-db";
 import { useMemo } from "react";
 
-import blueprintCollection from "@/collections/blueprint";
 import clientCollection from "@/collections/client";
 import coatingCollection from "@/collections/coating";
 import partCollection from "@/collections/part";
@@ -25,9 +24,6 @@ function treatmentPart(q: InitialQueryBuilder, owner: Ref<{ partId: number }>) {
       .select(({ part }) => ({
         id: part.id,
         description: part.description,
-        blueprints: materialize(
-          q.from({ blueprint: blueprintCollection }).where(({ blueprint }) => eq(blueprint.partId, part.id)),
-        ),
         references: materialize(
           q
             .from({ partReference: partReferenceCollection })
@@ -90,7 +86,6 @@ function productionOrderSellOrderLine(q: InitialQueryBuilder, productionOrder: R
 
 // The tables the pending and the unfiltered batch queries read, synced together so they arrive in one request
 const TREATMENT_COLLECTIONS = [
-  blueprintCollection,
   clientCollection,
   coatingCollection,
   partCollection,

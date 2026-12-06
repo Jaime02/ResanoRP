@@ -2,7 +2,7 @@ import { useDbClient } from "@tanstack/react-db";
 import { useNavigate } from "@tanstack/react-router";
 import type { Row } from "@tanstack/react-table";
 import { FunnelIcon, PlusIcon, XIcon } from "lucide-react";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useMemo } from "react";
 
 import machineProductionOrderQueueCollection from "@/collections/machine-production-order-queue";
 import productionOrderCollection from "@/collections/production-order";
@@ -45,6 +45,7 @@ import {
   TABLE_PRODUCTION_ORDER_TEST_ID,
   getDivAssignedMachineTestId,
 } from "@/lib/test-ids";
+import { useRowPreview } from "@/lib/use-row-preview";
 import { BLUEPRINTS_TITLE } from "@/messages/blueprint";
 import {
   ACTIONS_LABEL,
@@ -100,9 +101,6 @@ const DIMENSION_FILTER_IDS = {
   shapeId: "partShapeId",
 } satisfies Record<string, TProductionOrderFilters[number]["id"]>;
 
-// Crossing rows on the way to another one would otherwise start and cancel a PDF load per row
-const BLUEPRINT_HOVER_DELAY_MS = 100;
-
 const columnHelper = createTableColumnHelper<TProductionOrderTableRow>();
 
 export default function TableProductionOrder({
@@ -132,16 +130,7 @@ export default function TableProductionOrder({
       }),
     [dbClient, showToastOnTransaction],
   );
-  const [hoveredProductionOrderId, setHoveredProductionOrderId] = useState<number | null>(null);
-  const [pinnedProductionOrderId, setPinnedProductionOrderId] = useState<number | null>(null);
-  const hoverTimeoutRef = useRef<ReturnType<typeof setTimeout>>(undefined);
-
-  useEffect(
-    () => () => {
-      clearTimeout(hoverTimeoutRef.current);
-    },
-    [],
-  );
+  const blueprintPreview = useRowPreview((productionOrderId: number) => productionOrderId);
 
   const handleOpenEditDialog = useCallback(
     async (productionOrderId: number) => {
@@ -435,9 +424,8 @@ export default function TableProductionOrder({
     ],
   );
 
-  const shownProductionOrderId = pinnedProductionOrderId ?? hoveredProductionOrderId;
   const shownProductionOrder = productionOrders.find(
-    (productionOrder) => productionOrder.id === shownProductionOrderId,
+    (productionOrder) => productionOrder.id === blueprintPreview.shown,
   );
 
   return (
@@ -455,18 +443,7 @@ export default function TableProductionOrder({
           isLoading={props.isLoading === true || isLoadingProductionOrders}
           renderSubRows={ProductionOrderSubRow}
           getRowVariant={(row) => (row.urgent ? "urgent" : undefined)}
-          onRowHover={(row) => {
-            clearTimeout(hoverTimeoutRef.current);
-            if (row && pinnedProductionOrderId === null) {
-              hoverTimeoutRef.current = setTimeout(() => setHoveredProductionOrderId(row.id), BLUEPRINT_HOVER_DELAY_MS);
-            }
-          }}
-          onRowClick={(row) => {
-            clearTimeout(hoverTimeoutRef.current);
-            setHoveredProductionOrderId(row.id);
-            setPinnedProductionOrderId(pinnedProductionOrderId === row.id ? null : row.id);
-          }}
-          isRowSelected={(row) => row.id === pinnedProductionOrderId}
+          {...blueprintPreview.getRowProps((row: TProductionOrderTableRow) => row.id)}
           headerEndContent={
             isAdmin && (
               <ButtonLink variant="success" to="/create-production-order">

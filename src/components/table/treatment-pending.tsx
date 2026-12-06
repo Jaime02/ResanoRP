@@ -1,9 +1,9 @@
 import { CheckIcon, PlusIcon, SendIcon } from "lucide-react";
 import { useMemo, useState } from "react";
 
-import DialogBlueprintViewer from "@/components/dialog/blueprint-viewer";
 import DialogSendPartTreatment from "@/components/dialog/send-part-treatment";
 import BaseTable from "@/components/table/base-table";
+import type { PublicBaseTableProps } from "@/components/table/base-table";
 import {
   DEFAULT_CLIENT_COLUMN_SIZE,
   DEFAULT_DESCRIPTION_COLUMN_SIZE,
@@ -53,7 +53,14 @@ const columnHelper = createTableColumnHelper<TTreatmentPendingRow>();
 
 const isSendQuantityFilled = (row: TTreatmentPendingRow) => (row.sendQuantity ?? 0) >= row.unsentQuantity;
 
-export default function TableTreatmentPending({ state }: { state?: TTableTreatmentPendingState }) {
+interface TableTreatmentPendingProps extends Pick<
+  PublicBaseTableProps<TTreatmentPendingRow>,
+  "onRowHover" | "onRowClick" | "isRowSelected"
+> {
+  state?: TTableTreatmentPendingState;
+}
+
+export default function TableTreatmentPending({ state, ...props }: TableTreatmentPendingProps) {
   const { showToastOnTRPCMutation } = useAppContext();
   const { data: pendingProductionOrders, isLoading } = useQueryTreatmentPendingProductionOrders();
   const [sendQuantities, setSendQuantities] = useState(new Map<number, number | null>());
@@ -110,28 +117,22 @@ export default function TableTreatmentPending({ state }: { state?: TTableTreatme
         cell: ({ row }) => (
           <ModelActions
             extraComponentsStart={
-              <>
-                <DialogBlueprintViewer
-                  title={`Planos del Artículo ${row.original.part?.description ?? ""}`}
-                  blueprints={row.original.part?.blueprints}
-                />
-                <Button
-                  testId={BUTTON_SEND_ALL_PENDING_TEST_ID}
-                  title={SEND_ALL_PENDING_LABEL}
-                  variant="success"
-                  size="icon"
-                  clickable={!isSendQuantityFilled(row.original)}
-                  onClick={() => {
-                    if (!isSendQuantityFilled(row.original)) {
-                      setSendQuantities((previous) =>
-                        new Map(previous).set(row.original.id, row.original.unsentQuantity),
-                      );
-                    }
-                  }}
-                >
-                  {isSendQuantityFilled(row.original) ? <CheckIcon /> : <PlusIcon />}
-                </Button>
-              </>
+              <Button
+                testId={BUTTON_SEND_ALL_PENDING_TEST_ID}
+                title={SEND_ALL_PENDING_LABEL}
+                variant="success"
+                size="icon"
+                clickable={!isSendQuantityFilled(row.original)}
+                onClick={() => {
+                  if (!isSendQuantityFilled(row.original)) {
+                    setSendQuantities((previous) =>
+                      new Map(previous).set(row.original.id, row.original.unsentQuantity),
+                    );
+                  }
+                }}
+              >
+                {isSendQuantityFilled(row.original) ? <CheckIcon /> : <PlusIcon />}
+              </Button>
             }
           />
         ),
@@ -166,6 +167,7 @@ export default function TableTreatmentPending({ state }: { state?: TTableTreatme
       state={state}
       isLoading={isLoading}
       noDataMessage={NO_PARTS_PENDING_TO_BE_DELIVERED_TO_TREATMENT_MESSAGE}
+      {...props}
       onRowChange={(cell, value) =>
         setSendQuantities((previous) => new Map(previous).set(cell.row.original.id, value as number | null))
       }

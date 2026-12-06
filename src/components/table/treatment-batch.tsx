@@ -1,8 +1,8 @@
 import { CheckIcon, PackageCheckIcon, PlusIcon } from "lucide-react";
 import { useMemo, useState } from "react";
 
-import DialogBlueprintViewer from "@/components/dialog/blueprint-viewer";
 import BaseTable from "@/components/table/base-table";
+import type { PublicBaseTableProps } from "@/components/table/base-table";
 import ButtonDeleteModel from "@/components/table/button-delete-model";
 import {
   DEFAULT_CLIENT_COLUMN_SIZE,
@@ -58,7 +58,14 @@ const columnHelper = createTableColumnHelper<TTreatmentBatchRow>();
 
 const isReceiveQuantityFilled = (row: TTreatmentBatchRow) => (row.receiveQuantity ?? 0) >= row.pendingQuantity;
 
-export default function TableTreatmentBatch({ batch }: { batch: TTreatmentBatch }) {
+interface TableTreatmentBatchProps extends Pick<
+  PublicBaseTableProps<TTreatmentBatchRow>,
+  "onRowHover" | "onRowClick" | "isRowSelected"
+> {
+  batch: TTreatmentBatch;
+}
+
+export default function TableTreatmentBatch({ batch, ...props }: TableTreatmentBatchProps) {
   const { showToastOnTRPCMutation } = useAppContext();
   const [receiveQuantities, setReceiveQuantities] = useState(new Map<number, number | null>());
   const [isReceiving, setIsReceiving] = useState(false);
@@ -75,6 +82,11 @@ export default function TableTreatmentBatch({ batch }: { batch: TTreatmentBatch 
     row.receiveQuantity !== null && row.receiveQuantity > 0
       ? [{ quantity: row.receiveQuantity, treatmentShipmentId: row.id }]
       : [],
+  );
+
+  const hasReceptions = batch.treatmentShipments.some((shipment) => shipment.treatmentReceptions.length > 0);
+  const hasPendingDifferentFromSent = batch.treatmentShipments.some(
+    (shipment) => shipment.pendingQuantity !== shipment.quantity,
   );
 
   const columns = useMemo(
@@ -104,7 +116,6 @@ export default function TableTreatmentBatch({ batch }: { batch: TTreatmentBatch 
         ),
         header: REFERENCE_LABEL,
         id: "reference",
-        enableResizing: true,
         size: DEFAULT_REFERENCE_COLUMN_SIZE,
       }),
       columnHelper.display({
@@ -127,36 +138,42 @@ export default function TableTreatmentBatch({ batch }: { batch: TTreatmentBatch 
         id: "coating",
       }),
       columnHelper.accessor("quantity", { header: SENT_QUANTITY_LABEL, id: "quantity" }),
-      columnHelper.accessor("pendingQuantity", { header: PENDING_LABEL, id: "pendingQuantity" }),
-      columnHelper.display({
-        cell: ({ row }) => (
-          <div className="flex flex-col gap-1">
-            {row.original.treatmentReceptions.map((treatmentReception) => (
-              <div
-                key={treatmentReception.id}
-                data-testid={getDivTreatmentReceptionTestId(treatmentReception.id)}
-                className="flex flex-row items-center justify-between gap-2"
-              >
-                {formatPartUnits(treatmentReception.quantity)} |{" "}
-                {formatDate(treatmentReception.receivedAt, DateFormat.Datetime)}
-                <ButtonDeleteModel
-                  dialogTriggerTestId={BUTTON_DELETE_RECEPTION_TEST_ID}
-                  dialogTitle={DELETE_RECEPTION_TITLE}
-                  dialogDescription={DELETE_RECEPTION_MESSAGE}
-                  onConfirm={() =>
-                    void showToastOnTRPCMutation({
-                      mutation: trpc.treatment.deleteReception.mutate({ id: treatmentReception.id }),
-                      onSuccess: { title: RECEPTION_DELETED_MESSAGE },
-                    })
-                  }
-                />
-              </div>
-            ))}
-          </div>
-        ),
-        header: RECEPTIONS_LABEL,
-        id: "treatmentReceptions",
-      }),
+      ...(hasPendingDifferentFromSent
+        ? [columnHelper.accessor("pendingQuantity", { header: PENDING_LABEL, id: "pendingQuantity" })]
+        : []),
+      ...(hasReceptions
+        ? [
+            columnHelper.display({
+              cell: ({ row }) => (
+                <div className="flex flex-col gap-1">
+                  {row.original.treatmentReceptions.map((treatmentReception) => (
+                    <div
+                      key={treatmentReception.id}
+                      data-testid={getDivTreatmentReceptionTestId(treatmentReception.id)}
+                      className="flex flex-row items-center justify-between gap-2"
+                    >
+                      {formatPartUnits(treatmentReception.quantity)} |{" "}
+                      {formatDate(treatmentReception.receivedAt, DateFormat.Datetime)}
+                      <ButtonDeleteModel
+                        dialogTriggerTestId={BUTTON_DELETE_RECEPTION_TEST_ID}
+                        dialogTitle={DELETE_RECEPTION_TITLE}
+                        dialogDescription={DELETE_RECEPTION_MESSAGE}
+                        onConfirm={() =>
+                          void showToastOnTRPCMutation({
+                            mutation: trpc.treatment.deleteReception.mutate({ id: treatmentReception.id }),
+                            onSuccess: { title: RECEPTION_DELETED_MESSAGE },
+                          })
+                        }
+                      />
+                    </div>
+                  ))}
+                </div>
+              ),
+              header: RECEPTIONS_LABEL,
+              id: "treatmentReceptions",
+            }),
+          ]
+        : []),
       ...(batch.isReceived
         ? []
         : [
@@ -173,30 +190,24 @@ export default function TableTreatmentBatch({ batch }: { batch: TTreatmentBatch 
         cell: ({ row }) => (
           <ModelActions
             extraComponentsStart={
-              <>
-                <DialogBlueprintViewer
-                  title={`Planos del Artículo ${row.original.part?.description ?? ""}`}
-                  blueprints={row.original.part?.blueprints}
-                />
-                {row.original.pendingQuantity > 0 && (
-                  <Button
-                    testId={BUTTON_RECEIVE_ALL_PENDING_TEST_ID}
-                    title={RECEIVE_ALL_PENDING_LABEL}
-                    variant="success"
-                    size="icon"
-                    clickable={!isReceiveQuantityFilled(row.original)}
-                    onClick={() => {
-                      if (!isReceiveQuantityFilled(row.original)) {
-                        setReceiveQuantities((previous) =>
-                          new Map(previous).set(row.original.id, row.original.pendingQuantity),
-                        );
-                      }
-                    }}
-                  >
-                    {isReceiveQuantityFilled(row.original) ? <CheckIcon /> : <PlusIcon />}
-                  </Button>
-                )}
-              </>
+              row.original.pendingQuantity > 0 && (
+                <Button
+                  testId={BUTTON_RECEIVE_ALL_PENDING_TEST_ID}
+                  title={RECEIVE_ALL_PENDING_LABEL}
+                  variant="success"
+                  size="icon"
+                  clickable={!isReceiveQuantityFilled(row.original)}
+                  onClick={() => {
+                    if (!isReceiveQuantityFilled(row.original)) {
+                      setReceiveQuantities((previous) =>
+                        new Map(previous).set(row.original.id, row.original.pendingQuantity),
+                      );
+                    }
+                  }}
+                >
+                  {isReceiveQuantityFilled(row.original) ? <CheckIcon /> : <PlusIcon />}
+                </Button>
+              )
             }
             {...(row.original.treatmentReceptions.length === 0 && {
               deleteButton: {
@@ -215,7 +226,7 @@ export default function TableTreatmentBatch({ batch }: { batch: TTreatmentBatch 
         id: "actions",
       }),
     ],
-    [batch.isReceived, showToastOnTRPCMutation],
+    [batch.isReceived, hasPendingDifferentFromSent, hasReceptions, showToastOnTRPCMutation],
   );
 
   return (
@@ -227,6 +238,7 @@ export default function TableTreatmentBatch({ batch }: { batch: TTreatmentBatch 
       rows={rows}
       // A batch is a single shipment, so all of it is shown at once
       state={{ pagination: null }}
+      {...props}
       onRowChange={(cell, value) =>
         setReceiveQuantities((previous) => new Map(previous).set(cell.row.original.id, value as number | null))
       }

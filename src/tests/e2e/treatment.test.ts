@@ -34,10 +34,13 @@ import {
   PICKER_TREATMENT_HISTORY_PART_TEST_ID,
   TABLE_PRODUCTION_ORDER_TEST_ID,
   TABLE_SELL_ORDER_LINE_TEST_ID,
+  getCardBlueprintTestId,
   getDivTreatmentReceptionTestId,
   getTableTreatmentBatchTestId,
 } from "@/lib/test-ids";
 import { translatedEnums } from "@/lib/translations";
+import { BLUEPRINTS_EMPTY_MESSAGE } from "@/messages/blueprint";
+import { PENDING_LABEL } from "@/messages/common";
 import {
   TREATMENT_HISTORY_EMPTY_MESSAGE,
   TREATMENT_LABEL,
@@ -46,6 +49,7 @@ import {
   PART_WITHOUT_COATING_MESSAGE,
   PRODUCTION_ORDER_NOT_SENDABLE_MESSAGE,
   PRODUCTION_ORDER_PART_WITHOUT_COATING_MESSAGE,
+  RECEPTIONS_LABEL,
   SHIPMENT_PENDING_QUANTITY_EXCEEDED_MESSAGE,
   SHIPMENT_WITH_RECEPTIONS_MESSAGE,
 } from "@/messages/treatment";
@@ -53,6 +57,7 @@ import { ProductionOrderStatus } from "@/schemas/production-order";
 import { SellOrderLineStatus } from "@/schemas/sell-order-line";
 import {
   MOCK_INITIAL_DATE,
+  mockBlueprints,
   mockCoatings,
   mockMachines,
   mockParts,
@@ -236,6 +241,8 @@ test("list the parts pending to send and the batches out and back", async ({ pag
       await assertTableRowCount(tableBatch, batch.treatmentShipments.length);
       await expect(otherSection.getByTestId(getTableTreatmentBatchTestId(batch.sentAt.getTime()))).toHaveCount(0);
       await expect(getButtonReceiveTreatment(tableBatch)).toHaveCount(batch.isReceived ? 0 : 1);
+      await expect(tableBatch.getByRole("columnheader", { name: RECEPTIONS_LABEL })).toBeVisible();
+      await expect(tableBatch.getByRole("columnheader", { name: PENDING_LABEL })).toBeVisible();
 
       for (const shipment of batch.treatmentShipments) {
         const row = getTableRowByTestId(tableBatch, shipment.id);
@@ -370,9 +377,11 @@ for (const [userMode, machineId] of [
     for (const shipment of newShipments) {
       const row = getTableRowByTestId(tableNewBatch, shipment.id);
       await expect(row.getByTestId("quantity")).toHaveText(String(shipment.quantity));
-      await expect(row.getByTestId("pendingQuantity")).toHaveText(String(shipment.quantity));
       await expect(row.getByTestId(BUTTON_DELETE_TEST_ID)).toBeVisible();
     }
+    // Nothing came back yet, so the pending parts are the sent ones
+    await expect(tableNewBatch.getByRole("columnheader", { name: RECEPTIONS_LABEL })).toHaveCount(0);
+    await expect(tableNewBatch.getByRole("columnheader", { name: PENDING_LABEL })).toHaveCount(0);
 
     expect(
       await dbGetProductionOrderStatus(
@@ -474,7 +483,7 @@ test("undo a shipment and a reception", async ({ page, db }) => {
       await workflowDeleteTreatmentReception(page, batchOut.sentAt, reception.id);
       await expect(row.getByTestId(getDivTreatmentReceptionTestId(reception.id))).toHaveCount(0);
     }
-    await expect(row.getByTestId("pendingQuantity")).toHaveText(String(shipmentWithReceptions.quantity));
+    await expect(tableBatchOut.getByRole("columnheader", { name: PENDING_LABEL })).toHaveCount(0);
     await expect(row.getByTestId(BUTTON_DELETE_TEST_ID)).toBeVisible();
   });
 
@@ -747,6 +756,65 @@ test("receiving the parts another tab receives meanwhile is rejected", async ({ 
   ).toEqual([{ quantity: 1, treatmentShipmentId: shipment.id }]);
 });
 
+test("hovering a row of any table shows the blueprints of its part beside them until one is clicked", async ({
+  page,
+}) => {
+  const getFirstBlueprint = (partId: number) => mockBlueprints.find((blueprint) => blueprint.partId === partId);
+  const pendingWithBlueprints = pendingProductionOrders.find(({ productionOrder }) =>
+    getFirstBlueprint(productionOrder.partId),
+  );
+  const pendingWithoutBlueprints = pendingProductionOrders.find(
+    ({ productionOrder }) => !getFirstBlueprint(productionOrder.partId),
+  );
+  const shipmentWithBlueprints = batchOut.treatmentShipments.find((shipment) => getFirstBlueprint(shipment.partId));
+  expect(pendingWithBlueprints, "Wrong test set up: A pending part should have blueprints").toBeDefined();
+  expect(pendingWithoutBlueprints, "Wrong test set up: A pending part should have no blueprints").toBeDefined();
+  expect(shipmentWithBlueprints, "Wrong test set up: A part out should have blueprints").toBeDefined();
+
+  await gotoTreatment(page);
+  const { tablePending } = getTreatmentLocators(page);
+  const rowPendingWithBlueprints = getTableRowByTestId(tablePending, pendingWithBlueprints!.productionOrder.id);
+  const rowPendingWithoutBlueprints = getTableRowByTestId(tablePending, pendingWithoutBlueprints!.productionOrder.id);
+  const rowShipment = getTableRowByTestId(getTableTreatmentBatch(page, batchOut.sentAt), shipmentWithBlueprints!.id);
+  const cardPendingBlueprint = page.getByTestId(
+    getCardBlueprintTestId(getFirstBlueprint(pendingWithBlueprints!.productionOrder.partId)!.id),
+  );
+  const cardShipmentBlueprint = page.getByTestId(
+    getCardBlueprintTestId(getFirstBlueprint(shipmentWithBlueprints!.partId)!.id),
+  );
+  const noBlueprints = page.getByText(BLUEPRINTS_EMPTY_MESSAGE);
+
+  await test.step("hovering a row shows its blueprints", async () => {
+    await rowPendingWithBlueprints.hover();
+    await expect(cardPendingBlueprint).toBeVisible();
+    await rowPendingWithoutBlueprints.hover();
+    await expect(noBlueprints).toBeVisible();
+    await rowShipment.hover();
+    await expect(cardShipmentBlueprint).toBeVisible();
+  });
+
+  await test.step("typing a quantity does not pin the row", async () => {
+    await getEditableCellById(rowPendingWithoutBlueprints, "sendQuantity").click();
+    await expect(rowPendingWithoutBlueprints).not.toHaveAttribute("data-selected");
+  });
+
+  await test.step("clicking a row pins its blueprints, even when hovering the rows of another table", async () => {
+    await rowShipment.getByTestId("description").click();
+    await expect(rowShipment).toHaveAttribute("data-selected");
+    await rowPendingWithoutBlueprints.hover();
+    await expect(rowPendingWithoutBlueprints).not.toHaveAttribute("data-selected");
+    await expect(noBlueprints).not.toBeVisible();
+    await expect(cardShipmentBlueprint).toBeVisible();
+  });
+
+  await test.step("clicking the pinned row again unpins it", async () => {
+    await rowShipment.getByTestId("description").click();
+    await expect(rowShipment).not.toHaveAttribute("data-selected");
+    await rowPendingWithoutBlueprints.hover();
+    await expect(noBlueprints).toBeVisible();
+  });
+});
+
 test("the plus buttons fill in every pending part and turn into a check", async ({ page }) => {
   await gotoTreatment(page);
   const { tablePending } = getTreatmentLocators(page);
@@ -814,7 +882,7 @@ test("more parts than the pending ones can be sent", async ({ page }) => {
   for (const shipment of newShipments) {
     // Every part sent leaves the pending table, the extra ones too
     await expect(getTableRowByTestId(tablePending, shipment.productionOrderId!)).toHaveCount(0);
-    await expect(getTableRowByTestId(tableNewBatch, shipment.id).getByTestId("pendingQuantity")).toHaveText(
+    await expect(getTableRowByTestId(tableNewBatch, shipment.id).getByTestId("quantity")).toHaveText(
       String(shipment.quantity),
     );
     expect(await dbGetProductionOrderStatus((await getProductionOrderById(shipment.productionOrderId!))!)).toBe(
@@ -1034,7 +1102,7 @@ test("parts without a production order can be sent to the treatment", async ({ p
   );
   await expect(row.getByTestId("productionOrderId")).toHaveText(WITHOUT_ORDER_LABEL);
   await expect(row.getByTestId("description")).toHaveText(coatedPart.description);
-  await expect(row.getByTestId("pendingQuantity")).toHaveText(String(quantity));
+  await expect(row.getByTestId("quantity")).toHaveText(String(quantity));
 
   await workflowReceiveFromTreatment(page, shipment.sentAt, [{ quantity, treatmentShipmentId: shipment.id }]);
   expect((await getNewTreatmentReceptions()).map((reception) => reception.quantity)).toEqual([quantity]);
