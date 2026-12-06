@@ -165,7 +165,7 @@ export function Combobox<TItem extends TBaseModel>({
                   <Input
                     id={id}
                     testId={COMBOBOX_INPUT_FILTER_TEST_ID}
-                    className="w-full"
+                    className="w-full shrink-0"
                     placeholder={FILTER_PLACEHOLDER}
                     {...(filter !== undefined && { value: filter })}
                     onChange={(e) => {

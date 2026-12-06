@@ -4,6 +4,7 @@ import { useEffect, useMemo, useRef } from "react";
 
 import DialogBlueprintViewer from "@/components/dialog/blueprint-viewer";
 import DialogPartTag from "@/components/dialog/delivery-note-line-tag";
+import SellOrderLink from "@/components/sell-order-link";
 import type { PublicBaseTableProps } from "@/components/table/base-table";
 import BaseTable from "@/components/table/base-table";
 import {
@@ -80,9 +81,7 @@ export function TableStagedOrderLine({
           <div className="flex flex-row flex-wrap gap-1">
             {[...new Map(row.original.lines.map((line) => [line.sellOrder.id, line.sellOrder])).values()].map(
               (sellOrder) => (
-                <ButtonLink key={sellOrder.id} to="/sell-order/$id" params={{ id: sellOrder.id }} target="_blank">
-                  {sellOrder.clientReference ?? String(sellOrder.id)}
-                </ButtonLink>
+                <SellOrderLink key={sellOrder.id} sellOrder={sellOrder} />
               ),
             )}
           </div>

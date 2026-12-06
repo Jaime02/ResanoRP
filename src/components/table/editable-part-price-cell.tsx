@@ -32,7 +32,7 @@ export default function EditablePartPriceCell({
     <div className="flex flex-row gap-1">
       <PriceInput
         testId={INPUT_PART_PRICE_TEST_ID}
-        className="w-auto min-w-18"
+        className="w-auto min-w-22"
         min={-Infinity}
         value={value}
         onValueChange={setValue}

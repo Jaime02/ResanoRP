@@ -454,6 +454,7 @@ export const TOAST_TITLE_TEST_ID = "toast-title";
 export const TOAST_VIEWPORT_TEST_ID = "toast-viewport";
 export const TOOLTIP_DELETED_TEST_ID = "tooltip-deleted";
 export const TOOLTIP_INACTIVE_MATERIAL_TEST_ID = "tooltip-inactive-material";
+export const TOOLTIP_PART_NOTES_TEST_ID = "tooltip-part-notes";
 export const TOOLTIP_PART_REFERENCES_TEST_ID = "tooltip-part-references";
 export const TOOLTIP_PART_SET_TEST_ID = "tooltip-part-set";
 export const TOOLTIP_QUALITY_CHECK_ISSUE_TEST_ID = "tooltip-quality-check-issue";

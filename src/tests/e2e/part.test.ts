@@ -100,6 +100,7 @@ import {
   TABLE_PRODUCTION_ORDER_TEST_ID,
   TABLE_SELL_ORDER_LINE_TEST_ID,
   TOOLTIP_DELETED_TEST_ID,
+  TOOLTIP_PART_NOTES_TEST_ID,
   TOOLTIP_PART_SET_TEST_ID,
   getCardBlueprintTestId,
   getInputFilterTestId,
@@ -377,6 +378,24 @@ test("manage the parts", { annotation: TestAnnotations.ResetBlueprints }, async 
 
     await inputDescriptionFilter.clear();
     await expectVisibleParts(activeParts.map((part) => part.id));
+  });
+
+  await test.step("show the notes of every part in a tooltip next to its description", async () => {
+    expect(
+      activeParts.some((part) => part.notes === null),
+      "Wrong test set up: Some Artículo should have no notes",
+    ).toBe(true);
+    for (const part of activeParts) {
+      const tooltipPartNotes = getTableRowByTestId(tablePart, part.id).getByTestId(TOOLTIP_PART_NOTES_TEST_ID);
+      if (part.notes === null) {
+        await expect(tooltipPartNotes).toBeHidden();
+        continue;
+      }
+      await tooltipPartNotes.hover();
+      await expect(getPopoverContent(page)).toHaveText(part.notes);
+      await page.mouse.move(0, 0);
+      await expect(getPopoverContent(page)).toHaveCount(0);
+    }
   });
 
   await test.step("filter parts by every material and coating", async () => {

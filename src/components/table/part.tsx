@@ -23,7 +23,12 @@ import { Popover, PopoverContent } from "@/components/ui/popover";
 import { useAppContext } from "@/contexts/app-context";
 import { formatMaterial } from "@/lib/formatters";
 import { serializePart } from "@/lib/serializers";
-import { COMBOBOX_FILTER_COATING_TEST_ID, DIV_PART_REFERENCE_ROW_TEST_ID, TABLE_PART_TEST_ID } from "@/lib/test-ids";
+import {
+  COMBOBOX_FILTER_COATING_TEST_ID,
+  DIV_PART_REFERENCE_ROW_TEST_ID,
+  TABLE_PART_TEST_ID,
+  TOOLTIP_PART_NOTES_TEST_ID,
+} from "@/lib/test-ids";
 import { ACTIONS_LABEL, COATING_LABEL, DESCRIPTION_LABEL } from "@/messages/common";
 import { MATERIALS_LABEL } from "@/messages/material";
 import {
@@ -176,6 +181,12 @@ export default function TablePart({
       columnHelper.accessor("description", {
         cell: ({ row }) => (
           <div className="flex flex-row items-center gap-1">
+            {row.original.notes !== null && row.original.notes !== "" && (
+              <Popover>
+                <InfoPopoverTrigger data-testid={TOOLTIP_PART_NOTES_TEST_ID} />
+                <PopoverContent className="whitespace-pre-wrap">{row.original.notes}</PopoverContent>
+              </Popover>
+            )}
             {row.original.description}
             <TooltipPartSet partId={row.original.id} componentsCount={row.original.components.length} />
           </div>

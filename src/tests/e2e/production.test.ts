@@ -17,6 +17,7 @@ import {
   BUTTON_START_PRODUCTION_ORDER_TEST_ID,
 } from "@/lib/test-ids";
 import { CLIENT_LABEL, NOTES_LABEL, QUANTITY_LABEL } from "@/messages/common";
+import { PART_NOTES_LABEL } from "@/messages/part";
 import {
   ASSIGN_PRODUCTION_ORDER_REQUIRES_STOP_MESSAGE,
   PRODUCTION_ORDER_EDITED_MESSAGE,
@@ -108,6 +109,9 @@ test(
 
         const inputClient = getFormInputByLabel(formMachineProductionOrder, CLIENT_LABEL, InputElementType.Input);
         await expect(inputClient).toHaveValue(await getProductionOrderClientName(dbProductionOrder));
+        await expect(getFormInputByLabel(page, PART_NOTES_LABEL, InputElementType.Textarea)).toHaveValue(
+          mockParts.find((part) => part.id === dbProductionOrder.partId)!.notes ?? "",
+        );
 
         const newNotes = `Updated production order notes of ${userMachine.name}`;
         const inputNotes = getFormInputByLabel(formMachineProductionOrder, NOTES_LABEL, InputElementType.Textarea);

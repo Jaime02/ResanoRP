@@ -73,7 +73,6 @@ export const DELIVERY_LATER_LABEL = "Más adelante";
 export const PREPARED_LABEL = "Preparado";
 export const MANUFACTURE_LABEL = "Fabricar";
 export const SELL_ORDER_NOTES_LABEL = "Notas:";
-export const PART_NOTES_LABEL = "Notas del Artículo:";
 export const SELL_ORDER_REFERENCE_NOTES_LABEL = "Notas del Pedido";
 export const SELL_ORDER_TITLE_LABEL = "Pedido de venta";
 export const SELL_ORDER_CREATED_MESSAGE = "Pedido de venta creado";

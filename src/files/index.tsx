@@ -2,9 +2,10 @@ import fs from "node:fs";
 import path from "node:path";
 
 import { chromium } from "@playwright/test";
-import type { Browser } from "@playwright/test";
+import type { Browser, Page } from "@playwright/test";
 import { renderToString } from "react-dom/server";
 
+import { traceStep, traceStepSince } from "@/files/printer/common";
 import { cn } from "@/lib/utils";
 
 const stylesPath = path.join(process.cwd(), "public", "styles.css");
@@ -27,10 +28,86 @@ async function getBrowser() {
   return browser;
 }
 
+// page.pdf takes no timeout, and a render that hangs would hold every render queued after it
+const RENDER_TIMEOUT_MS = 2 * BROWSER_TIMEOUT_MS;
+// Bounds what the page keeps from one document to the next, for one slow first PDF every so many
+const RENDERS_PER_PAGE = 200;
+
+let pagePromise: Promise<Page> | undefined;
+let rendersOnPage = 0;
+
+// A new page lays out its first PDF about ten times slower than one that already rendered some, so every PDF is
+// rendered on the same page
+async function getPage(): Promise<Page> {
+  pagePromise ??= getBrowser()
+    .then(async (browser) => {
+      const page = await browser.newPage();
+      page.setDefaultTimeout(BROWSER_TIMEOUT_MS);
+      await page.emulateMedia({ media: "print" });
+      rendersOnPage = 0;
+      return page;
+    })
+    .catch((error: unknown) => {
+      pagePromise = undefined;
+      throw error;
+    });
+
+  const page = await pagePromise;
+  if (page.isClosed() || page.context().browser()?.isConnected() !== true) {
+    pagePromise = undefined;
+    return getPage();
+  }
+  return page;
+}
+
+// The first print after a start would otherwise wait for Chromium to launch. A launch that fails here fails again, and
+// is reported, on the first print
+export function prelaunchPdfBrowser() {
+  getPage().catch(() => undefined);
+}
+
+let renderQueue: Promise<unknown> = Promise.resolve();
+
+// The page holds one document at a time, so the renders take turns
+async function queueRender<T>(render: (page: Page) => Promise<T>) {
+  const queuedAt = Date.now();
+  const job = renderQueue.then(async () => {
+    traceStepSince("wait for the renders before it", queuedAt);
+    const page = await traceStep("get page", getPage);
+    let timeout: ReturnType<typeof setTimeout> | undefined;
+    const rendering = render(page);
+    // After a timeout the page is closed under it, and its rejection then is expected
+    rendering.catch(() => undefined);
+    try {
+      return await Promise.race([
+        rendering,
+        new Promise<never>((_, reject) => {
+          timeout = setTimeout(() => reject(new Error("The PDF did not render in time")), RENDER_TIMEOUT_MS);
+        }),
+      ]);
+    } catch (error) {
+      // A render that failed may leave the page stuck, so the next one gets a new page
+      pagePromise = undefined;
+      await page.close().catch(() => undefined);
+      throw error;
+    } finally {
+      clearTimeout(timeout);
+      rendersOnPage++;
+      if (rendersOnPage >= RENDERS_PER_PAGE && !page.isClosed()) {
+        pagePromise = undefined;
+        await page.close().catch(() => undefined);
+      }
+    }
+  });
+  renderQueue = job.catch(() => undefined);
+  return job;
+}
+
 export async function closePdfBrowser() {
   const promise = browserPromise;
   if (promise === undefined) return;
   browserPromise = undefined;
+  pagePromise = undefined;
   await (await promise).close();
 }
 
@@ -153,24 +230,18 @@ export async function renderPdf({
     fs.writeFileSync(path.replace(/\.pdf$/, ".html"), html);
   }
 
-  const browser = await getBrowser();
-  const context = await browser.newContext();
-  context.setDefaultTimeout(BROWSER_TIMEOUT_MS);
-
-  try {
-    const page = await context.newPage();
-    await page.setContent(html, { waitUntil: "domcontentloaded" });
-    await page.emulateMedia({ media: "print" });
-    return await page.pdf({
-      format,
-      height,
-      landscape,
-      margin: { bottom: margin, left: margin, right: margin, top: margin },
-      path,
-      printBackground: true,
-      width,
-    });
-  } finally {
-    await context.close();
-  }
+  return queueRender(async (page) => {
+    await traceStep("set content", async () => page.setContent(html, { waitUntil: "domcontentloaded" }));
+    return traceStep("pdf", async () =>
+      page.pdf({
+        format,
+        height,
+        landscape,
+        margin: { bottom: margin, left: margin, right: margin, top: margin },
+        path,
+        printBackground: true,
+        width,
+      }),
+    );
+  });
 }

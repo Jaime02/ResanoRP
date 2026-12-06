@@ -251,7 +251,10 @@ Never edit or delete a migration that has been deployed.
 The task `ResanoRP-backup` runs `backup.cmd` every night at 02:00 as SYSTEM. It writes `BACKUP_LOCAL_PATH\<yyyyMMdd>\`
 with the database (`production.dump`, `pg_dump -Fc`), `SELL_ORDERS`, `TAGS`, `DELIVERY_NOTES`, `INVOICES`,
 `MATERIAL_CERTIFICATES` and
-`caddy`, plus `BLUEPRINTS` on Sunday night (the Monday folder). The audit log is the `audit_log` table of the
+`caddy`, plus `BLUEPRINTS` on Sunday night (the Monday folder). It also copies `BLUEPRINTS` on the first run, on a
+second run the same day as a copy, and after a refresh or a restore: both move the `BLUEPRINTS` they replace into a
+folder of `backups\`, and a refresh names every blueprint folder after the new part ids, so an older copy no longer
+matches the database. The audit log is the `audit_log` table of the
 database, so a restore takes it back to the time of the backup. `cleanup-backups.ps1` then keeps every backup of the
 current week, the latest one of each of the three previous weeks, and the two newest blueprint copies. A run writes
 to `<yyyyMMdd>.partial` and replaces the day's folder only once complete, so a half-written backup is never kept or
@@ -322,7 +325,8 @@ Not yet verified on a server:
 - Caddy as SYSTEM, `trust-cert.ps1` on the server, and whether something else already uses the Caddy ports on the server,
 - whether the PostgreSQL binaries need the Visual C++ runtime,
 - every printer from the server (no paper test was done),
-- `backup.cmd` running unattended at 02:00, the Monday `BLUEPRINTS` copy, and its PowerSync compaction.
+- `backup.cmd` running unattended at 02:00, the Monday `BLUEPRINTS` copy, and its PowerSync compaction. When it
+  copies `BLUEPRINTS` was tested on a dev machine with the real `pg_dump` against a test database.
 
 ## 13. Files
 

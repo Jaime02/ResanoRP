@@ -8,6 +8,7 @@ import { UserMode } from "@/contexts/app-context";
 import type { TDatabase } from "@/db";
 import { dbTablePrinter } from "@/db/schema";
 import { PRINT_JOB_OWNER } from "@/files/printer/common";
+import { GHOSTSCRIPT_KEPT_RUNNING_STEP } from "@/files/printer/ghostscript";
 import {
   CUPS_GRAY_COLOR_SPACE,
   IPP_PATH,
@@ -191,6 +192,44 @@ async function expectPrintJob(
   return job;
 }
 
+// The Impresoras whose jobs the server converts with Ghostscript
+function getConvertingPrinters() {
+  const credentials = getMockPrinterShareCredentials();
+  return {
+    labelPrinter: {
+      ...credentials,
+      address: MOCK_PRINTER_SHARE_HOST,
+      kind: PrinterKind.IntermecShare,
+      labelLengthMm: 107,
+      labelWidthMm: 52,
+      name: "Etiquetas",
+      shareName: MOCK_LABELS_SHARE_NAME,
+    },
+    laserPrinter: {
+      ...credentials,
+      address: MOCK_PRINTER_SHARE_HOST,
+      kind: PrinterKind.BrotherShare,
+      name: "Láser",
+      shareName: MOCK_LASER_SHARE_NAME,
+    },
+    networkLabelPrinter: {
+      address: MOCK_PRINTER_HOST,
+      kind: PrinterKind.TscRaw,
+      labelLengthMm: 70,
+      labelWidthMm: 100,
+      name: "Tarjetas",
+    },
+  };
+}
+
+function readPrintsLog() {
+  return fs
+    .readFileSync(printsLogFilePath, "utf-8")
+    .trim()
+    .split("\n")
+    .map((line) => JSON.parse(line) as { message: string; printerId: number; steps: Array<Record<string, unknown>> });
+}
+
 async function printOnPrinter(page: Page, buttonPrint: Locator, printerName: string) {
   const previousJobsCount = readPrintJobs().length;
   await buttonPrint.click();
@@ -243,13 +282,7 @@ test("print the documents on the Impresoras of the server or with the browser", 
     await expectSingleSuccessToast(page, SENT_TO_PRINTER_MESSAGE(PRINTERS.accepting.name));
     await expect(buttonOnce).toBeEnabled();
     const jobOnce = await expectPrintJob(previousJobsCount, { host: PRINTERS.accepting.address });
-    expect(
-      fs
-        .readFileSync(printsLogFilePath, "utf-8")
-        .trim()
-        .split("\n")
-        .map((line) => JSON.parse(line) as unknown),
-    ).toContainEqual(
+    expect(readPrintsLog()).toContainEqual(
       expect.objectContaining({
         message: LogMessages.printerPrinted,
         printerId: await getPrinterId(db, PRINTERS.accepting.name),
@@ -314,32 +347,10 @@ test("print the documents on the Impresoras of the server or with the browser", 
     await assertSelectedPrinter(dialog, PRINTERS.accepting.name);
   });
 
+  const { labelPrinter, laserPrinter, networkLabelPrinter } = getConvertingPrinters();
+
   await test.step("an Impresora shared by a Windows computer or a label printer on the network gets the Albarán in its own language", async () => {
     const dialog = page.getByTestId(DIALOG_PRINT_DELIVERY_NOTE_CONTENT_TEST_ID);
-    const credentials = getMockPrinterShareCredentials();
-    const labelPrinter = {
-      ...credentials,
-      address: MOCK_PRINTER_SHARE_HOST,
-      kind: PrinterKind.IntermecShare,
-      labelLengthMm: 107,
-      labelWidthMm: 52,
-      name: "Etiquetas",
-      shareName: MOCK_LABELS_SHARE_NAME,
-    };
-    const laserPrinter = {
-      ...credentials,
-      address: MOCK_PRINTER_SHARE_HOST,
-      kind: PrinterKind.BrotherShare,
-      name: "Láser",
-      shareName: MOCK_LASER_SHARE_NAME,
-    };
-    const networkLabelPrinter = {
-      address: MOCK_PRINTER_HOST,
-      kind: PrinterKind.TscRaw,
-      labelLengthMm: 70,
-      labelWidthMm: 100,
-      name: "Tarjetas",
-    };
     await inAnotherTab(page, async (anotherPage) => {
       await anotherPage.goto(MAINTENANCE_PRINTER_URL);
       await workflowCreatePrinter(anotherPage, labelPrinter);
@@ -384,6 +395,59 @@ test("print the documents on the Impresoras of the server or with the browser", 
         size: `${networkLabelPrinter.labelWidthMm} mm,${networkLabelPrinter.labelLengthMm} mm`,
       })),
     );
+  });
+
+  await test.step("the server keeps converting the jobs on the same Ghostscript, and the Albarán printed again, also from two tabs at once, is the same job", async () => {
+    const dialog = page.getByTestId(DIALOG_PRINT_DELIVERY_NOTE_CONTENT_TEST_ID);
+    const [labelJob, laserJob] = readShareJobs();
+    const [networkLabelJob] = readRawJobs();
+    const printsLogLength = readPrintsLog().length;
+
+    // After the jobs of the other printers, so a job gets the Ghostscript as the jobs of other sizes left it
+    await inAnotherTab(page, async (anotherPage) => {
+      const anotherDialog = await workflowOpenPrintDeliveryNote(anotherPage);
+      await workflowSelectPrinter(anotherPage, anotherDialog, labelPrinter.name);
+      await workflowSelectPrinter(page, dialog, labelPrinter.name);
+      await Promise.all(
+        [
+          { tab: page, tabDialog: dialog },
+          { tab: anotherPage, tabDialog: anotherDialog },
+        ].map(async ({ tab, tabDialog }) => {
+          await tabDialog.getByTestId(BUTTON_PRINT_DELIVERY_NOTE_ONCE_TEST_ID).click();
+          await expectSingleSuccessToast(tab, SENT_TO_PRINTER_MESSAGE(labelPrinter.name));
+        }),
+      );
+    });
+    await expect.poll(() => readShareJobs().length).toBe(4);
+    for (const job of readShareJobs().slice(2)) {
+      expect(job.shareName).toBe(MOCK_LABELS_SHARE_NAME);
+      expect(job.data).toEqual(labelJob.data);
+    }
+
+    for (const { printer, job, readJobs } of [
+      { job: laserJob.data, printer: laserPrinter, readJobs: () => readShareJobs().map(({ data }) => data) },
+      { job: networkLabelJob, printer: networkLabelPrinter, readJobs: readRawJobs },
+    ]) {
+      const previousJobsCount = readJobs().length;
+      await workflowSelectPrinter(page, dialog, printer.name);
+      await dialog.getByTestId(BUTTON_PRINT_DELIVERY_NOTE_ONCE_TEST_ID).click();
+      await expectSingleSuccessToast(page, SENT_TO_PRINTER_MESSAGE(printer.name));
+      await expect.poll(() => readJobs().length).toBe(previousJobsCount + 1);
+      expect(readJobs().at(-1)).toEqual(job);
+    }
+
+    // None of them fell back to a Ghostscript of its own
+    const printerIds = await Promise.all(
+      [labelPrinter, laserPrinter, networkLabelPrinter].map(async ({ name }) => getPrinterId(db, name)),
+    );
+    const printed = readPrintsLog()
+      .slice(printsLogLength)
+      .filter(({ message, printerId }) => message === LogMessages.printerPrinted && printerIds.includes(printerId));
+    expect(printed).toHaveLength(4);
+    for (const { steps } of printed) {
+      expect(steps).toContainEqual(expect.objectContaining({ step: GHOSTSCRIPT_KEPT_RUNNING_STEP }));
+      expect(steps).not.toContainEqual(expect.objectContaining({ failed: true }));
+    }
   });
 
   await test.step("Otra prints the Albarán with the browser", async () => {

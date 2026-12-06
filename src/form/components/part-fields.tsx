@@ -6,6 +6,7 @@ import ShapeIcon from "@/components/icons/shape";
 import TooltipInactiveMaterial from "@/components/tooltip/inactive-material";
 import { Badge, BadgeList } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
+import { Textarea } from "@/components/ui/textarea";
 import FieldLabel from "@/form/components/field-label";
 import FieldLayoutContainer from "@/form/components/field-layout-container";
 import {
@@ -17,6 +18,7 @@ import {
 import { getPartMaterialTestId, getUsedMaterialLotTestId } from "@/lib/test-ids";
 import { COATING_LABEL, DESCRIPTION_LABEL, SIZE_LABEL } from "@/messages/common";
 import { MATERIALS_LABEL, NO_MATERIALS_ASSIGNED_MESSAGE } from "@/messages/material";
+import { PART_NO_SIZE_MESSAGE, PART_NOTES_LABEL } from "@/messages/part";
 import { useQueryMaterialLotMovements, useQueryMaterialLots } from "@/queries/material-lot";
 import type { TActiveProductionOrder } from "@/queries/production-order";
 import { MaterialLotMovementMode } from "@/types/material-lot";
@@ -70,6 +72,8 @@ interface PartFieldsProps {
 }
 
 export default function PartFields({ part, productionOrderId, canTakeMaterial = false }: PartFieldsProps) {
+  const dimension = formatPartDimension({ width: part?.width, length: part?.length });
+
   return (
     <>
       <FieldLayoutContainer>
@@ -77,14 +81,19 @@ export default function PartFields({ part, productionOrderId, canTakeMaterial = 
         <Input value={part?.description} readOnly />
       </FieldLayoutContainer>
       <FieldLayoutContainer>
+        <FieldLabel>{PART_NOTES_LABEL}</FieldLabel>
+        <Textarea value={part?.notes ?? ""} readOnly />
+      </FieldLayoutContainer>
+      <FieldLayoutContainer>
         <FieldLabel>{SIZE_LABEL}</FieldLabel>
-        <span className="inline-flex items-center gap-1">
-          <ShapeIcon shapeName={part?.shape?.name} />
-          {formatPartDimension({
-            width: part?.width,
-            length: part?.length,
-          })}
-        </span>
+        {dimension ? (
+          <span className="inline-flex items-center gap-1">
+            <ShapeIcon shapeName={part?.shape?.name} />
+            {dimension}
+          </span>
+        ) : (
+          <span className="text-muted-foreground">{PART_NO_SIZE_MESSAGE}</span>
+        )}
       </FieldLayoutContainer>
       <FieldLayoutContainer>
         <FieldLabel>{COATING_LABEL}</FieldLabel>

@@ -4,6 +4,7 @@ import { useMemo, useState } from "react";
 
 import DialogBlueprintViewer from "@/components/dialog/blueprint-viewer";
 import DialogPrintPendingSellOrders from "@/components/dialog/print-pending-sell-orders";
+import SellOrderLink from "@/components/sell-order-link";
 import type { PublicBaseTableProps, TBaseTableFeatures } from "@/components/table/base-table";
 import BaseTable from "@/components/table/base-table";
 import {
@@ -21,7 +22,6 @@ import { Button } from "@/components/ui/button";
 import ButtonCopy from "@/components/ui/button-copy";
 import ButtonLink from "@/components/ui/button-link";
 import { Checkbox } from "@/components/ui/checkbox";
-import { InfoPopoverTrigger } from "@/components/ui/info-popover";
 import { Label } from "@/components/ui/label";
 import { ModelActions } from "@/components/ui/model-actions";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
@@ -45,9 +45,9 @@ import {
   CHECKBOX_SHOW_STAGED_LINES_TEST_ID,
   POPOVER_PENDING_SELL_ORDER_LINES_SETTINGS_TEST_ID,
   TABLE_PENDING_SELL_ORDERS_TEST_ID,
-  TOOLTIP_SELL_ORDER_NOTES_TEST_ID,
 } from "@/lib/test-ids";
 import { useToday } from "@/lib/use-now";
+import { cn } from "@/lib/utils";
 import {
   DESCRIPTION_LABEL,
   NOTES_LABEL,
@@ -192,19 +192,7 @@ export function TablePendingSellOrderLines({
   const columns = useMemo(
     () => [
       columnHelper.display({
-        cell: ({ row }) => (
-          <div className="flex flex-row items-center gap-1">
-            <ButtonLink to="/sell-order/$id" params={{ id: row.original.sellOrder.id }} target="_blank">
-              {row.original.sellOrder.clientReference ?? String(row.original.sellOrder.id)}
-            </ButtonLink>
-            {row.original.sellOrder.notes !== null && row.original.sellOrder.notes !== "" && (
-              <Popover>
-                <InfoPopoverTrigger data-testid={TOOLTIP_SELL_ORDER_NOTES_TEST_ID} />
-                <PopoverContent className="whitespace-pre-wrap">{row.original.sellOrder.notes}</PopoverContent>
-              </Popover>
-            )}
-          </div>
-        ),
+        cell: ({ row }) => <SellOrderLink sellOrder={row.original.sellOrder} />,
         header: SELL_ORDER_LABEL,
         id: "clientReference",
         size: DEFAULT_SELL_ORDER_COLUMN_SIZE,
@@ -260,7 +248,10 @@ export function TablePendingSellOrderLines({
           return (
             <span
               data-urgency={urgency}
-              className={urgency === undefined ? undefined : DELIVERY_DATE_URGENCY_DISPLAY[urgency].className}
+              className={cn(
+                "font-bold",
+                urgency === undefined ? undefined : DELIVERY_DATE_URGENCY_DISPLAY[urgency].className,
+              )}
             >
               {formatDate(deliveryDate)}
             </span>

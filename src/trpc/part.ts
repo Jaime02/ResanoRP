@@ -16,9 +16,12 @@ import { dbTableBlueprint, dbTablePart, dbTablePartReference } from "@/db/schema
 import { archiveBlueprintFiles } from "@/files/blueprint";
 import { removeOnRollback } from "@/files/functions";
 import { printTagPart } from "@/files/part-tag";
+import { printTrace } from "@/files/printer/common";
 import { handleMutationError } from "@/lib/handlers";
 import { getPartTagName, getTagSellOrder, PartTagSource } from "@/lib/part-tag";
 import type { TTagSellOrder } from "@/lib/part-tag";
+import { printsLogger } from "@/logging/logger";
+import { LogMessages } from "@/logging/types";
 import { PART_IN_ACTIVE_SETS_ERROR_MESSAGE } from "@/messages/part";
 import { requiredIdObjectSchema } from "@/schemas";
 import { printTagPartSchema } from "@/schemas/delivery-note-line";
@@ -159,6 +162,7 @@ export default router({
     .meta({ writes: [] })
     .input(printTagPartSchema.and(tagPrintIdSchema))
     .mutation(async ({ input }) => {
+      const startedAt = Date.now();
       let reference: string | undefined;
       let partReferenceId: number | null;
       // A Línea del Albarán added by hand belongs to no Pedido de venta, so the tag is printed without it
@@ -291,14 +295,24 @@ export default router({
 
       const client = clientId !== undefined ? await getClientById(clientId) : undefined;
 
-      await printTagPart({
-        clientName: client?.name,
-        coatingName: coating?.name,
-        partDescription: part?.description,
-        reference,
-        sellOrders,
-        labelSize: input.labelSize,
-        tagGroups: input.tagGroups,
+      const renderStartedAt = Date.now();
+      const steps: Array<Record<string, unknown>> = [];
+      await printTrace.run(steps, async () =>
+        printTagPart({
+          clientName: client?.name,
+          coatingName: coating?.name,
+          partDescription: part?.description,
+          reference,
+          sellOrders,
+          labelSize: input.labelSize,
+          tagGroups: input.tagGroups,
+          tagName,
+        }),
+      );
+      printsLogger.info(LogMessages.partTagRendered, {
+        elapsedMs: Date.now() - startedAt,
+        renderElapsedMs: Date.now() - renderStartedAt,
+        steps,
         tagName,
       });
     }),

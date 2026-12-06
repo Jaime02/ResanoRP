@@ -34,7 +34,7 @@ interface TRunProcessOptions {
   hiddenArgs?: Array<string>;
 }
 
-const LOGGED_OUTPUT_MAX_CHARS = 2000;
+export const LOGGED_OUTPUT_MAX_CHARS = 2000;
 
 // The steps of the print running in this async context, in the order they end, so the app can log where a print spends
 // its time without this folder importing the logger

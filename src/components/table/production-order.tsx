@@ -456,6 +456,7 @@ function ProductionOrderSubRow({ row }: ProductionOrderSubRowProps) {
         <FormProductionOrder
           key={JSON.stringify(row.original)}
           showBlueprints={false}
+          alignStart
           requestedFormMode={FormMode.ReadOnly}
           productionOrderId={row.original.id}
         />

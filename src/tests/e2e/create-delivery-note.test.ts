@@ -76,6 +76,7 @@ import {
   TABLE_PENDING_SELL_ORDERS_TEST_ID,
   TABLE_SELL_ORDER_LINE_TEST_ID,
   TABLE_STAGED_SELL_ORDER_LINES_TEST_ID,
+  TOOLTIP_SELL_ORDER_NOTES_TEST_ID,
   TOOLTIP_SPLIT_SELL_ORDERS_TEST_ID,
 } from "@/lib/test-ids";
 import { TODAY_CHECK_INTERVAL_MS } from "@/lib/use-now";
@@ -94,13 +95,8 @@ import {
   LINES_ADDED_TO_DELIVERY_NOTE_MESSAGE,
 } from "@/messages/delivery-note";
 import { INVOICE_CREATE_TITLE } from "@/messages/invoice";
-import { PART_RETURNED_MESSAGE } from "@/messages/part";
-import {
-  DELIVERY_LABEL,
-  PART_NOTES_LABEL,
-  SELL_ORDER_LINE_EDITED_MESSAGE,
-  SHOW_PREPARED_LINES_LABEL,
-} from "@/messages/sell-order";
+import { PART_NOTES_LABEL, PART_RETURNED_MESSAGE } from "@/messages/part";
+import { DELIVERY_LABEL, SELL_ORDER_LINE_EDITED_MESSAGE, SHOW_PREPARED_LINES_LABEL } from "@/messages/sell-order";
 import { SellOrderStatus } from "@/schemas/sell-order";
 import {
   MOCK_INITIAL_DATE,
@@ -1564,7 +1560,7 @@ for (const client of clientsWithPendingLines) {
       const text = (await readPdfPagesTexts(pdf)).join(" ");
       expect(text.split(PART_NOTES_LABEL)).toHaveLength(expectedPartNotes.length + 1);
       for (const notes of expectedPartNotes) {
-        expect(text).toContain(`${PART_NOTES_LABEL} ${notes}`);
+        expect(text).toContain(`${PART_NOTES_LABEL}: ${notes}`);
       }
 
       await dialogPrint.getByRole("button", { name: CLOSE_LABEL }).click();
@@ -1882,7 +1878,12 @@ test("the pending lines of a reference are grouped under the notes of its part",
   expect(partNotes, "Wrong test set up: The Artículo needs Notas").toBeTruthy();
   const [sellOrder] = await db
     .insert(dbTableSellOrder)
-    .values({ clientId: client.id, clientReference: "AGRUPADO-1", receptionDate: new Date() })
+    .values({
+      clientId: client.id,
+      clientReference: "AGRUPADO-1",
+      notes: "Servir todo junto",
+      receptionDate: new Date(),
+    })
     .returning();
   // The other reference is due first, so its line comes before the group of the noted one
   const [otherLine, ...notedLines] = await db
@@ -1993,6 +1994,16 @@ test("the pending lines of a reference are grouped under the notes of its part",
       hoveredColors.push(hoveredColor);
     }
     expect(hoveredColors[0]).toBe(hoveredColors[1]);
+  });
+
+  await test.step("the notes of the Pedido show in a tooltip in the pending and the staged lines", async () => {
+    const stagedRows = getTableRows(tableStagedSellOrderLines);
+    for (const row of [firstNotedRow, stagedRows.nth(0), stagedRows.nth(1)]) {
+      await row.getByTestId(TOOLTIP_SELL_ORDER_NOTES_TEST_ID).hover();
+      await expect(getPopoverContent(page)).toHaveText(sellOrder.notes!);
+      await page.mouse.move(0, 0);
+      await expect(getPopoverContent(page)).toHaveCount(0);
+    }
   });
 
   await test.step("a page left open recolours its dates once the day changes", async () => {

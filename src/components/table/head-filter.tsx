@@ -165,7 +165,7 @@ export function TableHeadFilter<TRow extends TBaseModel = TBaseModel>({
         }}
         readOnly={disabled}
         placeholder={SEARCH_PLACEHOLDER}
-        className="w-full"
+        className="w-auto"
       />
     );
   }
@@ -219,7 +219,7 @@ export function TableHeadFilter<TRow extends TBaseModel = TBaseModel>({
       placeholder={SEARCH_PLACEHOLDER}
       type="text"
       value={(filterValue as string | null) ?? ""}
-      className="field-sizing-content w-full"
+      className="min-w-0"
     />
   );
 }

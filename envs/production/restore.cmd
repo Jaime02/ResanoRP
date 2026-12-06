@@ -15,7 +15,7 @@ if exist import (echo An import is already staged, remove the import folder firs
 
 for %%p in ("%SOURCE%\..") do set "ROOT=%%~fp"
 for %%p in ("%SOURCE%") do set "DAY=%%~nxp"
-rem Only the Sunday night backups hold the blueprints
+rem The blueprints come from the newest backup up to that day that holds them
 for /f %%d in ('dir /b /ad /o-n "%ROOT%" ^| findstr /x "%DATE_FOLDER%"') do if not defined BLUEPRINTS if %%d leq %DAY% if exist "%ROOT%\%%d\BLUEPRINTS" set "BLUEPRINTS=%ROOT%\%%d\BLUEPRINTS"
 
 echo Database and files: %SOURCE%

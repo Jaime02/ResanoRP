@@ -1,6 +1,6 @@
 # Printers
 
-Documents (Albarán, Factura, pending sell orders, sell order file) are rendered to PDF on the server (`renderPdf` in `src/files/index.tsx`). Every print dialog has a **printer combobox** (`src/components/print/print-controls.tsx`):
+Documents (Albarán, Factura, pending sell orders, sell order file) are rendered to PDF on the server (`renderPdf` in `src/files/index.tsx`), one at a time on a single Chromium page that is opened when the server starts: a new page took about 190 ms more per PDF. Every print dialog has a **printer combobox** (`src/components/print/print-controls.tsx`):
 
 - **Otra** (id 0) opens the browser print dialog (`printPdfUrl` in `src/lib/print.ts`). Always present, and the only option when no printer is stored.
 - **Each server printer** (maintenance > Impresoras) sends the PDF from the server with the `printer.print` tRPC mutation. Any user can print, only admins manage printers.
@@ -36,7 +36,7 @@ Code: `src/files/printer/` (`index.ts` picks the printer by kind; `ipp.ts`, `lab
 | `brotherShare`       | Compartida: Brother láser        | SMB print share (`smbclient`)                     | PJL/PCL of the `brlaser` driver, written by the app, A4, 600 dpi, 1 bit      | `pbmraw`           |
 | `tscRaw`             | Red: TSC (etiquetas)             | Raw TCP, port 9100 (`RAW_PRINT_PORT`)             | TSPL: `SIZE`, then per page `CLS`, `BITMAP` (1 bit, 203 dpi) and `PRINT 1,1` | `pbmraw`           |
 
-Why rasters and not PDF: the printers in use accept no PDF (see below), and a Windows share set to the RAW datatype bypasses the Windows driver, so the job must already be in the printer's own language. Ghostscript (installed in the Docker image together with `smbclient`) converts the PDF.
+Why rasters and not PDF: the printers in use accept no PDF (see below), and a Windows share set to the RAW datatype bypasses the Windows driver, so the job must already be in the printer's own language. Ghostscript (installed in the Docker image together with `smbclient`) converts the PDF. Starting it took about 190 ms of each label on the Windows server and the page about 10, so `pdfToPageImages` keeps one Ghostscript running per set of device arguments and gives it the jobs one at a time over its input (`<< /OutputFile … >> setpagedevice`, then `run` on the PDF), with SAFER limiting it to reading and writing its own temporary folder. On Windows that permission must name the folder's long path and end in `/*`. A job it fails, or that gives no page, is converted again by a Ghostscript of its own, and the next job starts a new one; the print log shows both as the `ghostscript kept running` step.
 
 On the native Windows server there is no `smbclient`: a share is connected with `net use` (the password goes in its arguments: with `*` it reads it from the console, never from a piped input, and fails with error 86) and the job is copied to it with `copy /b`, so the server needs no printer driver. Windows allows one user per server name in a logon session and the service's jobs all share one, so the jobs of a server run one at a time, and a connection refused because the server already has one (another user, or left by an earlier run) is dropped and made again once. Checked on a Windows dev machine against `\\127.0.0.1\IPC$` (reconnect, error 1219, queued jobs), not yet against the printers.
 

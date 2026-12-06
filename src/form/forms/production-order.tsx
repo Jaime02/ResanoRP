@@ -34,6 +34,7 @@ import {
   FORM_PRODUCTION_ORDER_QUANTITY_TEST_ID,
   FORM_PRODUCTION_ORDER_URGENT_TEST_ID,
 } from "@/lib/test-ids";
+import { cn } from "@/lib/utils";
 import { BLUEPRINTS_TITLE } from "@/messages/blueprint";
 import {
   DELETE_LABEL,
@@ -68,6 +69,7 @@ interface FormProductionOrderProps extends Pick<
 > {
   productionOrderId?: number;
   showBlueprints?: boolean;
+  alignStart?: boolean;
 }
 
 export default function FormProductionOrder({
@@ -76,6 +78,7 @@ export default function FormProductionOrder({
   createSellOrderLineId,
   onSubmit,
   showBlueprints = true,
+  alignStart = false,
 }: FormProductionOrderProps) {
   const dbClient = useDbClient();
   const { showToastOnTransaction, showToastOnTRPCMutation } = useAppContext();
@@ -114,9 +117,9 @@ export default function FormProductionOrder({
   return (
     <FormContextProvider form={form} formMode={formMode} validationSchema={validationSchema} className="w-full grow">
       <ResizablePanelGroup orientation="horizontal" className="h-auto grow">
-        <ResizablePanel className="flex min-w-0 flex-col items-center">
-          <div className="flex w-fit max-w-full flex-col items-center gap-3">
-            <div className="flex flex-col items-center gap-3">
+        <ResizablePanel className={cn("flex min-w-0 flex-col", alignStart ? "items-start" : "items-center")}>
+          <div className={cn("flex w-fit max-w-full flex-col gap-3", alignStart ? "items-start" : "items-center")}>
+            <div className={cn("flex flex-col gap-3", alignStart ? "items-start" : "items-center")}>
               {productionOrder?.deletedAt && (
                 <Badge variant="destructive" size="lg" testId={BADGE_PRODUCTION_ORDER_DELETED_TEST_ID}>
                   <TriangleAlertIcon className="size-icon" />
@@ -124,7 +127,12 @@ export default function FormProductionOrder({
                 </Badge>
               )}
               {formMode !== FormMode.Create && (
-                <div className="flex flex-row flex-wrap items-start justify-center gap-3">
+                <div
+                  className={cn(
+                    "flex flex-row flex-wrap items-start gap-3",
+                    alignStart ? "justify-start" : "justify-center",
+                  )}
+                >
                   <Card>
                     <CardHeader>
                       <CardTitle>
@@ -210,19 +218,21 @@ export default function FormProductionOrder({
                       )}
                     />
                   )}
-                  <form.AppField
-                    name="quantity"
-                    listeners={{
-                      onChange: ({ value }) => form.setFieldValue("qualityControl", hasDefaultQualityControl(value)),
-                    }}
-                    children={(field) => (
-                      <field.NumberInput
-                        id={FORM_PRODUCTION_ORDER_QUANTITY_TEST_ID}
-                        label={QUANTITY_TO_PRODUCE_LABEL}
-                      />
-                    )}
-                  />
-                  {notesField}
+                  <div className="flex flex-row flex-wrap items-start justify-center gap-3">
+                    <form.AppField
+                      name="quantity"
+                      listeners={{
+                        onChange: ({ value }) => form.setFieldValue("qualityControl", hasDefaultQualityControl(value)),
+                      }}
+                      children={(field) => (
+                        <field.NumberInput
+                          id={FORM_PRODUCTION_ORDER_QUANTITY_TEST_ID}
+                          label={QUANTITY_TO_PRODUCE_LABEL}
+                        />
+                      )}
+                    />
+                    {notesField}
+                  </div>
                   {checkboxFields}
                 </>
               )}

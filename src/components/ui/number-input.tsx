@@ -118,7 +118,7 @@ export default function NumberInput({
         goToNextFocusableElement(internalRef, e);
       }}
       placeholder={suffix}
-      className={cn("w-base-number-input text-right", className)}
+      className={cn("w-base-number-input min-w-0 text-right", className)}
       {...props}
     />
   );

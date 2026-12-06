@@ -7,10 +7,10 @@ import { formatPendingQuantity } from "@/lib/formatters";
 import { getSellOrderLineStatusDisplay } from "@/lib/sell-order-line";
 import { cn } from "@/lib/utils";
 import { DESCRIPTION_LABEL, PART_LABEL, PENDING_LABEL, STATUS_LABEL } from "@/messages/common";
+import { PART_NOTES_LABEL } from "@/messages/part";
 import {
   DELIVERY_LABEL,
   MANUFACTURE_LABEL,
-  PART_NOTES_LABEL,
   PENDING_SELL_ORDERS_TITLE,
   PREPARED_LABEL,
   SELL_ORDER_LABEL,
@@ -92,7 +92,7 @@ function PendingSellOrdersDocument({ clientName, date, lines, withCheckboxes }: 
                   >
                     <TableCell />
                     <TableCell colSpan={withCheckboxes ? 8 : 6} className={WRAPPING_CELL_CLASS_NAME}>
-                      <span className="font-semibold">{PART_NOTES_LABEL}</span> {line.partNotes}
+                      <span className="font-semibold">{PART_NOTES_LABEL}:</span> {line.partNotes}
                     </TableCell>
                   </TableRow>
                 )}

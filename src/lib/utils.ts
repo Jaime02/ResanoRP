@@ -7,6 +7,7 @@ const customTwMerge = extendTailwindMerge({
     classGroups: {
       size: ["size-icon", "size-sm-icon"],
       w: ["w-base-input", "w-base-number-input"],
+      "min-w": ["min-w-base-input"],
     },
   },
 });

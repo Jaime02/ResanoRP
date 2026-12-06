@@ -1,6 +1,10 @@
 import { createServerEntry, createStartHandler, defaultStreamHandler } from "@tanstack/react-start/server";
 
+import { prelaunchPdfBrowser } from "@/files";
+
 const startHandler = createStartHandler(defaultStreamHandler);
+
+prelaunchPdfBrowser();
 
 export default createServerEntry({
   async fetch(request, opts) {

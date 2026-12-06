@@ -6,6 +6,7 @@
   --size-icon-sm: calc(var(--spacing) * 6);
   --size-icon: calc(var(--spacing) * 10);
   --width-base-input: 280px;
+  --min-width-base-input: min(var(--width-base-input), 100%);
   --width-base-number-input: 140px;
   --color-dark-green: oklch(57% 0.219 149.579);
   --color-status-warning: var(--color-amber-600);

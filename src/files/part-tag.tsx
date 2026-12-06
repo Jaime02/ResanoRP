@@ -231,7 +231,7 @@ function PartTagTemplate({ clientName, sellOrders, partQuantity, isLast, page, .
       <Separator className="bg-black" orientation="horizontal" thickness="thin" />
       {clientName !== undefined && (
         <AutoFitText
-          className="leading-tight"
+          className="leading-tight font-semibold"
           idealChars={60}
           maxLines={2}
           maxPt={20}

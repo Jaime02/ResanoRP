@@ -19,7 +19,23 @@ for /f "tokens=1,2 delims=-" %%a in ('powershell -NoProfile -Command "Get-Date -
   set "DAY=%%a"
   set "WEEKDAY=%%b"
 )
+rem The task runs at 02:00, so Sunday night is Monday
+if "%WEEKDAY%"=="1" set "COPY_BLUEPRINTS=1"
+rem A refresh or a restore moves the BLUEPRINTS it replaces into backups\, and a refresh renames every blueprint
+rem folder, so a copy older than that would not match the database any more
+set "DATE_FOLDER=[0-9][0-9][0-9][0-9][0-9][0-9][0-9][0-9]"
+rem Always set: a substring of an undefined variable garbles the line and cmd aborts the whole backup
+set "REPLACED=00000000"
+for /f %%d in ('dir /b /ad /o-n backups 2^>nul') do if not defined REPLACED_FOUND if exist "backups\%%d\BLUEPRINTS" (
+  set "REPLACED_FOUND=1"
+  set "REPLACED=%%d"
+)
+for /f %%d in ('dir /b /ad /o-n "%BACKUP_LOCAL_PATH%" ^| findstr /x "%DATE_FOLDER%"') do if not defined LAST_BLUEPRINTS if exist "%BACKUP_LOCAL_PATH%\%%d\BLUEPRINTS" set "LAST_BLUEPRINTS=%%d"
+rem Without any copy yet, LAST_BLUEPRINTS is empty and the first run copies them
+if "%REPLACED:~0,8%" geq "%LAST_BLUEPRINTS%" set "COPY_BLUEPRINTS=1"
 set "BACKUP_PATH=%BACKUP_LOCAL_PATH%\%DAY%"
+rem A second run the same day replaces the day's backup, which must keep its blueprints
+if exist "%BACKUP_PATH%\BLUEPRINTS" set "COPY_BLUEPRINTS=1"
 rem Written apart and swapped in once complete, so a failed run, like a second one the same day, leaves the backup
 rem already there as it was. A half-written folder would look complete to the cleanup and to restore.cmd
 set "PARTIAL_PATH=%BACKUP_PATH%.partial"
@@ -53,8 +69,7 @@ exit /b 0
 pg_dump -h localhost -p %POSTGRES_PORT% -U %POSTGRES_USER% -d %POSTGRES_DB% -Fc -f "%PARTIAL_PATH%\production.dump" || exit /b 1
 
 set "FOLDERS=SELL_ORDERS TAGS DELIVERY_NOTES INVOICES MATERIAL_CERTIFICATES caddy"
-rem The task runs at 02:00, so Sunday night is Monday
-if "%WEEKDAY%"=="1" set "FOLDERS=%FOLDERS% BLUEPRINTS"
+if defined COPY_BLUEPRINTS set "FOLDERS=%FOLDERS% BLUEPRINTS"
 for %%f in (%FOLDERS%) do (
   if exist "%%f" (
     robocopy "%%f" "%PARTIAL_PATH%\%%f" /E /R:2 /W:5 /NP /NFL /NDL /NJH /NJS
