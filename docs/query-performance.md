@@ -2,7 +2,7 @@
 
 What was made faster, why it works, how it was checked and what was tried and dropped. The migration itself and the
 first benchmark are in `docs/powersync-migration.md` (§10 and §11); this file is about the live queries and the page
-loads built on them. Dates are 2026-11-13 to 2026-11-14.
+loads built on them. Dates are 2026-11-13 to 2026-11-14, apart from §9 (2026-12-07).
 
 ## 1. Where the time goes
 
@@ -193,3 +193,120 @@ Details, numbers and the benchmark setup are in `docs/powersync-migration.md` §
   download effects, and the benchmark does not show which query is slow: profile with `tools/profile-nav.ts` first.
 - A change can help the PowerSync branches and hurt master, because on-demand loading turns every subquery into a request.
   Measure each branch.
+- A pre-filter is only as cheap as its input. A candidate subquery over every row costs the same whatever the other
+  filters keep, so give it the narrowing filters too (§9).
+- Start a filter subquery from the rows it returns and join the matches to them, not the other way round (§9).
+- The count and the rows of a table each run the whole filter. One live query collection that both read runs it once
+  (§9).
+- Before calling a variant faster, run an unchanged copy of the current query beside it: the same query varies by 10–20%
+  between runs.
+
+## 9. Production orders: the Referencia search and one filter for the count and the rows (2026-12-07)
+
+`src/queries/production-order.ts`. Query CPU in Bun over the `prisma` stack database (2,907 production orders, 4,193
+references, 22,839 sell order lines, 2,867 part productions), every table in memory, medians of 15 interleaved runs, an
+unchanged copy of the current query as a control. Every variant returned the same count and the same rows as the query
+it replaced, in every state.
+
+### The Referencia filter: what the popover shows
+
+An order of a Pedido shows the Referencia of its Línea, any other order every Referencia of its Artículo.
+`referencedProductionOrderIds` returns the ids of the orders that show a matching one: the matching references joined
+to the orders of their Artículo, left-joined to the order's Línea, keeping a row when the order has no Línea or the
+Línea has that reference, then `distinct()` (an Artículo can have several matching references). The old filter
+inner-joined the Línea, so an order without one never matched.
+
+Tried and dropped: an outer query that left-joins the Línea, a subquery of matching references and one of their
+Artículos, and ORs them in a `where`. Same rows, 4–10 times slower with the statuses cleared (~50 → 350–540 ms): left
+joins carry every order to the `where`, while the inner join discards them at once.
+
+### The filters reach the status candidates
+
+The status candidates of §2 ran over every order (~90 ms), and the count and the rows each ran them, whatever the
+Referencia kept. `ownProductionOrders` now applies the Referencia filter too, so the candidates only compute the
+statuses of the matching orders. When there are candidates, the main query starts from the collection joined to them
+and does not apply those filters again: running the Referencia subquery in both made a one-character search 50%
+slower.
+
+| Search, default statuses | Before | After |
+| ------------------------ | ------ | ----- |
+| 3 characters             | 301    | 67    |
+| full Referencia          | 272    | 59    |
+| no match                 | 283    | 56    |
+| "1" (1,985 orders match) | 342    | 418   |
+
+The statuses cleared are unchanged. A character that matches most orders is slower: its candidates are almost every
+order, after the Referencia subquery. The Cliente, Pedido and Artículo filters could reach the candidates the same way,
+not tried.
+
+### Start from the orders
+
+`referencedProductionOrderIds` started from the references and joined their orders. Starting from the orders and
+inner-joining the matching references (a subquery projecting `{ id, partId }`) is never slower and up to twice as fast
+for a letter ("E": 200 → 113 ms, "A": 255 → 170 ms, default statuses). A digit gains 3–9% only: "1" matches 2,731
+references and 1,985 orders, and that many rows cost the same in any order.
+
+### One filter for the count and the rows
+
+`filteredProductionOrders(filters)` is a collection definition (`collectionOptions`) whose config is a live query
+collection (`liveQueryCollectionOptions`) of `{ id, producedQuantity }` of the filtered orders. Its id is built from
+the filters, so the count and the rows query, built in the same render, get the same instance from the `DbClient` and
+the filter runs once. The count reads it directly; the rows query joins the collection to it, sorts, pages and
+projects.
+
+| State                     | Before | After |
+| ------------------------- | ------ | ----- |
+| default view              | 399    | 222   |
+| statuses cleared          | 462    | 375   |
+| Completado                | 1391   | 742   |
+| Completado, page 3        | 1251   | 684   |
+| default + "1"             | 431    | 238   |
+| statuses cleared + "1"    | 367    | 279   |
+| Materia prima             | 169    | 108   |
+| Cliente name "a"          | 422    | 314   |
+| default + full Referencia | 59     | 51    |
+
+What it needs, each found by a failure:
+
+- **Bound sources.** The app's collections are definitions that only a `DbClient` turns into collections. A live query
+  collection built from them throws "Collection descriptor ... requires a DbClient": its query goes through
+  `prepareLiveQueryValue(query, dbClient)`, with the `dbClient` the definition's factory receives.
+- **The same id twice.** `liveQueryCollectionOptions` makes up its own id (`live-query-3`) unless given the
+  definition's, and the `DbClient` refuses a mismatch.
+- **`gcTime: 1`**, as the hooks' own live queries. A live query collection keeps its graph 5 s by default, and every
+  filter typed would keep one running. The `DbClient` keeps every collection it made, so a filter used again gets the
+  cleaned-up instance back, which restarts with its rows (checked).
+- **`distinct()` only where a join fans out** (Albarán and Materia prima), as before. `getKey` is the order id, so any
+  other duplicate would be an error; the remaining joins are one row per order (the machine queue's primary key is
+  machine and order).
+- Rows that tie on every sort key (same width and shape) can come back in another order than before. The order between
+  them was arbitrary already.
+
+Not checked: the e2e suite, a page load in the browser, and a server render with a `partId` or `quantity` filter (the
+only case the table queries on the server, since `usePowerSynced` is false there).
+
+### The other tables
+
+Count and rows queries alone, then together (ms, same data):
+
+| Table, state             | Count | Rows | Both |
+| ------------------------ | ----- | ---- | ---- |
+| parts, default           | 24    | 90   | 100  |
+| parts, Referencia "A"    | 65    | 150  | 206  |
+| sell orders, default     | 33    | 25   | 63   |
+| sell orders, Pendiente   | 136   | 153  | 279  |
+| sell orders, Cliente "a" | 95    | 195  | 265  |
+| delivery notes, default  | 45    | 55   | 89   |
+| invoices, default        | 10    | 48   | 60   |
+
+The shared filter can save at most the count's share: worth it for sell orders with a status or a Cliente and parts
+with a Referencia, not for the default views. These four tables are preloaded on the server (`docs/ssr.md`), where a
+live query collection source has not been tried: the preload's `DbClient` makes it, and the browser must then match the
+query to the preloaded result. `referencedPartIds` (§4) starts from the references, like the old production order
+filter, and might gain from starting from the parts; not measured.
+
+### Benchmark setup
+
+`benchmark/tools/query-bench/setup.ts` mocks `isPowerSynced`, `untilPowerSynced` and `usePowerSynced`, without which
+the production orders hook returns no query. To measure variants, copy the query file next to it, change the copy and
+import both; `captureQueries` hands over the live queries a table hook builds.

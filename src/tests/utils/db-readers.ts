@@ -237,6 +237,15 @@ export async function getProductionOrders(
     partReference != null ||
     sellOrderId != null ||
     sorts?.some((sort) => sort.id === "requestedDeliveryDate") === true;
+  // A function, so the subquery is only built when the filter is set
+  const isShownReference = () =>
+    or(
+      eq(dbTablePartReference.id, dbTableSellOrderLine.partReferenceId),
+      and(
+        isNull(dbTableProductionOrder.sellOrderLineId),
+        eq(dbTablePartReference.partId, dbTableProductionOrder.partId),
+      ),
+    );
 
   if (needsSellOrderLine) {
     baseQuery.leftJoin(dbTableSellOrderLine, eq(dbTableProductionOrder.sellOrderLineId, dbTableSellOrderLine.id));
@@ -245,9 +254,6 @@ export async function getProductionOrders(
     baseQuery
       .leftJoin(dbTableSellOrder, eq(dbTableSellOrderLine.sellOrderId, dbTableSellOrder.id))
       .leftJoin(dbTableClient, eq(dbTableSellOrder.clientId, dbTableClient.id));
-  }
-  if (partReference != null) {
-    baseQuery.leftJoin(dbTablePartReference, eq(dbTableSellOrderLine.partReferenceId, dbTablePartReference.id));
   }
   if (
     partDescription != null ||
@@ -317,7 +323,19 @@ export async function getProductionOrders(
     whereClauses.push(eq(dbTableProductionOrder.partId, partId));
   }
   if (partReference != null) {
-    whereClauses.push(searchInStringColumnIgnoreDiacritics(dbTablePartReference.reference, partReference));
+    whereClauses.push(
+      exists(
+        dbConnection
+          .select()
+          .from(dbTablePartReference)
+          .where(
+            and(
+              searchInStringColumnIgnoreDiacritics(dbTablePartReference.reference, partReference),
+              isShownReference(),
+            ),
+          ),
+      ),
+    );
   }
   if (partShapeId != null) {
     whereClauses.push(eq(dbTablePart.shapeId, partShapeId));

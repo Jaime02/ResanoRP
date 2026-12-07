@@ -25,6 +25,8 @@ await pool.end();
 // The same collections as the app, filled from the rows above instead of PowerSync
 void mock.module("@/collections/base", () => ({
   awaitSynced: async () => undefined,
+  isPowerSynced: () => true,
+  untilPowerSynced: async () => undefined,
   powerSyncCollection: (table: string, createConfig: (baseOptions: object, dbClient: DbClient) => object) =>
     collectionOptions(`"${table}"`, (dbClient: DbClient) =>
       createConfig({ autoIndex: "eager", defaultIndexType: BasicIndex, id: `"${table}"`, table }, dbClient),
@@ -43,6 +45,8 @@ void mock.module("@/collections/base", () => ({
     syncMode: "eager",
   }),
 }));
+// Every table above is already in memory, so the tables that wait for PowerSync query at once
+void mock.module("@/lib/use-power-synced", () => ({ usePowerSynced: () => true }));
 
 const collections = await Promise.all(
   [

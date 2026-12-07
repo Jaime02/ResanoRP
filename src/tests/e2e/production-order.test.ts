@@ -784,7 +784,7 @@ test("the assign machine combobox and shortcut only offer the machines compatibl
 
 // The Medida column shows the width and the shape of the Artículo, which do not have to match the ones of its
 // Materiales, while the Materia prima can only come from its Materiales
-test("filter production orders by the dimension and the raw material of their part", async ({ page, db }) => {
+test("filter production orders by the reference, dimension and raw material of their part", async ({ page, db }) => {
   const getPart = (partId: number) => mockParts.find((part) => part.id === partId)!;
   const getMaterial = (materialId: number) => mockMaterials.find((material) => material.id === materialId)!;
   const getShape = (shapeId: number | null) => mockShapes.find((shape) => shape.id === shapeId)!;
@@ -967,6 +967,31 @@ test("filter production orders by the dimension and the raw material of their pa
     await expect(inputWidth).toHaveValue("");
 
     await clearMaterialFilters();
+  });
+
+  await test.step("filter by the reference of the line, or by any of the part without a line", async () => {
+    const inputReference = tableProductionOrders.getByTestId(getInputFilterTestId("partReference"));
+    const { partId } = mockProductionOrders.find((productionOrder) => productionOrder.sellOrderLineId === null)!;
+    const [lineReference, otherReference] = mockPartReferences.filter((reference) => reference.partId === partId);
+    // Computed from the Líneas instead of with the filter under test
+    const getShownReferenceIds = (productionOrder: (typeof mockProductionOrders)[number]) =>
+      productionOrder.sellOrderLineId === null
+        ? mockPartReferences
+            .filter((reference) => reference.partId === productionOrder.partId)
+            .map((reference) => reference.id)
+        : [getMockSellOrderLineById(productionOrder.sellOrderLineId)!.partReferenceId];
+
+    for (const reference of [lineReference, otherReference]) {
+      const productionOrderIds = mockProductionOrders
+        .filter((productionOrder) => getShownReferenceIds(productionOrder).includes(reference.id))
+        .map((productionOrder) => productionOrder.id);
+      expect(productionOrderIds, "Some Órdenes de producción should show the Referencia").not.toHaveLength(0);
+      await inputReference.fill(reference.reference);
+      await expectVisibleProductionOrders([{ id: "partReference", value: reference.reference }], productionOrderIds);
+    }
+
+    await inputReference.clear();
+    await expectAllProductionOrders();
   });
 
   await test.step("a page holds as many production orders as its size, even when the join repeats them", async () => {

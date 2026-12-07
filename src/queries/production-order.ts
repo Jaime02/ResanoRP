@@ -15,8 +15,11 @@ import {
   multiply,
   inArray,
   coalesce,
+  collectionOptions,
+  liveQueryCollectionOptions,
+  prepareLiveQueryValue,
 } from "@tanstack/react-db";
-import type { IR, InitialQueryBuilder, Ref } from "@tanstack/react-db";
+import type { DbClient, IR, InitialQueryBuilder, Ref } from "@tanstack/react-db";
 import { useMemo } from "react";
 
 import blueprintCollection from "@/collections/blueprint";
@@ -473,7 +476,8 @@ function assignedMachineCounts(q: InitialQueryBuilder) {
     }));
 }
 
-// With the filters on its own columns, which reach its collection before any join
+// With the filters on its own columns, which reach its collection before any join, and the Referencia one, so the
+// status candidates only compute the statuses of the rows it keeps: about 4 times faster for a specific Referencia
 function ownProductionOrders(q: InitialQueryBuilder, filters?: TProductionOrderFilters) {
   let query = q.from({ productionOrder: productionOrderCollection });
   if (getFilterValue(filters, "partId") != null) {
@@ -481,6 +485,13 @@ function ownProductionOrders(q: InitialQueryBuilder, filters?: TProductionOrderF
   }
   if (getFilterValue(filters, "quantity") != null) {
     query = query.where(({ productionOrder }) => eq(productionOrder.quantity, getFilterValue(filters, "quantity")));
+  }
+  const partReference = getFilterValue(filters, "partReference");
+  if (partReference != null) {
+    query = query.innerJoin(
+      { referencedOrder: referencedProductionOrderIds(q, partReference) },
+      ({ productionOrder, referencedOrder }) => eq(productionOrder.id, referencedOrder.id),
+    );
   }
   return query;
 }
@@ -536,21 +547,51 @@ function receivedQuantities(q: InitialQueryBuilder) {
     }));
 }
 
+// An Orden de producción of a Pedido shows the Referencia of its Línea, the other ones every Referencia of their Artículo.
+// Starting from the Órdenes de producción made a search of one letter up to twice as fast as starting from the Referencias
+function referencedProductionOrderIds(q: InitialQueryBuilder, reference: string) {
+  return q
+    .from({ referenceOrder: productionOrderCollection })
+    .innerJoin(
+      {
+        referenceCandidate: q
+          .from({ matchedReference: partReferenceCollection })
+          .where(({ matchedReference }) =>
+            ilike(matchedReference.reference, getAccentInsensitiveLikePattern(reference)),
+          )
+          .fn.where(({ matchedReference }) => includesIgnoringAccents(matchedReference.reference, reference))
+          .select(({ matchedReference }) => ({ id: matchedReference.id, partId: matchedReference.partId })),
+      },
+      ({ referenceCandidate, referenceOrder }) => eq(referenceOrder.partId, referenceCandidate.partId),
+    )
+    .leftJoin({ referenceLine: sellOrderLineCollection }, ({ referenceOrder, referenceLine }) =>
+      eq(referenceOrder.sellOrderLineId, referenceLine.id),
+    )
+    .where(({ referenceCandidate, referenceLine }) =>
+      or(isUndefined(referenceLine), eq(referenceLine.partReferenceId, referenceCandidate.id)),
+    )
+    .select(({ referenceOrder }) => ({ id: referenceOrder.id }))
+    .distinct();
+}
+
 function buildFilteredProductionOrders(q: InitialQueryBuilder, filters?: TProductionOrderFilters) {
   const statuses = getFilterValue(filters, "statuses");
   const hasStatuses = statuses != null && statuses.length > 0;
-  let query = ownProductionOrders(q, filters);
   const candidates = hasStatuses ? statusCandidates(q, statuses, filters) : undefined;
-  if (candidates !== undefined) {
-    query = query.innerJoin({ statusCandidate: candidates }, ({ productionOrder, statusCandidate }) =>
-      eq(productionOrder.id, statusCandidate.id),
-    );
-  }
+  // The candidates already have the filters of ownProductionOrders, and running the Referencia one twice made a
+  // broad search slower
+  let query =
+    candidates === undefined
+      ? ownProductionOrders(q, filters)
+      : q
+          .from({ productionOrder: productionOrderCollection })
+          .innerJoin({ statusCandidate: candidates }, ({ productionOrder, statusCandidate }) =>
+            eq(productionOrder.id, statusCandidate.id),
+          );
 
   if (
     getFilterValue(filters, "sellOrderId") != null ||
     getFilterValue(filters, "clientName") != null ||
-    getFilterValue(filters, "partReference") != null ||
     getFilterValue(filters, "deliveryNoteId") != null
   ) {
     let joinedQuery = query.innerJoin(
@@ -562,19 +603,6 @@ function buildFilteredProductionOrders(q: InitialQueryBuilder, filters?: TProduc
       joinedQuery = joinedQuery.where(({ sellOrderLine }) =>
         eq(sellOrderLine.sellOrderId, getFilterValue(filters, "sellOrderId")),
       );
-    }
-    const partReference = getFilterValue(filters, "partReference");
-    if (partReference != null) {
-      joinedQuery = joinedQuery
-        .innerJoin({ partReference: partReferenceCollection }, ({ sellOrderLine, partReference }) =>
-          eq(sellOrderLine.partReferenceId, partReference.id),
-        )
-        .where(({ partReference: filterPartReference }) =>
-          ilike(filterPartReference.reference, getAccentInsensitiveLikePattern(partReference)),
-        )
-        .fn.where(({ partReference: filterPartReference }) =>
-          includesIgnoringAccents(filterPartReference.reference, partReference),
-        );
     }
     const clientName = getFilterValue(filters, "clientName");
     if (clientName != null) {
@@ -700,6 +728,35 @@ function buildFilteredProductionOrders(q: InitialQueryBuilder, filters?: TProduc
   return joinedQuery;
 }
 
+/**
+ * The filtered Órdenes de producción as a collection of the DbClient, which the count and the rows of the table both
+ * read, so its joins run once and not once per query: 30 to 50% faster. The filters name it, so both get the same one
+ */
+function filteredProductionOrders(filters?: TProductionOrderFilters) {
+  const id = `productionOrderTableFilter:${JSON.stringify(filters ?? [])}`;
+  // The Línea join of the Albarán filter and the Material join of the Artículo can fan a Production Order out into
+  // several rows, like an Artículo with two Materiales of the filtered Materia prima
+  const fansOut =
+    getFilterValue(filters, "deliveryNoteId") != null || getFilterValue(filters, "materialRawMaterialId") != null;
+  const query = (q: InitialQueryBuilder) => {
+    const filtered = buildFilteredProductionOrders(q, filters).select(({ productionOrder, producedQuantity }) => ({
+      id: productionOrder.id,
+      producedQuantity: producedQuantity.producedQuantity,
+    }));
+    return fansOut ? filtered.distinct() : filtered;
+  };
+  return collectionOptions(id, (dbClient: DbClient) =>
+    liveQueryCollectionOptions({
+      id,
+      // As the live queries of useLiveQuery, which only keep it while they read it
+      gcTime: 1,
+      getKey: ({ id: productionOrderId }) => productionOrderId,
+      // Its sources are collection definitions, which only the DbClient turns into collections
+      query: prepareLiveQueryValue(query, dbClient) as ReturnType<typeof query>,
+    }),
+  );
+}
+
 // The tables the table's joins read whatever its filters
 const PRODUCTION_ORDER_TABLE_COLLECTIONS = [
   blueprintCollection,
@@ -732,10 +789,7 @@ export function useQueryProductionOrderTable({
     queryKey: ["productionOrderTableCount", filters, canQuery],
     query: (q) => {
       if (!canQuery) return undefined;
-      const filtered = buildFilteredProductionOrders(q, filters)
-        .select(({ productionOrder }) => ({ id: productionOrder.id }))
-        .distinct();
-      return q.from({ order: filtered }).select(({ order }) => ({ count: count(order.id) }));
+      return q.from({ order: filteredProductionOrders(filters) }).select(({ order }) => ({ count: count(order.id) }));
     },
   });
 
@@ -745,7 +799,11 @@ export function useQueryProductionOrderTable({
     queryKey: ["productionOrderTable", filters, sorts, pagination, canQuery],
     query: (q) => {
       if (!canQuery) return undefined;
-      let query = buildFilteredProductionOrders(q, filters)
+      let query = q
+        .from({ productionOrder: productionOrderCollection })
+        .innerJoin({ filteredOrder: filteredProductionOrders(filters) }, ({ productionOrder, filteredOrder }) =>
+          eq(productionOrder.id, filteredOrder.id),
+        )
         .innerJoin({ sortPart: partCollection }, ({ productionOrder, sortPart }) =>
           eq(productionOrder.partId, sortPart.id),
         )
@@ -777,9 +835,9 @@ export function useQueryProductionOrderTable({
         query = query.limit(limit).offset(offset);
       }
 
-      const projected = query.select(({ productionOrder, producedQuantity }) => ({
+      return query.select(({ productionOrder, filteredOrder }) => ({
         ...productionOrder,
-        producedQuantity: producedQuantity.producedQuantity,
+        producedQuantity: filteredOrder.producedQuantity,
         ...treatmentQuantityFields(q, productionOrder),
         sellOrderLine: materialize(
           q
@@ -898,13 +956,6 @@ export function useQueryProductionOrderTable({
             })),
         ),
       }));
-
-      // The Line join of the Albarán filter and the Material join of the Artículo can fan a Production Order out
-      // into several rows, like an Artículo with two Materiales of the filtered Materia prima
-      return getFilterValue(filters, "deliveryNoteId") != null ||
-        getFilterValue(filters, "materialRawMaterialId") != null
-        ? projected.distinct()
-        : projected;
     },
   });
 
