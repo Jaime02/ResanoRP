@@ -14,6 +14,7 @@ interface EditablePartPriceCellProps {
   currentClientId?: number | null;
   clearable?: boolean;
   readOnly?: boolean;
+  disabled?: boolean;
 }
 
 export default function EditablePartPriceCell({
@@ -27,6 +28,7 @@ export default function EditablePartPriceCell({
   currentClientId,
   clearable,
   readOnly = false,
+  disabled = false,
 }: EditablePartPriceCellProps) {
   return (
     <div className="flex flex-row gap-1">
@@ -37,7 +39,7 @@ export default function EditablePartPriceCell({
         value={value}
         onValueChange={setValue}
         onBlur={onBlur}
-        readOnly={readOnly}
+        readOnly={readOnly || disabled}
       />
       {!readOnly && partReferenceId !== null && (
         <PickerPartPrice
@@ -54,6 +56,7 @@ export default function EditablePartPriceCell({
             onPick(newPrice);
           }}
           className="w-fit"
+          disabled={disabled}
           initialValue={price !== null ? { activeItemId: null, formattedActiveItem: formatPrice(price) } : null}
         />
       )}

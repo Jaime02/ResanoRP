@@ -46,8 +46,8 @@ export default function DialogUnaccountInvoice({ invoiceId, disabled }: DialogUn
         <AlertDialogFooter>
           <AlertDialogAction
             variant="success"
-            onClick={() =>
-              void showToastOnTRPCMutation({
+            onClick={async () =>
+              showToastOnTRPCMutation({
                 mutation: trpc.invoice.unaccount.mutate({ id: invoiceId }),
                 onSuccess: { title: INVOICE_UNACCOUNTED_MESSAGE },
               })

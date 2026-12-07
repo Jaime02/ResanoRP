@@ -137,8 +137,8 @@ export default function TableClient({
                     dialogTitle: CLIENT_RESTORE_TITLE,
                     dialogDescription: CLIENT_RESTORE_MESSAGE,
                     serializedModel: serializeClient(row.original),
-                    onConfirm: () =>
-                      void showToastOnTRPCMutation({
+                    onConfirm: async () =>
+                      showToastOnTRPCMutation({
                         mutation: trpc.client.restore.mutate({ id: row.original.id }),
                         onSuccess: { title: CLIENT_RESTORED_MESSAGE },
                       }),

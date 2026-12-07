@@ -18,7 +18,7 @@ export interface ButtonModelActionProps {
   dialogTitle: string;
   dialogDescription: string;
   serializedModel?: TSerializeOutput;
-  onConfirm: () => Promise<void> | void;
+  onConfirm: () => Promise<unknown> | void;
   disabled?: boolean;
   triggerExtraComponents?: React.ReactNode;
   className?: string;

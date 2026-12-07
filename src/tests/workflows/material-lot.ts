@@ -14,8 +14,6 @@ import {
   BUTTON_SUBMIT_TEST_ID,
   BUTTON_TRIGGER_TEST_ID,
   CHECKBOX_SHOW_USED_UP_MATERIAL_LOTS_TEST_ID,
-  COMBOBOX_INPUT_FILTER_TEST_ID,
-  COMBOBOX_LIST_TEST_ID,
   DIALOG_CREATE_EDIT_MATERIAL_LOT_TEST_ID,
   DIALOG_DELETE_MODEL_CONTENT_TEST_ID,
   DIALOG_MATERIAL_LOTS_TEST_ID,
@@ -54,7 +52,13 @@ import {
   mockRawMaterials,
 } from "@/tests/mock-data";
 import { closeDialog, openAndConfirmAlertDialog } from "@/tests/utils/components/alert-dialog";
-import { assertComboboxOptionsCount, openCombobox, selectComboboxOption } from "@/tests/utils/components/combobox";
+import {
+  assertComboboxOptionsCount,
+  closeCombobox,
+  getComboboxOptions,
+  openCombobox,
+  selectComboboxOption,
+} from "@/tests/utils/components/combobox";
 import { selectDateInputDate } from "@/tests/utils/components/date-input";
 import { setInputFiles } from "@/tests/utils/components/file-input";
 import { InputElementType, getFormInputByLabel } from "@/tests/utils/components/form";
@@ -364,13 +368,11 @@ export function getMaterialMovementQuantityInput(dialog: Locator) {
 export async function assertMaterialMovementLotOptions(page: Page, dialog: Locator, optionTexts: Array<string>) {
   await openCombobox(getMaterialMovementLotCombobox(dialog));
   await assertComboboxOptionsCount(page, optionTexts.length);
-  const options = page.getByTestId(COMBOBOX_LIST_TEST_ID).locator("[role='option']");
+  const options = getComboboxOptions(page);
   for (const optionText of optionTexts) {
     await expect(options.filter({ hasText: optionText })).toHaveCount(1);
   }
-  // A quick click can leave the trigger focused, and Escape from it closes the dialog along with the list
-  await page.getByTestId(COMBOBOX_INPUT_FILTER_TEST_ID).press("Escape");
-  await expect(page.getByTestId(COMBOBOX_LIST_TEST_ID)).not.toBeVisible();
+  await closeCombobox(page);
 }
 
 // The lot is only picked when given, a dialog with a single Lote starts with it. The dialog stays open when the

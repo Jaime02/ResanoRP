@@ -245,7 +245,7 @@ export default function FormProductionOrder({
                       serializedModel={productionOrder && serializeProductionOrder(productionOrder)}
                       onConfirm={async () => {
                         if (productionOrder?.id === undefined) return;
-                        void showToastOnTransaction({
+                        await showToastOnTransaction({
                           transaction: () =>
                             dbClient.collection(productionOrderCollection).delete(productionOrder.id, {
                               optimistic: import.meta.env.VITE_ENV_NAME !== "test",
@@ -268,8 +268,8 @@ export default function FormProductionOrder({
                     serializedModel={serializeProductionOrder(productionOrder)}
                     triggerExtraComponents={RESTORE_LABEL}
                     size="default"
-                    onConfirm={() =>
-                      void showToastOnTRPCMutation({
+                    onConfirm={async () =>
+                      showToastOnTRPCMutation({
                         mutation: trpc.productionOrder.restore.mutate({ id: productionOrder.id }),
                         onSuccess: { title: PRODUCTION_ORDER_RESTORED_MESSAGE },
                       })

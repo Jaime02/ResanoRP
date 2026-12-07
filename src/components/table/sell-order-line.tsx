@@ -199,13 +199,14 @@ export default function TableSellOrderLine({
                 dataType: CellDataType.Picker,
                 editable: true,
                 cellClassName: NUMBER_CLASS_NAME,
-                renderEditableCell: ({ cell, onRowEdit, value, setValue, onBlur }) => (
+                renderEditableCell: ({ cell, onRowEdit, value, setValue, onBlur, isPending }) => (
                   <EditablePartPriceCell
                     price={cell.row.original.partPrice}
                     value={value as string | null}
                     setValue={setValue}
                     onBlur={onBlur}
                     onPick={(price) => void onRowEdit?.(cell, price)}
+                    disabled={isPending}
                     partId={cell.row.original.partReference?.part?.id}
                     partReferenceId={cell.row.original.partReferenceId}
                     currentClientId={currentClientId}
@@ -264,8 +265,8 @@ export default function TableSellOrderLine({
                     dialogTitle: SELL_ORDER_LINE_DELETE_TITLE,
                     dialogDescription: SELL_ORDER_LINE_DELETE_MESSAGE,
                     serializedModel: serializeSellOrderLine(row.original),
-                    onConfirm: () =>
-                      void showToastOnTransaction({
+                    onConfirm: async () =>
+                      showToastOnTransaction({
                         transaction: () =>
                           dbClient.collection(sellOrderLineCollection).delete(row.original.id, {
                             optimistic: import.meta.env.VITE_ENV_NAME !== "test",
@@ -281,8 +282,8 @@ export default function TableSellOrderLine({
                     dialogTitle: SELL_ORDER_LINE_RESTORE_TITLE,
                     dialogDescription: SELL_ORDER_LINE_RESTORE_MESSAGE,
                     serializedModel: serializeSellOrderLine(row.original),
-                    onConfirm: () =>
-                      void showToastOnTransaction({
+                    onConfirm: async () =>
+                      showToastOnTransaction({
                         transaction: () => restoreSellOrderLine({ dbClient, sellOrderLineId: row.original.id }),
                         onSuccess: { title: SELL_ORDER_LINE_RESTORED_MESSAGE },
                       }),

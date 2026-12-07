@@ -158,8 +158,8 @@ export default function TableTreatmentBatch({ batch, ...props }: TableTreatmentB
                         dialogTriggerTestId={BUTTON_DELETE_RECEPTION_TEST_ID}
                         dialogTitle={DELETE_RECEPTION_TITLE}
                         dialogDescription={DELETE_RECEPTION_MESSAGE}
-                        onConfirm={() =>
-                          void showToastOnTRPCMutation({
+                        onConfirm={async () =>
+                          showToastOnTRPCMutation({
                             mutation: trpc.treatment.deleteReception.mutate({ id: treatmentReception.id }),
                             onSuccess: { title: RECEPTION_DELETED_MESSAGE },
                           })
@@ -213,8 +213,8 @@ export default function TableTreatmentBatch({ batch, ...props }: TableTreatmentB
               deleteButton: {
                 dialogTitle: DELETE_SHIPMENT_TITLE,
                 dialogDescription: DELETE_SHIPMENT_MESSAGE,
-                onConfirm: () =>
-                  void showToastOnTRPCMutation({
+                onConfirm: async () =>
+                  showToastOnTRPCMutation({
                     mutation: trpc.treatment.deleteShipment.mutate({ id: row.original.id }),
                     onSuccess: { title: SHIPMENT_DELETED_MESSAGE },
                   }),

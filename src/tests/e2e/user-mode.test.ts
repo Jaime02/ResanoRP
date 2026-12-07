@@ -50,6 +50,7 @@ import {
   REFERENCE_LABEL,
   TOTAL_LABEL,
   ADMIN_ONLY_MESSAGE,
+  BACK_LABEL,
 } from "@/messages/common";
 import {
   DELIVERY_NOTES_LABEL,
@@ -169,7 +170,11 @@ test("login with every user mode", { annotation: TestAnnotations.UserModeNull },
     await expect(dialogInputAdminPassword).toBeVisible();
 
     const inputAdminPassword = getFormInputByLabel(dialogInputAdminPassword, ENTER_PASSWORD_LABEL);
-    await expect(inputAdminPassword).toBeVisible();
+    await expect(inputAdminPassword).toBeFocused();
+
+    await dialogInputAdminPassword.getByRole("button", { name: BACK_LABEL }).click();
+    await expect(dialogInputAdminPassword).not.toBeVisible();
+    await dialogLogin.getByRole("button", { name: UserMode.Admin }).click();
 
     expect(process.env.ADMIN_PASSWORD).toBeDefined();
     await inputAdminPassword.fill(process.env.ADMIN_PASSWORD!);

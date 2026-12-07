@@ -1,5 +1,5 @@
 import { expect } from "@playwright/test";
-import type { Page } from "@playwright/test";
+import type { Locator, Page } from "@playwright/test";
 
 import { UserMode } from "@/contexts/app-context";
 import { getClientById } from "@/db/functions/client";
@@ -19,6 +19,7 @@ import {
   BUTTON_DELETE_TEST_ID,
   BUTTON_DIALOG_TRIGGER_STOP_PRODUCTION_ORDER_TEST_ID,
   BUTTON_LINK_PART_TEST_ID,
+  BUTTON_MOVE_PRODUCTION_ORDER_TO_QUEUE_START_TEST_ID,
   BUTTON_PRINT_TAG_STOP_PRODUCTION_ORDER_TEST_ID,
   BUTTON_RESTORE_TEST_ID,
   BUTTON_START_PRODUCTION_ORDER_TEST_ID,
@@ -50,18 +51,26 @@ import {
 import { ProductionOrderStatus } from "@/schemas/production-order";
 import type { TTableProductionOrderState } from "@/schemas/production-order";
 import { mockProductionOrders } from "@/tests/mock-data";
+import { expectAllDisabled } from "@/tests/utils/components";
 import { openAndConfirmAlertDialog } from "@/tests/utils/components/alert-dialog";
-import { clickInComboboxOption, fillComboboxFilter, openCombobox } from "@/tests/utils/components/combobox";
+import { selectComboboxOption } from "@/tests/utils/components/combobox";
 import { InputElementType, assertFormLoaded, getFormInputByLabel } from "@/tests/utils/components/form";
 import { openPartPicker } from "@/tests/utils/components/picker";
 import { getTableRowByTestId } from "@/tests/utils/components/table";
 import { expectSingleSuccessOrErrorToast, expectSingleSuccessToast } from "@/tests/utils/components/toast";
 import { getMachineProductionOrderQueue, getPartProductionsOfMachineAndPart } from "@/tests/utils/db-readers";
 import { pickActiveMachine, setUserMode } from "@/tests/utils/fixtures";
+import { holdRequestWhile } from "@/tests/utils/trpc";
 import { expectTagPrintedByBrowser, getTagNamePrefix } from "@/tests/workflows/tag";
 import type { BaseMachine } from "@/types/machine";
 import type { BasePart } from "@/types/part";
 import type { BaseProductionOrder } from "@/types/production-order";
+
+export function getQueueActionButtons(tableMachineProductionOrderQueue: Locator) {
+  return tableMachineProductionOrderQueue
+    .getByTestId(BUTTON_START_PRODUCTION_ORDER_TEST_ID)
+    .or(tableMachineProductionOrderQueue.getByTestId(BUTTON_MOVE_PRODUCTION_ORDER_TO_QUEUE_START_TEST_ID));
+}
 
 export function getProductionLocators(page: Page) {
   const dialogContentStopProductionOrder = page.getByTestId(DIALOG_CONTENT_STOP_PRODUCTION_ORDER_TEST_ID);
@@ -251,8 +260,13 @@ export async function workflowStartProductionOrderFromQueue(
   const rowToStart = getTableRowByTestId(tableMachineProductionOrderQueue, productionOrderId);
   await expect(rowToStart).toBeVisible();
 
-  const buttonStartProductionOrder = rowToStart.getByTestId(BUTTON_START_PRODUCTION_ORDER_TEST_ID);
-  await buttonStartProductionOrder.click();
+  await holdRequestWhile({
+    page,
+    procedurePath: "machine.updateActiveProductionOrder",
+    send: async () => rowToStart.getByTestId(BUTTON_START_PRODUCTION_ORDER_TEST_ID).click(),
+    // Until the server answers, no Orden de producción of the queue can be started or moved again
+    meanwhile: async () => expectAllDisabled(getQueueActionButtons(tableMachineProductionOrderQueue)),
+  });
   await expectSingleSuccessToast(page, PRODUCTION_ORDER_ASSIGNED_MESSAGE);
 
   expect((await getMachineById(machine.id))?.activeProductionOrderId).toBe(productionOrderId);
@@ -279,9 +293,7 @@ export async function workflowAssignMachineToProductionOrder(
     page.getByTestId(TABLE_PRODUCTION_ORDER_TEST_ID),
     productionOrderId,
   ).getByTestId(COMBOBOX_ASSIGN_MACHINE_TEST_ID);
-  await openCombobox(comboboxAssignMachine);
-  await fillComboboxFilter(page, machine.name);
-  await clickInComboboxOption(page, machine.name);
+  await selectComboboxOption(page, comboboxAssignMachine, machine.name);
 
   await expectSingleSuccessOrErrorToast(page, MACHINE_ASSIGNED_MESSAGE, expectedErrorMessage);
   expect((await getQueuedProductionOrderIds(machine.id)).includes(productionOrderId)).toBe(

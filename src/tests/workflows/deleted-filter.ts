@@ -11,11 +11,13 @@ import {
   POPOVER_DELETED_FILTER_TEST_ID,
   POPOVER_TRIGGER_TEST_ID,
 } from "@/lib/test-ids";
+import { expectAllDisabled } from "@/tests/utils/components";
 import { closeDialog, openAndConfirmAlertDialog } from "@/tests/utils/components/alert-dialog";
 import { getPopoverContent } from "@/tests/utils/components/popover";
 import { assertTableRowCount, findTableRow, getTableRowByTestId, getTableRows } from "@/tests/utils/components/table";
 import { expectSingleSuccessToast, expectSingleToast } from "@/tests/utils/components/toast";
 import { expectUniqueViolationRejected, type TUniqueViolation } from "@/tests/utils/errors-log";
+import { holdRequestWhile, type TDeletableRouter } from "@/tests/utils/trpc";
 
 export enum EditButtonVisibility {
   Always = "always",
@@ -56,6 +58,7 @@ interface DeletedFilterTableParams {
 }
 
 interface WorkflowDeletedFilterAndRestoreParams extends DeletedFilterTableParams {
+  router: TDeletableRouter;
   ids: Array<number>;
   editButton: EditButtonVisibility;
   deletedToastTitle: string;
@@ -97,8 +100,26 @@ async function toggleDeletedFilter(page: Page, table: Locator, filterLabel: stri
   await closeDeletedFilter(page);
 }
 
+// The dialog closes on confirm, so until the server answers only the disabled actions of the row keep the same change
+// from being confirmed again
+async function confirmWhileRowActionsDisabled(
+  page: Page,
+  row: Locator,
+  procedurePath: `${TDeletableRouter}.${"delete" | "restore"}`,
+  action: typeof RowAction.Delete | typeof RowAction.Restore,
+  dialogContentId: string,
+) {
+  await holdRequestWhile({
+    page,
+    procedurePath,
+    send: async () => openAndConfirmAlertDialog(page, row.getByTestId(action), dialogContentId),
+    meanwhile: async () => expectAllDisabled(row.getByTestId(action).or(row.getByTestId(RowAction.Edit))),
+  });
+}
+
 export async function workflowDeletedFilterAndRestore({
   page,
+  router,
   url,
   tableTestId,
   filterLabel,
@@ -145,7 +166,13 @@ export async function workflowDeletedFilterAndRestore({
     await page.goto(url);
     await assertRows(false);
 
-    await openAndConfirmAlertDialog(page, row.getByTestId(RowAction.Delete), DIALOG_DELETE_MODEL_CONTENT_TEST_ID);
+    await confirmWhileRowActionsDisabled(
+      page,
+      row,
+      `${router}.delete`,
+      RowAction.Delete,
+      DIALOG_DELETE_MODEL_CONTENT_TEST_ID,
+    );
     await expectSingleSuccessToast(page, deletedToastTitle);
     deletedIds.add(id);
     await assertRows(false);
@@ -168,7 +195,13 @@ export async function workflowDeletedFilterAndRestore({
     await assertRows(true);
     expect(await getDeletedAt(id)).toBeInstanceOf(Date);
 
-    await openAndConfirmAlertDialog(page, row.getByTestId(RowAction.Restore), DIALOG_RESTORE_MODEL_CONTENT_TEST_ID);
+    await confirmWhileRowActionsDisabled(
+      page,
+      row,
+      `${router}.restore`,
+      RowAction.Restore,
+      DIALOG_RESTORE_MODEL_CONTENT_TEST_ID,
+    );
     await expectSingleSuccessToast(page, restoredToastTitle);
     deletedIds.delete(id);
     await assertRows(true);

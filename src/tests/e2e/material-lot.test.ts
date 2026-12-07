@@ -44,6 +44,7 @@ import {
   MATERIAL_LOT_WITHOUT_STOCK_MESSAGE,
   MATERIAL_RETURNED_MESSAGE,
   MATERIAL_TAKEN_MESSAGE,
+  REMOVE_MATERIAL_LOT_LABEL,
   ZERO_QUANTITY_HINT_MESSAGE,
 } from "@/messages/material-lot";
 import { PRODUCTION_ORDER_LABEL } from "@/messages/production-order";
@@ -61,6 +62,7 @@ import {
   mockProductionOrders,
   mockRawMaterials,
 } from "@/tests/mock-data";
+import { expectAllDisabled } from "@/tests/utils/components";
 import { assertFormSchemaErrors } from "@/tests/utils/components/form";
 import { getPopoverContent } from "@/tests/utils/components/popover";
 import { getTableRowByTestId } from "@/tests/utils/components/table";
@@ -903,6 +905,10 @@ test("a new Orden de producción records the Lotes with stock of its active Mate
     }
     await holdRequestWhile({
       meanwhile: async () => {
+        // Until the server answers, no Lote of the Material can be removed again
+        await expectAllDisabled(
+          getPartMaterial(body, unusedMaterialLot.materialId).getByRole("button", { name: REMOVE_MATERIAL_LOT_LABEL }),
+        );
         await db
           .delete(dbTableMaterialLotMovement)
           .where(

@@ -78,8 +78,8 @@ export default function TableMaintenanceMachine({ createMachine, ...props }: Tab
                     dialogTitle: MACHINE_DELETE_TITLE,
                     dialogDescription: MACHINE_DELETE_MESSAGE,
                     serializedModel: serializeMachine(row.original),
-                    onConfirm: () =>
-                      void showToastOnTransaction({
+                    onConfirm: async () =>
+                      showToastOnTransaction({
                         transaction: () =>
                           dbClient.collection(machineCollection).delete(row.original.id, {
                             optimistic: import.meta.env.VITE_ENV_NAME !== "test",
@@ -93,8 +93,8 @@ export default function TableMaintenanceMachine({ createMachine, ...props }: Tab
                     dialogTitle: MACHINE_RESTORE_TITLE,
                     dialogDescription: MACHINE_RESTORE_MESSAGE,
                     serializedModel: serializeMachine(row.original),
-                    onConfirm: () =>
-                      void showToastOnTRPCMutation({
+                    onConfirm: async () =>
+                      showToastOnTRPCMutation({
                         mutation: trpc.machine.restore.mutate({ id: row.original.id }),
                         onSuccess: { title: MACHINE_RESTORED_MESSAGE },
                       }),

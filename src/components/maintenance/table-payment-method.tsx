@@ -102,8 +102,8 @@ export default function TableMaintenancePaymentMethod({
                     dialogTitle: PAYMENT_METHOD_DELETE_TITLE,
                     dialogDescription: PAYMENT_METHOD_DELETE_MESSAGE,
                     serializedModel: serializePaymentMethod(row.original),
-                    onConfirm: () =>
-                      void showToastOnTransaction({
+                    onConfirm: async () =>
+                      showToastOnTransaction({
                         transaction: () =>
                           dbClient.collection(paymentMethodCollection).delete(row.original.id, {
                             optimistic: import.meta.env.VITE_ENV_NAME !== "test",
@@ -117,8 +117,8 @@ export default function TableMaintenancePaymentMethod({
                     dialogTitle: PAYMENT_METHOD_RESTORE_TITLE,
                     dialogDescription: PAYMENT_METHOD_RESTORE_MESSAGE,
                     serializedModel: serializePaymentMethod(row.original),
-                    onConfirm: () =>
-                      void showToastOnTRPCMutation({
+                    onConfirm: async () =>
+                      showToastOnTRPCMutation({
                         mutation: trpc.paymentMethod.restore.mutate({ id: row.original.id }),
                         onSuccess: { title: PAYMENT_METHOD_RESTORED_MESSAGE },
                       }),

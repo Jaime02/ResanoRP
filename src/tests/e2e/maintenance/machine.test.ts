@@ -532,6 +532,7 @@ test("list the deleted machines only when asked for and restore them from the ta
   await workflowDeletedFilterAndRestore({
     ...DELETED_MACHINE_FILTER_PARAMS,
     page,
+    router: "machine",
     ids: activeMachines.map(({ id }) => id),
     // The page of a deleted Máquina shows it read only, with its own restore button
     editButton: EditButtonVisibility.Always,

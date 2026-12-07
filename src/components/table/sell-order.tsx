@@ -144,8 +144,8 @@ export default function TableSellOrder({ testId = TABLE_SELL_ORDER_TEST_ID, stat
                           dialogTitle: SELL_ORDER_RESTORE_TITLE,
                           dialogDescription: SELL_ORDER_RESTORE_MESSAGE,
                           serializedModel: serializeSellOrder(row.original),
-                          onConfirm: () =>
-                            void showToastOnTRPCMutation({
+                          onConfirm: async () =>
+                            showToastOnTRPCMutation({
                               mutation: trpc.sellOrder.restore.mutate(row.original.id),
                               onSuccess: { title: SELL_ORDER_RESTORED_MESSAGE },
                             }),

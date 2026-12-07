@@ -375,6 +375,7 @@ export const LOADING_OVERLAY_FORM_PRODUCTION_TEST_ID = "loading-overlay-form-pro
 export const LOADING_OVERLAY_TEST_ID = "loading-overlay";
 export const LOADING_SPINNER_TEST_ID = "loading-spinner";
 export const MATERIAL_LOT_TEST_ID = "material-lot";
+export const ON_SCREEN_KEYBOARD_TEST_ID = "on-screen-keyboard";
 export const PART_REFERENCE_TEST_ID = "part-reference";
 export const PART_SET_NODE_LABEL_TEST_ID = "part-set-node-label";
 export const PART_SET_NODE_ROW_TEST_ID = "part-set-node-row";

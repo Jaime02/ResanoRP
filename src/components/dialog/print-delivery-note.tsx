@@ -129,7 +129,11 @@ export default function DialogPrintDeliveryNote({ deliveryNoteId, iconOnly = fal
             <Button
               testId={BUTTON_DOWNLOAD_DELIVERY_NOTE_TEST_ID}
               variant="secondary"
-              onClick={() => previewUrl !== undefined && downloadUrl(previewUrl, `albaran-${deliveryNoteId}.pdf`)}
+              onClick={() => {
+                if (previewUrl !== undefined) {
+                  downloadUrl(previewUrl, `albaran-${deliveryNoteId}.pdf`);
+                }
+              }}
             >
               <DownloadIcon />
               {DOWNLOAD_LABEL}

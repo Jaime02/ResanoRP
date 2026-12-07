@@ -108,9 +108,9 @@ export default function PartMaterialsTable({
                   dialogTitle={MATERIAL_DELETE_TITLE}
                   dialogDescription={PART_MATERIAL_DELETE_MESSAGE}
                   serializedModel={serializeMaterial(row.original)}
-                  onConfirm={() => {
+                  onConfirm={async () => {
                     if (part) {
-                      void showToastOnTransaction({
+                      await showToastOnTransaction({
                         transaction: () =>
                           dbClient
                             .collection(partMaterialCollection)
@@ -169,9 +169,9 @@ export default function PartMaterialsTable({
         cell: ({ row }) => (
           <ModelActions
             successTitle={PART_ADD_MATERIAL_TITLE}
-            onSuccess={() => {
+            onSuccess={async () => {
               if (part) {
-                void showToastOnTransaction({
+                await showToastOnTransaction({
                   transaction: () =>
                     dbClient.collection(partMaterialCollection).insert(
                       {

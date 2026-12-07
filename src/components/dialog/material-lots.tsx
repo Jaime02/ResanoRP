@@ -239,8 +239,8 @@ export default function DialogMaterialLots({ material, onClose }: DialogMaterial
                     dialogTitle: MATERIAL_LOT_DELETE_TITLE,
                     dialogDescription: MATERIAL_LOT_DELETE_MESSAGE,
                     serializedModel: serializeMaterialLot(row.original),
-                    onConfirm: () =>
-                      void showToastOnTransaction({
+                    onConfirm: async () =>
+                      showToastOnTransaction({
                         transaction: () =>
                           dbClient.collection(materialLotCollection).delete(row.original.id, {
                             optimistic: import.meta.env.VITE_ENV_NAME !== "test",

@@ -3,12 +3,13 @@ import { EditIcon, PlusIcon } from "lucide-react";
 import ButtonDeleteModel from "@/components/table/button-delete-model";
 import ButtonRestoreModel from "@/components/table/button-restore-model";
 import { Button } from "@/components/ui/button";
+import { PendingScope } from "@/components/ui/pending-scope";
 import { BUTTON_EDIT_TEST_ID, BUTTON_SUCCESS_TEST_ID } from "@/lib/test-ids";
 import { EDIT_LABEL, SELECT_LABEL } from "@/messages/common";
 
 interface ModelActionsProps {
   disabled?: boolean;
-  onSuccess?: () => void;
+  onSuccess?: () => void | Promise<unknown>;
   successTitle?: string;
   onEdit?: () => void;
   deleteButton?: React.ComponentProps<typeof ButtonDeleteModel>;
@@ -32,28 +33,30 @@ export function ModelActions({
   buttonEditTestId = BUTTON_EDIT_TEST_ID,
 }: ModelActionsProps) {
   return (
-    <div className="flex justify-center gap-2">
-      {extraComponentsStart}
-      {onSuccess && (
-        <Button
-          testId={buttonSuccessTestId}
-          size="icon"
-          variant="success"
-          title={successTitle}
-          onClick={onSuccess}
-          disabled={disabled}
-        >
-          <PlusIcon />
-        </Button>
-      )}
-      {onEdit && (
-        <Button testId={buttonEditTestId} size="icon" title={EDIT_LABEL} onClick={onEdit} disabled={disabled}>
-          <EditIcon />
-        </Button>
-      )}
-      {deleteButton && <ButtonDeleteModel disabled={disabled} {...deleteButton} />}
-      {restoreButton && <ButtonRestoreModel disabled={disabled} {...restoreButton} />}
-      {extraComponentsEnd}
-    </div>
+    <PendingScope>
+      <div className="flex justify-center gap-2">
+        {extraComponentsStart}
+        {onSuccess && (
+          <Button
+            testId={buttonSuccessTestId}
+            size="icon"
+            variant="success"
+            title={successTitle}
+            onClick={onSuccess}
+            disabled={disabled}
+          >
+            <PlusIcon />
+          </Button>
+        )}
+        {onEdit && (
+          <Button testId={buttonEditTestId} size="icon" title={EDIT_LABEL} onClick={onEdit} disabled={disabled}>
+            <EditIcon />
+          </Button>
+        )}
+        {deleteButton && <ButtonDeleteModel disabled={disabled} {...deleteButton} />}
+        {restoreButton && <ButtonRestoreModel disabled={disabled} {...restoreButton} />}
+        {extraComponentsEnd}
+      </div>
+    </PendingScope>
   );
 }

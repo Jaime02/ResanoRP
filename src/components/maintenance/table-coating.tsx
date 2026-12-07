@@ -77,8 +77,8 @@ export default function TableMaintenanceCoating({
                     dialogTitle: COATING_DELETE_TITLE,
                     dialogDescription: COATING_DELETE_MESSAGE,
                     serializedModel: serializeCoating(row.original),
-                    onConfirm: () =>
-                      void showToastOnTransaction({
+                    onConfirm: async () =>
+                      showToastOnTransaction({
                         transaction: () =>
                           dbClient.collection(coatingCollection).delete(row.original.id, {
                             optimistic: import.meta.env.VITE_ENV_NAME !== "test",
@@ -92,8 +92,8 @@ export default function TableMaintenanceCoating({
                     dialogTitle: COATING_RESTORE_TITLE,
                     dialogDescription: COATING_RESTORE_MESSAGE,
                     serializedModel: serializeCoating(row.original),
-                    onConfirm: () =>
-                      void showToastOnTRPCMutation({
+                    onConfirm: async () =>
+                      showToastOnTRPCMutation({
                         mutation: trpc.coating.restore.mutate({ id: row.original.id }),
                         onSuccess: { title: COATING_RESTORED_MESSAGE },
                       }),

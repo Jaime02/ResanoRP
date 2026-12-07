@@ -3,7 +3,7 @@ import { useState } from "react";
 
 import TablePartTransactions from "@/components/table/part-transactions";
 import DateInput from "@/components/ui/date-input";
-import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import NumberInput from "@/components/ui/number-input";
 import { Separator } from "@/components/ui/separator";
 import { FormContextProvider } from "@/form";
@@ -93,11 +93,9 @@ export default function DialogPartStock({
                   />
                 )}
               />
+              <form.ButtonSubmit customText={UPDATE_LABEL} className="self-end" />
             </div>
           </div>
-          <DialogFooter>
-            <form.ButtonSubmit customText={UPDATE_LABEL} />
-          </DialogFooter>
         </FormContextProvider>
       </DialogContent>
     </Dialog>

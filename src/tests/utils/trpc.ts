@@ -1,4 +1,4 @@
-import type { Page } from "@playwright/test";
+import type { Page, Route } from "@playwright/test";
 import type { AnyTRPCProcedure, TRPCRouterRecord } from "@trpc/server";
 
 import { ADMIN_SESSION_COOKIE_NAME, isAdminSession } from "@/lib/admin-session";
@@ -13,18 +13,44 @@ export type TProcedurePath<TRecord extends TRPCRouterRecord, TPrefix extends str
       : never;
 }[keyof TRecord & string];
 
+type TAppRouterRecord = AppRouter["_def"]["record"];
+type TAppProcedurePath = TProcedurePath<TAppRouterRecord>;
+
+export type TDeletableRouter = {
+  [TKey in keyof TAppRouterRecord]: `${TKey}.delete` | `${TKey}.restore` extends TAppProcedurePath ? TKey : never;
+}[keyof TAppRouterRecord];
+
 export interface HoldRequestWhileParams {
   page: Page;
-  procedurePath: TProcedurePath<AppRouter["_def"]["record"]>;
+  procedurePath: TAppProcedurePath;
   send: () => Promise<void>;
   meanwhile: () => Promise<void>;
+}
+
+function getProcedureUrl(procedurePath: TAppProcedurePath) {
+  return `**/api/trpc/${procedurePath}*`;
+}
+
+// Counts the requests of the procedure the page sends from now on, until the returned function is called
+export async function countProcedureRequests(page: Page, procedurePath: TAppProcedurePath) {
+  const url = getProcedureUrl(procedurePath);
+  let count = 0;
+  const countRequest = async (route: Route) => {
+    count++;
+    await route.fallback();
+  };
+  await page.route(url, countRequest);
+  return async () => {
+    await page.unroute(url, countRequest);
+    return count;
+  };
 }
 
 // The page sends the request of the procedure from its UI, but the server only gets it once `meanwhile` is done, as if
 // it were slower than a change made at the same time, like one from another tab. `send` can wait for the response, as
 // it is only awaited once the request is released
 export async function holdRequestWhile({ page, procedurePath, send, meanwhile }: HoldRequestWhileParams) {
-  const url = `**/api/trpc/${procedurePath}*`;
+  const url = getProcedureUrl(procedurePath);
   let release!: () => void;
   const released = new Promise<void>((resolve) => {
     release = resolve;

@@ -9,6 +9,7 @@ import DateInput from "@/components/ui/date-input";
 import { Input } from "@/components/ui/input";
 import NumberInput from "@/components/ui/number-input";
 import PriceInput from "@/components/ui/price-input";
+import { usePendingTracker } from "@/contexts/pending-scope-context";
 import { goToNextFocusableElement } from "@/form/utils";
 import { EDITABLE_CELL_INPUT_TEST_ID } from "@/lib/test-ids";
 import { getTranslatedEnumValues } from "@/lib/translations";
@@ -27,6 +28,7 @@ export interface EditableCellRenderProps<TRowType extends TBaseModel> extends Ed
   value: unknown;
   setValue: (value: unknown) => void;
   onBlur: () => void;
+  isPending: boolean;
 }
 
 export default function EditableCell<TRowType extends TBaseModel>({
@@ -39,6 +41,7 @@ export default function EditableCell<TRowType extends TBaseModel>({
   // Only holds what is typed until the edit settles, so a rejected or rolled back edit, or a change synced from
   // elsewhere, shows the value of the row again
   const [draft, setDraft] = useState<{ value: unknown } | null>(null);
+  const { isPending, track } = usePendingTracker();
   const value = draft !== null ? draft.value : initialValue;
   const setValue = useCallback((newValue: unknown) => setDraft({ value: newValue }), []);
 
@@ -54,15 +57,17 @@ export default function EditableCell<TRowType extends TBaseModel>({
   );
 
   const onBlur = useCallback(() => {
-    if (draft === null) return;
+    // A cell left again while its edit is pending still holds that edit, until the row syncs the change
+    if (draft === null || isPending) return;
     if (draft.value !== initialValue) {
-      void onRowEdit(cell, draft.value);
+      track(onRowEdit(cell, draft.value));
     } else {
       setDraft(null);
     }
-  }, [draft, initialValue, onRowEdit, cell]);
+  }, [draft, initialValue, onRowEdit, cell, track, isPending]);
 
-  const readOnly = cell.row.original.deletedAt != null;
+  // A cell waits for its edit before taking another, so two edits of it cannot reach the server out of order
+  const readOnly = cell.row.original.deletedAt != null || isPending;
 
   if (!isCellEditable(cell)) {
     void log(LoggerLevels.error, LogMessages.cellNotEditable(cell.column.id));
@@ -153,7 +158,7 @@ export default function EditableCell<TRowType extends TBaseModel>({
           checked={value as boolean}
           onCheckedChange={(val) => {
             setValue(val);
-            void onRowEdit(cell, val);
+            track(onRowEdit(cell, val));
           }}
           readOnly={readOnly}
           onKeyDown={(e) => goToNextFocusableElement(ref, e)}
@@ -167,7 +172,7 @@ export default function EditableCell<TRowType extends TBaseModel>({
           date={(value as string | null) !== null ? new Date(value as string) : null}
           onValueChange={(val) => {
             setValue(val);
-            void onRowEdit(cell, val);
+            track(onRowEdit(cell, val));
           }}
           disabled={readOnly}
           className="w-fit"
@@ -182,7 +187,19 @@ export default function EditableCell<TRowType extends TBaseModel>({
       }
       // Called as a function rather than rendered as a component: column definitions are rebuilt whenever their
       // memo deps change, and a new component identity would remount the inputs and discard what the user typed
-      return <>{renderEditableCell({ cell, onRowEdit, onRowChange, value, setValue, onBlur })}</>;
+      return (
+        <>
+          {renderEditableCell({
+            cell,
+            onRowEdit: (editedCell, editedValue) => track(onRowEdit(editedCell, editedValue)),
+            onRowChange,
+            value,
+            setValue,
+            onBlur,
+            isPending,
+          })}
+        </>
+      );
     }
     case CellDataType.Enum: {
       // TODO editable enums

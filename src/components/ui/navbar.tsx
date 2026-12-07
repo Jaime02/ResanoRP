@@ -80,7 +80,7 @@ export default function Navbar() {
             variant="destructive"
             size="icon"
             title={LOGOUT_LABEL}
-            onClick={() => void resetUserState()}
+            onClick={async () => resetUserState()}
           >
             <LogOutIcon />
           </Button>

@@ -1,3 +1,4 @@
+import { expect } from "@playwright/test";
 import type { Locator, Page } from "@playwright/test";
 
 export async function getTestId(element: Locator): Promise<number> {
@@ -25,4 +26,12 @@ export async function countTestIdInsertions(page: Page, testId: string) {
     return counter;
   }, testId);
   return async () => insertions.evaluate((counter) => counter.count);
+}
+
+// The controls of a pending scope are all disabled together, and finding none would make the check pass for nothing
+export async function expectAllDisabled(controls: Locator) {
+  await expect(controls.first()).toBeVisible();
+  for (const control of await controls.all()) {
+    await expect(control).toBeDisabled();
+  }
 }

@@ -194,7 +194,7 @@ import {
   mockSellOrders,
   mockShapes,
 } from "@/tests/mock-data";
-import { countTestIdInsertions } from "@/tests/utils/components";
+import { countTestIdInsertions, expectAllDisabled } from "@/tests/utils/components";
 import { closeDialog, openAndConfirmAlertDialog } from "@/tests/utils/components/alert-dialog";
 import { assertComboboxValue, getClearComboboxButton, selectComboboxOption } from "@/tests/utils/components/combobox";
 import { setInputFiles } from "@/tests/utils/components/file-input";
@@ -855,18 +855,28 @@ test("remove every material of every part and add the compatible ones back", asy
     await assertPartMaterials();
 
     for (const material of getMockPartMaterials(part)) {
-      await openAndConfirmAlertDialog(
+      const buttonDelete = getTableRowByTestId(tablePartMaterials, material.id).getByTestId(BUTTON_DELETE_TEST_ID);
+      await holdRequestWhile({
         page,
-        getTableRowByTestId(tablePartMaterials, material.id).getByTestId(BUTTON_DELETE_TEST_ID),
-        DIALOG_DELETE_MODEL_CONTENT_TEST_ID,
-      );
+        procedurePath: "partMaterial.deleteMaterialFromPart",
+        send: async () => openAndConfirmAlertDialog(page, buttonDelete, DIALOG_DELETE_MODEL_CONTENT_TEST_ID),
+        meanwhile: async () => expectAllDisabled(buttonDelete),
+      });
       await expectSingleSuccessToast(page, MATERIAL_DELETED_MESSAGE);
       assignedMaterialIds.delete(material.id);
       await assertPartMaterials();
     }
 
     for (const material of getCompatibleMaterials(part, assignedMaterialIds)) {
-      await getTableRowByTestId(tableCompatiblePartMaterials, material.id).getByTestId(BUTTON_SUCCESS_TEST_ID).click();
+      const buttonAdd = getTableRowByTestId(tableCompatiblePartMaterials, material.id).getByTestId(
+        BUTTON_SUCCESS_TEST_ID,
+      );
+      await holdRequestWhile({
+        page,
+        procedurePath: "partMaterial.addMaterialToPart",
+        send: async () => buttonAdd.click(),
+        meanwhile: async () => expectAllDisabled(buttonAdd),
+      });
       await expectSingleSuccessToast(page, PART_MATERIAL_ASSIGNED_MESSAGE);
       assignedMaterialIds.add(material.id);
       await assertPartMaterials();

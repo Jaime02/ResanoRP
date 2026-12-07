@@ -61,7 +61,7 @@ import {
   mockParts,
   mockSellOrders,
 } from "@/tests/mock-data";
-import { assertComboboxOptionsCount, openCombobox } from "@/tests/utils/components/combobox";
+import { assertComboboxOptionsCount, closeCombobox, openCombobox } from "@/tests/utils/components/combobox";
 import { getTableRowByTestId } from "@/tests/utils/components/table";
 import { expectSingleSuccessToast, expectSingleToast } from "@/tests/utils/components/toast";
 import { httpRequestFailedEvent, rejectedMutationEvents } from "@/tests/utils/errors-log";
@@ -546,7 +546,7 @@ test("print the documents on the Impresoras of the server or with the browser", 
     const dialogDeliveryNote = await workflowOpenPrintDeliveryNote(page);
     await openCombobox(getComboboxPrinter(dialogDeliveryNote));
     await expect(page.getByTestId(COMBOBOX_LIST_TEST_ID).getByText(tagPrinter.name)).toHaveCount(0);
-    await page.keyboard.press("Escape");
+    await closeCombobox(page);
     await page.keyboard.press("Escape");
 
     const deliveryNoteLine = getMockDeliveryNoteLines(deliveryNote.id)[0];

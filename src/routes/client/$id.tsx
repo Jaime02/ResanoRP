@@ -106,8 +106,8 @@ function RouteComponent() {
               serializedModel={serializeClient(client)}
               triggerExtraComponents={RESTORE_LABEL}
               size="default"
-              onConfirm={() =>
-                void showToastOnTRPCMutation({
+              onConfirm={async () =>
+                showToastOnTRPCMutation({
                   mutation: trpc.client.restore.mutate({ id: client.id }),
                   onSuccess: { title: CLIENT_RESTORED_MESSAGE },
                 })

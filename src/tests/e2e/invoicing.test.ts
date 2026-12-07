@@ -56,6 +56,7 @@ import {
   mockPendingDeliveryNotes,
   mockSellOrderLines,
 } from "@/tests/mock-data";
+import { expectAllDisabled } from "@/tests/utils/components";
 import { openAndConfirmAlertDialog } from "@/tests/utils/components/alert-dialog";
 import { getClearComboboxButton } from "@/tests/utils/components/combobox";
 import { selectDateInputDate } from "@/tests/utils/components/date-input";
@@ -186,7 +187,13 @@ test("create, change and delete invoices", async ({ page, db }) => {
     const invoice = mockInvoices.find((mockInvoice) => !mockInvoice.sent)!;
     const rowInvoice = getTableRowByTestId(tableInvoices, invoice.id);
     const downloadPromise = page.waitForEvent("download");
-    await rowInvoice.getByTestId(BUTTON_SEND_INVOICE_TEST_ID).click();
+    const buttonSendInvoice = rowInvoice.getByTestId(BUTTON_SEND_INVOICE_TEST_ID);
+    await holdRequestWhile({
+      page,
+      procedurePath: "invoice.print",
+      send: async () => buttonSendInvoice.click(),
+      meanwhile: async () => expectAllDisabled(buttonSendInvoice),
+    });
     const download = await downloadPromise;
     expect(download.suggestedFilename()).toBe(`Factura ${invoice.id}.eml`);
     const email = await fs.readFile(await download.path(), "utf8");

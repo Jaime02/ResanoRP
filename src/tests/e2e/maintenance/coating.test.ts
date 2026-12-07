@@ -206,6 +206,7 @@ test("list the deleted Tratamientos only when asked for and restore them from th
   await workflowDeletedFilterAndRestore({
     ...DELETED_COATING_FILTER_PARAMS,
     page,
+    router: "coating",
     ids: mockCoatings.filter((coating) => coating.deletedAt === null).map(({ id }) => id),
     editButton: EditButtonVisibility.OnlyActive,
     deletedToastTitle: COATING_DELETED_MESSAGE,

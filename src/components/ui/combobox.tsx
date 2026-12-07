@@ -6,7 +6,11 @@ import TooltipDeleted from "@/components/tooltip/deleted";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import LoadingSpinner from "@/components/ui/loading-spinner";
+import { UserMode, useAppContext } from "@/contexts/app-context";
+import { usePendingTracker } from "@/contexts/pending-scope-context";
 import { getNextFocusableElement } from "@/form/utils";
+import { COMBOBOX_MIN_FILTERABLE_ITEMS } from "@/lib/combobox";
+import { KeyboardMode, ON_SCREEN_KEYBOARD_HEIGHTS_PX } from "@/lib/on-screen-keyboard";
 import {
   BUTTON_CLEAR_TEST_ID,
   BUTTON_TRIGGER_TEST_ID,
@@ -27,7 +31,8 @@ export interface ComboboxProps<TItem extends TBaseModel> {
   activeItem: TItem | null;
   formatItem: (item: TItem | null) => string;
   renderItem?: (item: TItem) => React.ReactNode;
-  onValueChange?: (value: TItem | null) => void;
+  // A returned promise disables the combobox, and every control of its PendingScope, until it settles
+  onValueChange?: (value: TItem | null) => void | Promise<unknown>;
   loading?: boolean;
   itemsLoading?: boolean;
   readOnly?: boolean;
@@ -68,10 +73,17 @@ export function Combobox<TItem extends TBaseModel>({
   popupHeader,
 }: ComboboxProps<TItem>) {
   const hiddenItemsCount = Math.max(items.length - take, 0);
+  // A typed filter can narrow the list below the minimum, and must stay editable
+  const showFilter = filter !== undefined || items.length >= COMBOBOX_MIN_FILTERABLE_ITEMS;
   const visibleItems = items.slice(0, take);
   const rootRef = useRef<HTMLDivElement>(null);
   const popupRef = useRef<HTMLDivElement>(null);
   const itemSelectedRef = useRef(false);
+  const { isPending, track } = usePendingTracker();
+  const { userMode } = useAppContext();
+  // The filter of the popup opens the on-screen keyboard of a Máquina, which must not cover the options
+  const collisionPadding =
+    userMode === UserMode.Machine ? { bottom: ON_SCREEN_KEYBOARD_HEIGHTS_PX[KeyboardMode.Text] } : undefined;
 
   return (
     <BaseCombobox.Root
@@ -82,11 +94,11 @@ export function Combobox<TItem extends TBaseModel>({
       isItemEqualToValue={(itemValue, selectedValue) =>
         itemValue !== null && selectedValue !== null && itemValue.id === selectedValue.id
       }
-      onValueChange={onValueChange}
+      onValueChange={(value) => track(onValueChange?.(value))}
       onOpenChange={(open, { reason }) => {
         itemSelectedRef.current = !open && reason === "item-press";
       }}
-      disabled={loading}
+      disabled={loading || isPending}
       readOnly={readOnly}
     >
       <div
@@ -141,7 +153,7 @@ export function Combobox<TItem extends TBaseModel>({
         )}
       </div>
       <BaseCombobox.Portal>
-        <BaseCombobox.Positioner className="outline-none" sideOffset={4}>
+        <BaseCombobox.Positioner className="outline-none" sideOffset={4} collisionPadding={collisionPadding}>
           <BaseCombobox.Popup
             ref={popupRef}
             finalFocus={() => {
@@ -160,14 +172,15 @@ export function Combobox<TItem extends TBaseModel>({
                   <Input
                     id={id}
                     testId={COMBOBOX_INPUT_FILTER_TEST_ID}
-                    className="w-full shrink-0"
+                    // Hidden rather than removed, the list is navigated with the keyboard through this input
+                    className={showFilter ? "w-full shrink-0" : "sr-only"}
                     placeholder={FILTER_PLACEHOLDER}
                     {...(filter !== undefined && { value: filter })}
                     onChange={(e) => {
                       onFilterChange?.(e.target.value);
                     }}
                     isValid={filter === undefined || items.length !== 0}
-                    readOnly={readOnly}
+                    readOnly={readOnly || !showFilter}
                   />
                 }
               />

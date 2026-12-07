@@ -14,6 +14,7 @@ import type { ReactNode } from "react";
 import Login from "@/components/home/Login";
 import LoadingSpinner from "@/components/ui/loading-spinner";
 import Navbar from "@/components/ui/navbar";
+import { OnScreenKeyboard } from "@/components/ui/on-screen-keyboard";
 import { ToastList } from "@/components/ui/toast";
 import { AppContextProvider } from "@/contexts/app-context-provider";
 import { AppContextStorage, UserMode } from "@/contexts/app-context-storage";
@@ -113,6 +114,7 @@ function RootComponent() {
         </Login>
       </div>
       <ToastList />
+      <OnScreenKeyboard />
     </AppContextProvider>
   );
 }
@@ -126,7 +128,11 @@ function RootDocument({ children }: Readonly<{ children: ReactNode }>) {
         <HeadContent />
       </head>
       <body className="h-screen bg-background text-foreground" data-hydrated={isHydrated ? "" : undefined}>
-        <div className="isolate flex h-dvh flex-col" inert={!isHydrated} aria-busy={!isHydrated}>
+        <div
+          className="isolate flex h-[calc(100dvh-var(--keyboard-height,0px))] flex-col"
+          inert={!isHydrated}
+          aria-busy={!isHydrated}
+        >
           {children}
         </div>
         {!isHydrated && (

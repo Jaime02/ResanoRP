@@ -75,8 +75,8 @@ export default function TablePartFeatures({
                     dialogTitle: PART_FEATURE_DELETE_TITLE,
                     dialogDescription: PART_FEATURE_DELETE_MESSAGE,
                     serializedModel: serializePartFeature(row.original),
-                    onConfirm: () =>
-                      void showToastOnTransaction({
+                    onConfirm: async () =>
+                      showToastOnTransaction({
                         transaction: () =>
                           dbClient.collection(partFeatureCollection).delete(row.original.id, {
                             optimistic: import.meta.env.VITE_ENV_NAME !== "test",

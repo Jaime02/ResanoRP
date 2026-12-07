@@ -29,12 +29,7 @@ import {
 } from "@/messages/payment-method";
 import { mockClients, mockInvoices, mockPaymentMethods, mockSellOrders } from "@/tests/mock-data";
 import { closeDialog, openAndConfirmAlertDialog } from "@/tests/utils/components/alert-dialog";
-import {
-  assertComboboxOptionsCount,
-  assertComboboxValue,
-  fillComboboxFilter,
-  openCombobox,
-} from "@/tests/utils/components/combobox";
+import { assertComboboxOptionNotOffered, assertComboboxValue, openCombobox } from "@/tests/utils/components/combobox";
 import { InputElementType, assertFormLoaded, getFormInputByLabel } from "@/tests/utils/components/form";
 import { filterByExactText, findTableRowByText, getTableRows } from "@/tests/utils/components/table";
 import { expectSingleSuccessToast } from "@/tests/utils/components/toast";
@@ -246,8 +241,7 @@ test("manage the Formas de pago", async ({ page, db }) => {
         await expect(comboboxPaymentMethod.getByTestId(BUTTON_TRIGGER_TEST_ID)).toHaveText(paymentMethod.name);
 
         await openCombobox(comboboxPaymentMethod);
-        await fillComboboxFilter(page, paymentMethod.name);
-        await assertComboboxOptionsCount(page, 0);
+        await assertComboboxOptionNotOffered(page, paymentMethod.name);
       }
 
       // Its name can be used again, so the deleted Forma de pago can no longer be restored
@@ -285,6 +279,7 @@ test("list the deleted Formas de pago only when asked for and restore them from 
   await workflowDeletedFilterAndRestore({
     ...DELETED_PAYMENT_METHOD_FILTER_PARAMS,
     page,
+    router: "paymentMethod",
     ids: mockPaymentMethods.filter((paymentMethod) => paymentMethod.deletedAt === null).map(({ id }) => id),
     editButton: EditButtonVisibility.OnlyActive,
     deletedToastTitle: PAYMENT_METHOD_DELETED_MESSAGE,

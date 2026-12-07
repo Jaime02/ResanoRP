@@ -126,7 +126,7 @@ import {
   getMockSellOrderById,
   getMockSellOrderLineById,
 } from "@/tests/utils/mock-data-utils";
-import { holdRequestWhile } from "@/tests/utils/trpc";
+import { countProcedureRequests, holdRequestWhile } from "@/tests/utils/trpc";
 import {
   workflowDeleteDeliveryNote,
   workflowEditDeliveryNoteLineQuantity,
@@ -669,9 +669,21 @@ test("manage the delivery notes", { annotation: TestAnnotations.ResetTags }, asy
       );
       await expect(inputUnitPrice).toHaveValue("");
       await inputUnitPrice.pressSequentially(newUnitPrice);
-      await inputUnitPrice.blur();
+      const countPriceUpdates = await countProcedureRequests(page, "deliveryNoteLine.updatePrice");
+      // The row shows the old price until the change syncs, so leaving the cell again must not send it twice
+      await holdRequestWhile({
+        page,
+        procedurePath: "deliveryNoteLine.updatePrice",
+        send: async () => inputUnitPrice.blur(),
+        meanwhile: async () => {
+          await expect(inputUnitPrice).not.toBeEditable();
+          await inputUnitPrice.click();
+          await inputUnitPrice.blur();
+        },
+      });
 
       await expectSingleSuccessToast(page, DELIVERY_NOTE_LINE_PRICE_EDITED_MESSAGE);
+      expect(await countPriceUpdates()).toBe(1);
       expect(Number((await getDeliveryNoteLine({ id: userDeliveryNoteLine.id }))?.unitPrice)).toBe(
         Number(newUnitPrice),
       );

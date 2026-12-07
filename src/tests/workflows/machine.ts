@@ -19,10 +19,12 @@ import {
   MACHINE_EDITED_MESSAGE,
   MACHINE_MIN_DIAMETER_LABEL,
 } from "@/messages/machine";
+import { expectAllDisabled } from "@/tests/utils/components";
 import { openAndConfirmAlertDialog } from "@/tests/utils/components/alert-dialog";
 import { assertFormLoaded, getFormInputByLabel } from "@/tests/utils/components/form";
 import { findTableRowByText } from "@/tests/utils/components/table";
 import { expectSingleSuccessToast } from "@/tests/utils/components/toast";
+import { holdRequestWhile } from "@/tests/utils/trpc";
 import { MaintenanceTab } from "@/types";
 
 export async function workflowCreateMachine(page: Page, machineId: number, machineName: string, minDiameter?: number) {
@@ -42,7 +44,13 @@ export async function workflowCreateMachine(page: Page, machineId: number, machi
   if (minDiameter !== undefined) {
     await getFormInputByLabel(dialogCreateMachine, MACHINE_MIN_DIAMETER_LABEL).fill(String(minDiameter));
   }
-  await dialogCreateMachine.getByTestId(BUTTON_SUBMIT_TEST_ID).click();
+  const buttonSubmit = dialogCreateMachine.getByTestId(BUTTON_SUBMIT_TEST_ID);
+  await holdRequestWhile({
+    page,
+    procedurePath: "machine.create",
+    send: async () => buttonSubmit.click(),
+    meanwhile: async () => expectAllDisabled(buttonSubmit),
+  });
 
   await expect(dialogCreateMachine).not.toBeVisible();
   await expectSingleSuccessToast(page, MACHINE_CREATED_MESSAGE);

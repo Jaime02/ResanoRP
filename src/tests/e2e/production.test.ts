@@ -34,7 +34,7 @@ import {
   mockParts,
   mockProductionOrders,
 } from "@/tests/mock-data";
-import { getTestId } from "@/tests/utils/components";
+import { expectAllDisabled, getTestId } from "@/tests/utils/components";
 import { InputElementType, getFormInputByLabel } from "@/tests/utils/components/form";
 import { getTableRowByTestId, getTableRowByPosition, getTableRows } from "@/tests/utils/components/table";
 import { expectSingleSuccessToast, expectSingleToast } from "@/tests/utils/components/toast";
@@ -45,10 +45,13 @@ import {
   getMockProducedProductionOrderStatus,
   getMockUnstartedProductionOrdersWithoutQuantity,
 } from "@/tests/utils/mock-data-utils";
+import { holdSyncWhile } from "@/tests/utils/powersync";
+import { holdRequestWhile } from "@/tests/utils/trpc";
 import {
   assertProductionOrderStopped,
   getActiveProductionOrder,
   getProductionLocators,
+  getQueueActionButtons,
   getProductionOrderClientName,
   getQueuedProductionOrderIds,
   workflowFillProducedQuantity,
@@ -150,9 +153,20 @@ test(
         const rowToMove = getTableRowByTestId(tableMachineProductionOrderQueue, lastProductionOrderInQueue.id);
         await expect(rowToMove).toBeVisible();
 
-        const buttonMoveToQueueStart = rowToMove.getByTestId(BUTTON_MOVE_PRODUCTION_ORDER_TO_QUEUE_START_TEST_ID);
-        await buttonMoveToQueueStart.click();
-
+        const expectQueueActionsDisabled = async () =>
+          expectAllDisabled(getQueueActionButtons(tableMachineProductionOrderQueue));
+        // Disabled before the server answers, and still after it has, until this page syncs the change
+        await holdSyncWhile({
+          page,
+          send: async () =>
+            holdRequestWhile({
+              page,
+              procedurePath: "machineProductionOrderQueue.moveProductionOrderToMachineQueueStart",
+              send: async () => rowToMove.getByTestId(BUTTON_MOVE_PRODUCTION_ORDER_TO_QUEUE_START_TEST_ID).click(),
+              meanwhile: expectQueueActionsDisabled,
+            }),
+          meanwhile: expectQueueActionsDisabled,
+        });
         await expectSingleSuccessToast(page, PRODUCTION_ORDER_PRIORITIZED_MESSAGE);
 
         const dbUpdatedMachineProductionOrdersQueue = await getMachineProductionOrderQueue(userMachine.id);

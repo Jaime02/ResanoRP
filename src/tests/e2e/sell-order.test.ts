@@ -3,6 +3,7 @@ import path from "node:path";
 
 import { expect } from "@playwright/test";
 import type { Locator } from "@playwright/test";
+import { addDays } from "date-fns";
 import { eq } from "drizzle-orm";
 
 import { UserMode } from "@/contexts/app-context";
@@ -117,14 +118,8 @@ import {
 } from "@/tests/mock-data";
 import { getTestId } from "@/tests/utils/components";
 import { openAndConfirmAlertDialog } from "@/tests/utils/components/alert-dialog";
-import {
-  assertComboboxValue,
-  clickInComboboxOption,
-  fillComboboxFilter,
-  getClearComboboxButton,
-  openCombobox,
-  selectComboboxOption,
-} from "@/tests/utils/components/combobox";
+import { assertComboboxValue, getClearComboboxButton, selectComboboxOption } from "@/tests/utils/components/combobox";
+import { selectDateInputDate } from "@/tests/utils/components/date-input";
 import { setInputFiles } from "@/tests/utils/components/file-input";
 import {
   InputElementType,
@@ -220,9 +215,7 @@ test("manage the sell orders", { annotation: TestAnnotations.ResetSellOrders }, 
     const comboboxClient = getFormInputByLabel(page, CLIENT_LABEL, InputElementType.Combobox);
     await expect(comboboxClient).toBeVisible();
     await assertComboboxValue(comboboxClient, null);
-    await openCombobox(comboboxClient);
-    await fillComboboxFilter(page, newSellOrderClient.name.substring(0, 4));
-    await clickInComboboxOption(page, newSellOrderClient.name);
+    await selectComboboxOption(page, comboboxClient, newSellOrderClient.name);
     await assertComboboxValue(comboboxClient, String(newSellOrderClient.id));
     await expect(getFormInputByLabel(page, CLIENT_REFERENCE_LABEL)).toBeFocused();
 
@@ -670,6 +663,19 @@ test("manage the sell orders", { annotation: TestAnnotations.ResetSellOrders }, 
     await workflowEditSellOrderLineCell(page, inputNotes, "");
     expect((await getSellOrderLineById(sellOrderLineWithNotes.id))?.notes).toBeNull();
 
+    const inputDeliveryDate = getEditableCellById(rowSellOrderLine, "requestedDeliveryDate");
+    const newDeliveryDate = addDays(previousSellOrderLine.requestedDeliveryDate ?? MOCK_INITIAL_DATE, 1);
+    await holdRequestWhile({
+      page,
+      procedurePath: "sellOrderLine.update",
+      send: async () => selectDateInputDate(page, inputDeliveryDate, newDeliveryDate),
+      meanwhile: async () => expect(inputDeliveryDate.getByTestId(POPOVER_TRIGGER_TEST_ID)).toBeDisabled(),
+    });
+    await expectSingleSuccessToast(page, SELL_ORDER_LINE_EDITED_MESSAGE);
+    await expect(inputDeliveryDate.getByTestId(POPOVER_TRIGGER_TEST_ID)).toBeEnabled();
+    const lineWithNewDate = await getSellOrderLineById(sellOrderLineToBeUpdated.id);
+    expect(isSameAppDay(lineWithNewDate!.requestedDeliveryDate!, newDeliveryDate)).toBe(true);
+
     const cellInputPartPicker = rowSellOrderLine.getByTestId("partPrice");
     const inputPickerPartPrice = cellInputPartPicker.getByTestId(INPUT_PICKER_PART_PRICE_TEST_ID);
     const inputPartPrice = cellInputPartPicker.getByTestId(INPUT_PART_PRICE_TEST_ID);
@@ -707,12 +713,22 @@ test("manage the sell orders", { annotation: TestAnnotations.ResetSellOrders }, 
     const buttonRowSelectPickedPartPrice = pickedPartPriceRow.getByTestId(BUTTON_SUCCESS_TEST_ID);
     await expect(buttonRowSelectPickedPartPrice).toBeVisible();
     await expect(buttonRowSelectPickedPartPrice).toBeEnabled();
-    await buttonRowSelectPickedPartPrice.click();
-    await expect(dialogPickerPartPriceContent).not.toBeVisible();
+    // Picking saves without the input losing the focus, so it is not covered by the edits typed in it
+    await holdRequestWhile({
+      page,
+      procedurePath: "sellOrderLine.update",
+      send: async () => buttonRowSelectPickedPartPrice.click(),
+      meanwhile: async () => {
+        await expect(dialogPickerPartPriceContent).not.toBeVisible();
+        await expect(inputPartPrice).not.toBeEditable();
+        await expect(inputPickerPartPrice.getByTestId(BUTTON_TRIGGER_TEST_ID)).toBeDisabled();
+      },
+    });
 
     await expect(inputPartPrice).toHaveValue(formatPrice(pickedPartPrice.price, { replaceNBSP: true }));
 
     await expectSingleSuccessToast(page, SELL_ORDER_LINE_EDITED_MESSAGE);
+    await expect(inputPickerPartPrice.getByTestId(BUTTON_TRIGGER_TEST_ID)).toBeEnabled();
 
     updatedSellOrderLine = await getSellOrderLineById(sellOrderLineToBeUpdated.id);
     expect(updatedSellOrderLine).toBeDefined();
@@ -885,9 +901,7 @@ test("manage the sell orders", { annotation: TestAnnotations.ResetSellOrders }, 
     await expect(comboboxClient).toBeVisible();
     await expect(buttonClearComboboxClient).not.toBeVisible();
     await assertComboboxValue(comboboxClient, null);
-    await openCombobox(comboboxClient);
-    await fillComboboxFilter(page, existingSellOrderClient!.name.substring(0, 4));
-    await clickInComboboxOption(page, existingSellOrderClient!.name);
+    await selectComboboxOption(page, comboboxClient, existingSellOrderClient!.name);
     await assertComboboxValue(comboboxClient, String(existingSellOrderClient!.id));
     await expect(buttonClearComboboxClient).toBeVisible();
 
@@ -905,9 +919,7 @@ test("manage the sell orders", { annotation: TestAnnotations.ResetSellOrders }, 
     // A previous step created a Pedido de venta, so the replacement is the one after it
     const replacementSellOrderId = Math.max(...previousSellOrderIds) + 1;
     await page.goto("/create-sell-order");
-    await openCombobox(comboboxClient);
-    await fillComboboxFilter(page, existingSellOrderClient!.name.substring(0, 4));
-    await clickInComboboxOption(page, existingSellOrderClient!.name);
+    await selectComboboxOption(page, comboboxClient, existingSellOrderClient!.name);
     await inputClientReference.fill(existingSellOrder.clientReference);
     await setInputFiles(
       page,
@@ -1003,9 +1015,7 @@ test(
 
     await page.goto("/create-sell-order");
     const comboboxClient = getFormInputByLabel(page, CLIENT_LABEL, InputElementType.Combobox);
-    await openCombobox(comboboxClient);
-    await fillComboboxFilter(page, client.name);
-    await clickInComboboxOption(page, client.name);
+    await selectComboboxOption(page, comboboxClient, client.name);
     await assertComboboxValue(comboboxClient, String(client.id));
 
     await setInputFiles(
@@ -1658,9 +1668,7 @@ test(
       const newSellOrderId = Math.max(...mockSellOrders.map((sellOrder) => sellOrder.id)) + 1;
       await page.goto("/create-sell-order");
       const comboboxClient = getFormInputByLabel(page, CLIENT_LABEL, InputElementType.Combobox);
-      await openCombobox(comboboxClient);
-      await fillComboboxFilter(page, client.name);
-      await clickInComboboxOption(page, client.name);
+      await selectComboboxOption(page, comboboxClient, client.name);
       await workflowSubmitSellOrder(page, SELL_ORDER_CREATED_MESSAGE);
       await expect(page).toHaveURL(`/sell-order/${newSellOrderId}`);
 

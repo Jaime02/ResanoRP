@@ -187,7 +187,7 @@ export default function TablePart({
                 <PopoverContent className="whitespace-pre-wrap">{row.original.notes}</PopoverContent>
               </Popover>
             )}
-            {row.original.description}
+            <span className="truncate">{row.original.description}</span>
             <TooltipPartSet partId={row.original.id} componentsCount={row.original.components.length} />
           </div>
         ),
@@ -255,7 +255,6 @@ export default function TablePart({
         meta: { dataType: CellDataType.Number },
       }),
       columnHelper.display({
-        size: 190,
         cell: ({ row }) => (
           <ModelActions
             {...(tableMode === TableMode.Editable
@@ -267,7 +266,7 @@ export default function TablePart({
                           dialogDescription: PART_DELETE_MESSAGE,
                           serializedModel: serializePart(row.original),
                           onConfirm: async () =>
-                            void showToastOnTransaction({
+                            showToastOnTransaction({
                               transaction: () =>
                                 dbClient.collection(partCollection).delete(row.original.id, {
                                   optimistic: import.meta.env.VITE_ENV_NAME !== "test",
@@ -283,8 +282,8 @@ export default function TablePart({
                           dialogTitle: PART_RESTORE_TITLE,
                           dialogDescription: PART_RESTORE_MESSAGE,
                           serializedModel: serializePart(row.original),
-                          onConfirm: () =>
-                            void showToastOnTRPCMutation({
+                          onConfirm: async () =>
+                            showToastOnTRPCMutation({
                               mutation: trpc.part.restore.mutate({ id: row.original.id }),
                               onSuccess: { title: PART_RESTORED_MESSAGE },
                             }),

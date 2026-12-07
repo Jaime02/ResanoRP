@@ -3,7 +3,6 @@ import type { Locator, Page } from "@playwright/test";
 
 import {
   COMBOBOX_ESTIMATOR_MATERIAL_TEST_ID,
-  COMBOBOX_LIST_TEST_ID,
   FORM_PART_PRICE_ESTIMATOR_TEST_ID,
   FORM_PART_TEST_ID,
   TABLE_COMPATIBLE_PART_MATERIALS_TEST_ID,
@@ -15,7 +14,7 @@ import {
 import { INACTIVE_MATERIAL_DELETED_MESSAGE, INACTIVE_RAW_MATERIAL_DELETED_MESSAGE } from "@/messages/material";
 import { NO_ACTIVE_MATERIALS_MESSAGE } from "@/messages/part-price";
 import { mockMaterials, mockPartMaterials, mockPartPriceEstimators, mockParts } from "@/tests/mock-data";
-import { openCombobox } from "@/tests/utils/components/combobox";
+import { assertComboboxOptionsCount, closeCombobox, openCombobox } from "@/tests/utils/components/combobox";
 import { assertFormLoaded } from "@/tests/utils/components/form";
 import { getPopoverContent } from "@/tests/utils/components/popover";
 import { assertTableRowCount, getTableRowByTestId } from "@/tests/utils/components/table";
@@ -140,12 +139,10 @@ export async function assertPartsMaterialsState(page: Page, parts: Array<BasePar
       );
     }
     await openCombobox(formEstimator.getByTestId(COMBOBOX_ESTIMATOR_MATERIAL_TEST_ID));
-    await expect(page.getByTestId(COMBOBOX_LIST_TEST_ID).locator("[role='option']")).toHaveCount(
-      activePartMaterials.length,
-    );
+    await assertComboboxOptionsCount(page, activePartMaterials.length);
     if (activePartMaterials.length === 0) {
       await expect(page.getByText(NO_ACTIVE_MATERIALS_MESSAGE)).toBeVisible();
     }
-    await page.keyboard.press("Escape");
+    await closeCombobox(page);
   }
 }

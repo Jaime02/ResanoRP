@@ -9,6 +9,7 @@ import BaseTable from "@/components/table/base-table";
 import { createTableColumnHelper } from "@/components/table/column-helper";
 import { Button } from "@/components/ui/button";
 import { ModelActions } from "@/components/ui/model-actions";
+import { PendingScope } from "@/components/ui/pending-scope";
 import { useAppContext } from "@/contexts/app-context";
 import { formatDate, formatPartDimension } from "@/lib/formatters";
 import {
@@ -203,12 +204,14 @@ export default function TableMachineProductionOrderQueue({
   );
 
   return (
-    <BaseTable
-      testId={TABLE_MACHINE_PRODUCTION_ORDER_QUEUE_TEST_ID}
-      rows={productionOrdersQueue}
-      columns={columns}
-      skeletonRowsCount={3}
-      noDataMessage={NO_QUEUED_PRODUCTION_ORDERS_MESSAGE}
-    />
+    <PendingScope>
+      <BaseTable
+        testId={TABLE_MACHINE_PRODUCTION_ORDER_QUEUE_TEST_ID}
+        rows={productionOrdersQueue}
+        columns={columns}
+        skeletonRowsCount={3}
+        noDataMessage={NO_QUEUED_PRODUCTION_ORDERS_MESSAGE}
+      />
+    </PendingScope>
   );
 }

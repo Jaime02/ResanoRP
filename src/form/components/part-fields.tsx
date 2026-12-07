@@ -1,5 +1,5 @@
-import { PlusIcon, XIcon } from "lucide-react";
-import { useMemo, useState } from "react";
+import { XIcon } from "lucide-react";
+import { useMemo } from "react";
 
 import DialogMaterialLotMovement from "@/components/dialog/material-lot-movement";
 import ShapeIcon from "@/components/icons/shape";
@@ -7,6 +7,7 @@ import TooltipInactiveMaterial from "@/components/tooltip/inactive-material";
 import { Badge, BadgeList } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { PendingScope } from "@/components/ui/pending-scope";
 import { Textarea } from "@/components/ui/textarea";
 import { useAppContext } from "@/contexts/app-context";
 import FieldLabel from "@/form/components/field-label";
@@ -42,8 +43,6 @@ function ButtonTakeMaterialLot({ materialId, productionOrderId }: { materialId: 
       materialLots={availableMaterialLots}
       productionOrderId={productionOrderId}
       disabled={isLoading}
-      icon={PlusIcon}
-      variant="success"
       iconOnly
     />
   );
@@ -59,7 +58,6 @@ function MaterialLotsUsed({
   canRemove: boolean;
 }) {
   const { showToastOnTRPCMutation } = useAppContext();
-  const [isRemoving, setIsRemoving] = useState(false);
   const { data: movements } = useQueryMaterialLotMovements({ productionOrderId });
   const usedMaterialLots = useMemo(() => {
     const takenOf = new Map<
@@ -78,34 +76,34 @@ function MaterialLotsUsed({
     return [...takenOf.values()];
   }, [movements, materialId]);
 
-  const removeMaterialLot = async (materialLotId: number) => {
-    setIsRemoving(true);
-    await showToastOnTRPCMutation({
+  const removeMaterialLot = async (materialLotId: number) =>
+    showToastOnTRPCMutation({
       mutation: trpc.materialLot.removeFromProductionOrder.mutate({ materialLotId, productionOrderId }),
       onSuccess: { title: MATERIAL_LOT_REMOVED_MESSAGE },
     });
-    setIsRemoving(false);
-  };
 
-  return usedMaterialLots.map(({ materialLot, taken, tookStock }) => (
-    <div key={materialLot.id} className="flex items-center gap-2">
-      <Badge variant="secondary" testId={getUsedMaterialLotTestId(materialLot.id)}>
-        {formatUsedMaterialLot(materialLot, taken)}
-      </Badge>
-      {canRemove && !tookStock && (
-        <Button
-          testId={getButtonRemoveUsedMaterialLotTestId(materialLot.id)}
-          variant="destructive"
-          size="icon"
-          title={REMOVE_MATERIAL_LOT_LABEL}
-          disabled={isRemoving}
-          onClick={() => void removeMaterialLot(materialLot.id)}
-        >
-          <XIcon />
-        </Button>
-      )}
-    </div>
-  ));
+  return (
+    <PendingScope>
+      {usedMaterialLots.map(({ materialLot, taken, tookStock }) => (
+        <div key={materialLot.id} className="flex items-center gap-2">
+          <Badge variant="secondary" testId={getUsedMaterialLotTestId(materialLot.id)}>
+            {formatUsedMaterialLot(materialLot, taken)}
+          </Badge>
+          {canRemove && !tookStock && (
+            <Button
+              testId={getButtonRemoveUsedMaterialLotTestId(materialLot.id)}
+              variant="destructive"
+              size="icon"
+              title={REMOVE_MATERIAL_LOT_LABEL}
+              onClick={async () => removeMaterialLot(materialLot.id)}
+            >
+              <XIcon />
+            </Button>
+          )}
+        </div>
+      ))}
+    </PendingScope>
+  );
 }
 
 interface PartFieldsProps {

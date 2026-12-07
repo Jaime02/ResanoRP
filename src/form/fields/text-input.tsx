@@ -9,9 +9,10 @@ interface FieldTextInputProps extends Omit<InputProps, "value" | "onChange" | "o
   id: string;
   label?: string;
   layoutClassName?: string;
+  hideError?: boolean;
 }
 
-export default function FieldTextInput({ id, label, layoutClassName, ...props }: FieldTextInputProps) {
+export default function FieldTextInput({ id, label, layoutClassName, hideError, ...props }: FieldTextInputProps) {
   const field = useFieldContext<string | null>();
   const { formMode, validationSchema } = useFormContext();
   const readOnly = formMode === FormMode.ReadOnly || props.readOnly === true;
@@ -21,6 +22,7 @@ export default function FieldTextInput({ id, label, layoutClassName, ...props }:
       label={label}
       required={isFieldRequired(field.name, validationSchema) && !readOnly}
       className={layoutClassName}
+      hideError={hideError}
     >
       <Input
         {...props}

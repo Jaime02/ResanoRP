@@ -46,7 +46,7 @@ export default function DialogAccountInvoices() {
         <AlertDialogTitle>{ACCOUNT_INVOICES_TITLE}</AlertDialogTitle>
         <AlertDialogDescription>{ACCOUNT_INVOICES_DESCRIPTION_MESSAGE}</AlertDialogDescription>
         <AlertDialogFooter>
-          <AlertDialogAction variant="success" onClick={() => void accountInvoices()}>
+          <AlertDialogAction variant="success" onClick={async () => accountInvoices()}>
             <FileDownIcon />
             {ACCOUNT_LABEL}
           </AlertDialogAction>

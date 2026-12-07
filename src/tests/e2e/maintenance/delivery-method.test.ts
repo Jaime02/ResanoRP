@@ -28,12 +28,7 @@ import {
 } from "@/messages/delivery-method";
 import { mockClients, mockDeliveryMethods, mockDeliveryNotes } from "@/tests/mock-data";
 import { closeDialog, openAndConfirmAlertDialog } from "@/tests/utils/components/alert-dialog";
-import {
-  assertComboboxOptionsCount,
-  assertComboboxValue,
-  fillComboboxFilter,
-  openCombobox,
-} from "@/tests/utils/components/combobox";
+import { assertComboboxOptionNotOffered, assertComboboxValue, openCombobox } from "@/tests/utils/components/combobox";
 import { InputElementType, assertFormLoaded, getFormInputByLabel } from "@/tests/utils/components/form";
 import { getPopoverContent } from "@/tests/utils/components/popover";
 import { filterByExactText, findTableRowByText, getTableRows } from "@/tests/utils/components/table";
@@ -189,8 +184,7 @@ test("manage the Transportes", async ({ page, db }) => {
         await expect(dialogCreateEditDeliveryNote).toBeVisible();
 
         await openCombobox(comboboxDeliveryMethod);
-        await fillComboboxFilter(page, deliveryMethod.name);
-        await assertComboboxOptionsCount(page, 0);
+        await assertComboboxOptionNotOffered(page, deliveryMethod.name);
       }
 
       // Its name can be used again, so the deleted Transporte can no longer be restored
@@ -235,6 +229,7 @@ test("list the deleted Transportes only when asked for and restore them from the
   await workflowDeletedFilterAndRestore({
     ...DELETED_DELIVERY_METHOD_FILTER_PARAMS,
     page,
+    router: "deliveryMethod",
     ids: mockDeliveryMethods.filter((deliveryMethod) => deliveryMethod.deletedAt === null).map(({ id }) => id),
     editButton: EditButtonVisibility.OnlyActive,
     deletedToastTitle: DELIVERY_METHOD_DELETED_MESSAGE,

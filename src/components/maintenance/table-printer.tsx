@@ -120,8 +120,8 @@ export default function TableMaintenancePrinter({ editPrinterId, createPrinter, 
               dialogTitle: PRINTER_DELETE_TITLE,
               dialogDescription: PRINTER_DELETE_MESSAGE,
               serializedModel: serializePrinter(row.original),
-              onConfirm: () =>
-                void showToastOnTransaction({
+              onConfirm: async () =>
+                showToastOnTransaction({
                   transaction: () =>
                     dbClient.collection(printerCollection).delete(row.original.id, {
                       optimistic: import.meta.env.VITE_ENV_NAME !== "test",

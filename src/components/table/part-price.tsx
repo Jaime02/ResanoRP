@@ -126,8 +126,8 @@ export default function TablePartPrice({
               dialogTitle: PART_PRICE_DELETE_TITLE,
               dialogDescription: PART_PRICE_DELETE_MESSAGE,
               serializedModel: serializePartPrice(row.original),
-              onConfirm: () =>
-                void showToastOnTransaction({
+              onConfirm: async () =>
+                showToastOnTransaction({
                   transaction: () =>
                     dbClient.collection(partPriceCollection).delete(row.original.id, {
                       optimistic: import.meta.env.VITE_ENV_NAME !== "test",

@@ -1,10 +1,9 @@
-import type { LucideIcon } from "lucide-react";
 import { PackageMinusIcon, PackagePlusIcon } from "lucide-react";
 import { useState } from "react";
 
 import MaintenanceDialog from "@/components/dialog/maintenance-dialog";
 import MaterialLotLabel from "@/components/material-lot-label";
-import { Button, type ButtonProps } from "@/components/ui/button";
+import { Button } from "@/components/ui/button";
 import { Combobox } from "@/components/ui/combobox";
 import FieldLabel from "@/form/components/field-label";
 import FieldLayout from "@/form/components/field-layout";
@@ -44,8 +43,6 @@ interface DialogMaterialLotMovementProps {
   productionOrderId: number | null;
   disabled?: boolean;
   iconOnly?: boolean;
-  icon?: LucideIcon;
-  variant?: ButtonProps["variant"];
 }
 
 export default function DialogMaterialLotMovement({
@@ -55,9 +52,8 @@ export default function DialogMaterialLotMovement({
   productionOrderId,
   disabled,
   iconOnly,
-  icon: Icon = mode === MaterialLotMovementMode.Take ? PackageMinusIcon : PackagePlusIcon,
-  variant = mode === MaterialLotMovementMode.Take ? "destructive" : "success",
 }: DialogMaterialLotMovementProps) {
+  const Icon = mode === MaterialLotMovementMode.Take ? PackageMinusIcon : PackagePlusIcon;
   const [open, setOpen] = useState(false);
   const isQuantityOptional = mode === MaterialLotMovementMode.Take && productionOrderId !== null;
   const { form, isLoading, validationSchema } = useMaterialLotMovementForm({
@@ -72,7 +68,7 @@ export default function DialogMaterialLotMovement({
     <>
       <Button
         testId={getButtonMaterialTestId(mode)}
-        variant={variant}
+        variant={mode === MaterialLotMovementMode.Take ? "destructive" : "success"}
         size={iconOnly === true ? "icon" : undefined}
         title={MODE_LABELS[mode]}
         disabled={disabled === true || materialLots.length === 0}

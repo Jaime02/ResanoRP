@@ -25,6 +25,7 @@ import { ButtonCopyLayout } from "@/components/ui/button-copy";
 import ButtonLink from "@/components/ui/button-link";
 import Header from "@/components/ui/header";
 import { ModelActions } from "@/components/ui/model-actions";
+import { PendingScope } from "@/components/ui/pending-scope";
 import { ResizablePanel, ResizablePanelGroup, ResizablePanelSeparator } from "@/components/ui/resizable";
 import { TableCell, TableRow } from "@/components/ui/table";
 import { UserMode, useAppContext } from "@/contexts/app-context";
@@ -115,8 +116,8 @@ export default function TableProductionOrder({
   const machineUserMachine = userMode === UserMode.Machine ? userModeMachine : undefined;
 
   const assignMachine = useCallback(
-    (productionOrderId: number, machineId: number) =>
-      void showToastOnTransaction({
+    async (productionOrderId: number, machineId: number) =>
+      showToastOnTransaction({
         transaction: () =>
           dbClient
             .collection(machineProductionOrderQueueCollection)
@@ -256,7 +257,7 @@ export default function TableProductionOrder({
                   )}
                 </div>
               ) : (
-                <>
+                <PendingScope>
                   {tableMode === TableMode.Editable &&
                     [ProductionOrderStatus.Pending, ProductionOrderStatus.InProduction].includes(status) && (
                       <>
@@ -268,16 +269,16 @@ export default function TableProductionOrder({
                               size="icon"
                               className="shrink-0"
                               title={getAssignToMachineLabel(machineUserMachine.name)}
-                              onClick={() => assignMachine(row.original.id, machineUserMachine.id)}
+                              onClick={async () => assignMachine(row.original.id, machineUserMachine.id)}
                             >
                               <PlusIcon />
                             </Button>
                           )}
                         <ComboboxMachine
                           testId={COMBOBOX_ASSIGN_MACHINE_TEST_ID}
-                          onValueChange={(machine) => {
+                          onValueChange={async (machine) => {
                             if (machine) {
-                              assignMachine(row.original.id, machine.id);
+                              await assignMachine(row.original.id, machine.id);
                             }
                           }}
                           excludeItemIds={row.original.assignedMachines.map((machine) => machine.id)}
@@ -323,7 +324,7 @@ export default function TableProductionOrder({
                                 size="icon"
                                 title={UNASSIGN_MACHINE_LABEL}
                                 onClick={async () => {
-                                  void showToastOnTRPCMutation({
+                                  await showToastOnTRPCMutation({
                                     mutation: trpc.machineProductionOrderQueue.delete.mutate({
                                       machineId: machine.id,
                                       productionOrderId: row.original.id,
@@ -341,7 +342,7 @@ export default function TableProductionOrder({
                       ))}
                     </div>
                   )}
-                </>
+                </PendingScope>
               )}
             </div>
           );
@@ -377,8 +378,8 @@ export default function TableProductionOrder({
                       dialogTitle: PRODUCTION_ORDER_DELETE_TITLE,
                       dialogDescription: PRODUCTION_ORDER_DELETE_MESSAGE,
                       serializedModel: serializeProductionOrder(row.original),
-                      onConfirm: () =>
-                        void showToastOnTransaction({
+                      onConfirm: async () =>
+                        showToastOnTransaction({
                           transaction: () =>
                             dbClient.collection(productionOrderCollection).delete(row.original.id, {
                               optimistic: import.meta.env.VITE_ENV_NAME !== "test",
@@ -396,8 +397,8 @@ export default function TableProductionOrder({
                       dialogTitle: PRODUCTION_ORDER_RESTORE_TITLE,
                       dialogDescription: PRODUCTION_ORDER_RESTORE_MESSAGE,
                       serializedModel: serializeProductionOrder(row.original),
-                      onConfirm: () =>
-                        void showToastOnTRPCMutation({
+                      onConfirm: async () =>
+                        showToastOnTRPCMutation({
                           mutation: trpc.productionOrder.restore.mutate({ id: row.original.id }),
                           onSuccess: { title: PRODUCTION_ORDER_RESTORED_MESSAGE },
                         }),

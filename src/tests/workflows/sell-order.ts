@@ -35,6 +35,7 @@ import { InputElementType, assertFormLoaded, getFormInputByLabel } from "@/tests
 import { openPartPicker } from "@/tests/utils/components/picker";
 import { getTableRowByTestId } from "@/tests/utils/components/table";
 import { expectSingleSuccessToast, expectSingleToast } from "@/tests/utils/components/toast";
+import { countProcedureRequests, holdRequestWhile } from "@/tests/utils/trpc";
 
 export async function workflowDeleteSellOrder(page: Page, sellOrderId: number) {
   await page.goto(`/sell-order/${sellOrderId}`);
@@ -158,6 +159,20 @@ export async function workflowOpenSellOrderLinePartPicker(page: Page, sellOrderI
 export async function workflowEditSellOrderLineCell(page: Page, input: Locator, value: string) {
   await input.clear();
   await input.pressSequentially(value);
-  await input.press("Enter");
+  const countUpdates = await countProcedureRequests(page, "sellOrderLine.update");
+  await holdRequestWhile({
+    page,
+    procedurePath: "sellOrderLine.update",
+    send: async () => input.press("Enter"),
+    // A second edit of the cell could reach the server before this one and be overwritten by it, and leaving the cell
+    // again must not send the same edit twice
+    meanwhile: async () => {
+      await expect(input).not.toBeEditable();
+      await input.click();
+      await input.press("Tab");
+    },
+  });
   await expectSingleSuccessToast(page, SELL_ORDER_LINE_EDITED_MESSAGE);
+  await expect(input).toBeEditable();
+  expect(await countUpdates()).toBe(1);
 }

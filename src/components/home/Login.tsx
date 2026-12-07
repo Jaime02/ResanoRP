@@ -144,6 +144,7 @@ export default function Login({ children }: { children: ReactNode }) {
                   type="password"
                   autoComplete="current-password"
                   autoFocus
+                  hideError
                 />
               )}
             />

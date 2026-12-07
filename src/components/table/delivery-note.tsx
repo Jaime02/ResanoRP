@@ -132,8 +132,8 @@ export default function TableDeliveryNote({
                     dialogTitle: DELIVERY_NOTE_DELETE_TITLE,
                     dialogDescription: DELIVERY_NOTE_DELETE_MESSAGE,
                     serializedModel: serializeDeliveryNote(row.original),
-                    onConfirm: () =>
-                      void showToastOnTRPCMutation({
+                    onConfirm: async () =>
+                      showToastOnTRPCMutation({
                         mutation: trpc.deliveryNote.delete.mutate({ id: row.original.id }),
                         onSuccess: {
                           title: DELIVERY_NOTE_DELETED_MESSAGE,

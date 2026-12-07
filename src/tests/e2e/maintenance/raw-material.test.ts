@@ -273,6 +273,7 @@ test("list the deleted Materias primas only when asked for and restore them from
   await workflowDeletedFilterAndRestore({
     ...DELETED_RAW_MATERIAL_FILTER_PARAMS,
     page,
+    router: "rawMaterial",
     ids: mockRawMaterials.filter((rawMaterial) => rawMaterial.deletedAt === null).map(({ id }) => id),
     editButton: EditButtonVisibility.OnlyActive,
     deletedToastTitle: RAW_MATERIAL_DELETED_MESSAGE,

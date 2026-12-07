@@ -35,7 +35,7 @@ export default function ButtonSubmit({
         <Button
           testId={testId}
           variant="success"
-          onClick={() => void form.handleSubmit()}
+          onClick={async () => form.handleSubmit()}
           disabled={
             isSubmitting ||
             isLoading === true ||

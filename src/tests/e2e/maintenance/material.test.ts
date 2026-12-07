@@ -4,10 +4,12 @@ import { eq } from "drizzle-orm";
 
 import type { TDatabase } from "@/db";
 import { MATERIAL_COMBINATION_CONSTRAINT, SHAPE_NAME_CONSTRAINT, dbTableMaterial, dbTableShape } from "@/db/schema";
+import { COMBOBOX_MIN_FILTERABLE_ITEMS } from "@/lib/combobox";
 import {
   BUTTON_DELETE_TEST_ID,
   BUTTON_SUBMIT_TEST_ID,
   COMBOBOX_FILTER_SHAPE_TEST_ID,
+  COMBOBOX_INPUT_FILTER_TEST_ID,
   DIALOG_CREATE_MATERIAL_TEST_ID,
   DIALOG_DELETE_MODEL_CONTENT_TEST_ID,
   INPUT_FILTER_WIDTH_TEST_ID,
@@ -29,9 +31,9 @@ import {
 import { mockMaterials, mockRawMaterials, mockShapes } from "@/tests/mock-data";
 import { closeDialog, openAndConfirmAlertDialog } from "@/tests/utils/components/alert-dialog";
 import {
+  assertComboboxOptionsCount,
   assertComboboxValue,
-  clickInComboboxOption,
-  fillComboboxFilter,
+  closeCombobox,
   getClearComboboxButton,
   openCombobox,
   selectComboboxOption,
@@ -84,13 +86,8 @@ async function fillMaterialForm(page: Page, material: (typeof mockMaterials)[num
   expect(shape).toBeDefined();
   const { comboboxRawMaterial, comboboxShape, inputWidth } = getMaterialFormInputs(page);
 
-  await openCombobox(comboboxRawMaterial);
-  await fillComboboxFilter(page, rawMaterial!.name);
-  await clickInComboboxOption(page, rawMaterial!.name);
-
-  await openCombobox(comboboxShape);
-  await fillComboboxFilter(page, shape!.name);
-  await clickInComboboxOption(page, shape!.name);
+  await selectComboboxOption(page, comboboxRawMaterial, rawMaterial!.name);
+  await selectComboboxOption(page, comboboxShape, shape!.name);
 
   await inputWidth.clear();
   await inputWidth.pressSequentially(material.width);
@@ -110,6 +107,35 @@ test("manage the Materiales", async ({ page, db }) => {
       await expect(getTableRowByTestId(tableMaterial, materialId)).toBeVisible();
     }
   };
+
+  await test.step("only a long list can be filtered, and a short one is picked with the keyboard", async () => {
+    expect(
+      mockRawMaterials.length >= COMBOBOX_MIN_FILTERABLE_ITEMS && mockShapes.length < COMBOBOX_MIN_FILTERABLE_ITEMS,
+      "Wrong test set up: the Materias primas should be enough to be filtered, and the Formas too few",
+    ).toBe(true);
+    const dialogCreateMaterial = page.getByTestId(DIALOG_CREATE_MATERIAL_TEST_ID);
+    const inputFilter = page.getByTestId(COMBOBOX_INPUT_FILTER_TEST_ID);
+    await page.goto(MAINTENANCE_MATERIAL_URL);
+    await page.getByRole("button", { name: MATERIAL_CREATE_TITLE }).click();
+    const { comboboxRawMaterial, comboboxShape } = getMaterialFormInputs(page);
+
+    // Narrowed below the minimum, the filter stays editable
+    await openCombobox(comboboxRawMaterial);
+    await inputFilter.fill(mockRawMaterials[0].name);
+    await assertComboboxOptionsCount(page, 1);
+    await expect(inputFilter).toBeEditable();
+    await closeCombobox(page);
+
+    await openCombobox(comboboxShape);
+    await assertComboboxOptionsCount(page, mockShapes.length);
+    await expect(inputFilter).not.toBeEditable();
+    await expect(inputFilter).toBeFocused();
+    await page.keyboard.press("ArrowDown");
+    await page.keyboard.press("Enter");
+    await expect(comboboxShape).toHaveAttribute("data-value");
+    await expect(inputFilter).toHaveCount(0);
+    await closeDialog(dialogCreateMaterial);
+  });
 
   await test.step("filter materials by shape", async () => {
     expect(
@@ -284,6 +310,7 @@ test("list the deleted Materiales only when asked for and restore them from the 
   await workflowDeletedFilterAndRestore({
     ...DELETED_MATERIAL_FILTER_PARAMS,
     page,
+    router: "material",
     getDeletedAt: async (id) => (await getMaterial(db, id))?.deletedAt,
     ids: mockMaterials.filter((material) => material.deletedAt === null).map(({ id }) => id),
     editButton: EditButtonVisibility.Never,

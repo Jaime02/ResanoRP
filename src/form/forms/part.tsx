@@ -137,45 +137,54 @@ export default function FormPart({
             title={PART_REFERENCES_TITLE}
           />
         )}
-        <div className="flex flex-col items-center gap-4 sm:flex-row sm:flex-wrap sm:justify-center">
+        <div className="flex flex-col items-center gap-6">
           {formMode === FormMode.Create && (
-            <Card>
-              <form.AppField
-                name="reference.reference"
-                children={(field) => (
-                  <field.TextInput id={DIALOG_CREATE_EDIT_PART_REFERENCE_REFERENCE_TEST_ID} label={REFERENCE_LABEL} />
-                )}
-              />
-              <form.AppField
-                name="reference.clientDescription"
-                listeners={{
-                  onChange: () => {
-                    const clientDescription = form.getFieldValue("reference.clientDescription") ?? null;
-                    const description = form.getFieldValue("description");
-                    if (description == null || description === "" || description === lastMirroredDescription.current) {
-                      form.setFieldValue("description", clientDescription);
-                      lastMirroredDescription.current = clientDescription;
-                    }
-                  },
-                }}
-                children={(field) => (
-                  <field.TextInput
-                    id={DIALOG_CREATE_EDIT_PART_REFERENCE_CLIENT_DESCRIPTION_TEST_ID}
-                    label={CLIENT_REFERENCE_DESCRIPTION_LABEL}
-                  />
-                )}
-              />
-              <form.AppField
-                name="reference.clientId"
-                children={(field) => (
-                  <field.ClientCombobox
-                    testId={COMBOBOX_CLIENT_TEST_ID}
-                    id={DIALOG_CREATE_EDIT_PART_REFERENCE_CLIENT_ID_TEST_ID}
-                    nullable
-                  />
-                )}
-              />
-            </Card>
+            <div className="grid w-full gap-4 sm:w-fit sm:grid-cols-2">
+              <Card className="h-full w-full">
+                <form.AppField
+                  name="reference.reference"
+                  children={(field) => (
+                    <field.TextInput id={DIALOG_CREATE_EDIT_PART_REFERENCE_REFERENCE_TEST_ID} label={REFERENCE_LABEL} />
+                  )}
+                />
+                <form.AppField
+                  name="reference.clientDescription"
+                  listeners={{
+                    onChange: () => {
+                      const clientDescription = form.getFieldValue("reference.clientDescription") ?? null;
+                      const description = form.getFieldValue("description");
+                      if (
+                        description == null ||
+                        description === "" ||
+                        description === lastMirroredDescription.current
+                      ) {
+                        form.setFieldValue("description", clientDescription);
+                        lastMirroredDescription.current = clientDescription;
+                      }
+                    },
+                  }}
+                  children={(field) => (
+                    <field.TextInput
+                      id={DIALOG_CREATE_EDIT_PART_REFERENCE_CLIENT_DESCRIPTION_TEST_ID}
+                      label={CLIENT_REFERENCE_DESCRIPTION_LABEL}
+                    />
+                  )}
+                />
+                <form.AppField
+                  name="reference.clientId"
+                  children={(field) => (
+                    <field.ClientCombobox
+                      testId={COMBOBOX_CLIENT_TEST_ID}
+                      id={DIALOG_CREATE_EDIT_PART_REFERENCE_CLIENT_ID_TEST_ID}
+                      nullable
+                    />
+                  )}
+                />
+              </Card>
+              <Card className="h-full w-full">
+                <FormCreateBlueprint />
+              </Card>
+            </div>
           )}
           <div className="mx-auto flex w-fit flex-col items-start gap-3 sm:grid sm:grid-cols-2">
             <form.AppField
@@ -233,11 +242,6 @@ export default function FormPart({
               )}
             />
           </div>
-          {formMode === FormMode.Create && (
-            <Card>
-              <FormCreateBlueprint />
-            </Card>
-          )}
         </div>
         {formMode !== FormMode.ReadOnly && (
           <form.ButtonSubmit
@@ -385,8 +389,8 @@ export default function FormPart({
               serializedModel={serializePart(part)}
               triggerExtraComponents={RESTORE_LABEL}
               size="default"
-              onConfirm={() =>
-                void showToastOnTRPCMutation({
+              onConfirm={async () =>
+                showToastOnTRPCMutation({
                   mutation: trpc.part.restore.mutate({ id: part.id }),
                   onSuccess: { title: PART_RESTORED_MESSAGE },
                 })

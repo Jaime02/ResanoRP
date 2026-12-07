@@ -69,8 +69,8 @@ export default function TableUser({ editUserId, createUser, ...props }: TableUse
               dialogTitle: USER_DELETE_TITLE,
               dialogDescription: USER_DELETE_MESSAGE,
               serializedModel: serializeUser(row.original),
-              onConfirm: () =>
-                void showToastOnTransaction({
+              onConfirm: async () =>
+                showToastOnTransaction({
                   transaction: () =>
                     dbClient.collection(userCollection).delete(row.original.id, {
                       optimistic: import.meta.env.VITE_ENV_NAME !== "test",

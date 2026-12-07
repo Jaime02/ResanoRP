@@ -103,8 +103,8 @@ export default function PartReferencesTable({
                           dialogTitle: PART_REFERENCE_DELETE_TITLE,
                           dialogDescription: PART_REFERENCE_DELETE_MESSAGE,
                           serializedModel: serializePartReference(row.original),
-                          onConfirm: () =>
-                            void showToastOnTransaction({
+                          onConfirm: async () =>
+                            showToastOnTransaction({
                               transaction: () =>
                                 dbClient.collection(partReferenceCollection).delete(row.original.id, {
                                   optimistic: import.meta.env.VITE_ENV_NAME !== "test",
@@ -120,8 +120,8 @@ export default function PartReferencesTable({
                           dialogTitle: PART_REFERENCE_RESTORE_TITLE,
                           dialogDescription: PART_REFERENCE_RESTORE_MESSAGE,
                           serializedModel: serializePartReference(row.original),
-                          onConfirm: () =>
-                            void showToastOnTRPCMutation({
+                          onConfirm: async () =>
+                            showToastOnTRPCMutation({
                               mutation: trpc.partReference.restore.mutate({ id: row.original.id }),
                               onSuccess: { title: PART_REFERENCE_RESTORED_MESSAGE },
                             }),

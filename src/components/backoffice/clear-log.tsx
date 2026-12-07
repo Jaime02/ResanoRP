@@ -36,8 +36,8 @@ export default function DialogClearLog() {
         <AlertDialogDescription>{CLEAR_LOG_DESCRIPTION_MESSAGE}</AlertDialogDescription>
         <AlertDialogFooter>
           <AlertDialogAction
-            onClick={() =>
-              void showToastOnTRPCMutation({
+            onClick={async () =>
+              showToastOnTRPCMutation({
                 mutation: clearErrorsLogFn(),
                 onSubmit: async () => router.invalidate(),
                 onSuccess: { title: LOG_CLEARED_MESSAGE },

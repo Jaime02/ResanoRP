@@ -126,13 +126,14 @@ export default function TableDeliveryNoteLine({
                 // The input keeps the value it starts with, so a Línea from a Pedido de venta waits for the price of
                 // the Pedido de venta to load
                 editable: (line) => line.sellOrderLineId === null || line.sellOrderLine !== undefined,
-                renderEditableCell: ({ cell, onRowEdit, value, setValue, onBlur }) => (
+                renderEditableCell: ({ cell, onRowEdit, value, setValue, onBlur, isPending }) => (
                   <EditablePartPriceCell
                     price={getDeliveryNoteLineUnitPrice(cell.row.original)}
                     value={value as string | null}
                     setValue={setValue}
                     onBlur={onBlur}
                     onPick={(price) => void onRowEdit?.(cell, price)}
+                    disabled={isPending}
                     partId={cell.row.original.partReference?.part?.id}
                     partReferenceId={cell.row.original.partReferenceId}
                     currentClientId={currentClientId}
@@ -171,8 +172,8 @@ export default function TableDeliveryNoteLine({
                     dialogTitle: DELIVERY_NOTE_LINE_DELETE_TITLE,
                     dialogDescription: DELIVERY_NOTE_LINE_DELETE_MESSAGE,
                     serializedModel: serializeDeliveryNoteLine(row.original),
-                    onConfirm: () =>
-                      void showToastOnTRPCMutation({
+                    onConfirm: async () =>
+                      showToastOnTRPCMutation({
                         mutation: trpc.deliveryNoteLine.delete.mutate({ id: row.original.id }),
                         onSuccess: {
                           title: DELIVERY_NOTE_LINE_DELETED_MESSAGE,

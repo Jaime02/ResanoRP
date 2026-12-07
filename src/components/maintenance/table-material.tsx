@@ -165,8 +165,8 @@ export default function TableMaintenanceMaterial({ createMaterial, ...props }: T
                     dialogTitle: MATERIAL_DELETE_TITLE,
                     dialogDescription: MATERIAL_DELETE_MESSAGE,
                     serializedModel: serializeMaterial(row.original),
-                    onConfirm: () =>
-                      void showToastOnTransaction({
+                    onConfirm: async () =>
+                      showToastOnTransaction({
                         transaction: () =>
                           dbClient.collection(materialCollection).delete(row.original.id, {
                             optimistic: import.meta.env.VITE_ENV_NAME !== "test",
@@ -180,8 +180,8 @@ export default function TableMaintenanceMaterial({ createMaterial, ...props }: T
                     dialogTitle: MATERIAL_RESTORE_TITLE,
                     dialogDescription: MATERIAL_RESTORE_MESSAGE,
                     serializedModel: serializeMaterial(row.original),
-                    onConfirm: () =>
-                      void showToastOnTRPCMutation({
+                    onConfirm: async () =>
+                      showToastOnTRPCMutation({
                         mutation: trpc.material.restore.mutate({ id: row.original.id }),
                         onSuccess: { title: MATERIAL_RESTORED_MESSAGE },
                       }),

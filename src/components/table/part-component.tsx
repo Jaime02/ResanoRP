@@ -88,8 +88,8 @@ export default function TablePartComponents({
                 dialogTitle: PART_COMPONENT_DELETE_TITLE,
                 dialogDescription: PART_COMPONENT_DELETE_MESSAGE,
                 serializedModel: serializePart(row.original.part),
-                onConfirm: () =>
-                  void showToastOnTransaction({
+                onConfirm: async () =>
+                  showToastOnTransaction({
                     transaction: () =>
                       dbClient.collection(partComponentCollection).delete(getPartComponentKey(row.original), {
                         optimistic: import.meta.env.VITE_ENV_NAME !== "test",

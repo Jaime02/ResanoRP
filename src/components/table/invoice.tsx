@@ -1,6 +1,6 @@
 import type { Row } from "@tanstack/react-table";
 import { MailIcon, PlusIcon } from "lucide-react";
-import { useMemo, useState } from "react";
+import { useMemo } from "react";
 
 import DialogAccountInvoices from "@/components/dialog/account-invoices";
 import CreateInvoiceDialog from "@/components/dialog/create-invoice";
@@ -151,8 +151,8 @@ export default function TableInvoice({
                     dialogTitle: INVOICE_DELETE_TITLE,
                     dialogDescription: INVOICE_DELETE_MESSAGE,
                     serializedModel: serializeInvoice(row.original),
-                    onConfirm: () =>
-                      void showToastOnTRPCMutation({
+                    onConfirm: async () =>
+                      showToastOnTRPCMutation({
                         mutation: trpc.invoice.delete.mutate({ id: row.original.id }),
                         onSuccess: {
                           title: INVOICE_DELETED_MESSAGE,
@@ -214,10 +214,8 @@ interface ButtonSendInvoiceProps {
 
 function ButtonSendInvoice({ invoice }: ButtonSendInvoiceProps) {
   const { showToastOnTRPCMutation } = useAppContext();
-  const [isSending, setIsSending] = useState(false);
 
   async function sendInvoice() {
-    setIsSending(true);
     await showToastOnTRPCMutation({
       mutation: trpc.invoice.print.mutate({ id: invoice.id }),
       onSubmit: async () => {
@@ -238,7 +236,6 @@ function ButtonSendInvoice({ invoice }: ButtonSendInvoiceProps) {
         });
       },
     });
-    setIsSending(false);
   }
 
   return (
@@ -246,8 +243,7 @@ function ButtonSendInvoice({ invoice }: ButtonSendInvoiceProps) {
       testId={BUTTON_SEND_INVOICE_TEST_ID}
       size="icon"
       title={SEND_INVOICE_LABEL}
-      disabled={isSending}
-      onClick={() => void sendInvoice()}
+      onClick={async () => sendInvoice()}
     >
       <MailIcon />
     </Button>

@@ -252,7 +252,7 @@ export default function FormMachineProductionOrder({
                         <AlertDialogAction
                           testId={BUTTON_CONFIRM_NO_TAG_PRINTED_STOP_PRODUCTION_ORDER_TEST_ID}
                           variant="success"
-                          onClick={() => void formStopCurrentProductionOrder.handleSubmit()}
+                          onClick={async () => formStopCurrentProductionOrder.handleSubmit()}
                         >
                           <StopIcon />
                           {STOP_PRODUCTION_LABEL}

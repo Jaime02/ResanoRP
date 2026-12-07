@@ -2,11 +2,14 @@ import type { VariantProps } from "class-variance-authority";
 import * as React from "react";
 
 import { buttonVariants } from "@/components/ui/button-variants";
+import { usePendingTracker } from "@/contexts/pending-scope-context";
 import { cn } from "@/lib/utils";
 
-interface ButtonProps extends React.ComponentProps<"button">, VariantProps<typeof buttonVariants> {
+interface ButtonProps extends Omit<React.ComponentProps<"button">, "onClick">, VariantProps<typeof buttonVariants> {
   testId?: string;
   clickable?: boolean;
+  // A returned promise disables the button, and every control of its PendingScope, until it settles
+  onClick?: (event: React.MouseEvent<HTMLButtonElement>) => void | Promise<unknown>;
 }
 
 function Button({
@@ -16,16 +19,21 @@ function Button({
   size,
   clickable = true,
   disabled = false,
+  onClick,
   children,
   ...props
 }: ButtonProps) {
+  const { isPending, track } = usePendingTracker();
+  const isDisabled = disabled || isPending;
+
   return (
     <button
       type="button"
       data-testid={testId}
-      data-clickable={clickable && !disabled}
-      disabled={disabled}
+      data-clickable={clickable && !isDisabled}
+      disabled={isDisabled}
       className={cn(buttonVariants({ size, variant }), className)}
+      onClick={(event) => track(onClick?.(event))}
       {...props}
     >
       {joinAdjacentText(children).map((child, index): React.ReactNode =>

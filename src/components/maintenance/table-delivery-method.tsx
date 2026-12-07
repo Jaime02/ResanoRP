@@ -77,8 +77,8 @@ export default function TableMaintenanceDeliveryMethod({
                     dialogTitle: DELIVERY_METHOD_DELETE_TITLE,
                     dialogDescription: DELIVERY_METHOD_DELETE_MESSAGE,
                     serializedModel: serializeDeliveryMethod(row.original),
-                    onConfirm: () =>
-                      void showToastOnTransaction({
+                    onConfirm: async () =>
+                      showToastOnTransaction({
                         transaction: () =>
                           dbClient.collection(deliveryMethodCollection).delete(row.original.id, {
                             optimistic: import.meta.env.VITE_ENV_NAME !== "test",
@@ -92,8 +92,8 @@ export default function TableMaintenanceDeliveryMethod({
                     dialogTitle: DELIVERY_METHOD_RESTORE_TITLE,
                     dialogDescription: DELIVERY_METHOD_RESTORE_MESSAGE,
                     serializedModel: serializeDeliveryMethod(row.original),
-                    onConfirm: () =>
-                      void showToastOnTRPCMutation({
+                    onConfirm: async () =>
+                      showToastOnTRPCMutation({
                         mutation: trpc.deliveryMethod.restore.mutate({ id: row.original.id }),
                         onSuccess: { title: DELIVERY_METHOD_RESTORED_MESSAGE },
                       }),

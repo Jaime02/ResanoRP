@@ -28,6 +28,7 @@ import {
   BUTTON_RESTORE_TEST_ID,
   BUTTON_SUBMIT_TEST_ID,
   BUTTON_SUCCESS_TEST_ID,
+  BUTTON_TRIGGER_TEST_ID,
   BUTTON_UNASSIGN_MACHINE_TEST_ID,
   CHECKBOX_COMPATIBLE_MACHINES_TEST_ID,
   COMBOBOX_ASSIGN_MACHINE_TEST_ID,
@@ -89,11 +90,13 @@ import {
   mockSellOrderLines,
   mockShapes,
 } from "@/tests/mock-data";
+import { expectAllDisabled } from "@/tests/utils/components";
 import { openAndConfirmAlertDialog } from "@/tests/utils/components/alert-dialog";
 import {
   assertComboboxOptionsCount,
   assertComboboxValue,
   clickInComboboxOption,
+  closeCombobox,
   getClearComboboxButton,
   openCombobox,
   selectComboboxOption,
@@ -221,11 +224,19 @@ test("assign, unassign and filter the machines of the production orders", async 
     const previousMachineProductionOrderQueue = await getMachineProductionOrderQueue(assignedMachine!.id);
     expect(previousMachineProductionOrderQueue.some((po) => po.id === productionOrderToAssign.id)).toBe(false);
 
-    await selectComboboxOption(
+    const comboboxAssignMachine = tableRowToAssign.getByTestId(COMBOBOX_ASSIGN_MACHINE_TEST_ID);
+    await holdRequestWhile({
       page,
-      tableRowToAssign.getByTestId(COMBOBOX_ASSIGN_MACHINE_TEST_ID),
-      assignedMachine!.name,
-    );
+      procedurePath: "machineProductionOrderQueue.create",
+      send: async () => selectComboboxOption(page, comboboxAssignMachine, assignedMachine!.name),
+      // Until the server answers, the Máquina cannot be assigned again nor another one changed
+      meanwhile: async () =>
+        expectAllDisabled(
+          comboboxAssignMachine
+            .getByTestId(BUTTON_TRIGGER_TEST_ID)
+            .or(tableRowToAssign.getByTestId(BUTTON_UNASSIGN_MACHINE_TEST_ID)),
+        ),
+    });
 
     await expectSingleSuccessToast(page, MACHINE_ASSIGNED_MESSAGE);
 
@@ -275,7 +286,17 @@ test("assign, unassign and filter the machines of the production orders", async 
     await expect(divAssignedMachine).toBeVisible();
 
     const buttonUnassignMachine = divAssignedMachine.getByTestId(BUTTON_UNASSIGN_MACHINE_TEST_ID);
-    await buttonUnassignMachine.click();
+    await holdRequestWhile({
+      page,
+      procedurePath: "machineProductionOrderQueue.delete",
+      send: async () => buttonUnassignMachine.click(),
+      meanwhile: async () =>
+        expectAllDisabled(
+          tableRowToUnassign
+            .getByTestId(BUTTON_UNASSIGN_MACHINE_TEST_ID)
+            .or(tableRowToUnassign.getByTestId(COMBOBOX_ASSIGN_MACHINE_TEST_ID).getByTestId(BUTTON_TRIGGER_TEST_ID)),
+        ),
+    });
 
     await expectSingleSuccessToast(page, MACHINE_UNASSIGNED_MESSAGE);
 
@@ -490,7 +511,14 @@ test("deleting a production order takes it off the machines", async ({ page, ope
   await page.goto(`/production-order/${activeProductionOrderId}`);
   const badgeProductionOrderDeleted = page.getByTestId(BADGE_PRODUCTION_ORDER_DELETED_TEST_ID);
   await expect(badgeProductionOrderDeleted).toBeVisible();
-  await openAndConfirmAlertDialog(page, page.getByTestId(BUTTON_RESTORE_TEST_ID), DIALOG_RESTORE_MODEL_CONTENT_TEST_ID);
+  const buttonRestore = page.getByTestId(BUTTON_RESTORE_TEST_ID);
+  // This button is in no row of actions, so only its dialog keeps it disabled once the dialog closes
+  await holdRequestWhile({
+    page,
+    procedurePath: "productionOrder.restore",
+    send: async () => openAndConfirmAlertDialog(page, buttonRestore, DIALOG_RESTORE_MODEL_CONTENT_TEST_ID),
+    meanwhile: async () => expect(buttonRestore).toBeDisabled(),
+  });
   await expect(badgeProductionOrderDeleted).not.toBeVisible();
   await expect(page.getByTestId(BUTTON_SUBMIT_TEST_ID)).toBeVisible();
   await page.goto("/production-order");
@@ -716,7 +744,7 @@ test("the assign machine combobox and shortcut only offer the machines compatibl
 
     await checkboxCompatibleMachines.click();
     await expectOptions(assignableMachines.filter((machine) => machine.id !== machineAboveWidth.id));
-    await page.keyboard.press("Escape");
+    await closeCombobox(page);
   });
 
   await test.step("the limits of the range are inclusive and parts without a numeric width keep every machine", async () => {
@@ -732,7 +760,7 @@ test("the assign machine combobox and shortcut only offer the machines compatibl
       await expectOptions(
         assignableMachines.filter((machine) => isMachineAboveWidthListed || machine.id !== machineAboveWidth.id),
       );
-      await page.keyboard.press("Escape");
+      await closeCombobox(page);
     }
   });
 
@@ -774,7 +802,15 @@ test("the assign machine combobox and shortcut only offer the machines compatibl
 
     await setUserMode(page, UserMode.Machine, machineInRange.id);
     await page.reload();
-    await getButtonAssignToMachine(machineInRange).click();
+    await holdRequestWhile({
+      page,
+      procedurePath: "machineProductionOrderQueue.create",
+      send: async () => getButtonAssignToMachine(machineInRange).click(),
+      meanwhile: async () =>
+        expectAllDisabled(
+          getButtonAssignToMachine(machineInRange).or(comboboxAssignMachine.getByTestId(BUTTON_TRIGGER_TEST_ID)),
+        ),
+    });
     await expectSingleSuccessToast(page, MACHINE_ASSIGNED_MESSAGE);
     await expect(divAssignedMachineInRange).toBeVisible();
     await expect(getButtonAssignToMachine(machineInRange)).toBeHidden();

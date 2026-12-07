@@ -48,7 +48,8 @@ function DialogContent({
       <DialogBackdrop />
       <BaseDialog.Popup
         className={cn(
-          "fixed top-[50%] left-[50%] flex max-h-[98vh] w-max max-w-[98vw] translate-x-[-50%] translate-y-[-50%] flex-col rounded-lg bg-background shadow-dialog transition-all duration-200 outline-none data-ending-style:scale-90 data-ending-style:opacity-0 data-starting-style:scale-90 data-starting-style:opacity-0",
+          // The height is not animated, the on-screen keyboard scrolls to the focused field as soon as it shrinks it
+          "fixed top-[calc(50%-var(--keyboard-height,0px)/2)] left-[50%] flex max-h-[calc(98vh-var(--keyboard-height,0px))] w-max max-w-[98vw] translate-x-[-50%] translate-y-[-50%] flex-col rounded-lg bg-background shadow-dialog transition-[opacity,scale] duration-200 outline-none data-ending-style:scale-90 data-ending-style:opacity-0 data-starting-style:scale-90 data-starting-style:opacity-0",
           className,
         )}
         data-loading={isLoading}

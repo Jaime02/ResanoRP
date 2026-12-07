@@ -88,7 +88,6 @@ import {
   assertComboboxOptionsCount,
   assertComboboxValue,
   clickInComboboxOption,
-  fillComboboxFilter,
   getClearComboboxButton,
   openCombobox,
   selectComboboxOption,
@@ -308,8 +307,6 @@ test("manage the clients", { annotation: TestAnnotations.ResetSellOrders }, asyn
       for (const paymentMethod of activePaymentMethods) {
         await openCombobox(comboboxPaymentMethod);
         await assertComboboxOptionsCount(page, activePaymentMethods.length);
-        await fillComboboxFilter(page, paymentMethod.name);
-        await assertComboboxOptionsCount(page, 1);
         await clickInComboboxOption(page, paymentMethod.name);
         await expect(getClearComboboxButton(comboboxPaymentMethod)).toBeVisible();
 
@@ -746,6 +743,7 @@ test("list the deleted clients only when asked for and restore them from the tab
   await workflowDeletedFilterAndRestore({
     ...DELETED_CLIENT_FILTER_PARAMS,
     page,
+    router: "client",
     ids: activeClients.map(({ id }) => id),
     // The page of a deleted Cliente shows it read only, with its own restore button
     editButton: EditButtonVisibility.Always,
