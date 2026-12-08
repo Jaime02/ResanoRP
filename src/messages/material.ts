@@ -31,3 +31,7 @@ export const INACTIVE_MATERIAL_DELETED_MESSAGE = "El Material ha sido eliminado"
 export const INACTIVE_RAW_MATERIAL_DELETED_MESSAGE = "La Materia prima del Material ha sido eliminada";
 export const RAW_MATERIAL_NAME_TAKEN_MESSAGE = "Existe una Materia Prima con el mismo nombre";
 export const MATERIAL_COMBINATION_TAKEN_MESSAGE = "Existe un Material con la misma Materia Prima, Forma y ancho";
+export const MATERIAL_NOT_FOUND_MESSAGE = (materialId: number) => `Material con ID ${materialId} no encontrado`;
+export const MATERIAL_NOT_DELETED_STOCK_MESSAGE = "No se puede eliminar el Material porque tiene Lotes en stock";
+export const RAW_MATERIAL_NOT_DELETED_STOCK_MESSAGE =
+  "No se puede eliminar la Materia prima porque tiene Materiales con Lotes en stock";

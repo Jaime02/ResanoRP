@@ -22,6 +22,10 @@ await Promise.all(
 );
 await pool.end();
 
+type TSync = Record<"begin" | "write" | "commit" | "markReady", (argument?: unknown) => void>;
+/** The sync of each table's latest collection, to write a change into it as PowerSync would */
+export const tableSyncs = new Map<string, TSync>();
+
 // The same collections as the app, filled from the rows above instead of PowerSync
 void mock.module("@/collections/base", () => ({
   awaitSynced: async () => undefined,
@@ -35,7 +39,8 @@ void mock.module("@/collections/base", () => ({
     ...config,
     sync: {
       rowUpdateMode: "full",
-      sync: ({ begin, write, commit, markReady }: Record<string, (argument?: unknown) => void>) => {
+      sync: ({ begin, write, commit, markReady }: TSync) => {
+        tableSyncs.set(table, { begin, commit, markReady, write });
         begin();
         for (const value of tableRows.get(table) ?? []) write({ type: "insert", value });
         commit();
@@ -48,7 +53,7 @@ void mock.module("@/collections/base", () => ({
 // Every table above is already in memory, so the tables that wait for PowerSync query at once
 void mock.module("@/lib/use-power-synced", () => ({ usePowerSynced: () => true }));
 
-const collections = await Promise.all(
+export const collections = await Promise.all(
   [
     "blueprint",
     "client",
@@ -60,6 +65,8 @@ const collections = await Promise.all(
     "machine",
     "machine-production-order-queue",
     "material",
+    "material-lot",
+    "material-lot-movement",
     "part",
     "part-feature",
     "part-material",

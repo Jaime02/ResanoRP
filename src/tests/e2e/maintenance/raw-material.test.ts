@@ -53,6 +53,7 @@ import {
   getMockPartsShowingMaterials,
 } from "@/tests/workflows/material";
 import type { TDeletedMaterials } from "@/tests/workflows/material";
+import { deleteDbMaterialLots } from "@/tests/workflows/material-lot";
 import {
   workflowRejectCreateWithTakenName,
   workflowRejectRenameToTakenName,
@@ -200,6 +201,7 @@ test("manage the Materias primas", async ({ page, db }) => {
       ),
     };
     const tableMaterial = page.getByTestId(TABLE_MATERIAL_TEST_ID);
+    await deleteDbMaterialLots(db);
 
     for (const rawMaterial of activeRawMaterials) {
       const rawMaterialMaterials = mockMaterials.filter((material) => material.rawMaterialId === rawMaterial.id);
@@ -269,7 +271,8 @@ const DELETED_RAW_MATERIAL_FILTER_PARAMS = {
   getDeletedAt: async (id: number) => (await db.query.dbTableRawMaterial.findFirst({ where: { id } }))?.deletedAt,
 };
 
-test("list the deleted Materias primas only when asked for and restore them from the table", async ({ page }) => {
+test("list the deleted Materias primas only when asked for and restore them from the table", async ({ page, db }) => {
+  await deleteDbMaterialLots(db);
   await workflowDeletedFilterAndRestore({
     ...DELETED_RAW_MATERIAL_FILTER_PARAMS,
     page,

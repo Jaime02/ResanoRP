@@ -4,7 +4,7 @@ import { eq, gt } from "drizzle-orm";
 
 import type { TDatabase } from "@/db";
 import { dbTableMaterialLot, dbTableMaterialLotMovement } from "@/db/schema";
-import { DateFormat, formatDate, formatMaterial, formatMaterialLot } from "@/lib/formatters";
+import { DateFormat, formatDate, formatMaterial, formatMaterialLot, formatMaterialLotStock } from "@/lib/formatters";
 import {
   BUTTON_CREATE_MATERIAL_LOT_TEST_ID,
   BUTTON_DELETE_TEST_ID,
@@ -26,6 +26,7 @@ import {
   getButtonMaterialTestId,
   getButtonRemoveUsedMaterialLotTestId,
   getDialogMaterialTestId,
+  getMaterialLotStockTestId,
   getPartMaterialTestId,
   getUsedMaterialLotTestId,
 } from "@/lib/test-ids";
@@ -445,6 +446,12 @@ export async function deleteDbMaterialLot(db: TDatabase, materialLotId: number) 
   await db.delete(dbTableMaterialLot).where(eq(dbTableMaterialLot.id, materialLotId));
 }
 
+// For the tests that delete Materiales or Materias primas, which is refused while a Lote is in stock
+export async function deleteDbMaterialLots(db: TDatabase) {
+  await db.delete(dbTableMaterialLotMovement);
+  await db.delete(dbTableMaterialLot);
+}
+
 // Takes stock as if another user had taken it meanwhile
 export async function takeDbMaterialLotStock(
   db: TDatabase,
@@ -467,4 +474,19 @@ export function getRemoveUsedMaterialLotButton(container: Locator, materialLotId
 
 export function getFieldLabelTooltip(container: Locator, label: string) {
   return container.locator("label", { hasText: label }).getByTestId(FIELD_LABEL_TOOLTIP_TEST_ID);
+}
+
+// The badges of the Materiales table: a Lote with stock has one, a used up one does not
+export async function assertMaterialStockBadges(page: Page, materialId: number, materialLots: Array<BaseMaterialLot>) {
+  const row = getTableRowByTestId(page.getByTestId(TABLE_MATERIAL_TEST_ID), materialId);
+  for (const materialLot of materialLots) {
+    const badge = row.getByTestId(getMaterialLotStockTestId(materialLot.id));
+    const remaining = getMockMaterialLotRemaining(materialLot);
+    if (remaining <= 0) {
+      await expect(badge).toHaveCount(0);
+      continue;
+    }
+    await expect(badge).toHaveText(formatMaterialLotStock({ ...materialLot, remaining }));
+    await assertCertificateLink(badge, materialLot);
+  }
 }

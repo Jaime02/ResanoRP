@@ -55,6 +55,7 @@ import {
   getMockPartsShowingMaterials,
 } from "@/tests/workflows/material";
 import type { TDeletedMaterials } from "@/tests/workflows/material";
+import { deleteDbMaterialLots } from "@/tests/workflows/material-lot";
 import { MaintenanceTab } from "@/types";
 
 const MAINTENANCE_MATERIAL_URL = `/maintenance?tab=${MaintenanceTab.Material}`;
@@ -244,6 +245,7 @@ test("manage the Materiales", async ({ page, db }) => {
       ),
     };
 
+    await deleteDbMaterialLots(db);
     for (const material of activeMaterials) {
       await page.goto(MAINTENANCE_MATERIAL_URL);
       await openAndConfirmAlertDialog(
@@ -307,6 +309,7 @@ const DELETED_MATERIAL_FILTER_PARAMS = {
 };
 
 test("list the deleted Materiales only when asked for and restore them from the table", async ({ page, db }) => {
+  await deleteDbMaterialLots(db);
   await workflowDeletedFilterAndRestore({
     ...DELETED_MATERIAL_FILTER_PARAMS,
     page,
@@ -329,6 +332,7 @@ test("a deleted Material cannot be restored from the table while another one has
   db,
 }) => {
   const material = mockMaterials.find((mockMaterial) => mockMaterial.deletedAt === null)!;
+  await deleteDbMaterialLots(db);
   await workflowRestoreTaken({
     ...DELETED_MATERIAL_FILTER_PARAMS,
     page,

@@ -572,3 +572,7 @@ export function getUsedMaterialLotTestId(materialLotId: number) {
 export function getButtonRemoveUsedMaterialLotTestId(materialLotId: number) {
   return `button-remove-used-material-lot-${materialLotId}`;
 }
+
+export function getMaterialLotStockTestId(materialLotId: number) {
+  return `material-lot-stock-${materialLotId}`;
+}

@@ -42,14 +42,17 @@ export type TMaterialLotForm = z.infer<typeof materialLotFormSchema>;
 const materialLotFormDataShape = {
   certificate: optionalFileSchema,
   heat: zfd.text(heatSchema.default(null)),
-  materialId: zfd.numeric(requiredIdSchema),
   receivedAt: zfd.text(requiredDateSchema),
   receivedQuantity: zfd.numeric(positiveQuantitySchema),
   unit: zfd.text(unitSchema),
 };
 
-export const createMaterialLotFormDataSchema = zfd.formData(materialLotFormDataShape);
+export const createMaterialLotFormDataSchema = zfd.formData({
+  ...materialLotFormDataShape,
+  materialId: zfd.numeric(requiredIdSchema),
+});
 
+// A Lote never changes Material, or its stock could move to a deleted one
 export const updateMaterialLotFormDataSchema = zfd.formData({
   ...materialLotFormDataShape,
   id: zfd.numeric(requiredIdSchema),

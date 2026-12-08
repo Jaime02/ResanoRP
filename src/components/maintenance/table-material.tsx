@@ -12,13 +12,15 @@ import PopoverDeletedFilter from "@/components/popover/deleted-filter";
 import type { PublicBaseTableProps } from "@/components/table/base-table";
 import BaseTable from "@/components/table/base-table";
 import { createTableColumnHelper } from "@/components/table/column-helper";
+import { MaterialCertificateLink } from "@/components/table/material-lot-movements";
 import TooltipInactiveMaterial from "@/components/tooltip/inactive-material";
+import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import ButtonLink from "@/components/ui/button-link";
 import { ModelActions } from "@/components/ui/model-actions";
 import NumberInput from "@/components/ui/number-input";
 import { useAppContext } from "@/contexts/app-context";
-import { formatMaterial } from "@/lib/formatters";
+import { formatMaterial, formatMaterialLotStock } from "@/lib/formatters";
 import { serializeMaterial } from "@/lib/serializers";
 import {
   BUTTON_MATERIAL_LOTS_TEST_ID,
@@ -26,6 +28,7 @@ import {
   COMBOBOX_FILTER_SHAPE_TEST_ID,
   INPUT_FILTER_WIDTH_TEST_ID,
   TABLE_MATERIAL_TEST_ID,
+  getMaterialLotStockTestId,
 } from "@/lib/test-ids";
 import { ACTIONS_LABEL, SEARCH_PLACEHOLDER, SHAPE_LABEL, SIZE_LABEL } from "@/messages/common";
 import {
@@ -40,7 +43,9 @@ import {
   SHOW_DELETED_MATERIALS_LABEL,
 } from "@/messages/material";
 import { MATERIAL_LOTS_TITLE } from "@/messages/material-lot";
+import { STOCK_LABEL } from "@/messages/part";
 import { useQueryMaterials, type TQueryMaterial } from "@/queries/material";
+import { useQueryMaterialLots } from "@/queries/material-lot";
 import type { TTableMaterialState } from "@/schemas/material";
 import trpc from "@/trpc/trpc-client";
 import { CellDataType } from "@/types";
@@ -50,6 +55,27 @@ interface TableMaintenanceMaterialProps extends PublicBaseTableProps<TQueryMater
 }
 
 const columnHelper = createTableColumnHelper<TQueryMaterial>();
+
+function MaterialStock({ materialId }: { materialId: number }) {
+  const { data: materialLots } = useQueryMaterialLots({ materialIds: [materialId] });
+
+  return (
+    <div className="flex flex-col gap-1">
+      {materialLots
+        .filter((materialLot) => materialLot.remaining > 0)
+        .map((materialLot) => (
+          <div
+            key={materialLot.id}
+            data-testid={getMaterialLotStockTestId(materialLot.id)}
+            className="flex items-center gap-1"
+          >
+            <Badge>{formatMaterialLotStock(materialLot)}</Badge>
+            <MaterialCertificateLink materialLot={materialLot} />
+          </div>
+        ))}
+    </div>
+  );
+}
 
 export default function TableMaintenanceMaterial({ createMaterial, ...props }: TableMaintenanceMaterialProps) {
   const dbClient = useDbClient();
@@ -136,6 +162,11 @@ export default function TableMaintenanceMaterial({ createMaterial, ...props }: T
         },
       }),
       columnHelper.display({
+        cell: ({ row }) => <MaterialStock materialId={row.original.id} />,
+        header: STOCK_LABEL,
+        id: "stock",
+      }),
+      columnHelper.display({
         cell: ({ row }) => (
           <ModelActions
             disabled={props.isLoading === true || isLoadingMaterials}
@@ -153,6 +184,8 @@ export default function TableMaintenanceMaterial({ createMaterial, ...props }: T
                       width: row.original.width,
                     }),
                     shapeName: row.original.shape?.name,
+                    deletedAt: row.original.deletedAt,
+                    rawMaterial: row.original.rawMaterial,
                   })
                 }
               >

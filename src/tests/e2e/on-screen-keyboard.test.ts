@@ -64,6 +64,8 @@ test(
       );
       await inputNotes.clear();
       await expect(keyboard).toHaveAttribute("data-mode", KeyboardMode.Text);
+      // Inside <body>, a press would count as outside of an open dialog or popup and close it
+      await expect(page.locator("body").getByTestId(ON_SCREEN_KEYBOARD_TEST_ID)).toHaveCount(0);
       await press(SHIFT_LABEL, "Q", SHIFT_LABEL, "w", "Ø", "(", "5", ")", "x", BACKSPACE_LABEL);
       await expect(inputNotes).toHaveValue("QwØ(5)");
 

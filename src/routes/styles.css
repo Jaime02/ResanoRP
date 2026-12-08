@@ -274,7 +274,8 @@
   }
 }
 
-body {
+/* On <html>, so the on-screen keyboard, which sits outside of <body>, gets them too */
+html {
   font-feature-settings: "zero";
   font-variant-numeric: slashed-zero;
 }

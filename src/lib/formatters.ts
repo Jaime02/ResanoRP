@@ -162,3 +162,19 @@ export function formatMaterialLot(materialLot: {
     .filter((part) => part !== null)
     .join(MATERIAL_LOT_LABEL_SEPARATOR);
 }
+
+export function formatMaterialLotStock(materialLot: {
+  heat: string | null;
+  receivedAt: Date;
+  receivedQuantity: number;
+  remaining: number;
+  unit: MaterialLotUnit;
+}): string {
+  return [
+    materialLot.heat,
+    `${materialLot.remaining}/${MATERIAL_LOT_QUANTITY_MESSAGE(materialLot.receivedQuantity, materialLot.unit)}`,
+    formatDate(materialLot.receivedAt),
+  ]
+    .filter((part) => part !== null)
+    .join(MATERIAL_LOT_LABEL_SEPARATOR);
+}

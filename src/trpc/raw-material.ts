@@ -1,9 +1,10 @@
 import { TRPCError } from "@trpc/server";
 import { and, eq, isNotNull } from "drizzle-orm";
 
-import { RAW_MATERIAL_NAME_CONSTRAINT, dbTableRawMaterial } from "@/db/schema";
+import { hasMaterialStock } from "@/db/functions/material";
+import { RAW_MATERIAL_NAME_CONSTRAINT, dbTableMaterial, dbTableRawMaterial } from "@/db/schema";
 import { handleMutationError } from "@/lib/handlers";
-import { RAW_MATERIAL_NAME_TAKEN_MESSAGE } from "@/messages/material";
+import { RAW_MATERIAL_NAME_TAKEN_MESSAGE, RAW_MATERIAL_NOT_DELETED_STOCK_MESSAGE } from "@/messages/material";
 import { requiredIdObjectSchema } from "@/schemas";
 import { createRawMaterialSchema, updateRawMaterialSchema } from "@/schemas/raw-material";
 import { router, adminProcedure } from "@/trpc";
@@ -75,6 +76,10 @@ export default router({
               code: "NOT_FOUND",
               message: `Materia Prima con ID ${input.id} no encontrada`,
             });
+          }
+          // Checked after the update, which locks the Materia prima against stock being added meanwhile
+          if (await hasMaterialStock(eq(dbTableMaterial.rawMaterialId, input.id), tx)) {
+            throw new TRPCError({ code: "BAD_REQUEST", message: RAW_MATERIAL_NOT_DELETED_STOCK_MESSAGE });
           }
           return { item: deletedRawMaterial };
         } catch (error) {

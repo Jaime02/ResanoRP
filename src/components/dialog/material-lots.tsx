@@ -9,6 +9,7 @@ import ShapeIcon from "@/components/icons/shape";
 import BaseTable from "@/components/table/base-table";
 import { createTableColumnHelper } from "@/components/table/column-helper";
 import TableMaterialLotMovements, { MaterialCertificateLink } from "@/components/table/material-lot-movements";
+import TooltipInactiveMaterial from "@/components/tooltip/inactive-material";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -18,7 +19,7 @@ import { useAppContext } from "@/contexts/app-context";
 import FieldLabel from "@/form/components/field-label";
 import FieldLayoutContainer from "@/form/components/field-layout-container";
 import useMaterialLotForm from "@/form/hooks/use-material-lot";
-import { formatDate } from "@/lib/formatters";
+import { formatDate, formatInactiveMaterialMessage } from "@/lib/formatters";
 import { serializeMaterialLot } from "@/lib/serializers";
 import {
   BUTTON_CREATE_MATERIAL_LOT_TEST_ID,
@@ -163,7 +164,9 @@ function DialogMaterialLotMovements({
 const columnHelper = createTableColumnHelper<TQueryMaterialLot>();
 
 interface DialogMaterialLotsProps {
-  material?: { id: number; name: string; shapeName?: string | null };
+  material?: { id: number; name: string; shapeName?: string | null } & Parameters<
+    typeof formatInactiveMaterialMessage
+  >[0];
   onClose: () => void;
 }
 
@@ -175,6 +178,8 @@ export default function DialogMaterialLots({ material, onClose }: DialogMaterial
   const [formMaterialLot, setFormMaterialLot] = useState<TQueryMaterialLot | null | undefined>(undefined);
   const [movementsMaterialLotId, setMovementsMaterialLotId] = useState<number | undefined>(undefined);
 
+  // The server refuses to add stock to an inactive Material, so its Lotes can only lose stock
+  const isInactive = material !== undefined && formatInactiveMaterialMessage(material) !== null;
   const { data: materialLots, isLoading } = useQueryMaterialLots({
     materialIds: material !== undefined ? [material.id] : [],
   });
@@ -226,6 +231,7 @@ export default function DialogMaterialLots({ material, onClose }: DialogMaterial
                 <DialogMaterialLotMovement
                   mode={MaterialLotMovementMode.Return}
                   materialLot={row.original}
+                  disabled={isInactive}
                   productionOrderId={null}
                   iconOnly
                 />
@@ -255,7 +261,7 @@ export default function DialogMaterialLots({ material, onClose }: DialogMaterial
         id: "actions",
       }),
     ],
-    [isLoading, dbClient, showToastOnTransaction],
+    [isLoading, isInactive, dbClient, showToastOnTransaction],
   );
 
   return (
@@ -263,7 +269,10 @@ export default function DialogMaterialLots({ material, onClose }: DialogMaterial
       <DialogContent data-testid={DIALOG_MATERIAL_LOTS_TEST_ID}>
         <DialogHeader>
           <DialogTitle className="inline-flex items-center gap-1">
-            {MATERIAL_LOTS_TITLE} <ShapeIcon shapeName={material?.shapeName} /> {material?.name}
+            {MATERIAL_LOTS_TITLE} <ShapeIcon shapeName={material?.shapeName} />{" "}
+            {material !== undefined && (
+              <TooltipInactiveMaterial material={material}>{material.name}</TooltipInactiveMaterial>
+            )}
           </DialogTitle>
         </DialogHeader>
         {material !== undefined && (
@@ -288,6 +297,7 @@ export default function DialogMaterialLots({ material, onClose }: DialogMaterial
                   <Button
                     testId={BUTTON_CREATE_MATERIAL_LOT_TEST_ID}
                     variant="success"
+                    disabled={isInactive}
                     onClick={() => setFormMaterialLot(null)}
                   >
                     <PlusIcon /> {MATERIAL_LOT_CREATE_TITLE}

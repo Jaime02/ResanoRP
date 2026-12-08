@@ -1,10 +1,14 @@
 import { TRPCError } from "@trpc/server";
 import { and, desc, eq, isNotNull, isNull } from "drizzle-orm";
 
-import { getCompatibleMaterials } from "@/db/functions/material";
+import { getCompatibleMaterials, hasMaterialStock } from "@/db/functions/material";
 import { MATERIAL_COMBINATION_CONSTRAINT, dbTableMaterial } from "@/db/schema";
 import { handleMutationError } from "@/lib/handlers";
-import { MATERIAL_COMBINATION_TAKEN_MESSAGE } from "@/messages/material";
+import {
+  MATERIAL_COMBINATION_TAKEN_MESSAGE,
+  MATERIAL_NOT_DELETED_STOCK_MESSAGE,
+  MATERIAL_NOT_FOUND_MESSAGE,
+} from "@/messages/material";
 import { requiredIdObjectSchema } from "@/schemas";
 import { compatibleMaterialsSchema, createMaterialSchema } from "@/schemas/material";
 import { router, adminProcedure, procedure } from "@/trpc";
@@ -87,8 +91,12 @@ export default router({
           if (!deletedMaterial) {
             throw new TRPCError({
               code: "NOT_FOUND",
-              message: `Material con ID ${input.id} no encontrado`,
+              message: MATERIAL_NOT_FOUND_MESSAGE(input.id),
             });
+          }
+          // Checked after the update, which locks the Material against stock being added meanwhile
+          if (await hasMaterialStock(eq(dbTableMaterial.id, input.id), tx)) {
+            throw new TRPCError({ code: "BAD_REQUEST", message: MATERIAL_NOT_DELETED_STOCK_MESSAGE });
           }
           return { item: deletedMaterial };
         } catch (error) {

@@ -1,10 +1,11 @@
 import { TRPCError } from "@trpc/server";
-import { and, eq, isNotNull, isNull, sql } from "drizzle-orm";
+import { and, eq, isNotNull, isNull } from "drizzle-orm";
 
 import type { TDatabase } from "@/db";
 import { getClientById } from "@/db/functions/client";
 import { getCoatingById } from "@/db/functions/coating";
 import { removeProductionOrdersFromMachines } from "@/db/functions/machine-production-order-queue";
+import { MATERIAL_LOT_IN_STOCK_CONDITION } from "@/db/functions/material";
 import { getPartById } from "@/db/functions/part";
 import { getPartReferenceById, getPartReferencesByPartId } from "@/db/functions/part-reference";
 import { getProductionOrderById } from "@/db/functions/production-order";
@@ -85,7 +86,7 @@ async function getPickableMaterialLotIds(partId: number, tx: TDatabase) {
       ),
     )
     .groupBy(dbTableMaterialLot.id)
-    .having(sql`${dbTableMaterialLot.receivedQuantity} + coalesce(sum(${dbTableMaterialLotMovement.quantity}), 0) > 0`)
+    .having(MATERIAL_LOT_IN_STOCK_CONDITION)
     .orderBy(dbTableMaterialLot.id);
   return materialLots.map(({ id }) => id);
 }

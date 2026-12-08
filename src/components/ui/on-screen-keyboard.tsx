@@ -65,6 +65,8 @@ function Keyboard() {
   // The mode outlives the closing, so the keys stay while the keyboard slides out
   const [isOpen, setIsOpen] = useState(false);
   const [isShifted, setIsShifted] = useState(false);
+  // React moves the children of a portal into <html> to <body>, so the keyboard needs its own element outside of it
+  const [container] = useState(() => (typeof document === "undefined" ? null : document.createElement("div")));
   const isDigitPadFitting = useSyncExternalStore(
     subscribeToDigitPadFit,
     () => window.matchMedia(DIGIT_PAD_MEDIA_QUERY).matches,
@@ -73,6 +75,12 @@ function Keyboard() {
   const hasDigitPad = mode === KeyboardMode.Text && isDigitPadFitting;
   // With the digits aside, the text keyboard has as many rows as the numeric one
   const height = mode === null ? null : ON_SCREEN_KEYBOARD_HEIGHTS_PX[hasDigitPad ? KeyboardMode.Numeric : mode];
+
+  useEffect(() => {
+    if (container === null) return;
+    document.documentElement.append(container);
+    return () => container.remove();
+  }, [container]);
 
   useEffect(() => {
     const show = () => {
@@ -116,7 +124,7 @@ function Keyboard() {
     };
   }, [isOpen, height]);
 
-  if (mode === null || height === null) return null;
+  if (mode === null || height === null || container === null) return null;
 
   // The first row of the text keyboard holds the digits
   const blocks = hasDigitPad ? [KEY_ROWS[mode].slice(1), DIGIT_PAD_ROWS] : [KEY_ROWS[mode]];
@@ -179,6 +187,6 @@ function Keyboard() {
         </div>
       ))}
     </div>,
-    document.documentElement,
+    container,
   );
 }

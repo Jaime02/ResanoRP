@@ -5,6 +5,7 @@ import { TRPCError } from "@trpc/server";
 import { and, eq, sql } from "drizzle-orm";
 
 import type { TDatabase } from "@/db";
+import { assertMaterialCanGainStock } from "@/db/functions/material";
 import { dbTableMaterialLot, dbTableMaterialLotMovement } from "@/db/schema";
 import { removeOnRollback, saveUpload } from "@/files/functions";
 import { getMaterialCertificatePath } from "@/files/material-certificate";
@@ -75,6 +76,7 @@ export default router({
       removeOnRollback(async (createdPaths) =>
         ctx.db.transaction(async (tx) => {
           try {
+            await assertMaterialCanGainStock(input.materialId, tx);
             const newMaterialLot = (
               await tx
                 .insert(dbTableMaterialLot)
@@ -105,6 +107,9 @@ export default router({
           // without taking stock is 0 in any unit
           if (input.unit !== materialLot.unit && (await hasStockMovements(id, tx))) {
             throw new TRPCError({ code: "BAD_REQUEST", message: MATERIAL_LOT_UNIT_WITH_MOVEMENTS_MESSAGE });
+          }
+          if (input.receivedQuantity > materialLot.receivedQuantity) {
+            await assertMaterialCanGainStock(materialLot.materialId, tx);
           }
           const movedQuantity = await getMovedQuantity(id, tx);
           if (input.receivedQuantity + movedQuantity < 0) {
@@ -165,6 +170,9 @@ export default router({
       ctx.db.transaction(async (tx) => {
         try {
           const materialLot = await getLockedMaterialLot(input.materialLotId, tx);
+          if (input.quantity > 0) {
+            await assertMaterialCanGainStock(materialLot.materialId, tx);
+          }
           const remaining = materialLot.receivedQuantity + (await getMovedQuantity(materialLot.id, tx));
           if (input.quantity <= 0 && remaining === 0) {
             throw new TRPCError({ code: "BAD_REQUEST", message: MATERIAL_LOT_WITHOUT_STOCK_MESSAGE });

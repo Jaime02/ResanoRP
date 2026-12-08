@@ -123,11 +123,11 @@ function RootDocument({ children }: Readonly<{ children: ReactNode }>) {
   const isHydrated = useHydrated();
 
   return (
-    <html>
+    <html className="text-foreground">
       <head>
         <HeadContent />
       </head>
-      <body className="h-screen bg-background text-foreground" data-hydrated={isHydrated ? "" : undefined}>
+      <body className="h-screen bg-background" data-hydrated={isHydrated ? "" : undefined}>
         <div
           className="isolate flex h-[calc(100dvh-var(--keyboard-height,0px))] flex-col"
           inert={!isHydrated}

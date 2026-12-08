@@ -13,21 +13,34 @@ import {
   dbTableMaterialLot,
   dbTableMaterialLotMovement,
   dbTableProductionOrder,
+  dbTableRawMaterial,
 } from "@/db/schema";
 import { getMaterialCertificatePath } from "@/files/material-certificate";
 import { startOfAppDay } from "@/lib/dates";
 import { formatDate, formatUsedMaterialLot } from "@/lib/formatters";
 import {
+  BUTTON_CREATE_MATERIAL_LOT_TEST_ID,
+  BUTTON_DELETE_TEST_ID,
   BUTTON_SUBMIT_TEST_ID,
   CONTAINER_PRODUCTION_TEST_ID,
+  DIALOG_DELETE_MODEL_CONTENT_TEST_ID,
   LINK_MATERIAL_CERTIFICATE_TEST_ID,
   MATERIAL_LOT_TEST_ID,
+  TABLE_MATERIAL_TEST_ID,
+  TABLE_RAW_MATERIAL_TEST_ID,
   USED_MATERIAL_LOT_TEST_ID_PREFIX,
   getButtonLinkProductionOrderTestId,
   getUsedMaterialLotTestId,
 } from "@/lib/test-ids";
 import { LogMessages, LoggerLevels } from "@/logging/types";
 import { QUANTITY_LABEL } from "@/messages/common";
+import {
+  INACTIVE_MATERIAL_DELETED_MESSAGE,
+  INACTIVE_RAW_MATERIAL_DELETED_MESSAGE,
+  MATERIAL_DELETED_MESSAGE,
+  MATERIAL_NOT_DELETED_STOCK_MESSAGE,
+  RAW_MATERIAL_NOT_DELETED_STOCK_MESSAGE,
+} from "@/messages/material";
 import {
   MATERIAL_LOT_CREATED_MESSAGE,
   MATERIAL_LOT_DELETED_MESSAGE,
@@ -63,9 +76,10 @@ import {
   mockRawMaterials,
 } from "@/tests/mock-data";
 import { expectAllDisabled } from "@/tests/utils/components";
+import { openAndConfirmAlertDialog } from "@/tests/utils/components/alert-dialog";
 import { assertFormSchemaErrors } from "@/tests/utils/components/form";
 import { getPopoverContent } from "@/tests/utils/components/popover";
-import { getTableRowByTestId } from "@/tests/utils/components/table";
+import { findTableRowByText, getTableRowByTestId } from "@/tests/utils/components/table";
 import { clearToasts, expectSingleSuccessToast, expectSingleToast, getToasts } from "@/tests/utils/components/toast";
 import { expectCheckViolation } from "@/tests/utils/db";
 import {
@@ -77,6 +91,7 @@ import {
 import { TestAnnotations, expectErrorsLog, setUserMode, test } from "@/tests/utils/fixtures";
 import { getProductionOrdersByStatuses } from "@/tests/utils/mock-data-utils";
 import { holdRequestWhile } from "@/tests/utils/trpc";
+import { assertInactiveMaterialWarning } from "@/tests/workflows/material";
 import {
   assertCertificateLink,
   assertMaterialLotForm,
@@ -84,6 +99,7 @@ import {
   assertMaterialLotRow,
   assertMaterialLotsTable,
   assertMaterialMovementLotOptions,
+  assertMaterialStockBadges,
   deleteDbMaterialLot,
   getDbMaterialLot,
   getDbMaterialLotMovements,
@@ -123,6 +139,7 @@ import {
   workflowOpenProduction,
   workflowStartProductionOrderFromQueue,
 } from "@/tests/workflows/production";
+import { MaintenanceTab } from "@/types";
 import { MaterialLotMovementMode, MaterialLotUnit } from "@/types/material-lot";
 import type { BaseMaterialLot } from "@/types/material-lot";
 
@@ -171,6 +188,7 @@ test("show the Lotes of every Material and their movements", async ({ page }) =>
         page,
         materialLots.filter((materialLot) => getMockMaterialLotRemaining(materialLot) > 0).map(getMockRowState),
       );
+      await assertMaterialStockBadges(page, material.id, materialLots);
       await workflowShowUsedUpMaterialLots(page);
       await assertMaterialLotsTable(page, materialLots.map(getMockRowState));
     });
@@ -1027,5 +1045,124 @@ test("a new Orden de producción records the Lotes with stock of its active Mate
       materialLot: editedMaterialLot,
       remaining: getMockMaterialLotRemaining(untouchedMaterialLot),
     });
+  });
+});
+
+test("a Material in stock is not deleted, and a deleted one gains no stock", async ({ page, db }) => {
+  const { dialogMaterialLotForm, dialogMaterialLots, tableMaterialLots } = getMaterialLotLocators(page);
+  const [materialLot] = mockMaterialLots;
+  const material = mockMaterials.find(({ id }) => id === materialLot.materialId)!;
+  const rawMaterial = mockRawMaterials.find(({ id }) => id === material.rawMaterialId)!;
+  const remaining = getMockMaterialLotRemaining(materialLot);
+  expect(remaining, "Wrong test set up: The Lote should be in stock").toBeGreaterThan(0);
+  const row = getTableRowByTestId(tableMaterialLots, materialLot.id);
+  const setMaterialDeletedAt = async (deletedAt: Date | null) => {
+    await db.update(dbTableMaterial).set({ deletedAt }).where(eq(dbTableMaterial.id, material.id));
+  };
+  const deleteFromTable = async (button: Parameters<typeof openAndConfirmAlertDialog>[1]) =>
+    openAndConfirmAlertDialog(page, button, DIALOG_DELETE_MODEL_CONTENT_TEST_ID);
+  const getMaterialDeleteButton = () =>
+    getTableRowByTestId(page.getByTestId(TABLE_MATERIAL_TEST_ID), material.id).getByTestId(BUTTON_DELETE_TEST_ID);
+  const expectReturnRejected = async (message: string) => {
+    await expectRejectedToast(page, { code: "BAD_REQUEST", message, procedurePath: "materialLot.move" });
+    await workflowCloseDialog(getMaterialMovementDialog(page, MaterialLotMovementMode.Return));
+    await clearToasts(page);
+  };
+
+  await test.step("neither the Material nor its Materia prima is deleted while a Lote is in stock", async () => {
+    await page.goto(`/maintenance?tab=${MaintenanceTab.Material}`);
+    await deleteFromTable(getMaterialDeleteButton());
+    await expectRejectedToast(page, {
+      code: "BAD_REQUEST",
+      message: MATERIAL_NOT_DELETED_STOCK_MESSAGE,
+      procedurePath: "material.delete",
+    });
+    expect((await db.query.dbTableMaterial.findFirst({ where: { id: material.id } }))?.deletedAt).toBeNull();
+
+    await page.goto(`/maintenance?tab=${MaintenanceTab.RawMaterial}`);
+    const rawMaterialRow = await findTableRowByText(page.getByTestId(TABLE_RAW_MATERIAL_TEST_ID), rawMaterial.name);
+    await deleteFromTable(rawMaterialRow.getByTestId(BUTTON_DELETE_TEST_ID));
+    await expectRejectedToast(page, {
+      code: "BAD_REQUEST",
+      message: RAW_MATERIAL_NOT_DELETED_STOCK_MESSAGE,
+      procedurePath: "rawMaterial.delete",
+    });
+    expect((await db.query.dbTableRawMaterial.findFirst({ where: { id: rawMaterial.id } }))?.deletedAt).toBeNull();
+  });
+
+  await test.step("a Material deleted meanwhile neither gets material back nor receives more", async () => {
+    await workflowOpenMaterialLots(page, material.id);
+    // Another admin can only delete the Material once its Lotes are used up
+    await workflowMoveMaterial(page, row, { mode: MaterialLotMovementMode.Take, quantity: remaining });
+    await expectSingleSuccessToast(page, MATERIAL_TAKEN_MESSAGE);
+    await clearToasts(page);
+    await workflowShowUsedUpMaterialLots(page);
+    await holdRequestWhile({
+      meanwhile: async () => setMaterialDeletedAt(new Date()),
+      page,
+      procedurePath: "materialLot.move",
+      send: async () => {
+        await workflowMoveMaterial(page, row, { mode: MaterialLotMovementMode.Return, quantity: 1 });
+      },
+    });
+    await expectReturnRejected(INACTIVE_MATERIAL_DELETED_MESSAGE);
+
+    await workflowSubmitMaterialLotForm(page, { receivedQuantity: 1, unit: materialLot.unit });
+    await expectRejectedToast(page, {
+      code: "BAD_REQUEST",
+      message: INACTIVE_MATERIAL_DELETED_MESSAGE,
+      procedurePath: "materialLot.create",
+      formData: true,
+    });
+    await workflowCloseDialog(dialogMaterialLotForm);
+    await clearToasts(page);
+
+    await workflowSubmitMaterialLotForm(page, { receivedQuantity: materialLot.receivedQuantity + 1 }, materialLot.id);
+    await expectRejectedToast(page, {
+      code: "BAD_REQUEST",
+      message: INACTIVE_MATERIAL_DELETED_MESSAGE,
+      procedurePath: "materialLot.update",
+      formData: true,
+    });
+    await workflowCloseDialog(dialogMaterialLotForm);
+    await clearToasts(page);
+    expect(await getNewDbMaterialLots(db)).toEqual([]);
+    expect(await getDbMaterialLot(db, materialLot.id)).toEqual(materialLot);
+  });
+
+  await test.step("nor does one of a Materia prima deleted meanwhile, whose Lotes can still be edited", async () => {
+    await setMaterialDeletedAt(null);
+    // Another admin can only delete the Materia prima once the Lotes of its other Materiales are used up too
+    for (const otherMaterialLot of mockMaterialLots) {
+      const otherMaterial = mockMaterials.find(({ id }) => id === otherMaterialLot.materialId)!;
+      const otherRemaining = getMockMaterialLotRemaining(otherMaterialLot);
+      if (otherMaterial.id !== material.id && otherMaterial.rawMaterialId === rawMaterial.id && otherRemaining > 0) {
+        await takeDbMaterialLotStock(db, otherMaterialLot.id, otherRemaining);
+      }
+    }
+    await db.update(dbTableRawMaterial).set({ deletedAt: new Date() }).where(eq(dbTableRawMaterial.id, rawMaterial.id));
+    await workflowMoveMaterial(page, row, { mode: MaterialLotMovementMode.Return, quantity: 1 });
+    await expectReturnRejected(INACTIVE_RAW_MATERIAL_DELETED_MESSAGE);
+    expect(await getDbMaterialLotRemaining(db, materialLot.id)).toBe(0);
+
+    await workflowOpenMaterialLots(page, material.id);
+    await assertInactiveMaterialWarning(
+      page,
+      dialogMaterialLots.getByRole("heading").first(),
+      INACTIVE_RAW_MATERIAL_DELETED_MESSAGE,
+    );
+    await expect(dialogMaterialLots.getByTestId(BUTTON_CREATE_MATERIAL_LOT_TEST_ID)).toBeDisabled();
+    await workflowShowUsedUpMaterialLots(page);
+    await expect(getMaterialMovementButton(row, MaterialLotMovementMode.Return)).toBeDisabled();
+    const editedHeat = "H-INACTIVE";
+    await workflowSubmitMaterialLotForm(page, { heat: editedHeat }, materialLot.id);
+    await expectSingleSuccessToast(page, MATERIAL_LOT_EDITED_MESSAGE);
+    expect((await getDbMaterialLot(db, materialLot.id))?.heat).toBe(editedHeat);
+  });
+
+  await test.step("without stock the Material is deleted", async () => {
+    await page.goto(`/maintenance?tab=${MaintenanceTab.Material}`);
+    await deleteFromTable(getMaterialDeleteButton());
+    await expectSingleSuccessToast(page, MATERIAL_DELETED_MESSAGE);
   });
 });
