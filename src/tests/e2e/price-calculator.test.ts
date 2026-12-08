@@ -1,7 +1,9 @@
 import { expect } from "@playwright/test";
 import type { Locator } from "@playwright/test";
+import { eq } from "drizzle-orm";
 
-import { formatPrice, formatPricePerKilo } from "@/lib/formatters";
+import { dbTableMaterial, dbTablePartPriceEstimator } from "@/db/schema";
+import { formatMillimeters, formatPrice, formatPricePerKilo } from "@/lib/formatters";
 import type { EstimatorMaterial, EstimatorValues } from "@/lib/part-price-estimator";
 import { DEFAULT_ESTIMATION_QUANTITIES, getEstimation, roundPrice } from "@/lib/part-price-estimator";
 import {
@@ -12,6 +14,7 @@ import {
   BUTTON_SUBMIT_TEST_ID,
   CARD_CREATE_PART_PRICE_TEST_ID,
   COMBOBOX_CLIENT_TEST_ID,
+  COMBOBOX_ESTIMATOR_MATERIAL_TEST_ID,
   CUSTOM_TEST_ID,
   DIALOG_CREATE_PART_COMPONENT_TEST_ID,
   DIALOG_CREATE_PART_FEATURE_TEST_ID,
@@ -32,6 +35,7 @@ import {
   TABLE_PART_PRICES_TEST_ID,
   TABLE_PENDING_PART_PRICE_TEST_ID,
 } from "@/lib/test-ids";
+import { INACTIVE_MATERIAL_DELETED_MESSAGE } from "@/messages/material";
 import {
   SAVE_NEW_PRICE_LABEL,
   SAVE_PENDING_PRICE_LABEL,
@@ -48,7 +52,7 @@ import {
   mockRawMaterials,
   mockShapes,
 } from "@/tests/mock-data";
-import { selectComboboxOption } from "@/tests/utils/components/combobox";
+import { assertComboboxValue, selectComboboxOption } from "@/tests/utils/components/combobox";
 import { assertFormLoaded } from "@/tests/utils/components/form";
 import {
   assertTableRowCount,
@@ -58,7 +62,11 @@ import {
 } from "@/tests/utils/components/table";
 import { expectSingleSuccessToast } from "@/tests/utils/components/toast";
 import { getPartPriceById, getPartPriceEstimatorByPartId, getPartPricesByPartId } from "@/tests/utils/db-readers";
+import { expectRejectedToast } from "@/tests/utils/errors-log";
 import { test } from "@/tests/utils/fixtures";
+import { holdRequestWhile } from "@/tests/utils/trpc";
+import { getMockPartMaterials } from "@/tests/workflows/material";
+import { deleteDbMaterialLots } from "@/tests/workflows/material-lot";
 import { PartTab } from "@/types";
 import type { BasePart } from "@/types/part";
 
@@ -223,7 +231,7 @@ for (const part of activeParts.filter((activePart) =>
       const cells = getTableRows(tableMaterial).first().getByRole("cell");
       await expect(cells.nth(0)).toHaveText(rawMaterial!.name);
       await expect(cells.nth(1)).toHaveText(shape!.name);
-      await expect(cells.nth(2)).toHaveText(`${material.width} mm`);
+      await expect(cells.nth(2)).toHaveText(formatMillimeters(material.width));
       await expect(cells.nth(3)).toHaveText(formatPricePerKilo(rawMaterial!.price));
     });
 
@@ -421,3 +429,63 @@ for (const part of activeParts.filter((activePart) =>
     });
   });
 }
+
+test("only an active Material is picked in the calculator, but a saved one deleted since keeps it editable", async ({
+  page,
+  db,
+}) => {
+  const part = activeParts.find(
+    (activePart) =>
+      mockPartPriceEstimators.some((estimator) => estimator.partId === activePart.id) &&
+      getMockPartMaterials(activePart).length > 1,
+  )!;
+  expect(part, "Wrong test set up: Some Artículo with an estimator should have several Materiales").toBeDefined();
+  const { estimator } = getMockEstimator(part);
+  const otherMaterial = getMockPartMaterials(part).find((material) => material.id !== estimator.materialId)!;
+  const setMaterialDeletedAt = async (materialId: number, deletedAt: Date | null) => {
+    await db.update(dbTableMaterial).set({ deletedAt }).where(eq(dbTableMaterial.id, materialId));
+  };
+  // Another admin can only delete a Material once its Lotes are used up
+  await deleteDbMaterialLots(db);
+
+  await test.step("a Material deleted meanwhile is not saved", async () => {
+    await page.goto(`/price-calculator/${part.id}`);
+    await assertFormLoaded(formEstimator);
+    await holdRequestWhile({
+      page,
+      procedurePath: "partPriceEstimator.update",
+      send: async () =>
+        selectComboboxOption(
+          page,
+          formEstimator.getByTestId(COMBOBOX_ESTIMATOR_MATERIAL_TEST_ID),
+          formatMillimeters(otherMaterial.width),
+        ),
+      meanwhile: async () => setMaterialDeletedAt(otherMaterial.id, new Date()),
+    });
+    await expectRejectedToast(page, {
+      code: "BAD_REQUEST",
+      message: INACTIVE_MATERIAL_DELETED_MESSAGE,
+      procedurePath: "partPriceEstimator.update",
+    });
+    expect((await getPartPriceEstimatorByPartId(part.id))?.materialId).toBe(estimator.materialId);
+  });
+
+  await test.step("the saved Material deleted since does not keep the other fields from being saved", async () => {
+    await setMaterialDeletedAt(estimator.materialId!, new Date());
+    await page.goto(`/price-calculator/${part.id}`);
+    await assertFormLoaded(formEstimator);
+    const inputUnexpectedPercentage = page.locator(`#${INPUT_ESTIMATOR_UNEXPECTED_PERCENTAGE_TEST_ID}`);
+    await inputUnexpectedPercentage.clear();
+    await inputUnexpectedPercentage.blur();
+    await expect.poll(async () => (await getPartPriceEstimatorByPartId(part.id))?.unexpectedPercentage).toBeNull();
+    expect((await getPartPriceEstimatorByPartId(part.id))?.materialId).toBe(estimator.materialId);
+  });
+
+  await test.step("without an estimator it starts from the first active Material of the Artículo", async () => {
+    await setMaterialDeletedAt(otherMaterial.id, null);
+    await db.delete(dbTablePartPriceEstimator).where(eq(dbTablePartPriceEstimator.partId, part.id));
+    await page.goto(`/price-calculator/${part.id}`);
+    await assertFormLoaded(formEstimator);
+    await assertComboboxValue(formEstimator.getByTestId(COMBOBOX_ESTIMATOR_MATERIAL_TEST_ID), String(otherMaterial.id));
+  });
+});

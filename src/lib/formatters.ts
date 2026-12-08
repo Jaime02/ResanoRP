@@ -3,6 +3,7 @@ import log from "@/logging/log";
 import { LogMessages, LoggerLevels } from "@/logging/types";
 import { INACTIVE_MATERIAL_DELETED_MESSAGE, INACTIVE_RAW_MATERIAL_DELETED_MESSAGE } from "@/messages/material";
 import { MATERIAL_LOT_QUANTITY_MESSAGE } from "@/messages/material-lot";
+import { MILLIMETERS_SUFFIX } from "@/messages/printer";
 import type { MaterialLotUnit } from "@/types/material-lot";
 import { isSharePrinterKind } from "@/types/printer";
 import type { PrinterKind } from "@/types/printer";
@@ -97,6 +98,10 @@ export function formatPendingQuantity({ pendingQuantity, quantity }: { pendingQu
   return pendingQuantity === quantity ? String(quantity) : `${pendingQuantity}/${quantity}`;
 }
 
+export function formatMillimeters(value: string): string {
+  return `${value}${MILLIMETERS_SUFFIX}`;
+}
+
 export function formatMaterial({ width, rawMaterialName }: { width: string; rawMaterialName?: string | null }): string {
   return rawMaterialName != null ? `${width} | ${rawMaterialName}` : width;
 }
@@ -106,11 +111,12 @@ export function formatInactiveMaterialMessage(material: {
   deletedAt: Date | null;
   rawMaterial?: { deletedAt: Date | null } | null;
 }): string | null {
-  if (material.deletedAt !== null) {
-    return INACTIVE_MATERIAL_DELETED_MESSAGE;
-  }
+  // The Materia prima first, as a Material of a deleted one stays inactive even once the Material is restored
   if (material.rawMaterial?.deletedAt != null) {
     return INACTIVE_RAW_MATERIAL_DELETED_MESSAGE;
+  }
+  if (material.deletedAt !== null) {
+    return INACTIVE_MATERIAL_DELETED_MESSAGE;
   }
   return null;
 }

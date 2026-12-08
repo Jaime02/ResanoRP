@@ -15,7 +15,13 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { FormContextProvider } from "@/form";
 import FieldLayout from "@/form/components/field-layout";
 import type usePartPriceEstimatorForm from "@/form/hooks/use-part-price-estimator";
-import { formatDate, formatInactiveMaterialMessage, formatPrice, formatPricePerKilo } from "@/lib/formatters";
+import {
+  formatDate,
+  formatInactiveMaterialMessage,
+  formatMillimeters,
+  formatPrice,
+  formatPricePerKilo,
+} from "@/lib/formatters";
 import {
   DEFAULT_ESTIMATION_QUANTITIES,
   getEstimation,
@@ -156,7 +162,7 @@ export default function FormPartPriceEstimator({
                     }
                     activeItem={material ?? null}
                     formatItem={(item) =>
-                      item ? `${item.rawMaterial.name} | ${item.shape.name} | ${item.width} mm` : ""
+                      item ? `${item.rawMaterial.name} | ${item.shape.name} | ${formatMillimeters(item.width)}` : ""
                     }
                     onValueChange={(value) => field.handleChange(value?.id ?? null)}
                     placeholder={SELECT_MATERIAL_PLACEHOLDER}
@@ -182,7 +188,7 @@ export default function FormPartPriceEstimator({
                       <TooltipInactiveMaterial material={material}>{material.rawMaterial.name}</TooltipInactiveMaterial>
                     </TableCell>
                     <TableCell>{material.shape.name}</TableCell>
-                    <TableCell>{`${material.width} mm`}</TableCell>
+                    <TableCell>{formatMillimeters(material.width)}</TableCell>
                     <TableCell>{formatPricePerKilo(material.rawMaterial.price)}</TableCell>
                   </TableRow>
                 ) : (

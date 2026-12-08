@@ -1,7 +1,7 @@
 import { TRPCError } from "@trpc/server";
 import { and, desc, eq, isNotNull, isNull } from "drizzle-orm";
 
-import { getCompatibleMaterials, hasMaterialStock } from "@/db/functions/material";
+import { assertMaterialIsActive, hasMaterialStock } from "@/db/functions/material";
 import { MATERIAL_COMBINATION_CONSTRAINT, dbTableMaterial } from "@/db/schema";
 import { handleMutationError } from "@/lib/handlers";
 import {
@@ -10,8 +10,8 @@ import {
   MATERIAL_NOT_FOUND_MESSAGE,
 } from "@/messages/material";
 import { requiredIdObjectSchema } from "@/schemas";
-import { compatibleMaterialsSchema, createMaterialSchema } from "@/schemas/material";
-import { router, adminProcedure, procedure } from "@/trpc";
+import { createMaterialSchema } from "@/schemas/material";
+import { router, adminProcedure } from "@/trpc";
 
 const uniqueConstraints = [
   {
@@ -58,6 +58,8 @@ export default router({
                 message: "Error al restaurar el Material",
               });
             }
+            // A Material of a deleted Materia prima would be inactive, so it is neither created nor restored
+            await assertMaterialIsActive(restoredMaterial.id, tx);
             return { item: restoredMaterial };
           }
 
@@ -68,6 +70,7 @@ export default router({
               message: "Error al crear el Material",
             });
           }
+          await assertMaterialIsActive(newMaterial.id, tx);
 
           return { item: newMaterial };
         } catch (error) {
@@ -123,13 +126,11 @@ export default router({
               message: `Material con ID ${input.id} no encontrado o no eliminado`,
             });
           }
+          await assertMaterialIsActive(restoredMaterial.id, tx);
           return { item: restoredMaterial };
         } catch (error) {
           handleMutationError({ error, uniqueConstraints });
         }
       }),
     ),
-  compatibleMaterials: procedure
-    .input(compatibleMaterialsSchema)
-    .query(async ({ ctx, input }) => getCompatibleMaterials(input, ctx.db)),
 });

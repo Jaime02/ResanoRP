@@ -3,15 +3,23 @@ import type { Page } from "@playwright/test";
 import { eq } from "drizzle-orm";
 
 import type { TDatabase } from "@/db";
-import { MATERIAL_COMBINATION_CONSTRAINT, SHAPE_NAME_CONSTRAINT, dbTableMaterial, dbTableShape } from "@/db/schema";
+import {
+  MATERIAL_COMBINATION_CONSTRAINT,
+  SHAPE_NAME_CONSTRAINT,
+  dbTableMaterial,
+  dbTableRawMaterial,
+  dbTableShape,
+} from "@/db/schema";
 import { COMBOBOX_MIN_FILTERABLE_ITEMS } from "@/lib/combobox";
 import {
   BUTTON_DELETE_TEST_ID,
+  BUTTON_RESTORE_TEST_ID,
   BUTTON_SUBMIT_TEST_ID,
   COMBOBOX_FILTER_SHAPE_TEST_ID,
   COMBOBOX_INPUT_FILTER_TEST_ID,
   DIALOG_CREATE_MATERIAL_TEST_ID,
   DIALOG_DELETE_MODEL_CONTENT_TEST_ID,
+  DIALOG_RESTORE_MODEL_CONTENT_TEST_ID,
   INPUT_FILTER_WIDTH_TEST_ID,
   INPUT_WIDTH_CREATE_MATERIAL_TEST_ID,
   TABLE_MATERIAL_TEST_ID,
@@ -20,6 +28,7 @@ import {
 import { SHAPE_LABEL } from "@/messages/common";
 import {
   INACTIVE_MATERIAL_DELETED_MESSAGE,
+  INACTIVE_RAW_MATERIAL_DELETED_MESSAGE,
   MATERIAL_CREATE_TITLE,
   MATERIAL_DELETED_MESSAGE,
   MATERIAL_RESTORED_MESSAGE,
@@ -40,13 +49,15 @@ import {
 } from "@/tests/utils/components/combobox";
 import { InputElementType, getFormInputByLabel } from "@/tests/utils/components/form";
 import { assertTableRowCount, getTableNoDataRow, getTableRowByTestId } from "@/tests/utils/components/table";
-import { expectSingleToast, expectSingleSuccessToast } from "@/tests/utils/components/toast";
+import { clearToasts, expectSingleToast, expectSingleSuccessToast } from "@/tests/utils/components/toast";
 import { expectUniqueViolation } from "@/tests/utils/db";
-import { expectUniqueViolationRejected, uniqueColumnsViolation } from "@/tests/utils/errors-log";
+import { expectRejectedToast, expectUniqueViolationRejected, uniqueColumnsViolation } from "@/tests/utils/errors-log";
 import { test } from "@/tests/utils/fixtures";
+import { holdRequestWhile } from "@/tests/utils/trpc";
 import {
   EditButtonVisibility,
   workflowDeletedFilterAndRestore,
+  toggleDeletedFilter,
   workflowRestoreTaken,
 } from "@/tests/workflows/deleted-filter";
 import {
@@ -345,5 +356,69 @@ test("a deleted Material cannot be restored from the table while another one has
     uniqueViolation: getCombinationViolation(material),
     errorMessage: MATERIAL_COMBINATION_TAKEN_MESSAGE,
     deletedToastTitle: MATERIAL_DELETED_MESSAGE,
+  });
+});
+
+test("a Material of a deleted Materia prima is neither created nor restored", async ({ page, db }) => {
+  const material = mockMaterials.find((mockMaterial) => mockMaterial.deletedAt === null)!;
+  const tableMaterial = page.getByTestId(TABLE_MATERIAL_TEST_ID);
+  const row = getTableRowByTestId(tableMaterial, material.id);
+  const buttonRestore = row.getByTestId(BUTTON_RESTORE_TEST_ID);
+  const dialogCreateMaterial = page.getByTestId(DIALOG_CREATE_MATERIAL_TEST_ID);
+  const setRawMaterialDeletedAt = async (deletedAt: Date | null) => {
+    await db.update(dbTableRawMaterial).set({ deletedAt }).where(eq(dbTableRawMaterial.id, material.rawMaterialId));
+  };
+  // Another admin can only delete the Materia prima once the Lotes of its Materiales are used up
+  await deleteDbMaterialLots(db);
+
+  await test.step("one whose Materia prima is deleted meanwhile is not created", async () => {
+    await page.goto(MAINTENANCE_MATERIAL_URL);
+    await page.getByRole("button", { name: MATERIAL_CREATE_TITLE }).click();
+    await expect(dialogCreateMaterial).toBeVisible();
+    await fillMaterialForm(page, { ...material, width: `${material.width}5` });
+    await holdRequestWhile({
+      page,
+      procedurePath: "material.create",
+      send: async () => dialogCreateMaterial.getByTestId(BUTTON_SUBMIT_TEST_ID).click(),
+      meanwhile: async () => setRawMaterialDeletedAt(new Date()),
+    });
+    await expectRejectedToast(page, {
+      code: "BAD_REQUEST",
+      message: INACTIVE_RAW_MATERIAL_DELETED_MESSAGE,
+      procedurePath: "material.create",
+    });
+    await expect(dialogCreateMaterial).toBeVisible();
+    expect(await db.select().from(dbTableMaterial)).toHaveLength(mockMaterials.length);
+    await closeDialog(dialogCreateMaterial);
+    await clearToasts(page);
+  });
+
+  await test.step("one deleted with its Materia prima cannot be restored, and its row says why", async () => {
+    await openAndConfirmAlertDialog(page, row.getByTestId(BUTTON_DELETE_TEST_ID), DIALOG_DELETE_MODEL_CONTENT_TEST_ID);
+    await expectSingleSuccessToast(page, MATERIAL_DELETED_MESSAGE);
+    await clearToasts(page);
+    await toggleDeletedFilter(page, tableMaterial, SHOW_DELETED_MATERIALS_LABEL, true);
+    await expect(buttonRestore).toBeDisabled();
+    await assertInactiveMaterialWarning(page, row, INACTIVE_RAW_MATERIAL_DELETED_MESSAGE);
+  });
+
+  await test.step("once its Materia prima is restored it can be, unless it is deleted again meanwhile", async () => {
+    await setRawMaterialDeletedAt(null);
+    await expect(buttonRestore).toBeEnabled();
+    await assertInactiveMaterialWarning(page, row, INACTIVE_MATERIAL_DELETED_MESSAGE);
+
+    await holdRequestWhile({
+      page,
+      procedurePath: "material.restore",
+      send: async () => openAndConfirmAlertDialog(page, buttonRestore, DIALOG_RESTORE_MODEL_CONTENT_TEST_ID),
+      meanwhile: async () => setRawMaterialDeletedAt(new Date()),
+    });
+    await expectRejectedToast(page, {
+      code: "BAD_REQUEST",
+      message: INACTIVE_RAW_MATERIAL_DELETED_MESSAGE,
+      procedurePath: "material.restore",
+    });
+    expect((await getMaterial(db, material.id))?.deletedAt).toBeInstanceOf(Date);
+    await expect(buttonRestore).toBeDisabled();
   });
 });

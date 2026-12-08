@@ -91,7 +91,7 @@ async function closeDeletedFilter(page: Page) {
   await expect(getPopoverContent(page)).toBeHidden();
 }
 
-async function toggleDeletedFilter(page: Page, table: Locator, filterLabel: string, showDeleted: boolean) {
+export async function toggleDeletedFilter(page: Page, table: Locator, filterLabel: string, showDeleted: boolean) {
   const checkbox = await openDeletedFilter(page, table, filterLabel, !showDeleted);
   await checkbox.click();
   await (showDeleted ? expect(checkbox).toBeChecked() : expect(checkbox).not.toBeChecked());

@@ -5,7 +5,6 @@ import {
   decimalSchema,
   nullableIdSchema,
   requiredIdSchema,
-  stringSchema,
   tableStateSchema,
   nullableDateSchema,
 } from "@/schemas";
@@ -33,13 +32,6 @@ const materialFiltersSchema = z.array(
   ]),
 );
 export type TMaterialFilters = z.infer<typeof materialFiltersSchema>;
-
-export const compatibleMaterialsSchema = z.object({
-  partId: requiredIdSchema,
-  rawMaterialId: z.number().optional(),
-  shapeId: z.number().optional().nullable(),
-  width: stringSchema({ nullable: true }),
-});
 
 export const tableMaterialStateSchema = tableStateSchema({ filtersSchema: materialFiltersSchema });
 export type TTableMaterialState = z.infer<typeof tableMaterialStateSchema>;

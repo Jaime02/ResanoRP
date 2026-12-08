@@ -1,3 +1,4 @@
+import { assertMaterialIsActive } from "@/db/functions/material";
 import { dbTablePartPriceEstimator } from "@/db/schema";
 import { handleMutationError } from "@/lib/handlers";
 import { updatePartPriceEstimatorSchema } from "@/schemas/part-price-estimator";
@@ -10,6 +11,16 @@ export default router({
     .mutation(async ({ ctx, input }) =>
       ctx.db.transaction(async (tx) => {
         try {
+          // The saved Material stays when it becomes inactive, so only a newly picked one must be active
+          if (input.materialId !== null) {
+            const partPriceEstimator = await tx.query.dbTablePartPriceEstimator.findFirst({
+              columns: { materialId: true },
+              where: { partId: input.partId },
+            });
+            if (input.materialId !== partPriceEstimator?.materialId) {
+              await assertMaterialIsActive(input.materialId, tx);
+            }
+          }
           const newPartPriceEstimator = (
             await tx
               .insert(dbTablePartPriceEstimator)

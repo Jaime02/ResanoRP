@@ -210,6 +210,8 @@ export default function TableMaintenanceMaterial({ createMaterial, ...props }: T
                 }
               : {
                   restoreButton: {
+                    disabled:
+                      props.isLoading === true || isLoadingMaterials || row.original.rawMaterial?.deletedAt != null,
                     dialogTitle: MATERIAL_RESTORE_TITLE,
                     dialogDescription: MATERIAL_RESTORE_MESSAGE,
                     serializedModel: serializeMaterial(row.original),

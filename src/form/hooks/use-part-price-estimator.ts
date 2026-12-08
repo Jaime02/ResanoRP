@@ -5,6 +5,7 @@ import { useMemo } from "react";
 import { useAppContext } from "@/contexts/app-context";
 import { useAppForm } from "@/form";
 import useResetForm from "@/form/hooks/use-reset-form";
+import { formatInactiveMaterialMessage } from "@/lib/formatters";
 import { getEstimation, roundPrice } from "@/lib/part-price-estimator";
 import { PRICE_SAVED_MESSAGE } from "@/messages/part-price";
 import type { TPartForm } from "@/queries/part";
@@ -57,7 +58,10 @@ export default function usePartPriceEstimatorForm({ partId, part, isLoadingPart 
       machineSetupTimeMinutes:
         estimator?.machineSetupTimeMinutes ?? defaultPartPriceEstimatorFormData.machineSetupTimeMinutes,
       materialCost: estimator?.materialCost ?? defaultPartPriceEstimatorFormData.materialCost,
-      materialId: estimator?.materialId ?? part?.materials.at(0)?.id ?? null,
+      materialId:
+        estimator?.materialId ??
+        part?.materials.find((partMaterial) => formatInactiveMaterialMessage(partMaterial) === null)?.id ??
+        null,
       partLength: estimator?.partLength ?? part?.length ?? null,
       partsPerHour: estimator?.partsPerHour ?? defaultPartPriceEstimatorFormData.partsPerHour,
       otherCost: estimator?.otherCost ?? defaultPartPriceEstimatorFormData.otherCost,

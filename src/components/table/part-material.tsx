@@ -12,6 +12,7 @@ import { Card } from "@/components/ui/card";
 import { ModelActions } from "@/components/ui/model-actions";
 import { Separator } from "@/components/ui/separator";
 import { useAppContext } from "@/contexts/app-context";
+import { formatMillimeters } from "@/lib/formatters";
 import { serializeMaterial } from "@/lib/serializers";
 import {
   COMBOBOX_RAW_MATERIAL_TEST_ID,
@@ -96,7 +97,7 @@ export default function PartMaterialsTable({
         id: "shape",
       }),
       partMaterialColumnHelper.display({
-        cell: ({ row }) => `${row.original.width} mm`,
+        cell: ({ row }) => formatMillimeters(row.original.width),
         header: SIZE_LABEL,
         id: "width",
       }),
@@ -161,7 +162,7 @@ export default function PartMaterialsTable({
         id: "shape",
       }),
       compatibleMaterialColumnHelper.display({
-        cell: ({ row }) => `${row.original.width} mm`,
+        cell: ({ row }) => formatMillimeters(row.original.width),
         header: SIZE_LABEL,
         id: "width",
       }),

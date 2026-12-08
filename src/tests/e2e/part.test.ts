@@ -29,7 +29,7 @@ import {
   dbTableShape,
 } from "@/db/schema";
 import { getBlueprintPath } from "@/files/blueprint";
-import { formatPrice } from "@/lib/formatters";
+import { formatMillimeters, formatPrice } from "@/lib/formatters";
 import {
   BADGE_PART_DELETED_TEST_ID,
   BADGE_PART_SET_NODE_DELETED_TEST_ID,
@@ -130,7 +130,7 @@ import {
   FILE_NAME_EMPTY_MESSAGE,
   PAGE_OF_MESSAGE,
 } from "@/messages/common";
-import { MATERIALS_LABEL, MATERIAL_DELETED_MESSAGE } from "@/messages/material";
+import { INACTIVE_MATERIAL_DELETED_MESSAGE, MATERIALS_LABEL, MATERIAL_DELETED_MESSAGE } from "@/messages/material";
 import {
   GENERAL_LABEL,
   NO_COMPATIBLE_MATERIALS_MESSAGE,
@@ -245,6 +245,7 @@ import {
 import { holdRequestWhile } from "@/tests/utils/trpc";
 import { workflowOpenEditDeliveryNote } from "@/tests/workflows/delivery-note";
 import { getMockPartMaterials } from "@/tests/workflows/material";
+import { deleteDbMaterialLots } from "@/tests/workflows/material-lot";
 import {
   getPartComponentQuantity,
   gotoPartComponents,
@@ -835,7 +836,7 @@ test("remove every material of every part and add the compatible ones back", asy
         await expect(row.getByTestId("shape")).toHaveText(
           mockShapes.find((shape) => shape.id === material.shapeId)!.name,
         );
-        await expect(row.getByTestId("width")).toHaveText(`${material.width} mm`);
+        await expect(row.getByTestId("width")).toHaveText(formatMillimeters(material.width));
       }
       // A removed Material is only offered again if it is still compatible with the Artículo
       const compatibleMaterials = getCompatibleMaterials(part, assignedMaterialIds);
@@ -882,6 +883,42 @@ test("remove every material of every part and add the compatible ones back", asy
       await assertPartMaterials();
     }
   }
+});
+
+test("a Material deleted meanwhile is not added to the Artículo", async ({ page, db }) => {
+  const part = activeParts.find(
+    (activePart) =>
+      getCompatibleMaterials(activePart, new Set(getMockPartMaterials(activePart).map(({ id }) => id))).length > 0,
+  )!;
+  expect(part, "Wrong test set up: Some Artículo should have a compatible Material").toBeDefined();
+  const assignedMaterialIds = new Set(getMockPartMaterials(part).map(({ id }) => id));
+  const [material] = getCompatibleMaterials(part, assignedMaterialIds);
+  // Another admin can only delete the Material once its Lotes are used up
+  await deleteDbMaterialLots(db);
+
+  await page.goto(`/part/${part.id}?tab=${PartTab.Materials}`);
+  await assertFormLoaded(formPart);
+  await holdRequestWhile({
+    page,
+    procedurePath: "partMaterial.addMaterialToPart",
+    send: async () =>
+      getTableRowByTestId(tableCompatiblePartMaterials, material.id).getByTestId(BUTTON_SUCCESS_TEST_ID).click(),
+    meanwhile: async () => {
+      await db.update(dbTableMaterial).set({ deletedAt: new Date() }).where(eq(dbTableMaterial.id, material.id));
+    },
+  });
+  await expectRejectedToast(page, {
+    code: "BAD_REQUEST",
+    message: INACTIVE_MATERIAL_DELETED_MESSAGE,
+    procedurePath: "partMaterial.addMaterialToPart",
+  });
+  await expect(getTableRowByTestId(tablePartMaterials, material.id)).toHaveCount(0);
+  await expect(getTableRowByTestId(tableCompatiblePartMaterials, material.id)).toHaveCount(0);
+  expect(
+    (await db.query.dbTablePartMaterial.findMany({ where: { partId: part.id } }))
+      .map(({ materialId }) => materialId)
+      .sort((a, b) => a - b),
+  ).toEqual([...assignedMaterialIds].sort((a, b) => a - b));
 });
 
 test("keep a material when its delete dialog is dismissed, and list every material of a part at once", async ({

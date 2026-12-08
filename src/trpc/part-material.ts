@@ -1,6 +1,7 @@
 import { TRPCError } from "@trpc/server";
 import { and, eq } from "drizzle-orm";
 
+import { assertMaterialIsActive } from "@/db/functions/material";
 import { getPartById } from "@/db/functions/part";
 import { PART_MATERIAL_CONSTRAINT, dbTablePartMaterial } from "@/db/schema";
 import { handleMutationError } from "@/lib/handlers";
@@ -21,6 +22,7 @@ export default router({
     .mutation(async ({ ctx, input }) =>
       ctx.db.transaction(async (tx) => {
         try {
+          await assertMaterialIsActive(input.materialId, tx);
           const newPartMaterial = (await tx.insert(dbTablePartMaterial).values(input).returning()).at(0);
           return { item: newPartMaterial };
         } catch (error) {

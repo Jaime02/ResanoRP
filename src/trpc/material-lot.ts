@@ -5,11 +5,13 @@ import { TRPCError } from "@trpc/server";
 import { and, eq, sql } from "drizzle-orm";
 
 import type { TDatabase } from "@/db";
-import { assertMaterialCanGainStock } from "@/db/functions/material";
+import { assertMaterialIsActive } from "@/db/functions/material";
 import { dbTableMaterialLot, dbTableMaterialLotMovement } from "@/db/schema";
 import { removeOnRollback, saveUpload } from "@/files/functions";
 import { getMaterialCertificatePath } from "@/files/material-certificate";
 import { handleMutationError } from "@/lib/handlers";
+import logger from "@/logging/logger";
+import { LogMessages } from "@/logging/types";
 import {
   MATERIAL_LOT_RECEIVED_BELOW_TAKEN_MESSAGE,
   MATERIAL_LOT_NOT_FOUND_MESSAGE,
@@ -76,7 +78,7 @@ export default router({
       removeOnRollback(async (createdPaths) =>
         ctx.db.transaction(async (tx) => {
           try {
-            await assertMaterialCanGainStock(input.materialId, tx);
+            await assertMaterialIsActive(input.materialId, tx);
             const newMaterialLot = (
               await tx
                 .insert(dbTableMaterialLot)
@@ -109,7 +111,7 @@ export default router({
             throw new TRPCError({ code: "BAD_REQUEST", message: MATERIAL_LOT_UNIT_WITH_MOVEMENTS_MESSAGE });
           }
           if (input.receivedQuantity > materialLot.receivedQuantity) {
-            await assertMaterialCanGainStock(materialLot.materialId, tx);
+            await assertMaterialIsActive(materialLot.materialId, tx);
           }
           const movedQuantity = await getMovedQuantity(id, tx);
           if (input.receivedQuantity + movedQuantity < 0) {
@@ -142,27 +144,29 @@ export default router({
   delete: adminProcedure
     .meta({ writes: [dbTableMaterialLot] })
     .input(requiredIdObjectSchema)
-    .mutation(async ({ ctx, input }) =>
-      ctx.db.transaction(async (tx) => {
+    .mutation(async ({ ctx, input }) => {
+      const deleted = await ctx.db.transaction(async (tx) => {
         try {
+          // Locked like in move, so a movement of the Lote at the same time is not missed by the check
+          const materialLot = await getLockedMaterialLot(input.id, tx);
           if (await hasMovements(input.id, tx)) {
             throw new TRPCError({ code: "BAD_REQUEST", message: MATERIAL_LOT_WITH_MOVEMENTS_MESSAGE });
           }
-          const deletedMaterialLot = (
-            await tx.delete(dbTableMaterialLot).where(eq(dbTableMaterialLot.id, input.id)).returning()
-          ).at(0);
-          if (!deletedMaterialLot) {
-            throw new TRPCError({ code: "NOT_FOUND", message: MATERIAL_LOT_NOT_FOUND_MESSAGE(input.id) });
-          }
-          if (deletedMaterialLot.hasCertificate) {
-            await fs.rm(getMaterialCertificatePath(deletedMaterialLot.id), { force: true });
-          }
-          return { item: deletedMaterialLot };
+          await tx.delete(dbTableMaterialLot).where(eq(dbTableMaterialLot.id, input.id));
+          return { item: materialLot };
         } catch (error) {
           handleMutationError({ error });
         }
-      }),
-    ),
+      });
+      // After the commit, as a rollback could not bring the certificate back
+      if (deleted.item.hasCertificate) {
+        const filePath = getMaterialCertificatePath(deleted.item.id);
+        await fs
+          .rm(filePath, { force: true })
+          .catch((rmError: unknown) => logger.error(LogMessages.fileRemoveFailed, { filePath, rmError }));
+      }
+      return deleted;
+    }),
   move: procedure
     .meta({ writes: [dbTableMaterialLotMovement] })
     .input(createMaterialLotMovementSchema)
@@ -171,7 +175,7 @@ export default router({
         try {
           const materialLot = await getLockedMaterialLot(input.materialLotId, tx);
           if (input.quantity > 0) {
-            await assertMaterialCanGainStock(materialLot.materialId, tx);
+            await assertMaterialIsActive(materialLot.materialId, tx);
           }
           const remaining = materialLot.receivedQuantity + (await getMovedQuantity(materialLot.id, tx));
           if (input.quantity <= 0 && remaining === 0) {

@@ -45,11 +45,11 @@ async function assertMaterialWarning(page: Page, container: Locator, message: st
 }
 
 export function getExpectedInactiveMaterialMessage(material: BaseMaterial, deleted: TDeletedMaterials): string | null {
-  if (deleted.materialIds.has(material.id)) {
-    return INACTIVE_MATERIAL_DELETED_MESSAGE;
-  }
   if (deleted.rawMaterialIds.has(material.rawMaterialId)) {
     return INACTIVE_RAW_MATERIAL_DELETED_MESSAGE;
+  }
+  if (deleted.materialIds.has(material.id)) {
+    return INACTIVE_MATERIAL_DELETED_MESSAGE;
   }
   return null;
 }
