@@ -51,17 +51,21 @@ import {
   BUTTON_SUBMIT_TEST_ID,
   BUTTON_SUCCESS_TEST_ID,
   CARD_CREATE_PART_PRICE_TEST_ID,
+  CARD_CREATE_PART_REFERENCE_TEST_ID,
   CHECKBOX_FILTER_DELETED_PARTS_TEST_ID,
+  CHECKBOX_ONLY_COMPATIBLE_MATERIALS_TEST_ID,
   COMBOBOX_CLIENT_TEST_ID,
   COMBOBOX_FILTER_COATING_TEST_ID,
   COMBOBOX_FILTER_MATERIAL_RAW_MATERIAL_TEST_ID,
   COMBOBOX_FILTER_MATERIAL_SHAPE_TEST_ID,
+  COMBOBOX_FILTER_SHAPE_TEST_ID,
   COMBOBOX_RAW_MATERIAL_TEST_ID,
   COMBOBOX_SHAPE_TEST_ID,
   DIALOG_CREATE_BLUEPRINT_TEST_ID,
   DIALOG_CREATE_EDIT_PART_REFERENCE_TEST_ID,
   DIALOG_CREATE_PART_COMPONENT_TEST_ID,
   DIALOG_CREATE_PART_FEATURE_TEST_ID,
+  DIALOG_CREATE_PART_PRICE_TEST_ID,
   DIALOG_DELETE_MODEL_CONTENT_TEST_ID,
   DIALOG_EDIT_BLUEPRINT_TEST_ID,
   DIALOG_EDIT_PART_PRICE_TEST_ID,
@@ -77,6 +81,7 @@ import {
   FORM_SELL_ORDER_TEST_ID,
   INPUT_CREATE_PART_COMPONENT_QUANTITY_TEST_ID,
   INPUT_FILTER_MATERIAL_WIDTH_TEST_ID,
+  INPUT_FILTER_WIDTH_TEST_ID,
   INPUT_LENGTH_TEST_ID,
   INPUT_MAX_VALUE_TEST_ID,
   INPUT_MIN_VALUE_TEST_ID,
@@ -102,6 +107,7 @@ import {
   TOOLTIP_DELETED_TEST_ID,
   TOOLTIP_PART_NOTES_TEST_ID,
   TOOLTIP_PART_SET_TEST_ID,
+  TOOLTIP_UNFIT_MATERIAL_TEST_ID,
   getCardBlueprintTestId,
   getInputFilterTestId,
 } from "@/lib/test-ids";
@@ -134,6 +140,8 @@ import { INACTIVE_MATERIAL_DELETED_MESSAGE, MATERIALS_LABEL, MATERIAL_DELETED_ME
 import {
   GENERAL_LABEL,
   NO_COMPATIBLE_MATERIALS_MESSAGE,
+  PART_MATERIAL_OTHER_SHAPE_MESSAGE,
+  PART_MATERIAL_SMALLER_MESSAGE,
   PART_SELECT_SHAPE_AND_SIZE_MESSAGE,
   CLIENT_REFERENCE_DESCRIPTION_LABEL,
   PART_FEATURE_CHECKED_DELETE_ERROR_MESSAGE,
@@ -160,6 +168,7 @@ import {
   PART_FEATURE_NAME_TAKEN_MESSAGE,
 } from "@/messages/part";
 import {
+  ADD_PRICE_LABEL,
   PRICES_TITLE,
   PART_PRICE_EDITED_MESSAGE,
   PART_PRICE_DELETED_MESSAGE,
@@ -205,7 +214,7 @@ import {
   getInvalidFields,
 } from "@/tests/utils/components/form";
 import { openPartPicker } from "@/tests/utils/components/picker";
-import { getPopoverContent } from "@/tests/utils/components/popover";
+import { closePopover, getPopoverContent, openPopover } from "@/tests/utils/components/popover";
 import {
   assertTableRowCount,
   getEditableCellById,
@@ -292,6 +301,7 @@ function getFormPartReferences(partId: number) {
 
 let tablePart: Locator;
 let formPart: Locator;
+let cardCreatePartReference: Locator;
 let dialogEditPartPrice: Locator;
 let dialogCreateEditPartReference: Locator;
 let tablePartMaterials: Locator;
@@ -302,6 +312,7 @@ let tablePartReferences: Locator;
 test.beforeEach(({ page }) => {
   tablePart = page.getByTestId(TABLE_PART_TEST_ID);
   formPart = page.getByTestId(FORM_PART_TEST_ID);
+  cardCreatePartReference = formPart.getByTestId(CARD_CREATE_PART_REFERENCE_TEST_ID);
   dialogEditPartPrice = page.getByTestId(DIALOG_EDIT_PART_PRICE_TEST_ID);
   dialogCreateEditPartReference = page.getByTestId(DIALOG_CREATE_EDIT_PART_REFERENCE_TEST_ID);
   tablePartMaterials = formPart.getByTestId(TABLE_PART_MATERIALS_TEST_ID);
@@ -387,6 +398,12 @@ test("manage the parts", { annotation: TestAnnotations.ResetBlueprints }, async 
       activeParts.some((part) => part.notes === null),
       "Wrong test set up: Some Artículo should have no notes",
     ).toBe(true);
+    // The rows grow when their Referencias arrive, which would move an icon away from the mouse hovering it
+    for (const partReference of activePartReferences) {
+      await expect(getTableRowByTestId(tablePart, partReference.partId).getByTestId("reference")).toContainText(
+        partReference.reference,
+      );
+    }
     for (const part of activeParts) {
       const tooltipPartNotes = getTableRowByTestId(tablePart, part.id).getByTestId(TOOLTIP_PART_NOTES_TEST_ID);
       if (part.notes === null) {
@@ -633,7 +650,7 @@ test("manage the parts", { annotation: TestAnnotations.ResetBlueprints }, async 
       await getFormInputByLabel(formPart, CLIENT_REFERENCE_DESCRIPTION_LABEL).fill(newClientDescription);
       await expect(getFormInputByLabel(formPart, DESCRIPTION_LABEL)).toHaveValue(newClientDescription);
 
-      const clientReferenceCombobox = formPart.getByTestId(COMBOBOX_CLIENT_TEST_ID);
+      const clientReferenceCombobox = cardCreatePartReference.getByTestId(COMBOBOX_CLIENT_TEST_ID);
       await selectComboboxOption(page, clientReferenceCombobox, client.name);
 
       await getFormInputByLabel(formPart, DESCRIPTION_LABEL).fill(newDescription);
@@ -684,7 +701,7 @@ test("manage the parts", { annotation: TestAnnotations.ResetBlueprints }, async 
       );
       await expect(getFormInputByLabel(formPart, DESCRIPTION_LABEL)).toHaveValue(newDescription);
 
-      await selectComboboxOption(page, formPart.getByTestId(COMBOBOX_CLIENT_TEST_ID), client.name);
+      await selectComboboxOption(page, cardCreatePartReference.getByTestId(COMBOBOX_CLIENT_TEST_ID), client.name);
 
       await formPart.getByTestId(BUTTON_SUBMIT_TEST_ID).click();
 
@@ -2058,6 +2075,71 @@ test("list, page, filter and keep up to date the compatible materials of a part"
     await expect(getTableNoDataRow(tableCompatiblePartMaterials)).toHaveText(NO_COMPATIBLE_MATERIALS_MESSAGE);
   });
 
+  await test.step("list every material when not only the compatible ones, and warn about the assigned ones that do not fit", async () => {
+    const { insertMaterials, rawMaterials, shape } = await seedShape("Any materials", 1);
+    const [narrowMaterial, compatibleMaterial] = await insertMaterials(rawMaterials[0].id, ["5", "10"]);
+    const [otherShape] = await db.insert(dbTableShape).values({ name: "Any materials other shape" }).returning();
+    const [otherShapeMaterial] = await db
+      .insert(dbTableMaterial)
+      .values({ rawMaterialId: rawMaterials[0].id, shapeId: otherShape.id, width: "30" })
+      .returning();
+    const checkboxOnlyCompatible = formPart.getByTestId(CHECKBOX_ONLY_COMPATIBLE_MATERIALS_TEST_ID);
+    const comboboxShape = tableCompatiblePartMaterials.getByTestId(COMBOBOX_FILTER_SHAPE_TEST_ID);
+    const inputWidth = tableCompatiblePartMaterials.getByTestId(INPUT_FILTER_WIDTH_TEST_ID);
+    const addMaterial = async (materialId: number) => {
+      await getTableRowByTestId(tableCompatiblePartMaterials, materialId).getByTestId(BUTTON_SUCCESS_TEST_ID).click();
+      await expectSingleSuccessToast(page, PART_MATERIAL_ASSIGNED_MESSAGE);
+    };
+    const expectUnfitWarning = async (materialId: number, columnId: "shape" | "width", message: string) => {
+      const tooltip = getTableRowByTestId(tablePartMaterials, materialId)
+        .getByTestId(columnId)
+        .getByTestId(TOOLTIP_UNFIT_MATERIAL_TEST_ID);
+      await openPopover(tooltip);
+      await expect(getPopoverContent(page)).toHaveText(message);
+      await closePopover(page, tooltip);
+    };
+
+    await gotoPartMaterials();
+    await expect(checkboxOnlyCompatible).toBeChecked();
+    await expectCompatibleMaterialIds([compatibleMaterial.id]);
+    await expect(comboboxShape).not.toBeVisible();
+    await expect(inputWidth).not.toBeVisible();
+
+    await checkboxOnlyCompatible.click();
+    await selectComboboxOption(page, comboboxShape, shape.name, String(shape.id));
+    await expectCompatibleMaterialIds([narrowMaterial.id, compatibleMaterial.id], { paged: true });
+    await inputWidth.pressSequentially(narrowMaterial.width);
+    await expectCompatibleMaterialIds([narrowMaterial.id], { paged: true });
+    await selectComboboxOption(
+      page,
+      tableCompatiblePartMaterials.getByTestId(COMBOBOX_RAW_MATERIAL_TEST_ID),
+      rawMaterials[0].name,
+      String(rawMaterials[0].id),
+    );
+    await assertComboboxValue(comboboxShape, String(shape.id));
+    await expect(inputWidth).toHaveValue(narrowMaterial.width);
+    await expectCompatibleMaterialIds([narrowMaterial.id], { paged: true });
+    await addMaterial(narrowMaterial.id);
+    await expectUnfitWarning(narrowMaterial.id, "width", PART_MATERIAL_SMALLER_MESSAGE);
+
+    await inputWidth.clear();
+    await selectComboboxOption(page, comboboxShape, otherShape.name, String(otherShape.id));
+    await expectCompatibleMaterialIds([otherShapeMaterial.id], { paged: true });
+    await addMaterial(otherShapeMaterial.id);
+    await expectUnfitWarning(otherShapeMaterial.id, "shape", PART_MATERIAL_OTHER_SHAPE_MESSAGE);
+    await expect(
+      getTableRowByTestId(tablePartMaterials, otherShapeMaterial.id).getByTestId(TOOLTIP_UNFIT_MATERIAL_TEST_ID),
+    ).toHaveCount(1);
+
+    // The hidden Forma and Medida filters no longer apply, nor once shown again
+    await checkboxOnlyCompatible.click();
+    await expect(comboboxShape).not.toBeVisible();
+    await expectCompatibleMaterialIds([compatibleMaterial.id]);
+    await checkboxOnlyCompatible.click();
+    await assertComboboxValue(comboboxShape, null);
+    await expect(inputWidth).toHaveValue("");
+  });
+
   for (const missingField of ["width", "shape"] as const) {
     await test.step(`ask for the ${missingField} of a part before listing its compatible materials`, async () => {
       const { insertMaterials, rawMaterials, shape } = await seedShape(`Missing ${missingField} materials`, 1);
@@ -2269,7 +2351,11 @@ test(
       await getFormInputByLabel(formPart, REFERENCE_LABEL).fill("628000450");
       await getFormInputByLabel(formPart, DESCRIPTION_LABEL).fill(description);
       await getFormInputByLabel(formPart, CLIENT_REFERENCE_DESCRIPTION_LABEL).fill(description);
-      await selectComboboxOption(page, formPart.getByTestId(COMBOBOX_CLIENT_TEST_ID), activeClients[0].name);
+      await selectComboboxOption(
+        page,
+        cardCreatePartReference.getByTestId(COMBOBOX_CLIENT_TEST_ID),
+        activeClients[0].name,
+      );
       await formPart.getByTestId(BUTTON_SUBMIT_TEST_ID).click();
       await expect(page).toHaveURL(`/part/${partId}`);
 
@@ -2337,7 +2423,7 @@ test("create a part with its blueprint", { annotation: TestAnnotations.ResetBlue
   await getFormInputByLabel(formPart, REFERENCE_LABEL).fill("REF-BLUEPRINT");
   await getFormInputByLabel(formPart, DESCRIPTION_LABEL).fill("Part with blueprint");
   await getFormInputByLabel(formPart, CLIENT_REFERENCE_DESCRIPTION_LABEL).fill("Part with blueprint");
-  await selectComboboxOption(page, formPart.getByTestId(COMBOBOX_CLIENT_TEST_ID), activeClients[0].name);
+  await selectComboboxOption(page, cardCreatePartReference.getByTestId(COMBOBOX_CLIENT_TEST_ID), activeClients[0].name);
 
   const inputFileName = getFormInputByLabel(formPart, NAME_LABEL);
   const inputBlueprintFile = getFormInputByLabel(formPart, BLUEPRINT_LABEL, InputElementType.File);
@@ -2373,6 +2459,147 @@ test("create a part with its blueprint", { annotation: TestAnnotations.ResetBlue
   await page.goto(`/part/${partId}?tab=${PartTab.Blueprints}`);
   await expect(formPart.getByTestId(getCardBlueprintTestId(blueprint.id))).toContainText(blueprintFileName);
 });
+
+test(
+  "create a part with its materials and prices in one save",
+  { annotation: TestAnnotations.ResetBlueprints },
+  async ({ page, db }) => {
+    const partId = NEW_PART_ID;
+    const [client, otherClient] = activeClients;
+    const templatePart = activeParts.find((part) => getCompatibleMaterials(part, new Set()).length > 0)!;
+    expect(templatePart, "Wrong test set up: Some Artículo should have a compatible Material").toBeDefined();
+    const [compatibleMaterial] = getCompatibleMaterials(templatePart, new Set()).sort(
+      (a, b) => Number(a.width) - Number(b.width) || a.id - b.id,
+    );
+    const otherShapeMaterial = mockMaterials.find(
+      (material) =>
+        material.deletedAt === null &&
+        mockRawMaterials.find((rawMaterial) => rawMaterial.id === material.rawMaterialId)?.deletedAt === null &&
+        material.shapeId !== templatePart.shapeId,
+    )!;
+    expect(otherShapeMaterial, "Wrong test set up: Some active Material should have another Forma").toBeDefined();
+    const getShapeName = (shapeId: number | null) => mockShapes.find((shape) => shape.id === shapeId)!.name;
+    const keptPrice = { clientId: otherClient.id, price: "2.75", quantity: 100 };
+    const removedPrice = { clientId: client.id, price: "2", quantity: 1000 };
+
+    const comboboxReferenceClient = cardCreatePartReference.getByTestId(COMBOBOX_CLIENT_TEST_ID);
+    const dialogCreatePartPrice = page.getByTestId(DIALOG_CREATE_PART_PRICE_TEST_ID);
+    const comboboxPriceClient = dialogCreatePartPrice.getByTestId(COMBOBOX_CLIENT_TEST_ID);
+    const inputQuantity = getFormInputByLabel(dialogCreatePartPrice, QUANTITY_LABEL, InputElementType.Number);
+    const buttonAddPrice = formPart.getByRole("button", { name: ADD_PRICE_LABEL });
+    const getPriceRow = (quantity: number) =>
+      getTableRows(tablePartPrices).filter({
+        has: page.getByRole("cell", { exact: true, name: String(quantity) }),
+      });
+    const getShapeWarning = (materialId: number) =>
+      getTableRowByTestId(tablePartMaterials, materialId)
+        .getByTestId("shape")
+        .getByTestId(TOOLTIP_UNFIT_MATERIAL_TEST_ID);
+
+    await page.goto("/part?createPart=true");
+    await assertFormLoaded(formPart);
+    await getFormInputByLabel(formPart, REFERENCE_LABEL).fill("REF-MATERIALS-PRICES");
+    await getFormInputByLabel(formPart, CLIENT_REFERENCE_DESCRIPTION_LABEL).fill("Part with materials and prices");
+    await selectComboboxOption(page, comboboxReferenceClient, client.name);
+
+    await test.step("add prices in a dialog that starts empty with the client of the reference", async () => {
+      for (const { clientId, price, quantity } of [{ ...keptPrice, price: "3" }, removedPrice]) {
+        await buttonAddPrice.click();
+        await expect(inputQuantity).toHaveValue("");
+        await assertComboboxValue(comboboxPriceClient, String(client.id));
+        await inputQuantity.pressSequentially(String(quantity));
+        await getFormInputByLabel(dialogCreatePartPrice, PRICE_LABEL, InputElementType.Number).pressSequentially(price);
+        const priceClient = activeClients.find((activeClient) => activeClient.id === clientId)!;
+        if (clientId !== client.id) {
+          await selectComboboxOption(page, comboboxPriceClient, priceClient.name);
+        }
+        await dialogCreatePartPrice.getByTestId(BUTTON_SUBMIT_TEST_ID).click();
+        await expect(dialogCreatePartPrice).not.toBeVisible();
+
+        await expect(getPriceRow(quantity).getByRole("cell", { exact: true, name: formatPrice(price) })).toBeVisible();
+        await expect(getPriceRow(quantity).getByRole("cell", { exact: true, name: priceClient.name })).toBeVisible();
+      }
+      await assertTableRowCount(tablePartPrices, 2);
+
+      // A closed dialog keeps nothing, and takes the client the reference has when it opens
+      await selectComboboxOption(page, comboboxReferenceClient, otherClient.name);
+      await buttonAddPrice.click();
+      await assertComboboxValue(comboboxPriceClient, String(otherClient.id));
+      await inputQuantity.pressSequentially("5");
+      await closeDialog(dialogCreatePartPrice);
+      await buttonAddPrice.click();
+      await expect(inputQuantity).toHaveValue("");
+      await closeDialog(dialogCreatePartPrice);
+      await assertTableRowCount(tablePartPrices, 2);
+    });
+
+    await test.step("edit and delete the added prices", async () => {
+      await getPriceRow(keptPrice.quantity).getByTestId(BUTTON_EDIT_TEST_ID).click();
+      const inputEditPrice = getFormInputByLabel(dialogEditPartPrice, PRICE_LABEL, InputElementType.Number);
+      await inputEditPrice.clear();
+      await inputEditPrice.pressSequentially(keptPrice.price);
+      await dialogEditPartPrice.getByTestId(BUTTON_SUBMIT_TEST_ID).click();
+      await expect(dialogEditPartPrice).not.toBeVisible();
+      await expect(
+        getPriceRow(keptPrice.quantity).getByRole("cell", { exact: true, name: formatPrice(keptPrice.price) }),
+      ).toBeVisible();
+
+      await openAndConfirmAlertDialog(
+        page,
+        getPriceRow(removedPrice.quantity).getByTestId(BUTTON_DELETE_TEST_ID),
+        DIALOG_DELETE_MODEL_CONTENT_TEST_ID,
+      );
+      await assertTableRowCount(tablePartPrices, 1);
+    });
+
+    await test.step("pick any material, which stays whatever the shape of the part becomes", async () => {
+      const comboboxShape = formPart.getByTestId(COMBOBOX_SHAPE_TEST_ID);
+      await selectComboboxOption(page, comboboxShape, getShapeName(templatePart.shapeId));
+      await formPart.getByTestId(INPUT_WIDTH_TEST_ID).pressSequentially(String(Number(templatePart.width)));
+      await getTableRowByTestId(tableCompatiblePartMaterials, compatibleMaterial.id)
+        .getByTestId(BUTTON_SUCCESS_TEST_ID)
+        .click();
+      await expect(getTableRowByTestId(tablePartMaterials, compatibleMaterial.id)).toBeVisible();
+      await expect(getShapeWarning(compatibleMaterial.id)).toHaveCount(0);
+
+      await formPart.getByTestId(CHECKBOX_ONLY_COMPATIBLE_MATERIALS_TEST_ID).click();
+      await selectComboboxOption(
+        page,
+        tableCompatiblePartMaterials.getByTestId(COMBOBOX_RAW_MATERIAL_TEST_ID),
+        mockRawMaterials.find((rawMaterial) => rawMaterial.id === otherShapeMaterial.rawMaterialId)!.name,
+      );
+      await selectComboboxOption(
+        page,
+        tableCompatiblePartMaterials.getByTestId(COMBOBOX_FILTER_SHAPE_TEST_ID),
+        getShapeName(otherShapeMaterial.shapeId),
+      );
+      await tableCompatiblePartMaterials
+        .getByTestId(INPUT_FILTER_WIDTH_TEST_ID)
+        .pressSequentially(String(Number(otherShapeMaterial.width)));
+      await getTableRowByTestId(tableCompatiblePartMaterials, otherShapeMaterial.id)
+        .getByTestId(BUTTON_SUCCESS_TEST_ID)
+        .click();
+      await expect(getShapeWarning(otherShapeMaterial.id)).toBeVisible();
+
+      await selectComboboxOption(page, comboboxShape, getShapeName(otherShapeMaterial.shapeId));
+      await assertTableRowCount(tablePartMaterials, 2);
+      await expect(getShapeWarning(otherShapeMaterial.id)).toHaveCount(0);
+      await expect(getShapeWarning(compatibleMaterial.id)).toBeVisible();
+    });
+
+    await test.step("the part is saved with its materials and prices", async () => {
+      await formPart.getByTestId(BUTTON_SUBMIT_TEST_ID).click();
+      await expect(page).toHaveURL(`/part/${partId}`);
+
+      expect(
+        (await db.query.dbTablePartMaterial.findMany({ where: { partId } }))
+          .map(({ materialId }) => materialId)
+          .sort((a, b) => a - b),
+      ).toEqual([compatibleMaterial.id, otherShapeMaterial.id].sort((a, b) => a - b));
+      expect(await getPartPricesByPartId(partId)).toEqual([expect.objectContaining(keptPrice)]);
+    });
+  },
+);
 
 test("manage multi-level part sets", { annotation: TestAnnotations.ResetBlueprints }, async ({ page, db }) => {
   const getMockPart = (partId: number) => mockParts.find((part) => part.id === partId)!;

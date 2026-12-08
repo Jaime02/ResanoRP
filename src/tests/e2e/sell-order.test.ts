@@ -770,7 +770,8 @@ test("manage the sell orders", { annotation: TestAnnotations.ResetSellOrders }, 
   await test.step("delete a sell order line", async () => {
     const sellOrder = mockSellOrders[0];
     const sellOrderLines = getMockSellOrderLines(sellOrder.id);
-    const sellOrderLineToBeDeleted = sellOrderLines.at(0)!;
+    // Without a requested date, so its disabled date shows no placeholder
+    const sellOrderLineToBeDeleted = sellOrderLines.find((line) => line.requestedDeliveryDate === null)!;
     expect(sellOrderLineToBeDeleted).toBeDefined();
 
     await page.goto(`/sell-order/${sellOrder.id}`);
@@ -786,6 +787,7 @@ test("manage the sell orders", { annotation: TestAnnotations.ResetSellOrders }, 
 
     const requestedDeliveryDateCell = rowSellOrderLine.getByTestId("requestedDeliveryDate");
     await expect(requestedDeliveryDateCell.getByTestId(POPOVER_TRIGGER_TEST_ID)).toBeDisabled();
+    await expect(requestedDeliveryDateCell.getByTestId(POPOVER_TRIGGER_TEST_ID)).toHaveText("");
     await expect(requestedDeliveryDateCell.getByTestId(BUTTON_CLEAR_TEST_ID)).not.toBeAttached();
 
     const actionsCell = rowSellOrderLine.getByTestId("actions");

@@ -6,6 +6,7 @@ import useResetForm from "@/form/hooks/use-reset-form";
 import { objectToFormData } from "@/lib/utils";
 import { PART_CREATED_MESSAGE, PART_EDITED_MESSAGE } from "@/messages/part";
 import { useQueryPartForm } from "@/queries/part";
+import type { TCompatiblePartMaterial } from "@/queries/part-material";
 import { createPartFormSchema, updatePartSchema } from "@/schemas/part";
 import type { TCreatePartForm, TUpdatePart } from "@/schemas/part";
 import trpc from "@/trpc/trpc-client";
@@ -37,6 +38,8 @@ const defaultPartFormData: {
   shapeId: null,
   width: null,
 };
+
+export type TCreatePartFormPrice = TCreatePartForm["prices"][number];
 
 const schemas = {
   [FormMode.Create]: createPartFormSchema,
@@ -80,6 +83,8 @@ export default function usePartForm({ requestedFormMode, partId, skipQueries = f
       ? {
           blueprint: null as File | null,
           fileName: null as string | null,
+          materials: [] as Array<TCompatiblePartMaterial>,
+          prices: [] as Array<TCreatePartFormPrice>,
           reference: {
             clientDescription: defaultPartFormData.reference.clientDescription,
             clientId: defaultPartFormData.reference.clientId,
@@ -94,10 +99,17 @@ export default function usePartForm({ requestedFormMode, partId, skipQueries = f
     defaultValues,
     onSubmit: async ({ value: partFormData }) => {
       if (formMode !== FormMode.Create && formMode !== FormMode.Update) return;
-      const { reference, ...part } = partFormData as TCreatePartForm;
+      const { reference, materials, prices, ...part } = partFormData as TCreatePartForm;
       const mutation =
         formMode === FormMode.Create
-          ? trpc.part.createWithPartReference.mutate(objectToFormData({ ...part, ...reference }))
+          ? trpc.part.createWithPartReference.mutate(
+              objectToFormData({
+                ...part,
+                ...reference,
+                materialIds: JSON.stringify(materials.map((material) => material.id)),
+                prices: JSON.stringify(prices),
+              }),
+            )
           : trpc.part.update.mutate(partFormData as TUpdatePart);
       await showToastOnTRPCMutation({
         mutation,

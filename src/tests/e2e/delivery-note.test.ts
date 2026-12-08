@@ -217,9 +217,7 @@ test("manage the delivery notes", { annotation: TestAnnotations.ResetTags }, asy
         comboboxDeliveryMethod,
         deliveryNote.deliveryMethodId === null ? null : String(deliveryNote.deliveryMethodId),
       );
-      if (deliveryNoteDeliveryMethod !== undefined) {
-        await expect(comboboxDeliveryMethod).toHaveText(deliveryNoteDeliveryMethod.name);
-      }
+      await expect(comboboxDeliveryMethod).toHaveText(deliveryNoteDeliveryMethod?.name ?? "");
 
       const tableDeliveryNoteLines = subrow.getByTestId(TABLE_DELIVERY_NOTE_LINE_TEST_ID);
       await expect(tableDeliveryNoteLines).toBeVisible();

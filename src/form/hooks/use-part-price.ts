@@ -5,10 +5,10 @@ import { useAppForm } from "@/form";
 import useResetForm from "@/form/hooks/use-reset-form";
 import { useNow } from "@/lib/use-now";
 import { PART_PRICE_CREATED_MESSAGE, PART_PRICE_EDITED_MESSAGE } from "@/messages/part-price";
-import type { TPartPriceForm } from "@/queries/part";
+import type { TPartPriceRow } from "@/queries/part";
 import { useQueryPartPrice } from "@/queries/part-price";
-import type { TCreatePartPrice, TUpdatePartPrice } from "@/schemas/part-price";
-import { createPartPriceSchema, updatePartPriceSchema } from "@/schemas/part-price";
+import type { TBasePartPrice, TCreatePartPrice, TUpdatePartPrice } from "@/schemas/part-price";
+import { basePartPriceSchema, createPartPriceSchema, updatePartPriceSchema } from "@/schemas/part-price";
 import trpc from "@/trpc/trpc-client";
 import { FormMode } from "@/types";
 import type { BasePartPriceSerialized } from "@/types/part-price";
@@ -31,8 +31,10 @@ type UsePartPriceFormProps = {
   editingPartId?: number;
   defaultClientId?: number | null;
   onSubmit?: (partPrice: BasePartPriceSerialized) => Promise<void>;
+  // Replaces the mutation, for a Precio kept in a form until its Artículo is created
+  onSave?: (partPrice: TBasePartPrice) => void;
 } & (
-  | { controlledPartPrice?: TPartPriceForm; editPartPriceId?: never }
+  | { controlledPartPrice?: TPartPriceRow; editPartPriceId?: never }
   | { editPartPriceId?: number; controlledPartPrice?: never }
 );
 
@@ -43,6 +45,7 @@ export default function usePartPriceForm({
   editingPartId,
   defaultClientId = defaultPartPriceFormData.clientId,
   onSubmit,
+  onSave,
 }: UsePartPriceFormProps) {
   const { showToastOnTRPCMutation } = useAppContext();
 
@@ -58,7 +61,7 @@ export default function usePartPriceForm({
   const partPrice = controlledPartPrice ?? queryPartPrice;
   const formMode = requestedFormMode;
 
-  const validationSchema = schemas[formMode];
+  const validationSchema = onSave && formMode === FormMode.Create ? basePartPriceSchema : schemas[formMode];
 
   const now = useNow();
 
@@ -76,6 +79,10 @@ export default function usePartPriceForm({
     defaultValues,
     onSubmit: async ({ value: partPriceFormData }) => {
       if (formMode !== FormMode.Create && formMode !== FormMode.Update) return;
+      if (onSave) {
+        onSave(partPriceFormData as TBasePartPrice);
+        return;
+      }
       const mutation =
         formMode === FormMode.Create
           ? trpc.partPrice.create.mutate(partPriceFormData as TCreatePartPrice)

@@ -11,12 +11,13 @@ import {
   nullableDateSchema,
 } from "@/schemas";
 
-const basePartPriceSchema = z.object({
+export const basePartPriceSchema = z.object({
   price: priceSchema.nullable(),
   quantity: positiveQuantitySchema.nullable(),
   createdAt: requiredDateSchema,
   clientId: nullableIdSchema,
 });
+export type TBasePartPrice = z.infer<typeof basePartPriceSchema>;
 
 export const partPriceSchema = basePartPriceSchema.extend({
   createdAt: nullableDateSchema,

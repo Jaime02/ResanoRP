@@ -4,7 +4,6 @@ import { useMemo, useState, type ComponentProps } from "react";
 
 import materialCollection from "@/collections/material";
 import ComboboxRawMaterial from "@/components/combobox/raw-material";
-import ComboboxShape from "@/components/combobox/shape";
 import DialogCreateMaterial from "@/components/dialog/create-material";
 import DialogMaterialLots from "@/components/dialog/material-lots";
 import ShapeIcon from "@/components/icons/shape";
@@ -12,25 +11,23 @@ import PopoverDeletedFilter from "@/components/popover/deleted-filter";
 import type { PublicBaseTableProps } from "@/components/table/base-table";
 import BaseTable from "@/components/table/base-table";
 import { createTableColumnHelper } from "@/components/table/column-helper";
+import { renderShapeFilter, renderWidthFilter } from "@/components/table/material-filters";
 import { MaterialCertificateLink } from "@/components/table/material-lot-movements";
 import TooltipInactiveMaterial from "@/components/tooltip/inactive-material";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import ButtonLink from "@/components/ui/button-link";
 import { ModelActions } from "@/components/ui/model-actions";
-import NumberInput from "@/components/ui/number-input";
 import { useAppContext } from "@/contexts/app-context";
 import { formatMaterial, formatMaterialLotStock } from "@/lib/formatters";
 import { serializeMaterial } from "@/lib/serializers";
 import {
   BUTTON_MATERIAL_LOTS_TEST_ID,
   COMBOBOX_FILTER_RAW_MATERIAL_TEST_ID,
-  COMBOBOX_FILTER_SHAPE_TEST_ID,
-  INPUT_FILTER_WIDTH_TEST_ID,
   TABLE_MATERIAL_TEST_ID,
   getMaterialLotStockTestId,
 } from "@/lib/test-ids";
-import { ACTIONS_LABEL, SEARCH_PLACEHOLDER, SHAPE_LABEL, SIZE_LABEL } from "@/messages/common";
+import { ACTIONS_LABEL, SHAPE_LABEL, SIZE_LABEL } from "@/messages/common";
 import {
   MATERIAL_DELETE_MESSAGE,
   MATERIAL_DELETE_TITLE,
@@ -95,18 +92,7 @@ export default function TableMaintenanceMaterial({ createMaterial, ...props }: T
         id: "shape",
         meta: {
           dataType: CellDataType.Combobox,
-          renderFilter: ({ value, onChange }) => (
-            <ComboboxShape
-              testId={COMBOBOX_FILTER_SHAPE_TEST_ID}
-              activeItemId={value}
-              onValueChange={(shape) => onChange(shape?.id ?? null)}
-              placeholder={<FunnelIcon />}
-              showChevron={false}
-              nullable
-              triggerProps={{ variant: "secondary" }}
-              className="w-fit"
-            />
-          ),
+          renderFilter: renderShapeFilter,
           filterFieldName: "shapeId",
         },
       }),
@@ -121,20 +107,7 @@ export default function TableMaintenanceMaterial({ createMaterial, ...props }: T
         header: SIZE_LABEL,
         meta: {
           dataType: CellDataType.Number,
-          // The generic number filter emits an integer, but the width is a decimal kept as a string
-          renderFilter: ({ getFilterValue, setFilterValues }) => {
-            const width = getFilterValue("width");
-            return (
-              <NumberInput
-                testId={INPUT_FILTER_WIDTH_TEST_ID}
-                value={typeof width === "string" ? width : null}
-                onValueChange={(value) => setFilterValues({ width: value })}
-                decimalScale={1}
-                placeholder={SEARCH_PLACEHOLDER}
-                className="w-full"
-              />
-            );
-          },
+          renderFilter: renderWidthFilter,
         },
       }),
       columnHelper.accessor((material) => material.rawMaterial?.name, {

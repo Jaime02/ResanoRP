@@ -73,7 +73,7 @@ export default function Picker<T extends TParams>({
             setIsDialogOpen(true);
           }}
         >
-          {showFormattedActiveItem && formattedActiveItem !== null ? formattedActiveItem : label}
+          {showFormattedActiveItem && formattedActiveItem !== null ? formattedActiveItem : !disabled && label}
           <SquareMousePointerIcon />
         </DialogTrigger>
         <DialogContent data-testid={getPickerContentTestId(testId)}>

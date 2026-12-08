@@ -314,6 +314,10 @@ export function useQueryPartForm({ partId, skip = false }: { partId?: number; sk
 export type TPartForm = TPartTableRow;
 export type TClientBlueprint = TPartForm["blueprints"][number];
 export type TPartPriceForm = TPartForm["prices"][number];
+// A Precio of the Artículo create form has no Artículo yet
+export type TPartPriceRow = Pick<TPartPriceForm, "id" | "price" | "quantity" | "clientId" | "createdAt"> & {
+  client?: { name: string };
+};
 export type TPartFormPartReference = TPartForm["references"][number];
 export type TPartFormBlueprint = TPartForm["blueprints"][number];
 export type TPartFormPartFeature = TPartForm["features"][number];

@@ -19,11 +19,13 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useAppContext } from "@/contexts/app-context";
 import { FormContextProvider } from "@/form";
 import { FormCreateBlueprint } from "@/form/forms/blueprint";
+import FormCreatePartPrices from "@/form/forms/create-part-prices";
 import type usePartForm from "@/form/hooks/use-part";
 import { serializePart } from "@/lib/serializers";
 import {
   BADGE_PART_DELETED_TEST_ID,
   BUTTON_ADD_BLUEPRINT_TEST_ID,
+  CARD_CREATE_PART_REFERENCE_TEST_ID,
   COMBOBOX_CLIENT_TEST_ID,
   COMBOBOX_COATING_TEST_ID,
   COMBOBOX_SHAPE_TEST_ID,
@@ -63,6 +65,7 @@ import {
 import { PRICES_TITLE } from "@/messages/part-price";
 import { PRODUCTION_HISTORY_TITLE } from "@/messages/production-order";
 import type { TPartForm } from "@/queries/part";
+import type { TCompatiblePartMaterial } from "@/queries/part-material";
 import trpc from "@/trpc/trpc-client";
 import { FormMode, PartTab, TableMode } from "@/types";
 
@@ -122,6 +125,12 @@ export default function FormPart({
     [navigate],
   );
 
+  // A new handler on each render rebuilds the material columns, which remounts the add button under a click
+  const handleMaterialsChange = useCallback(
+    (materials: Array<TCompatiblePartMaterial>) => form.setFieldValue("materials", materials),
+    [form],
+  );
+
   const infoSection = {
     content: (
       <>
@@ -137,10 +146,10 @@ export default function FormPart({
             title={PART_REFERENCES_TITLE}
           />
         )}
-        <div className="flex flex-col items-center gap-6">
+        <div className="flex flex-col items-center gap-3">
           {formMode === FormMode.Create && (
-            <div className="grid w-full gap-4 sm:w-fit sm:grid-cols-2">
-              <Card className="h-full w-full">
+            <div className="flex flex-wrap justify-center gap-3">
+              <Card data-testid={CARD_CREATE_PART_REFERENCE_TEST_ID}>
                 <form.AppField
                   name="reference.reference"
                   children={(field) => (
@@ -181,9 +190,10 @@ export default function FormPart({
                   )}
                 />
               </Card>
-              <Card className="h-full w-full">
+              <Card>
                 <FormCreateBlueprint />
               </Card>
+              <FormCreatePartPrices />
             </div>
           )}
           <div className="mx-auto flex w-fit flex-col items-start gap-3 sm:grid sm:grid-cols-2">
@@ -242,6 +252,20 @@ export default function FormPart({
               )}
             />
           </div>
+          {formMode === FormMode.Create && (
+            <form.Subscribe
+              selector={(state) => [state.values.width, state.values.shapeId, state.values.materials] as const}
+              children={([width, shapeId, materials]) => (
+                <TablePartMaterials
+                  tableMode={TableMode.Editable}
+                  width={width}
+                  shapeId={shapeId}
+                  materials={materials}
+                  onMaterialsChange={handleMaterialsChange}
+                />
+              )}
+            />
+          )}
         </div>
         {formMode !== FormMode.ReadOnly && (
           <form.ButtonSubmit

@@ -37,6 +37,7 @@ export const NO_MATERIALS_FOUND_MESSAGE = "No se encuentran materiales";
 export const RAW_MATERIAL_NO_DENSITY_MESSAGE = "La Materia prima no tiene densidad asignada";
 export const CALCULATE_PRICE_LABEL = "Calcular Precio";
 export const CREATE_PRICE_LABEL = "Crear Precio";
+export const ADD_PRICE_LABEL = "Añadir Precio";
 export const CALCULATE_LABEL = "Calcular";
 export const QUANTITIES_LABEL = "Cantidades";
 export const PART_PRICE_CREATED_MESSAGE = "Precio creado";

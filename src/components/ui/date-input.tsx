@@ -30,7 +30,7 @@ export default function DateInput({
   className,
   date,
   disabled = false,
-  emptyMessage = SELECT_DATE_MESSAGE,
+  emptyMessage = disabled ? "" : SELECT_DATE_MESSAGE,
   nullable = true,
   onValueChange,
   onBlur,

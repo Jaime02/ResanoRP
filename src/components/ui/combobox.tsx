@@ -122,7 +122,7 @@ export function Combobox<TItem extends TBaseModel>({
               {activeItem ? (
                 <span className="truncate">{renderItem?.(activeItem) ?? <BaseCombobox.Value />}</span>
               ) : (
-                placeholder
+                !readOnly && placeholder
               )}
               {showChevron && (
                 <ChevronDownIcon

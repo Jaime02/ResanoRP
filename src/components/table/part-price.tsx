@@ -32,8 +32,8 @@ import {
   CREATE_PRICE_LABEL,
   PRICES_TITLE,
 } from "@/messages/part-price";
-import type { TPartPriceForm } from "@/queries/part";
-import type { TTablePartPriceState } from "@/schemas/part-price";
+import type { TPartPriceRow } from "@/queries/part";
+import type { TTablePartPriceState, TUpdatePartPrice } from "@/schemas/part-price";
 import type { TableMode } from "@/types";
 import { CellDataType, FormMode } from "@/types";
 
@@ -47,18 +47,20 @@ export interface TTablePartPriceOnRowSelectParams {
 
 const DEFAULT_STATE: TTablePartPriceState = { sorts: [{ desc: false, id: "quantity" }] };
 
-interface TablePartPriceProps extends PublicBaseTableProps<TPartPriceForm, TTablePartPriceState> {
+interface TablePartPriceProps extends PublicBaseTableProps<TPartPriceRow, TTablePartPriceState> {
   tableMode: TableMode;
   partId?: number;
-  partPrices?: Array<TPartPriceForm>;
+  partPrices?: Array<TPartPriceRow>;
   currentClientId?: number | null;
   onRowSelect?: (params: TTablePartPriceOnRowSelectParams) => void;
   skipQueries?: boolean;
   collapsibleCreatePartPrice?: boolean;
   showCreatePartPrice?: boolean;
+  onUpdatePartPrice?: (partPrice: TUpdatePartPrice) => void;
+  onDeletePartPrice?: (partPriceId: number) => void;
 }
 
-const columnHelper = createTableColumnHelper<TPartPriceForm>();
+const columnHelper = createTableColumnHelper<TPartPriceRow>();
 
 function formatPartPrice(price: string | null) {
   return price === null ? PENDING_PRICE_LABEL : formatPrice(price);
@@ -75,6 +77,8 @@ export default function TablePartPrice({
   skipQueries,
   collapsibleCreatePartPrice = true,
   showCreatePartPrice = true,
+  onUpdatePartPrice,
+  onDeletePartPrice,
   ...props
 }: TablePartPriceProps) {
   const { showToastOnTransaction } = useAppContext();
@@ -82,7 +86,7 @@ export default function TablePartPrice({
   // Not a search param, as the pickers that show this table are not in the url either
   const [editPartPriceId, setEditPartPriceId] = useState<number>();
 
-  skipQueries = partId === undefined || skipQueries;
+  skipQueries = (partId === undefined && onUpdatePartPrice === undefined) || skipQueries;
 
   const editingPartPrice =
     editPartPriceId === undefined ? undefined : partPrices?.find((priceItem) => priceItem.id === editPartPriceId);
@@ -127,15 +131,17 @@ export default function TablePartPrice({
               dialogDescription: PART_PRICE_DELETE_MESSAGE,
               serializedModel: serializePartPrice(row.original),
               onConfirm: async () =>
-                showToastOnTransaction({
-                  transaction: () =>
-                    dbClient.collection(partPriceCollection).delete(row.original.id, {
-                      optimistic: import.meta.env.VITE_ENV_NAME !== "test",
+                onDeletePartPrice
+                  ? onDeletePartPrice(row.original.id)
+                  : showToastOnTransaction({
+                      transaction: () =>
+                        dbClient.collection(partPriceCollection).delete(row.original.id, {
+                          optimistic: import.meta.env.VITE_ENV_NAME !== "test",
+                        }),
+                      onSuccess: {
+                        title: PART_PRICE_DELETED_MESSAGE,
+                      },
                     }),
-                  onSuccess: {
-                    title: PART_PRICE_DELETED_MESSAGE,
-                  },
-                }),
             }}
           />
         ),
@@ -143,7 +149,7 @@ export default function TablePartPrice({
         id: "actions",
       }),
     ],
-    [skipQueries, onRowSelect, setEditPartPriceId, dbClient, showToastOnTransaction],
+    [skipQueries, onRowSelect, setEditPartPriceId, onDeletePartPrice, dbClient, showToastOnTransaction],
   );
 
   const {
@@ -210,6 +216,7 @@ export default function TablePartPrice({
         controlledPartPrice={editingPartPrice}
         editingPartId={partId}
         onClose={() => setEditPartPriceId(undefined)}
+        onSave={onUpdatePartPrice}
       />
     </>
   );

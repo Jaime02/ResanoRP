@@ -61,6 +61,13 @@ export enum BackofficeTab {
   Users = "users",
 }
 
+export interface TRenderFilterProps {
+  value: number | undefined;
+  onChange: (value: number | null) => void;
+  getFilterValue: (filterId: string) => TFilterValue | undefined;
+  setFilterValues: (filterValues: Record<string, TFilterValue>) => void;
+}
+
 declare module "@tanstack/react-table" {
   interface ColumnMeta<TFeatures, TData, TValue> {
     dataType?: CellDataType;
@@ -71,12 +78,7 @@ declare module "@tanstack/react-table" {
     mergeRowGroup?: boolean;
     // Takes the width the table has beyond its content, so data wider than `size` on another page fits without a shift
     fillWidth?: boolean;
-    renderFilter?: (props: {
-      value: number | undefined;
-      onChange: (value: number | null) => void;
-      getFilterValue: (filterId: string) => TFilterValue | undefined;
-      setFilterValues: (filterValues: Record<string, TFilterValue>) => void;
-    }) => React.ReactNode;
+    renderFilter?: (props: TRenderFilterProps) => React.ReactNode;
     renderEditableCell?: (props: EditableCellRenderProps<TData & TBaseModel>) => React.ReactNode;
     enumName?: keyof typeof translatedEnums;
   }

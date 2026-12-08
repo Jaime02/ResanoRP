@@ -2,6 +2,7 @@ import { z } from "zod";
 import { zfd } from "zod-form-data";
 
 import { FILE_NAME_EMPTY_MESSAGE } from "@/messages/common";
+import type { TCompatiblePartMaterial } from "@/queries/part-material";
 import {
   decimalFilterSchema,
   fileNameSchema,
@@ -13,6 +14,7 @@ import {
   tableStateSchema,
   nullableDateSchema,
 } from "@/schemas";
+import { basePartPriceSchema } from "@/schemas/part-price";
 import { dropParamsOfHiddenTabs } from "@/schemas/utils";
 import { PartTab } from "@/types";
 
@@ -39,6 +41,8 @@ export const createPartFormSchema = basePartSchema
   .extend({
     blueprint: z.instanceof(File).nullable(),
     fileName: fileNameSchema.or(z.literal("")).nullable(),
+    materials: z.array(z.custom<TCompatiblePartMaterial>()),
+    prices: z.array(basePartPriceSchema.extend({ createdAt: z.date(), id: requiredIdSchema })),
     reference: z.object({
       clientDescription: stringSchema({ nullable: false }),
       clientId: requiredIdSchema,
@@ -61,7 +65,9 @@ export const createPartFormDataSchema = zfd
     description: zfd.text(stringSchema({ nullable: false })),
     fileName: zfd.text(fileNameSchema.optional()),
     length: zfd.text(stringSchema({ nullable: true }).default(null)),
+    materialIds: zfd.json(z.array(requiredIdSchema)),
     notes: zfd.text(stringSchema({ nullable: true }).default(null)),
+    prices: zfd.json(z.array(basePartPriceSchema)),
     reference: zfd.text(stringSchema({ nullable: false })),
     shapeId: zfd.numeric(nullableIdSchema.default(null)),
     width: zfd.text(stringSchema({ nullable: true }).default(null)),

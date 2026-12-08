@@ -8,11 +8,18 @@ import { getClientById } from "@/db/functions/client";
 import { getCoatingById } from "@/db/functions/coating";
 import { getDeliveryNote } from "@/db/functions/delivery-note";
 import { getDeliveryNoteLine } from "@/db/functions/delivery-note-line";
+import { assertMaterialIsActive } from "@/db/functions/material";
 import { getActivePartSetsUsingPart, getPartById } from "@/db/functions/part";
 import { getPartReferenceById } from "@/db/functions/part-reference";
 import { getSellOrderById } from "@/db/functions/sell-order";
 import { getSellOrderLineById } from "@/db/functions/sell-order-line";
-import { dbTableBlueprint, dbTablePart, dbTablePartReference } from "@/db/schema";
+import {
+  dbTableBlueprint,
+  dbTablePart,
+  dbTablePartMaterial,
+  dbTablePartPrice,
+  dbTablePartReference,
+} from "@/db/schema";
 import { archiveBlueprintFiles } from "@/files/blueprint";
 import { removeOnRollback } from "@/files/functions";
 import { printTagPart } from "@/files/part-tag";
@@ -45,13 +52,14 @@ function createPartFolder(part: { id: number; description: string }, createdPath
 
 export default router({
   createWithPartReference: adminProcedure
-    .meta({ writes: [dbTableBlueprint, dbTablePart, dbTablePartReference] })
+    .meta({ writes: [dbTableBlueprint, dbTablePart, dbTablePartMaterial, dbTablePartPrice, dbTablePartReference] })
     .input(createPartFormDataSchema)
     .mutation(async ({ ctx, input }) =>
       removeOnRollback(async (createdPaths) =>
         ctx.db.transaction(async (tx) => {
           try {
-            const { blueprint, fileName, clientDescription, clientId, reference, ...partData } = input;
+            const { blueprint, fileName, clientDescription, clientId, reference, materialIds, prices, ...partData } =
+              input;
             const newPart = (await tx.insert(dbTablePart).values(partData).returning()).at(0);
             if (!newPart) {
               throw new TRPCError({ code: "INTERNAL_SERVER_ERROR", message: "Error al crear el Artículo" });
@@ -67,6 +75,17 @@ export default router({
                 code: "INTERNAL_SERVER_ERROR",
                 message: "Error al crear la Referencia del Artículo",
               });
+            }
+            for (const materialId of materialIds) {
+              await assertMaterialIsActive(materialId, tx);
+            }
+            if (materialIds.length > 0) {
+              await tx
+                .insert(dbTablePartMaterial)
+                .values(materialIds.map((materialId) => ({ materialId, partId: newPart.id })));
+            }
+            if (prices.length > 0) {
+              await tx.insert(dbTablePartPrice).values(prices.map((price) => ({ ...price, partId: newPart.id })));
             }
             createPartFolder(newPart, createdPaths);
             if (blueprint != null && fileName !== undefined) {

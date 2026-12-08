@@ -1,48 +1,66 @@
-import { and, eq, or, materialize, useLiveQuery, isNull, isUndefined, gte, multiply } from "@tanstack/react-db";
+import {
+  and,
+  eq,
+  or,
+  materialize,
+  useLiveQuery,
+  isNull,
+  isUndefined,
+  gte,
+  multiply,
+  not,
+  inArray,
+} from "@tanstack/react-db";
 
 import materialCollection from "@/collections/material";
-import partMaterialCollection from "@/collections/part-material";
 import rawMaterialCollection from "@/collections/raw-material";
 import shapeCollection from "@/collections/shape";
 
 export function useQueryCompatiblePartMaterials({
-  partId,
+  assignedMaterialIds,
   shapeId,
   width,
   selectedRawMaterialId,
+  onlyCompatible = true,
+  selectedShapeId,
+  selectedWidth,
   skip = false,
 }: {
-  partId?: number;
+  assignedMaterialIds?: Array<number>;
   shapeId?: number | null;
   width?: string | null;
   selectedRawMaterialId?: number;
+  onlyCompatible?: boolean;
+  selectedShapeId?: number;
+  selectedWidth?: string | null;
   skip?: boolean;
 }) {
   return useLiveQuery((q) => {
-    if (shapeId === undefined || partId === undefined || width === undefined || skip) return undefined;
-    const partMaterialsForPart = q
-      .from({ partMaterial: partMaterialCollection })
-      .where(({ partMaterial }) => eq(partMaterial.partId, partId));
-    return q
+    if (shapeId === undefined || assignedMaterialIds === undefined || width === undefined || skip) return undefined;
+    let query = q
       .from({ material: materialCollection })
-      .leftJoin({ partMaterial: partMaterialsForPart }, ({ material, partMaterial }) =>
-        eq(partMaterial.materialId, material.id),
+      .innerJoin({ activeRawMaterial: rawMaterialCollection }, ({ material, activeRawMaterial }) =>
+        eq(activeRawMaterial.id, material.rawMaterialId),
       )
-      .innerJoin({ compatibleRawMaterial: rawMaterialCollection }, ({ material, compatibleRawMaterial }) =>
-        eq(compatibleRawMaterial.id, material.rawMaterialId),
-      )
-      .where(({ partMaterial }) => isUndefined(partMaterial.materialId))
-      .where(({ material, compatibleRawMaterial }) =>
-        and(
-          eq(material.shapeId, shapeId),
-          gte(multiply(material.width, 1), width === null ? null : Number(width)),
-          isNull(material.deletedAt),
-          isNull(compatibleRawMaterial.deletedAt),
-        ),
-      )
+      .where(({ material }) => not(inArray(material.id, assignedMaterialIds)))
+      .where(({ material, activeRawMaterial }) => and(isNull(material.deletedAt), isNull(activeRawMaterial.deletedAt)))
       .where(({ material }) =>
         or(eq(material.rawMaterialId, selectedRawMaterialId), isUndefined(selectedRawMaterialId)),
-      )
+      );
+    if (onlyCompatible) {
+      query = query.where(({ material }) =>
+        and(eq(material.shapeId, shapeId), gte(multiply(material.width, 1), width === null ? null : Number(width))),
+      );
+    } else {
+      if (selectedShapeId !== undefined) {
+        query = query.where(({ material }) => eq(material.shapeId, selectedShapeId));
+      }
+      if (selectedWidth != null) {
+        // The numeric width is synced as text keeping the scale it was inserted with, so 12 may be "12" or "12.0"
+        query = query.where(({ material }) => eq(multiply(material.width, 1), Number(selectedWidth)));
+      }
+    }
+    return query
       .select(({ material }) => ({
         ...material,
         rawMaterial: materialize(
