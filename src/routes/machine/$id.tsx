@@ -94,14 +94,16 @@ function RouteComponent() {
           />
         </div>
       )}
-      <ButtonLink to="/maintenance" search={{ tab: MaintenanceTab.Machine }} className="self-start">
+      <ButtonLink to="/maintenance" search={{ tab: MaintenanceTab.Machine }}>
         {VIEW_MACHINES_LABEL}
       </ButtonLink>
-      <div className="mx-auto flex w-fit flex-col items-start gap-3">
-        <FormMachine />
+      <div className="mx-auto flex w-fit flex-col gap-3">
+        <div className="flex flex-row items-start gap-3">
+          <FormMachine />
+        </div>
+        {formMode !== FormMode.ReadOnly && <form.ButtonSubmit className="self-end" customText={MACHINE_EDIT_TITLE} />}
       </div>
       <TableMachineProductionHistory title={PRODUCTION_HISTORY_PAGE_TITLE} machineId={machineId} />
-      {formMode !== FormMode.ReadOnly && <form.ButtonSubmit className="self-end" customText={MACHINE_EDIT_TITLE} />}
     </FormContextProvider>
   );
 }

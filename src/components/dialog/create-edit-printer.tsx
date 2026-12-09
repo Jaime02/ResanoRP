@@ -64,6 +64,7 @@ export default function CreateEditPrinterDialog({ createPrinter, editPrinterId }
       validationSchema={validationSchema}
       onClose={onClose}
       isLoading={isLoading}
+      layoutClassName="flex-col flex-nowrap"
       title={
         formMode === FormMode.Create
           ? PRINTER_CREATE_TITLE

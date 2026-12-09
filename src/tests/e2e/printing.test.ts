@@ -21,6 +21,7 @@ import { INTERMEC_IMAGE_NAME, LABEL_DPI } from "@/files/printer/label";
 import { PartTagSource } from "@/lib/part-tag";
 import {
   BUTTON_DOWNLOAD_DELIVERY_NOTE_TEST_ID,
+  BUTTON_PRINT_BLUEPRINT_ONCE_TEST_ID,
   BUTTON_PRINT_BLUEPRINT_TEST_ID,
   BUTTON_PRINT_DELIVERY_NOTE_ONCE_TEST_ID,
   BUTTON_PRINT_DELIVERY_NOTE_TEST_ID,
@@ -37,6 +38,7 @@ import {
   BUTTON_SELL_ORDER_FILE_TEST_ID,
   BUTTON_SUBMIT_TEST_ID,
   COMBOBOX_LIST_TEST_ID,
+  DIALOG_PRINT_BLUEPRINT_CONTENT_TEST_ID,
   DIALOG_PRINT_DELIVERY_NOTE_CONTENT_TEST_ID,
   DIALOG_PRINT_INVOICE_CONTENT_TEST_ID,
   DIALOG_PRINT_PENDING_SELL_ORDERS_CONTENT_TEST_ID,
@@ -517,16 +519,20 @@ test("print the documents on the Impresoras of the server or with the browser", 
     )!;
     await page.goto(`/part/${blueprint.partId}?tab=${PartTab.Blueprints}`);
     const cardBlueprint = page.getByTestId(FORM_PART_TEST_ID).getByTestId(getCardBlueprintTestId(blueprint.id));
-    await assertSelectedPrinter(cardBlueprint, PRINTERS.accepting.name);
-    const previousJobsCount = await printOnPrinter(
-      page,
-      cardBlueprint.getByTestId(BUTTON_PRINT_BLUEPRINT_TEST_ID),
-      PRINTERS.accepting.name,
-    );
+    const dialogBlueprint = page.getByTestId(DIALOG_PRINT_BLUEPRINT_CONTENT_TEST_ID);
+    const buttonPrintOnce = dialogBlueprint.getByTestId(BUTTON_PRINT_BLUEPRINT_ONCE_TEST_ID);
+    await expect(getComboboxPrinter(cardBlueprint)).toHaveCount(0);
+
+    await cardBlueprint.getByTestId(BUTTON_PRINT_BLUEPRINT_TEST_ID).click();
+    await assertSelectedPrinter(dialogBlueprint, PRINTERS.accepting.name);
+    const previousJobsCount = await printOnPrinter(page, buttonPrintOnce, PRINTERS.accepting.name);
+    await expect(dialogBlueprint).not.toBeVisible();
     await expectPrintJob(previousJobsCount, { host: PRINTERS.accepting.address });
 
-    await workflowSelectPrinter(page, cardBlueprint, BROWSER_PRINTER_LABEL);
-    await expectPrintedByBrowser(page, cardBlueprint.getByTestId(BUTTON_PRINT_BLUEPRINT_TEST_ID));
+    await cardBlueprint.getByTestId(BUTTON_PRINT_BLUEPRINT_TEST_ID).click();
+    await workflowSelectPrinter(page, dialogBlueprint, BROWSER_PRINTER_LABEL);
+    await expectPrintedByBrowser(page, buttonPrintOnce);
+    await expect(dialogBlueprint).not.toBeVisible();
   });
 
   await test.step("an Impresora for tags only prints tags, rendered at the size of its labels", async () => {

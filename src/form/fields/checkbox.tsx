@@ -23,7 +23,12 @@ export default function FieldCheckbox({
   const field = useFieldContext<boolean | undefined>();
   const { formMode, isLoading } = useFormContext();
   return (
-    <FieldLayout labelFor={id} label={label} labelPosition={labelPosition} className={cn("flex-row", layoutClassName)}>
+    <FieldLayout
+      labelFor={id}
+      label={label}
+      labelPosition={labelPosition}
+      className={cn("flex-row items-center", layoutClassName)}
+    >
       <Checkbox
         id={id}
         testId={id}

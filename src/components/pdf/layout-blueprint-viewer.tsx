@@ -1,25 +1,22 @@
 import { useDbClient } from "@tanstack/react-db";
-import { PrinterIcon } from "lucide-react";
 import { useState } from "react";
 
 import blueprintCollection from "@/collections/blueprint";
 import DialogEditBlueprint from "@/components/dialog/edit-blueprint";
+import DialogPrintBlueprint from "@/components/dialog/print-blueprint";
 import LayoutPDFViewer from "@/components/pdf/layout-pdf-viewer";
 import PDFViewer from "@/components/pdf/pdf-viewer";
-import PrintControls from "@/components/print/print-controls";
-import { Button } from "@/components/ui/button";
 import { Card, CardAction, CardHeader, CardTitle } from "@/components/ui/card";
 import { ModelActions } from "@/components/ui/model-actions";
 import { useAppContext } from "@/contexts/app-context";
 import { serializeBlueprint } from "@/lib/serializers";
-import { BUTTON_PRINT_BLUEPRINT_TEST_ID, getCardBlueprintTestId } from "@/lib/test-ids";
+import { getCardBlueprintTestId } from "@/lib/test-ids";
 import {
   BLUEPRINT_DELETED_DESCRIPTION,
   BLUEPRINT_DELETED_MESSAGE,
   BLUEPRINTS_EMPTY_MESSAGE,
   DELETE_BLUEPRINT_MESSAGE,
   DELETE_BLUEPRINT_TITLE,
-  PRINT_BLUEPRINT_LABEL,
 } from "@/messages/blueprint";
 import type { TClientBlueprint, TPartForm } from "@/queries/part";
 
@@ -76,21 +73,7 @@ export default function LayoutBlueprintViewer({
                       onEdit: async () => setEditBlueprintId(blueprint.id),
                     }
                   : {})}
-                extraComponentsStart={
-                  <PrintControls>
-                    {(printPdf, isPrinting) => (
-                      <Button
-                        testId={BUTTON_PRINT_BLUEPRINT_TEST_ID}
-                        size="icon"
-                        title={PRINT_BLUEPRINT_LABEL}
-                        disabled={disabled || isPrinting}
-                        onClick={async () => printPdf(blueprint.fileUrl)}
-                      >
-                        <PrinterIcon />
-                      </Button>
-                    )}
-                  </PrintControls>
-                }
+                extraComponentsStart={<DialogPrintBlueprint fileUrl={blueprint.fileUrl} disabled={disabled} />}
               />
             </CardAction>
           </CardHeader>

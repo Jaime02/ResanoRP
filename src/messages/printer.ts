@@ -9,6 +9,7 @@ export const PRINTER_DELETE_MESSAGE = "¿Estás seguro que quieres eliminar la I
 export const PRINTER_DELETED_MESSAGE = "Impresora eliminada";
 export const PRINTER_CREATED_MESSAGE = "Impresora creada";
 export const PRINTER_EDITED_MESSAGE = "Impresora editada";
+export const PRINTER_LABEL = "Impresora";
 export const PRINTER_ADDRESS_LABEL = "Dirección IP";
 export const PRINTER_KIND_LABEL = "Tipo";
 export const PRINTER_SHARE_NAME_LABEL = "Recurso compartido";
