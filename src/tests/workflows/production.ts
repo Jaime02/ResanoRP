@@ -21,6 +21,7 @@ import {
   BUTTON_LINK_PART_TEST_ID,
   BUTTON_MOVE_PRODUCTION_ORDER_TO_QUEUE_START_TEST_ID,
   BUTTON_PRINT_TAG_STOP_PRODUCTION_ORDER_TEST_ID,
+  BUTTON_REMOVE_PRODUCTION_ORDER_FROM_MACHINE_QUEUE_TEST_ID,
   BUTTON_RESTORE_TEST_ID,
   BUTTON_START_PRODUCTION_ORDER_TEST_ID,
   BUTTON_SUBMIT_TEST_ID,
@@ -69,7 +70,8 @@ import type { BaseProductionOrder } from "@/types/production-order";
 export function getQueueActionButtons(tableMachineProductionOrderQueue: Locator) {
   return tableMachineProductionOrderQueue
     .getByTestId(BUTTON_START_PRODUCTION_ORDER_TEST_ID)
-    .or(tableMachineProductionOrderQueue.getByTestId(BUTTON_MOVE_PRODUCTION_ORDER_TO_QUEUE_START_TEST_ID));
+    .or(tableMachineProductionOrderQueue.getByTestId(BUTTON_MOVE_PRODUCTION_ORDER_TO_QUEUE_START_TEST_ID))
+    .or(tableMachineProductionOrderQueue.getByTestId(BUTTON_REMOVE_PRODUCTION_ORDER_FROM_MACHINE_QUEUE_TEST_ID));
 }
 
 export function getProductionLocators(page: Page) {
@@ -296,9 +298,9 @@ export async function workflowAssignMachineToProductionOrder(
   await selectComboboxOption(page, comboboxAssignMachine, machine.name);
 
   await expectSingleSuccessOrErrorToast(page, MACHINE_ASSIGNED_MESSAGE, expectedErrorMessage);
-  expect((await getQueuedProductionOrderIds(machine.id)).includes(productionOrderId)).toBe(
-    expectedErrorMessage === undefined,
-  );
+  const queuedIds = await getQueuedProductionOrderIds(machine.id);
+  // A new Orden de producción goes to the bottom of the queue
+  expect(queuedIds.indexOf(productionOrderId)).toBe(expectedErrorMessage === undefined ? queuedIds.length - 1 : -1);
 }
 
 // Assigns the Orden de producción to every Máquina and starts it in each one of them

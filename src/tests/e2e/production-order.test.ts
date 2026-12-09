@@ -774,7 +774,7 @@ test("the assign machine combobox and shortcut only offer the machines compatibl
         getDivAssignedMachineTestId(machineInRange.id),
       ),
     ).toBeVisible();
-    expect((await getMachineProductionOrderQueue(machineInRange.id)).map((po) => po.id)).toContain(productionOrder.id);
+    expect((await getMachineProductionOrderQueue(machineInRange.id)).at(-1)?.id).toBe(productionOrder.id);
   });
 
   await test.step("a machine assigns itself with one click only to a compatible production order without machines", async () => {
@@ -814,7 +814,7 @@ test("the assign machine combobox and shortcut only offer the machines compatibl
     await expectSingleSuccessToast(page, MACHINE_ASSIGNED_MESSAGE);
     await expect(divAssignedMachineInRange).toBeVisible();
     await expect(getButtonAssignToMachine(machineInRange)).toBeHidden();
-    expect((await getMachineProductionOrderQueue(machineInRange.id)).map((po) => po.id)).toContain(productionOrder.id);
+    expect((await getMachineProductionOrderQueue(machineInRange.id)).at(-1)?.id).toBe(productionOrder.id);
   });
 });
 

@@ -42,17 +42,19 @@ import sellOrderLineCollection from "@/collections/sell-order-line";
 import shapeCollection from "@/collections/shape";
 import treatmentReceptionCollection from "@/collections/treatment-reception";
 import treatmentShipmentCollection from "@/collections/treatment-shipment";
+import { getNumericPartWidth, isMachineCompatible } from "@/lib/machine";
 import { computeProductionOrderStatus } from "@/lib/production-order";
 import type { TProductionOrderStatusInput } from "@/lib/production-order";
 import { usePowerSynced } from "@/lib/use-power-synced";
 import { getAccentInsensitiveLikePattern, includesIgnoringAccents } from "@/lib/utils";
 import type { TSort } from "@/schemas";
 import type { TProductionOrder, TProductionOrderFilters, TTableProductionOrderState } from "@/schemas/production-order";
-import { ProductionOrderStatus } from "@/schemas/production-order";
+import { ASSIGNABLE_PRODUCTION_ORDER_STATUSES, ProductionOrderStatus } from "@/schemas/production-order";
 import type { TSellOrder } from "@/schemas/sell-order";
 import type { TSellOrderLine } from "@/schemas/sell-order-line";
 import { getFilterValue } from "@/schemas/utils";
 import { DEFAULT_PAGINATION } from "@/types";
+import type { BaseMachine } from "@/types/machine";
 
 export const DEFAULT_PRODUCTION_ORDER_SORTING: Array<TSort> = [{ id: "dimension", desc: false }];
 
@@ -112,6 +114,60 @@ export function productionOrderStatusFields(q: InitialQueryBuilder, productionOr
       q
         .from({ machine: machineCollection })
         .where(({ machine }) => eq(machine.activeProductionOrderId, productionOrder.id)),
+    ),
+  };
+}
+
+// The rows a Máquina reads in its queue dialog, which share their columns
+export function productionOrderSummaryFields(q: InitialQueryBuilder, productionOrder: Ref<TProductionOrder>) {
+  return {
+    sellOrderLine: materialize(
+      q
+        .from({ sellOrderLine: sellOrderLineCollection })
+        .where(({ sellOrderLine }) => eq(sellOrderLine.id, productionOrder.sellOrderLineId))
+        .select(({ sellOrderLine }) => ({
+          ...sellOrderLine,
+          partReference: materialize(
+            q
+              .from({ partReference: partReferenceCollection })
+              .where(({ partReference }) => eq(partReference.id, sellOrderLine.partReferenceId))
+              .findOne(),
+          ),
+          sellOrder: materialize(
+            q
+              .from({ sellOrder: sellOrderCollection })
+              .where(({ sellOrder }) => eq(sellOrder.id, sellOrderLine.sellOrderId))
+              .select(({ sellOrder }) => ({
+                ...sellOrder,
+                client: materialize(
+                  q
+                    .from({ client: clientCollection })
+                    .where(({ client }) => eq(client.id, sellOrder.clientId))
+                    .findOne(),
+                ),
+              }))
+              .findOne(),
+          ),
+        }))
+        .findOne(),
+    ),
+    part: materialize(
+      q
+        .from({ part: partCollection })
+        .where(({ part }) => eq(part.id, productionOrder.partId))
+        .select(({ part }) => ({
+          ...part,
+          shape: materialize(
+            q
+              .from({ shape: shapeCollection })
+              .where(({ shape }) => eq(part.shapeId, shape.id))
+              .findOne(),
+          ),
+          blueprints: materialize(
+            q.from({ blueprint: blueprintCollection }).where(({ blueprint }) => eq(blueprint.partId, part.id)),
+          ),
+        }))
+        .findOne(),
     ),
   };
 }
@@ -969,6 +1025,67 @@ export function useQueryProductionOrderTable({
 }
 
 export type TProductionOrderTableRow = NonNullable<ReturnType<typeof useQueryProductionOrderTable>["data"][number]>;
+
+// The ones the Máquina can produce and does not have in its queue, the ones no other Máquina has first
+export function useQueryMachineAvailableProductionOrders(machine?: BaseMachine) {
+  const isPowerSynced = usePowerSynced(PRODUCTION_ORDER_TABLE_COLLECTIONS);
+  const { data, ...rest } = useLiveQuery({
+    // The functional compatibility filter makes the query unhashable, so its identity can only come from a queryKey
+    queryKey: [
+      "machineAvailableProductionOrders",
+      machine?.id,
+      machine?.minDiameter,
+      machine?.maxDiameter,
+      isPowerSynced,
+    ],
+    query: (q) => {
+      if (machine === undefined || !isPowerSynced) return undefined;
+      return buildFilteredProductionOrders(q, [{ id: "statuses", value: ASSIGNABLE_PRODUCTION_ORDER_STATUSES }])
+        .innerJoin({ availablePart: partCollection }, ({ productionOrder, availablePart }) =>
+          eq(productionOrder.partId, availablePart.id),
+        )
+        .leftJoin(
+          {
+            ownQueueEntry: q
+              .from({ ownQueue: machineProductionOrderQueueCollection })
+              .where(({ ownQueue }) => eq(ownQueue.machineId, machine.id)),
+          },
+          ({ productionOrder, ownQueueEntry }) => eq(productionOrder.id, ownQueueEntry.productionOrderId),
+        )
+        .leftJoin({ availableSellOrderLine: sellOrderLineCollection }, ({ productionOrder, availableSellOrderLine }) =>
+          eq(productionOrder.sellOrderLineId, availableSellOrderLine.id),
+        )
+        .where(({ ownQueueEntry }) => isUndefined(ownQueueEntry))
+        .fn.where(({ availablePart }) => isMachineCompatible(machine, getNumericPartWidth(availablePart.width)))
+        .orderBy(({ availableSellOrderLine }) => availableSellOrderLine.requestedDeliveryDate, {
+          direction: "asc",
+          nulls: "last",
+        })
+        .select(({ productionOrder }) => ({
+          id: productionOrder.id,
+          ...productionOrderSummaryFields(q, productionOrder),
+          otherMachines: materialize(
+            q
+              .from({ otherMachineQueue: machineProductionOrderQueueCollection })
+              .where(({ otherMachineQueue }) => eq(otherMachineQueue.productionOrderId, productionOrder.id))
+              .innerJoin({ otherMachine: machineCollection }, ({ otherMachineQueue, otherMachine }) =>
+                eq(otherMachine.id, otherMachineQueue.machineId),
+              )
+              .select(({ otherMachine }) => ({ id: otherMachine.id, name: otherMachine.name })),
+          ),
+        }));
+    },
+  });
+
+  const rows = useMemo(
+    () => [...(data ?? [])].sort((a, b) => Number(a.otherMachines.length > 0) - Number(b.otherMachines.length > 0)),
+    [data],
+  );
+  return { ...rest, data: rows, isLoading: rest.isLoading || !isPowerSynced };
+}
+export type TMachineAvailableProductionOrder = ReturnType<
+  typeof useQueryMachineAvailableProductionOrders
+>["data"][number];
 
 export function getProductionOrderStatus(productionOrder: {
   id: number;

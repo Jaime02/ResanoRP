@@ -1,5 +1,6 @@
 import { KeyboardMusicIcon, ListIcon } from "lucide-react";
 
+import TableMachineAvailableProductionOrders from "@/components/table/machine-available-production-orders";
 import TableMachineProductionOrderQueue from "@/components/table/machine-production-order-queue";
 import ButtonLink from "@/components/ui/button-link";
 import {
@@ -60,6 +61,7 @@ export default function DialogMachineProductionOrderQueue({
           activeProductionOrderId={activeProductionOrderId}
           isLoading={isLoading}
         />
+        <TableMachineAvailableProductionOrders />
         <DialogFooter>
           <ButtonLink to="/production-order">
             <KeyboardMusicIcon /> {PRODUCTION_ORDERS_LABEL}

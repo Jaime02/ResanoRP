@@ -10,7 +10,8 @@ import {
   AlertDialogTrigger,
 } from "@/components/ui/alert-dialog";
 import type { TSerializeOutput } from "@/lib/serializers";
-import { NOT_AVAILABLE_MESSAGE } from "@/messages/common";
+import { BUTTON_CANCEL_TEST_ID } from "@/lib/test-ids";
+import { CANCEL_LABEL, NOT_AVAILABLE_MESSAGE } from "@/messages/common";
 
 export interface ButtonModelActionProps {
   dialogTriggerTestId: string;
@@ -77,6 +78,9 @@ export default function ButtonModelAction({
           </div>
         )}
         <AlertDialogFooter>
+          <AlertDialogAction testId={BUTTON_CANCEL_TEST_ID} variant="secondary">
+            {CANCEL_LABEL}
+          </AlertDialogAction>
           <AlertDialogAction variant={variant} onClick={onConfirm}>
             {icon}
             {actionText}

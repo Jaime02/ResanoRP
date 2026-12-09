@@ -28,6 +28,7 @@ export enum ProductionOrderStatus {
   SellOrderDeleted = "SELL_ORDER_DELETED",
   SellOrderLineDeleted = "SELL_ORDER_LINE_DELETED",
 }
+export const ASSIGNABLE_PRODUCTION_ORDER_STATUSES = [ProductionOrderStatus.Pending, ProductionOrderStatus.InProduction];
 const productionOrderStatusSchema = z.enum(ProductionOrderStatus);
 
 export const productionOrderSchema = baseProductionOrderSchema.extend({

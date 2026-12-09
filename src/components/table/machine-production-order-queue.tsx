@@ -1,34 +1,30 @@
 import { useNavigate } from "@tanstack/react-router";
-import { ArrowUpToLineIcon, PlayIcon } from "lucide-react";
+import { ArrowUpToLineIcon, MinusIcon, PlayIcon } from "lucide-react";
 import { useCallback, useMemo } from "react";
 
-import DialogBlueprintViewer from "@/components/dialog/blueprint-viewer";
 import CogWorking from "@/components/icons/cog-working";
-import ShapeIcon from "@/components/icons/shape";
 import BaseTable from "@/components/table/base-table";
+import ButtonModelAction from "@/components/table/button-model-action";
 import { createTableColumnHelper } from "@/components/table/column-helper";
+import {
+  getProductionOrderSummaryColumns,
+  renderProductionOrderBlueprintViewer,
+} from "@/components/table/production-order-summary-columns";
 import { Button } from "@/components/ui/button";
 import { ModelActions } from "@/components/ui/model-actions";
 import { PendingScope } from "@/components/ui/pending-scope";
 import { useAppContext } from "@/contexts/app-context";
-import { formatDate, formatPartDimension } from "@/lib/formatters";
+import { serializeProductionOrder } from "@/lib/serializers";
 import {
   BUTTON_MOVE_PRODUCTION_ORDER_TO_QUEUE_START_TEST_ID,
+  BUTTON_REMOVE_PRODUCTION_ORDER_FROM_MACHINE_QUEUE_TEST_ID,
   BUTTON_START_PRODUCTION_ORDER_TEST_ID,
+  DIALOG_CONTENT_REMOVE_PRODUCTION_ORDER_FROM_MACHINE_QUEUE_TEST_ID,
   TABLE_MACHINE_PRODUCTION_ORDER_QUEUE_TEST_ID,
 } from "@/lib/test-ids";
 import log from "@/logging/log";
 import { LoggerLevels } from "@/logging/types";
-import { BLUEPRINTS_OF_PART_TITLE } from "@/messages/blueprint";
-import {
-  ACTIONS_LABEL,
-  CLIENT_LABEL,
-  DESCRIPTION_LABEL,
-  QUANTITY_LABEL,
-  REFERENCE_LABEL,
-  SIZE_LABEL,
-  STATUS_PENDING_LABEL,
-} from "@/messages/common";
+import { ACTIONS_LABEL, CLIENT_LABEL, QUANTITY_LABEL, STATUS_PENDING_LABEL } from "@/messages/common";
 import {
   ASSIGN_PRODUCTION_ORDER_NO_ACTIVE_MACHINE_MESSAGE,
   ASSIGN_PRODUCTION_ORDER_REQUIRES_STOP_MESSAGE,
@@ -37,9 +33,12 @@ import {
   PRODUCING_MACHINE_LABEL,
   PRODUCTION_ORDER_ASSIGNED_MESSAGE,
   PRODUCTION_ORDER_PRIORITIZED_MESSAGE,
+  PRODUCTION_ORDER_REMOVED_FROM_QUEUE_MESSAGE,
+  REMOVE_FROM_QUEUE_DESCRIPTION,
+  REMOVE_FROM_QUEUE_LABEL,
+  REMOVE_LABEL,
   START_PRODUCTION_LABEL,
 } from "@/messages/production-order";
-import { DELIVERY_LABEL } from "@/messages/sell-order";
 import type { TMachineProductionOrderQueueItem } from "@/queries/machine";
 import trpc from "@/trpc/trpc-client";
 import { CellDataType } from "@/types";
@@ -51,6 +50,7 @@ interface TableMachineProductionOrderQueueProps {
 }
 
 const columnHelper = createTableColumnHelper<TMachineProductionOrderQueueItem>();
+const summaryColumns = getProductionOrderSummaryColumns<TMachineProductionOrderQueueItem>();
 
 export default function TableMachineProductionOrderQueue({
   activeProductionOrderId,
@@ -99,13 +99,8 @@ export default function TableMachineProductionOrderQueue({
 
   const columns = useMemo(
     () => [
-      columnHelper.accessor((row) => row.sellOrderLine?.partReference?.reference, {
-        header: REFERENCE_LABEL,
-        id: "partReference",
-      }),
-      columnHelper.accessor((productionOrder) => productionOrder.part?.description, {
-        header: DESCRIPTION_LABEL,
-      }),
+      summaryColumns.reference,
+      summaryColumns.description,
       columnHelper.accessor((row) => row.sellOrderLine?.sellOrder?.client?.name ?? "", {
         header: CLIENT_LABEL,
         id: "clientName",
@@ -122,38 +117,39 @@ export default function TableMachineProductionOrderQueue({
           id: "pendingQuantity",
         },
       ),
-      columnHelper.accessor(
-        (row) =>
-          formatPartDimension({
-            width: row.part?.width,
-            length: row.part?.length,
-          }),
-        {
-          cell: (info) => (
-            <span className="inline-flex items-center gap-1">
-              <ShapeIcon shapeName={info.row.original.part?.shape?.name} />
-              {info.getValue()}
-            </span>
-          ),
-          header: SIZE_LABEL,
-          id: "dimension",
-        },
-      ),
-      columnHelper.accessor((row) => row.sellOrderLine?.requestedDeliveryDate ?? "", {
-        cell: (info) => formatDate(info.getValue()),
-        header: DELIVERY_LABEL,
-        meta: { dataType: CellDataType.Date, filterFieldName: "requestedDeliveryDate" },
-      }),
+      summaryColumns.dimension,
+      summaryColumns.delivery,
       columnHelper.display({
         cell: ({ row }) => (
           <ModelActions
             disabled={isLoading}
             extraComponentsStart={
               <>
-                <DialogBlueprintViewer
-                  title={`${BLUEPRINTS_OF_PART_TITLE} "${row.original.sellOrderLine?.partReference?.reference ?? row.original.part?.description}"`}
-                  blueprints={row.original.part?.blueprints}
+                <ButtonModelAction
+                  dialogTriggerTestId={BUTTON_REMOVE_PRODUCTION_ORDER_FROM_MACHINE_QUEUE_TEST_ID}
+                  dialogContentTestId={DIALOG_CONTENT_REMOVE_PRODUCTION_ORDER_FROM_MACHINE_QUEUE_TEST_ID}
+                  dialogTitle={REMOVE_FROM_QUEUE_LABEL}
+                  dialogDescription={REMOVE_FROM_QUEUE_DESCRIPTION}
+                  serializedModel={serializeProductionOrder(row.original)}
+                  variant="destructive"
+                  icon={<MinusIcon />}
+                  actionText={REMOVE_LABEL}
+                  // Removing the active one would end its production without recording what was produced
+                  disabled={row.original.id === activeProductionOrderId}
+                  onConfirm={async () => {
+                    if (!userModeMachine) {
+                      return;
+                    }
+                    await showToastOnTRPCMutation({
+                      mutation: trpc.machineProductionOrderQueue.delete.mutate({
+                        machineId: userModeMachine.id,
+                        productionOrderId: row.original.id,
+                      }),
+                      onSuccess: { title: PRODUCTION_ORDER_REMOVED_FROM_QUEUE_MESSAGE },
+                    });
+                  }}
                 />
+                {renderProductionOrderBlueprintViewer(row.original)}
                 <Button
                   testId={BUTTON_MOVE_PRODUCTION_ORDER_TO_QUEUE_START_TEST_ID}
                   size="icon"

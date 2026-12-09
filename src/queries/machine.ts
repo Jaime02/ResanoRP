@@ -1,20 +1,14 @@
 import type { InitialQueryBuilder } from "@tanstack/react-db";
 import { useLiveQuery, inArray, isNull, not, eq, materialize, sum } from "@tanstack/react-db";
 
-import blueprintCollection from "@/collections/blueprint";
-import clientCollection from "@/collections/client";
 import machineCollection from "@/collections/machine";
 import machineProductionOrderQueueCollection from "@/collections/machine-production-order-queue";
-import partCollection from "@/collections/part";
 import partProductionCollection from "@/collections/part-production";
-import partReferenceCollection from "@/collections/part-reference";
 import productionOrderCollection from "@/collections/production-order";
-import sellOrderCollection from "@/collections/sell-order";
-import sellOrderLineCollection from "@/collections/sell-order-line";
-import shapeCollection from "@/collections/shape";
 import { isMachineCompatible } from "@/lib/machine";
 import { optionalLiveQuery } from "@/lib/preload-live-queries";
 import { includesIgnoringAccents } from "@/lib/utils";
+import { productionOrderSummaryFields } from "@/queries/production-order";
 import type { TSort } from "@/schemas";
 import type { TMachineFilters } from "@/schemas/machine";
 import { getFilterValue } from "@/schemas/utils";
@@ -93,59 +87,12 @@ export function useQueryMachineProductionOrderQueue({ machineId }: { machineId?:
         )
         .select(({ productionOrder }) => ({
           ...productionOrder,
-          sellOrderLine: materialize(
-            q
-              .from({ sellOrderLine: sellOrderLineCollection })
-              .where(({ sellOrderLine }) => eq(sellOrderLine.id, productionOrder.sellOrderLineId))
-              .select(({ sellOrderLine }) => ({
-                ...sellOrderLine,
-                partReference: materialize(
-                  q
-                    .from({ partReference: partReferenceCollection })
-                    .where(({ partReference }) => eq(partReference.id, sellOrderLine.partReferenceId))
-                    .findOne(),
-                ),
-                sellOrder: materialize(
-                  q
-                    .from({ sellOrder: sellOrderCollection })
-                    .where(({ sellOrder }) => eq(sellOrder.id, sellOrderLine.sellOrderId))
-                    .select(({ sellOrder }) => ({
-                      ...sellOrder,
-                      client: materialize(
-                        q
-                          .from({ client: clientCollection })
-                          .where(({ client }) => eq(client.id, sellOrder.clientId))
-                          .findOne(),
-                      ),
-                    }))
-                    .findOne(),
-                ),
-              }))
-              .findOne(),
-          ),
+          ...productionOrderSummaryFields(q, productionOrder),
           producedQuantity: materialize(
             q
               .from({ partProduction: partProductionCollection })
               .where(({ partProduction }) => eq(partProduction.productionOrderId, productionOrder.id))
               .select(({ partProduction }) => ({ producedQuantity: sum(partProduction.quantity) }))
-              .findOne(),
-          ),
-          part: materialize(
-            q
-              .from({ part: partCollection })
-              .where(({ part }) => eq(part.id, productionOrder.partId))
-              .select(({ part }) => ({
-                ...part,
-                shape: materialize(
-                  q
-                    .from({ shape: shapeCollection })
-                    .where(({ shape }) => eq(part.shapeId, shape.id))
-                    .findOne(),
-                ),
-                blueprints: materialize(
-                  q.from({ blueprint: blueprintCollection }).where(({ blueprint }) => eq(blueprint.partId, part.id)),
-                ),
-              }))
               .findOne(),
           ),
         }))

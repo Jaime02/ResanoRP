@@ -47,6 +47,15 @@ export const QUEUE_LABEL = "Cola";
 export const QUEUE_TITLE_PREFIX = "Cola de producción de";
 export const PRODUCTION_ORDER_QUEUE_DESCRIPTION =
   "Las Órdenes de producción superiores son más prioritarias que las inferiores. Esta tabla sólo muestra las Órdenes de producción asignadas a esta máquina.";
+export const AVAILABLE_PRODUCTION_ORDERS_TITLE = "Órdenes disponibles";
+export const NO_AVAILABLE_PRODUCTION_ORDERS_MESSAGE = "No hay órdenes de producción disponibles para esta máquina";
+export const ADD_TO_QUEUE_LABEL = "Añadir a la cola";
+export const PRODUCTION_ORDER_QUEUED_MESSAGE = "Orden de producción añadida a la cola";
+export const REMOVE_FROM_QUEUE_LABEL = "Quitar de la cola";
+export const REMOVE_LABEL = "Quitar";
+export const REMOVE_FROM_QUEUE_DESCRIPTION =
+  "La Orden de producción dejará de estar en la cola de esta Máquina. Podrás volver a añadirla desde Órdenes disponibles.";
+export const PRODUCTION_ORDER_REMOVED_FROM_QUEUE_MESSAGE = "Orden de producción quitada de la cola";
 export const STOP_PRODUCTION_LABEL = "Detener producción";
 export const PRINT_LABEL_LABEL = "Imprimir etiqueta";
 export const NO_LABEL_PRINTED_MESSAGE =

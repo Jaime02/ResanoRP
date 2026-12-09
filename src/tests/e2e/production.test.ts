@@ -1,31 +1,41 @@
 import { expect } from "@playwright/test";
 import type { Locator } from "@playwright/test";
+import { eq } from "drizzle-orm";
 
 import { getMachineById } from "@/db/functions/machine";
+import { getPartById } from "@/db/functions/part";
 import { getProductionOrderById, getProductionOrderProducedQuantity } from "@/db/functions/production-order";
 import { getSellOrderById } from "@/db/functions/sell-order";
 import { getSellOrderLineById } from "@/db/functions/sell-order-line";
-import { dbTableProductionOrder } from "@/db/schema";
+import { dbTableMachine, dbTableMachineProductionOrderQueue, dbTablePart, dbTableProductionOrder } from "@/db/schema";
 import { formatDate } from "@/lib/formatters";
+import { getNumericPartWidth, isMachineCompatible } from "@/lib/machine";
 import { getTagClientText } from "@/lib/part-tag";
 import {
+  BUTTON_ADD_PRODUCTION_ORDER_TO_MACHINE_QUEUE_TEST_ID,
   BUTTON_CLOSE_TEST_ID,
   BUTTON_CONFIRM_STOP_PRODUCTION_ORDER_TEST_ID,
   BUTTON_DIALOG_TRIGGER_MACHINE_PRODUCTION_ORDER_QUEUE_TEST_ID,
   BUTTON_MOVE_PRODUCTION_ORDER_TO_QUEUE_START_TEST_ID,
   BUTTON_PRINT_TAG_STOP_PRODUCTION_ORDER_TEST_ID,
+  BUTTON_REMOVE_PRODUCTION_ORDER_FROM_MACHINE_QUEUE_TEST_ID,
   BUTTON_START_PRODUCTION_ORDER_TEST_ID,
+  DIALOG_CONTENT_REMOVE_PRODUCTION_ORDER_FROM_MACHINE_QUEUE_TEST_ID,
+  TABLE_MACHINE_AVAILABLE_PRODUCTION_ORDERS_TEST_ID,
 } from "@/lib/test-ids";
 import { CLIENT_LABEL, NOTES_LABEL, QUANTITY_LABEL } from "@/messages/common";
 import { PART_NOTES_LABEL } from "@/messages/part";
 import {
   ASSIGN_PRODUCTION_ORDER_REQUIRES_STOP_MESSAGE,
+  NO_AVAILABLE_PRODUCTION_ORDERS_MESSAGE,
   PRODUCTION_ORDER_EDITED_MESSAGE,
   PRODUCTION_ORDER_PRIORITIZED_MESSAGE,
+  PRODUCTION_ORDER_QUEUED_MESSAGE,
+  PRODUCTION_ORDER_REMOVED_FROM_QUEUE_MESSAGE,
   PRODUCTION_ORDER_STOPPED_MESSAGE,
 } from "@/messages/production-order";
 import { DELIVERY_LABEL, SELL_ORDER_LABEL } from "@/messages/sell-order";
-import { ProductionOrderStatus } from "@/schemas/production-order";
+import { ASSIGNABLE_PRODUCTION_ORDER_STATUSES, ProductionOrderStatus } from "@/schemas/production-order";
 import {
   MOCK_INITIAL_DATE,
   mockMachineProductionOrderQueues,
@@ -33,17 +43,26 @@ import {
   mockPartReferences,
   mockParts,
   mockProductionOrders,
+  mockSellOrderLines,
+  mockSellOrders,
 } from "@/tests/mock-data";
 import { expectAllDisabled, getTestId } from "@/tests/utils/components";
+import { openAndCancelAlertDialog, openAndConfirmAlertDialog } from "@/tests/utils/components/alert-dialog";
 import { InputElementType, getFormInputByLabel } from "@/tests/utils/components/form";
-import { getTableRowByTestId, getTableRowByPosition, getTableRows } from "@/tests/utils/components/table";
+import {
+  getTableNoDataRow,
+  getTableRowByPosition,
+  getTableRowByTestId,
+  getTableRows,
+} from "@/tests/utils/components/table";
 import { expectSingleSuccessToast, expectSingleToast } from "@/tests/utils/components/toast";
-import { getMachineProductionOrderQueue } from "@/tests/utils/db-readers";
+import { getMachineProductionOrderQueue, getProductionOrderAssignedMachines } from "@/tests/utils/db-readers";
 import { TestAnnotations, test } from "@/tests/utils/fixtures";
 import {
   getMockClientById,
   getMockProducedProductionOrderStatus,
   getMockUnstartedProductionOrdersWithoutQuantity,
+  getProductionOrdersByStatuses,
 } from "@/tests/utils/mock-data-utils";
 import { holdSyncWhile } from "@/tests/utils/powersync";
 import { holdRequestWhile } from "@/tests/utils/trpc";
@@ -176,6 +195,13 @@ test(
         expect(await getTestId(getTableRowByPosition(tableMachineProductionOrderQueue, 0))).toBe(
           lastProductionOrderInQueue.id,
         );
+
+        // The active one has to be stopped to record what was produced, not removed from the queue
+        await expect(
+          getTableRowByTestId(tableMachineProductionOrderQueue, activeProductionOrderId).getByTestId(
+            BUTTON_REMOVE_PRODUCTION_ORDER_FROM_MACHINE_QUEUE_TEST_ID,
+          ),
+        ).toBeDisabled();
 
         // Another Orden de producción cannot be started while the active one runs, it has to be stopped first
         await getTableRowByTestId(tableMachineProductionOrderQueue, queuedProductionOrder.id)
@@ -484,3 +510,192 @@ test("work on a production order running on several machines", async ({ page }) 
     }
   });
 });
+
+test(
+  "a machine adds the production orders it can produce to the bottom of its queue",
+  { annotation: [TestAnnotations.UserModeMachine] },
+  async ({ page, db }) => {
+    const tableAvailableProductionOrders = page.getByTestId(TABLE_MACHINE_AVAILABLE_PRODUCTION_ORDERS_TEST_ID);
+    // Without a queue of its own, every Orden de producción of its queue is one of this test
+    const machine = idleMachines.find((idleMachine) => getMockQueue(idleMachine).length === 0)!;
+    expect(machine, "Wrong test set up: Some idle Máquina should have an empty queue").toBeDefined();
+    const otherMachines = activeMachines.filter((activeMachine) => activeMachine.id !== machine.id);
+    expect(otherMachines.length, "Wrong test set up: Two other Máquinas should exist").toBeGreaterThanOrEqual(2);
+    const [partInRange, partOutOfRange, partWithoutWidth] = mockParts.filter((part) => part.deletedAt === null);
+    const [earlierLine, laterLine] = mockSellOrderLines
+      .filter(
+        (line) =>
+          line.deletedAt === null &&
+          line.requestedDeliveryDate !== null &&
+          mockSellOrders.find((sellOrder) => sellOrder.id === line.sellOrderId)?.deletedAt === null,
+      )
+      .sort((a, b) => a.requestedDeliveryDate!.getTime() - b.requestedDeliveryDate!.getTime());
+    expect(
+      laterLine.requestedDeliveryDate!.getTime(),
+      "Wrong test set up: Two live lines should have different delivery dates",
+    ).toBeGreaterThan(earlierLine.requestedDeliveryDate!.getTime());
+
+    await db.update(dbTableMachine).set({ maxDiameter: 50, minDiameter: 20 }).where(eq(dbTableMachine.id, machine.id));
+    for (const [part, width] of [
+      [partInRange, "30"],
+      [partOutOfRange, "60"],
+      [partWithoutWidth, "sin medida"],
+    ] as const) {
+      await db.update(dbTablePart).set({ width }).where(eq(dbTablePart.id, part.id));
+    }
+    const insertProductionOrder = async (
+      partId: number,
+      {
+        sellOrderLineId = null,
+        queuedMachines = [],
+      }: { sellOrderLineId?: number | null; queuedMachines?: Array<BaseMachine> } = {},
+    ) => {
+      const [productionOrder] = await db
+        .insert(dbTableProductionOrder)
+        .values({ createdAt: MOCK_INITIAL_DATE, partId, quantity: 10, sellOrderLineId })
+        .returning();
+      for (const queuedMachine of queuedMachines) {
+        await db
+          .insert(dbTableMachineProductionOrderQueue)
+          .values({ machineId: queuedMachine.id, productionOrderId: productionOrder.id, timestamp: MOCK_INITIAL_DATE });
+      }
+      return productionOrder.id;
+    };
+    const earlierId = await insertProductionOrder(partInRange.id, { sellOrderLineId: earlierLine.id });
+    const laterWithoutWidthId = await insertProductionOrder(partWithoutWidth.id, { sellOrderLineId: laterLine.id });
+    const outOfRangeId = await insertProductionOrder(partOutOfRange.id);
+    const queuedId = await insertProductionOrder(partInRange.id, { queuedMachines: [machine] });
+    const sharedId = await insertProductionOrder(partInRange.id, { queuedMachines: otherMachines });
+    const datedSharedId = await insertProductionOrder(partInRange.id, {
+      queuedMachines: [otherMachines[0]],
+      sellOrderLineId: earlierLine.id,
+    });
+
+    const getAvailableProductionOrders = async () => {
+      const dbMachine = (await getMachineById(machine.id))!;
+      const queuedIds = await getQueuedProductionOrderIds(machine.id);
+      const availableProductionOrders = [];
+      for (const productionOrder of await getProductionOrdersByStatuses(ASSIGNABLE_PRODUCTION_ORDER_STATUSES)) {
+        const part = await getPartById(productionOrder.partId);
+        if (
+          queuedIds.includes(productionOrder.id) ||
+          !isMachineCompatible(dbMachine, getNumericPartWidth(part?.width))
+        ) {
+          continue;
+        }
+        const sellOrderLine =
+          productionOrder.sellOrderLineId === null
+            ? undefined
+            : await getSellOrderLineById(productionOrder.sellOrderLineId);
+        availableProductionOrders.push({
+          id: productionOrder.id,
+          otherMachines: await getProductionOrderAssignedMachines(productionOrder.id),
+          requestedDeliveryTime: sellOrderLine?.requestedDeliveryDate?.getTime() ?? Number.MAX_SAFE_INTEGER,
+        });
+      }
+      return availableProductionOrders;
+    };
+    const expectAvailableProductionOrders = async () => {
+      const availableProductionOrders = await getAvailableProductionOrders();
+      await expect(getTableRows(tableAvailableProductionOrders)).toHaveCount(availableProductionOrders.length);
+      const rowIds = await Promise.all((await getTableRows(tableAvailableProductionOrders).all()).map(getTestId));
+      expect(new Set(rowIds)).toEqual(new Set(availableProductionOrders.map((productionOrder) => productionOrder.id)));
+      // The ones no other Máquina has first, each group by delivery date and the ones without it last
+      const sortKeys = rowIds.map((id) => {
+        const productionOrder = availableProductionOrders.find((available) => available.id === id)!;
+        return [Number(productionOrder.otherMachines.length > 0), productionOrder.requestedDeliveryTime];
+      });
+      expect(sortKeys).toEqual(
+        [...sortKeys].sort(([groupA, timeA], [groupB, timeB]) => groupA - groupB || timeA - timeB),
+      );
+      return rowIds;
+    };
+
+    await test.step("list the compatible production orders out of the queue, the ones without machines first", async () => {
+      await workflowOpenProduction(page, machine);
+      const rowIds = await expectAvailableProductionOrders();
+      expect(rowIds).toEqual(expect.arrayContaining([earlierId, laterWithoutWidthId, sharedId, datedSharedId]));
+      expect(rowIds).not.toContain(outOfRangeId);
+      expect(rowIds).not.toContain(queuedId);
+      expect(rowIds.slice(0, 2)).toEqual([earlierId, laterWithoutWidthId]);
+      expect(rowIds.indexOf(datedSharedId)).toBeLessThan(rowIds.indexOf(sharedId));
+
+      const cellOtherMachines = getTableRowByTestId(tableAvailableProductionOrders, sharedId).getByTestId(
+        "otherMachines",
+      );
+      for (const otherMachine of otherMachines) {
+        await expect(cellOtherMachines).toContainText(otherMachine.name);
+      }
+    });
+
+    await test.step("add a production order other machines have to the bottom of the queue", async () => {
+      const queuedIdsBefore = await getQueuedProductionOrderIds(machine.id);
+      expect(queuedIdsBefore).toEqual([queuedId]);
+      await holdRequestWhile({
+        page,
+        procedurePath: "machineProductionOrderQueue.create",
+        send: async () =>
+          getTableRowByTestId(tableAvailableProductionOrders, sharedId)
+            .getByTestId(BUTTON_ADD_PRODUCTION_ORDER_TO_MACHINE_QUEUE_TEST_ID)
+            .click(),
+        meanwhile: async () =>
+          expectAllDisabled(
+            tableAvailableProductionOrders.getByTestId(BUTTON_ADD_PRODUCTION_ORDER_TO_MACHINE_QUEUE_TEST_ID),
+          ),
+      });
+      await expectSingleSuccessToast(page, PRODUCTION_ORDER_QUEUED_MESSAGE);
+
+      expect(await getQueuedProductionOrderIds(machine.id)).toEqual([...queuedIdsBefore, sharedId]);
+      await expect(getTableRowByTestId(tableAvailableProductionOrders, sharedId)).toBeHidden();
+      await expect(getTableRowByPosition(tableMachineProductionOrderQueue, queuedIdsBefore.length)).toHaveAttribute(
+        "data-testid",
+        String(sharedId),
+      );
+      await expectAvailableProductionOrders();
+    });
+
+    await test.step("remove it from the queue after confirming, which makes it available again", async () => {
+      const queuedIdsBefore = await getQueuedProductionOrderIds(machine.id);
+      const buttonRemove = getTableRowByTestId(tableMachineProductionOrderQueue, sharedId).getByTestId(
+        BUTTON_REMOVE_PRODUCTION_ORDER_FROM_MACHINE_QUEUE_TEST_ID,
+      );
+
+      await openAndCancelAlertDialog(
+        page,
+        buttonRemove,
+        DIALOG_CONTENT_REMOVE_PRODUCTION_ORDER_FROM_MACHINE_QUEUE_TEST_ID,
+      );
+      expect(await getQueuedProductionOrderIds(machine.id)).toEqual(queuedIdsBefore);
+
+      await holdRequestWhile({
+        page,
+        procedurePath: "machineProductionOrderQueue.delete",
+        send: async () =>
+          openAndConfirmAlertDialog(
+            page,
+            buttonRemove,
+            DIALOG_CONTENT_REMOVE_PRODUCTION_ORDER_FROM_MACHINE_QUEUE_TEST_ID,
+          ),
+        meanwhile: async () => expectAllDisabled(getQueueActionButtons(tableMachineProductionOrderQueue)),
+      });
+      await expectSingleSuccessToast(page, PRODUCTION_ORDER_REMOVED_FROM_QUEUE_MESSAGE);
+
+      expect(await getQueuedProductionOrderIds(machine.id)).toEqual(queuedIdsBefore.filter((id) => id !== sharedId));
+      await expect(getTableRowByTestId(tableMachineProductionOrderQueue, sharedId)).toBeHidden();
+      await expectAvailableProductionOrders();
+    });
+
+    await test.step("follow the changes of the machine and the parts until none fits", async () => {
+      await db
+        .update(dbTableMachine)
+        .set({ maxDiameter: null, minDiameter: 1000 })
+        .where(eq(dbTableMachine.id, machine.id));
+      await db.update(dbTablePart).set({ width: "10" }).where(eq(dbTablePart.id, partWithoutWidth.id));
+      expect(await getAvailableProductionOrders(), "Wrong test set up: No part should fit the machine").toHaveLength(0);
+
+      await expect(getTableNoDataRow(tableAvailableProductionOrders)).toContainText(
+        NO_AVAILABLE_PRODUCTION_ORDERS_MESSAGE,
+      );
+    });
+  },
+);

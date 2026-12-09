@@ -19,7 +19,7 @@ import {
   moveProductionOrderToMachineQueueStartSchema,
   removeProductionOrderFromMachineQueueSchema,
 } from "@/schemas/machine-production-order-queue";
-import { ProductionOrderStatus } from "@/schemas/production-order";
+import { ASSIGNABLE_PRODUCTION_ORDER_STATUSES } from "@/schemas/production-order";
 import { router, procedure } from "@/trpc";
 
 const uniqueConstraints = [
@@ -52,7 +52,7 @@ export default router({
             });
           }
           const productionOrderStatus = await dbGetProductionOrderStatus(productionOrder, tx);
-          if (![ProductionOrderStatus.Pending, ProductionOrderStatus.InProduction].includes(productionOrderStatus)) {
+          if (!ASSIGNABLE_PRODUCTION_ORDER_STATUSES.includes(productionOrderStatus)) {
             throw new TRPCError({
               code: "BAD_REQUEST",
               message: PRODUCTION_ORDER_NOT_ASSIGNABLE_MESSAGE(
@@ -62,13 +62,18 @@ export default router({
             });
           }
 
+          // The queue shows the newest first, so a new entry goes last by being older than every other one
+          const lastQueueEntry = await tx.query.dbTableMachineProductionOrderQueue.findFirst({
+            orderBy: { timestamp: "asc" },
+            where: { machineId: input.machineId },
+          });
           const productionOrderQueueEntry = (
             await tx
               .insert(dbTableMachineProductionOrderQueue)
               .values({
                 machineId: input.machineId,
                 productionOrderId: input.productionOrderId,
-                timestamp: new Date(),
+                timestamp: lastQueueEntry === undefined ? new Date() : new Date(lastQueueEntry.timestamp.getTime() - 1),
               })
               .returning()
           ).at(0);

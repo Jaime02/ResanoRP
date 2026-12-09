@@ -5,13 +5,13 @@ import TableProductionOrder from "@/components/table/production-order";
 import { TABLE_PRODUCTION_ORDER_TEST_ID } from "@/lib/test-ids";
 import { PRODUCTION_ORDERS_LABEL } from "@/messages/production-order";
 import { DEFAULT_PRODUCTION_ORDER_SORTING } from "@/queries/production-order";
-import { ProductionOrderStatus, tableProductionOrderStateSchema } from "@/schemas/production-order";
+import { ASSIGNABLE_PRODUCTION_ORDER_STATUSES, tableProductionOrderStateSchema } from "@/schemas/production-order";
 import type { TTableProductionOrderState } from "@/schemas/production-order";
 import { TableMode } from "@/types";
 
 const DEFAULT_PRODUCTION_ORDER_TABLE_STATE: TTableProductionOrderState = {
   sorts: DEFAULT_PRODUCTION_ORDER_SORTING,
-  filters: [{ id: "statuses", value: [ProductionOrderStatus.Pending, ProductionOrderStatus.InProduction] }],
+  filters: [{ id: "statuses", value: ASSIGNABLE_PRODUCTION_ORDER_STATUSES }],
 };
 
 const routeSearchSchema = z.object({

@@ -85,7 +85,7 @@ import {
   useQueryProductionOrderTable,
 } from "@/queries/production-order";
 import type { TProductionOrderFilters, TTableProductionOrderState } from "@/schemas/production-order";
-import { ProductionOrderStatus } from "@/schemas/production-order";
+import { ASSIGNABLE_PRODUCTION_ORDER_STATUSES, ProductionOrderStatus } from "@/schemas/production-order";
 import { getFilterValue } from "@/schemas/utils";
 import trpc from "@/trpc/trpc-client";
 import { CellDataType, FormMode, TableMode } from "@/types";
@@ -263,42 +263,40 @@ export default function TableProductionOrder({
                 </div>
               ) : (
                 <PendingScope>
-                  {tableMode === TableMode.Editable &&
-                    [ProductionOrderStatus.Pending, ProductionOrderStatus.InProduction].includes(status) && (
-                      <>
-                        {machineUserMachine !== undefined &&
-                          row.original.assignedMachines.length === 0 &&
-                          isMachineCompatible(machineUserMachine, getNumericPartWidth(row.original.part?.width)) && (
-                            <Button
-                              variant="success"
-                              size="icon"
-                              className="shrink-0"
-                              title={getAssignToMachineLabel(machineUserMachine.name)}
-                              onClick={async () => assignMachine(row.original.id, machineUserMachine.id)}
-                            >
-                              <PlusIcon />
-                            </Button>
-                          )}
-                        <ComboboxMachine
-                          testId={COMBOBOX_ASSIGN_MACHINE_TEST_ID}
-                          onValueChange={async (machine) => {
-                            if (machine) {
-                              await assignMachine(row.original.id, machine.id);
-                            }
-                          }}
-                          excludeItemIds={row.original.assignedMachines.map((machine) => machine.id)}
-                          partWidth={row.original.part?.width ?? null}
-                          placeholder={row.original.assignedMachines.length === 0 ? ASSIGN_LABEL : ""}
-                          className={row.original.assignedMachines.length === 0 ? "w-full" : "w-auto"}
-                          triggerProps={{
-                            size: row.original.assignedMachines.length === 0 ? undefined : "icon",
-                            title:
-                              row.original.assignedMachines.length === 0 ? undefined : ASSIGN_ANOTHER_MACHINE_LABEL,
-                            variant: "success",
-                          }}
-                        />
-                      </>
-                    )}
+                  {tableMode === TableMode.Editable && ASSIGNABLE_PRODUCTION_ORDER_STATUSES.includes(status) && (
+                    <>
+                      {machineUserMachine !== undefined &&
+                        row.original.assignedMachines.length === 0 &&
+                        isMachineCompatible(machineUserMachine, getNumericPartWidth(row.original.part?.width)) && (
+                          <Button
+                            variant="success"
+                            size="icon"
+                            className="shrink-0"
+                            title={getAssignToMachineLabel(machineUserMachine.name)}
+                            onClick={async () => assignMachine(row.original.id, machineUserMachine.id)}
+                          >
+                            <PlusIcon />
+                          </Button>
+                        )}
+                      <ComboboxMachine
+                        testId={COMBOBOX_ASSIGN_MACHINE_TEST_ID}
+                        onValueChange={async (machine) => {
+                          if (machine) {
+                            await assignMachine(row.original.id, machine.id);
+                          }
+                        }}
+                        excludeItemIds={row.original.assignedMachines.map((machine) => machine.id)}
+                        partWidth={row.original.part?.width ?? null}
+                        placeholder={row.original.assignedMachines.length === 0 ? ASSIGN_LABEL : ""}
+                        className={row.original.assignedMachines.length === 0 ? "w-full" : "w-auto"}
+                        triggerProps={{
+                          size: row.original.assignedMachines.length === 0 ? undefined : "icon",
+                          title: row.original.assignedMachines.length === 0 ? undefined : ASSIGN_ANOTHER_MACHINE_LABEL,
+                          variant: "success",
+                        }}
+                      />
+                    </>
+                  )}
                   {row.original.assignedMachines.length > 0 && (
                     <div className="flex w-full flex-col gap-1">
                       {row.original.assignedMachines.map((machine, index) => (
@@ -321,7 +319,7 @@ export default function TableProductionOrder({
                             {machine.name}
                           </Button>
                           {tableMode === TableMode.Editable &&
-                            [ProductionOrderStatus.Pending, ProductionOrderStatus.InProduction].includes(status) &&
+                            ASSIGNABLE_PRODUCTION_ORDER_STATUSES.includes(status) &&
                             machine.activeProductionOrderId !== row.original.id && (
                               <Button
                                 testId={BUTTON_UNASSIGN_MACHINE_TEST_ID}
