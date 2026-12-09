@@ -4,10 +4,14 @@ import { useEffect } from "react";
 import { useAppContext } from "@/contexts/app-context";
 import { useAppForm } from "@/form";
 import useResetForm from "@/form/hooks/use-reset-form";
-import { useNow } from "@/lib/use-now";
+import { useToday } from "@/lib/use-now";
 import { DELIVERY_NOTE_CREATED_MESSAGE, DELIVERY_NOTE_EDITED_MESSAGE } from "@/messages/delivery-note";
 import type { TDeliveryNote } from "@/queries/delivery-note";
-import { useQueryDeliveryNoteById, useQueryNextDeliveryNoteId } from "@/queries/delivery-note";
+import {
+  useQueryDeliveryNoteById,
+  useQueryDeliveryNoteGaps,
+  useQueryNextDeliveryNoteId,
+} from "@/queries/delivery-note";
 import { createDeliveryNoteSchema, updateDeliveryNoteSchema } from "@/schemas/delivery-note";
 import type { TCreateDeliveryNote, TUpdateDeliveryNote } from "@/schemas/delivery-note";
 import trpc from "@/trpc/trpc-client";
@@ -31,6 +35,7 @@ const schemas = {
 
 type UseDeliveryNoteFormProps = {
   requestedFormMode: FormMode;
+  fillDeliveryNoteGapId?: number;
   onSubmit?: (deliveryNote: BaseDeliveryNoteSerialized) => Promise<void>;
 } & (
   | { controlledDeliveryNote: TDeliveryNote; deliveryNoteId?: never }
@@ -41,6 +46,7 @@ export default function useDeliveryNoteForm({
   requestedFormMode,
   controlledDeliveryNote,
   deliveryNoteId,
+  fillDeliveryNoteGapId,
   onSubmit,
 }: UseDeliveryNoteFormProps) {
   const { showToastOnTRPCMutation } = useAppContext();
@@ -59,19 +65,32 @@ export default function useDeliveryNoteForm({
   const formMode = requestedFormMode;
   const validationSchema = schemas[formMode];
 
-  const now = useNow();
+  // A new Albarán can not be dated before the ones made since the page was opened, so the day follows the clock
+  const today = useToday();
 
-  const nextDeliveryNoteId = useQueryNextDeliveryNoteId({ skip: formMode !== FormMode.Create });
+  const isFillingGap = formMode === FormMode.Create && fillDeliveryNoteGapId !== undefined;
+  const nextDeliveryNoteId = useQueryNextDeliveryNoteId({ skip: formMode !== FormMode.Create || isFillingGap });
+  const { data: deliveryNoteGaps, isLoading: isLoadingDeliveryNoteGaps } = useQueryDeliveryNoteGaps();
+  // The latest day the Albarán of the gap can have
+  const gapNextDeliveryDate = deliveryNoteGaps.find(
+    (deliveryNoteGap) => deliveryNoteGap.id === fillDeliveryNoteGapId,
+  )?.nextDeliveryDate;
 
   const defaultValues = {
     clientId: formMode === FormMode.Create ? defaultDeliveryNoteFormData.clientId : (deliveryNote?.clientId ?? null),
     deliveryDate:
-      formMode === FormMode.Create ? now : deliveryNote?.deliveryDate ? new Date(deliveryNote.deliveryDate) : null,
+      formMode === FormMode.Create
+        ? isFillingGap && gapNextDeliveryDate
+          ? new Date(gapNextDeliveryDate)
+          : today
+        : deliveryNote?.deliveryDate
+          ? new Date(deliveryNote.deliveryDate)
+          : null,
     deliveryMethodId:
       formMode === FormMode.Create
         ? defaultDeliveryNoteFormData.deliveryMethodId
         : (deliveryNote?.deliveryMethodId ?? null),
-    id: formMode === FormMode.Create ? null : (deliveryNote?.id ?? null),
+    id: formMode === FormMode.Create ? (fillDeliveryNoteGapId ?? null) : (deliveryNote?.id ?? null),
   };
 
   const form = useAppForm({
@@ -84,7 +103,10 @@ export default function useDeliveryNoteForm({
       const { clientId, ...updateDeliveryNoteData } = deliveryNoteFormData;
       const mutation =
         formMode === FormMode.Create
-          ? trpc.deliveryNote.create.mutate({ ...deliveryNoteFormData, id: undefined } as TCreateDeliveryNote)
+          ? trpc.deliveryNote.create.mutate({
+              ...deliveryNoteFormData,
+              id: fillDeliveryNoteGapId,
+            } as TCreateDeliveryNote)
           : trpc.deliveryNote.update.mutate(updateDeliveryNoteData as TUpdateDeliveryNote);
       await showToastOnTRPCMutation({
         mutation,
@@ -102,13 +124,16 @@ export default function useDeliveryNoteForm({
 
   useResetForm(form, defaultValues, formMode);
 
-  // Set apart from the default values, so a later number doesn't reset what the user already filled in
+  // Set apart from the default values, so a later number doesn't reset what the user already filled in.
+  // Set again when a reset of the form empties it
+  const isIdEmpty = useSelector(form.store, (state) => state.values.id === null);
   useEffect(() => {
     if (nextDeliveryNoteId !== null) form.setFieldValue("id", nextDeliveryNoteId, { dontUpdateMeta: true });
-  }, [form, nextDeliveryNoteId]);
+  }, [form, nextDeliveryNoteId, isIdEmpty]);
 
   const isSubmitting = useSelector(form.store, (state) => state.isSubmitting);
-  const isLoading = isLoadingDeliveryNote || isSubmitting;
+  // The date of a gap arrives with the gaps, and resetting the form to it would wipe what the user already filled in
+  const isLoading = isLoadingDeliveryNote || isSubmitting || (isFillingGap && isLoadingDeliveryNoteGaps);
 
   return {
     deliveryNote,

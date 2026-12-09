@@ -53,9 +53,7 @@ export default function useCreateInvoiceForm({ onSubmit }: UseCreateInvoiceFormP
   const { data: clientPendingDeliveryNotes, isLoading: isLoadingPendingDeliveryNotes } =
     useQueryPendingDeliveryNotes(clientId);
 
-  const deliveryTimes = clientPendingDeliveryNotes.flatMap((deliveryNote) =>
-    deliveryNote.deliveryDate === null ? [] : [new Date(deliveryNote.deliveryDate).getTime()],
-  );
+  const deliveryTimes = clientPendingDeliveryNotes.map((deliveryNote) => new Date(deliveryNote.deliveryDate).getTime());
   const firstDeliveryTime = deliveryTimes.length > 0 ? Math.min(...deliveryTimes) : null;
   const lastDeliveryTime = deliveryTimes.length > 0 ? Math.max(...deliveryTimes) : null;
 
@@ -80,7 +78,6 @@ export default function useCreateInvoiceForm({ onSubmit }: UseCreateInvoiceFormP
     () =>
       clientPendingDeliveryNotes
         .filter((deliveryNote) => {
-          if (deliveryNote.deliveryDate === null) return startDate === null && endDate === null;
           const deliveryDate = new Date(deliveryNote.deliveryDate);
           return (
             (startDate === null || deliveryDate >= startOfAppDay(startDate)) &&

@@ -3,6 +3,7 @@ import type { ReactNode } from "react";
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import type { FormContextProps } from "@/form";
 import { BaseFormContext } from "@/form/context";
+import { resetForm } from "@/form/utils";
 import { cn } from "@/lib/utils";
 import { FormMode } from "@/types";
 
@@ -37,7 +38,12 @@ export default function MaintenanceDialog({
   children,
 }: MaintenanceDialogProps) {
   return (
-    <Dialog open={open} onOpenChange={(newOpenState: boolean) => !newOpenState && onClose?.()}>
+    <Dialog
+      open={open}
+      onOpenChange={(newOpenState: boolean) => !newOpenState && onClose?.()}
+      // Otherwise what was typed and not saved shows up again when the same dialog is opened
+      onOpenChangeComplete={(isOpen: boolean) => !isOpen && resetForm(form)}
+    >
       <BaseFormContext value={{ form, formMode, isLoading, validationSchema }}>
         <form.AppForm>
           <DialogContent data-testid={testId} className={className} isLoading={isLoading}>

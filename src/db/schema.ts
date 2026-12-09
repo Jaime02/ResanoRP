@@ -47,6 +47,8 @@ export const dbTableConfiguration = pgTable("configuration", {
   id: idType,
   invoiceFootnote: text("invoiceFootnote"),
   invoiceSenderEmail: text("invoiceSenderEmail"),
+  // The numbers up to it were given by Prisma, whose missing ones are not gaps of the numbering
+  lastImportedDeliveryNoteId: integer("lastImportedDeliveryNoteId"),
   legalName: text("legalName").notNull(),
   phone: text("phone"),
   postalCode: text("postalCode"),
@@ -364,7 +366,7 @@ export const dbTableDeliveryNote = pgTable(
       .notNull()
       .references(() => dbTableClient.id),
     createdAt: datetimeType("createdAt").notNull(),
-    deliveryDate: datetimeType("deliveryDate"),
+    deliveryDate: datetimeType("deliveryDate").notNull(),
     deliveryMethodId: integer("deliveryMethodId").references(() => dbTableDeliveryMethod.id),
     id: idType,
     invoiceId: integer("invoiceId").references(() => dbTableInvoice.id),

@@ -28,7 +28,7 @@ import {
   TABLE_PENDING_SELL_ORDERS_TEST_ID,
   TABLE_STAGED_SELL_ORDER_LINES_TEST_ID,
 } from "@/lib/test-ids";
-import { DESCRIPTION_LABEL, PRICE_LABEL, QUANTITY_LABEL } from "@/messages/common";
+import { CLIENT_LABEL, DATE_LABEL, DESCRIPTION_LABEL, PRICE_LABEL, QUANTITY_LABEL } from "@/messages/common";
 import {
   DELIVERY_NOTE_DELETED_DESCRIPTION,
   DELIVERY_NOTE_DELETED_MESSAGE,
@@ -37,14 +37,15 @@ import {
 import { getTestId } from "@/tests/utils/components";
 import { openAndConfirmAlertDialog } from "@/tests/utils/components/alert-dialog";
 import { assertComboboxValue, selectComboboxOption } from "@/tests/utils/components/combobox";
+import { selectDateInputDate } from "@/tests/utils/components/date-input";
 import { InputElementType, assertFormLoaded, getFormInputByLabel } from "@/tests/utils/components/form";
 import { getEditableCellById, getTableRowByTestId, getTableRows } from "@/tests/utils/components/table";
 import { expectSingleSuccessOrErrorToast, expectSingleSuccessToast } from "@/tests/utils/components/toast";
 import { getSellOrderLinesByDeliveryNoteId } from "@/tests/utils/db-readers";
 import type { BaseClient } from "@/types/client";
 
-export async function workflowDeleteDeliveryNote(page: Page, deliveryNoteId: number) {
-  await page.goto("/delivery-note");
+export async function workflowDeleteDeliveryNote(page: Page, deliveryNoteId: number, { isPageOpen = false } = {}) {
+  if (!isPageOpen) await page.goto("/delivery-note");
   const rowDeliveryNote = getTableRowByTestId(page.getByTestId(TABLE_DELIVERY_NOTE_TEST_ID), deliveryNoteId);
   await expect(rowDeliveryNote).toBeVisible();
 
@@ -181,4 +182,27 @@ export async function workflowAppendStagedLinesToDeliveryNote(
 ) {
   await (await workflowPrepareAppendStagedLinesToDeliveryNote(page, deliveryNoteId)).click();
   await expectSingleSuccessOrErrorToast(page, LINES_ADDED_TO_DELIVERY_NOTE_MESSAGE, expectedErrorMessage);
+}
+
+// Fills the open dialog of an Albarán, created or edited, and submits it. Leaves the toast to the test, as the Albarán
+// may be rejected
+export async function workflowSubmitDeliveryNoteDialog(
+  page: Page,
+  { client, deliveryDate }: { client?: BaseClient; deliveryDate?: Date },
+) {
+  const dialog = page.getByTestId(DIALOG_CREATE_EDIT_DELIVERY_NOTE_TEST_ID);
+  await expect(dialog).toBeVisible();
+  await assertFormLoaded(dialog);
+  if (client !== undefined) {
+    await selectComboboxOption(
+      page,
+      getFormInputByLabel(dialog, CLIENT_LABEL, InputElementType.Combobox),
+      client.name,
+      String(client.id),
+    );
+  }
+  if (deliveryDate !== undefined) {
+    await selectDateInputDate(page, getFormInputByLabel(dialog, DATE_LABEL, InputElementType.Date), deliveryDate);
+  }
+  await dialog.getByTestId(BUTTON_SUBMIT_TEST_ID).click();
 }

@@ -6,6 +6,7 @@ import DialogQueryError from "@/components/dialog/query-error";
 import FormPartReference from "@/form/forms/part-reference";
 import useFormMode from "@/form/hooks/use-form-mode";
 import usePartReferenceForm from "@/form/hooks/use-part-reference";
+import useValuesWhileOpen from "@/form/hooks/use-values-while-open";
 import {
   DIALOG_CREATE_EDIT_PART_REFERENCE_TEST_ID,
   DIALOG_ERROR_GET_PART_REFERENCE_BY_ID_QUERY_TEST_ID,
@@ -27,12 +28,16 @@ interface EditPartReferenceDialogProps {
 }
 
 export default function CreateEditPartReferenceDialog({
-  createPartReference,
-  editingPartReference,
   isEditingPartReferenceMissing,
   editingPartId,
+  ...searchProps
 }: EditPartReferenceDialogProps) {
   const navigate = useNavigate();
+
+  const open =
+    (searchProps.createPartReference === true || searchProps.editingPartReference !== undefined) &&
+    editingPartId !== undefined;
+  const { createPartReference, editingPartReference } = useValuesWhileOpen(open, searchProps);
 
   const requestedFormMode = useFormMode({ create: createPartReference, edit: Boolean(editingPartReference) });
 
@@ -72,7 +77,7 @@ export default function CreateEditPartReferenceDialog({
       testId={DIALOG_CREATE_EDIT_PART_REFERENCE_TEST_ID}
       form={form}
       formMode={formMode}
-      open={(createPartReference === true || editingPartReference !== undefined) && editingPartId !== undefined}
+      open={open}
       onClose={onClose}
       isLoading={isLoading}
       validationSchema={validationSchema}

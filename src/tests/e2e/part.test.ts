@@ -204,7 +204,11 @@ import {
   mockShapes,
 } from "@/tests/mock-data";
 import { countTestIdInsertions, expectAllDisabled } from "@/tests/utils/components";
-import { closeDialog, openAndConfirmAlertDialog } from "@/tests/utils/components/alert-dialog";
+import {
+  closeDialog,
+  closeDialogKeepingItsContents,
+  openAndConfirmAlertDialog,
+} from "@/tests/utils/components/alert-dialog";
 import { assertComboboxValue, getClearComboboxButton, selectComboboxOption } from "@/tests/utils/components/combobox";
 import { setInputFiles } from "@/tests/utils/components/file-input";
 import {
@@ -2526,7 +2530,7 @@ test(
       await buttonAddPrice.click();
       await assertComboboxValue(comboboxPriceClient, String(otherClient.id));
       await inputQuantity.pressSequentially("5");
-      await closeDialog(dialogCreatePartPrice);
+      await closeDialogKeepingItsContents(dialogCreatePartPrice);
       await buttonAddPrice.click();
       await expect(inputQuantity).toHaveValue("");
       await closeDialog(dialogCreatePartPrice);

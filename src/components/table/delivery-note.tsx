@@ -9,7 +9,7 @@ import DialogPrintDeliveryNote from "@/components/dialog/print-delivery-note";
 import PopoverPartPickerFilter from "@/components/popover/part-picker-filter";
 import type { PublicBaseTableProps, TBaseTableFeatures } from "@/components/table/base-table";
 import BaseTable from "@/components/table/base-table";
-import { createTableColumnHelper } from "@/components/table/column-helper";
+import { DEFAULT_CLIENT_COLUMN_SIZE, createTableColumnHelper } from "@/components/table/column-helper";
 import { TableCellClientName } from "@/components/table/table-cell-client-name";
 import ButtonLink from "@/components/ui/button-link";
 import { ModelActions } from "@/components/ui/model-actions";
@@ -46,6 +46,7 @@ interface TableMaintenanceDeliveryNoteProps extends PublicBaseTableProps<TDelive
   createDeliveryNote?: boolean;
   createDeliveryNoteLine?: boolean;
   editDeliveryNoteId?: number;
+  fillDeliveryNoteGapId?: number;
   printTagDeliveryNoteLineId?: number;
   tableClassName?: string;
 }
@@ -59,6 +60,7 @@ export default function TableDeliveryNote({
   createDeliveryNote,
   createDeliveryNoteLine,
   editDeliveryNoteId,
+  fillDeliveryNoteGapId,
   printTagDeliveryNoteLineId,
   ...props
 }: TableMaintenanceDeliveryNoteProps) {
@@ -93,7 +95,7 @@ export default function TableDeliveryNote({
         id: "client",
         enableColumnFilter: true,
         enableSorting: true,
-        size: 300,
+        size: DEFAULT_CLIENT_COLUMN_SIZE,
         meta: {
           dataType: CellDataType.Combobox,
           fillWidth: true,
@@ -195,6 +197,7 @@ export default function TableDeliveryNote({
         createDeliveryNote={createDeliveryNote}
         createDeliveryNoteLine={createDeliveryNoteLine}
         editDeliveryNoteId={editDeliveryNoteId}
+        fillDeliveryNoteGapId={fillDeliveryNoteGapId}
         printTagDeliveryNoteLineId={printTagDeliveryNoteLineId}
       />
     </>

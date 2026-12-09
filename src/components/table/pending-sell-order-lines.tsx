@@ -10,6 +10,7 @@ import BaseTable from "@/components/table/base-table";
 import {
   DEFAULT_DATE_COLUMN_SIZE,
   DEFAULT_DESCRIPTION_COLUMN_SIZE,
+  DEFAULT_NOTES_COLUMN_SIZE,
   DEFAULT_REFERENCE_COLUMN_SIZE,
   DEFAULT_SELL_ORDER_COLUMN_SIZE,
   DEFAULT_STATUS_COLUMN_SIZE,
@@ -279,7 +280,7 @@ export function TablePendingSellOrderLines({
               header: NOTES_LABEL,
               id: "notes",
               enableResizing: true,
-              size: 200,
+              size: DEFAULT_NOTES_COLUMN_SIZE,
             }),
           ]
         : []),

@@ -1,6 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { z } from "zod";
 
+import DeliveryNoteGapsWarning from "@/components/delivery-note-gaps-warning";
 import TableDeliveryNote from "@/components/table/delivery-note";
 import { UserMode, useAppContext } from "@/contexts/app-context";
 import { preloadLiveQueries } from "@/lib/preload-live-queries";
@@ -17,6 +18,7 @@ const routeSearchSchema = z
     createDeliveryNote: z.boolean().optional().catch(undefined),
     createDeliveryNoteLine: z.boolean().optional().catch(undefined),
     editDeliveryNoteId: optionalIdSchema.catch(undefined),
+    fillDeliveryNoteGapId: optionalIdSchema.catch(undefined),
     printTagDeliveryNoteLineId: optionalIdSchema.catch(undefined),
     [TABLE_DELIVERY_NOTE_TEST_ID]: tableDeliveryNoteStateSchema.optional().catch(undefined),
   })
@@ -40,6 +42,7 @@ function RouteComponent() {
     createDeliveryNote,
     createDeliveryNoteLine,
     editDeliveryNoteId,
+    fillDeliveryNoteGapId,
     [TABLE_DELIVERY_NOTE_TEST_ID]: tableDeliveryNoteState,
     printTagDeliveryNoteLineId,
   } = Route.useSearch();
@@ -51,10 +54,11 @@ function RouteComponent() {
 
   return (
     <>
+      <DeliveryNoteGapsWarning />
       <TableDeliveryNote
         tableMode={isMachine ? TableMode.ReadOnly : TableMode.Editable}
         state={tableDeliveryNoteState}
-        {...(!isMachine && { createDeliveryNote, createDeliveryNoteLine, editDeliveryNoteId })}
+        {...(!isMachine && { createDeliveryNote, createDeliveryNoteLine, editDeliveryNoteId, fillDeliveryNoteGapId })}
         printTagDeliveryNoteLineId={printTagDeliveryNoteLineId}
         className="self-center"
       />

@@ -4,11 +4,17 @@ import { eq } from "drizzle-orm";
 
 import { UserMode } from "@/contexts/app-context";
 import { getClientById } from "@/db/functions/client";
-import { getDeliveryNote } from "@/db/functions/delivery-note";
+import { getDeliveryNote, getNextDeliveryNoteId } from "@/db/functions/delivery-note";
 import { getDeliveryNoteLine, getDeliveryNoteLinesByDeliveryNoteId } from "@/db/functions/delivery-note-line";
 import { getSellOrderLineById } from "@/db/functions/sell-order-line";
-import { dbTableDeliveryNote, dbTableDeliveryNoteLine, dbTableInvoice, dbTableSellOrderLine } from "@/db/schema";
-import { isSameAppDay } from "@/lib/dates";
+import {
+  dbTableConfiguration,
+  dbTableDeliveryNote,
+  dbTableDeliveryNoteLine,
+  dbTableInvoice,
+  dbTableSellOrderLine,
+} from "@/db/schema";
+import { addAppDays, isSameAppDay, startOfAppDay } from "@/lib/dates";
 import { sortDeliveryNoteLinesBySellOrder } from "@/lib/delivery-note-line";
 import { formatDate, formatPrice } from "@/lib/formatters";
 import { getTagClientText, PartTagSource } from "@/lib/part-tag";
@@ -16,17 +22,22 @@ import { formatCents, getLineTotalInCents, getLinesTotalInCents } from "@/lib/pr
 import {
   BUTTON_CLEAR_FILTERS_TEST_ID,
   BUTTON_CLEAR_TEST_ID,
+  BUTTON_DELETE_TEST_ID,
+  BUTTON_EDIT_TEST_ID,
   BUTTON_EXPANDER_TEST_ID,
   BUTTON_PRINT_TAG_TEST_ID,
   BUTTON_SUBMIT_TEST_ID,
   BUTTON_SUCCESS_TEST_ID,
   BUTTON_TRIGGER_TEST_ID,
+  CARD_DELIVERY_NOTE_GAPS_WARNING_TEST_ID,
   CARD_PART_PRICES_TEST_ID,
   CARD_TABLE_DELIVERY_NOTE_LINE_TEST_ID,
   CHECKBOX_CUSTOM_LINE_TEST_ID,
+  COMBOBOX_DELIVERY_NOTE_GAP_TEST_ID,
   COMBOBOX_FILTER_CLIENT_TEST_ID,
   DIALOG_CREATE_DELIVERY_NOTE_LINE_TEST_ID,
   DIALOG_CREATE_EDIT_DELIVERY_NOTE_TEST_ID,
+  DIALOG_DELETE_MODEL_CONTENT_TEST_ID,
   DIALOG_ERROR_GET_DELIVERY_NOTE_BY_ID_QUERY_TEST_ID,
   DIV_PART_REFERENCE_ROW_TEST_ID,
   INPUT_PICKER_PART_PRICE_TEST_ID,
@@ -43,6 +54,7 @@ import {
   getButtonSortTestId,
   getInputFilterTestId,
 } from "@/lib/test-ids";
+import { TODAY_CHECK_INTERVAL_MS } from "@/lib/use-now";
 import { LogMessages } from "@/logging/types";
 import { SELECT_PART_PLACEHOLDER } from "@/messages/combobox";
 import {
@@ -63,9 +75,17 @@ import {
   DELIVERY_NOTE_LINE_PRICE_ADMIN_ONLY_MESSAGE,
   DELIVERY_NOTE_LINE_VALIDATION_ERROR_MESSAGE,
   DELIVERY_NOTE_CREATED_MESSAGE,
+  DELIVERY_NOTE_CREATE_TITLE,
+  DELIVERY_DATE_AFTER_NEXT_MESSAGE,
+  DELIVERY_DATE_BEFORE_PREVIOUS_MESSAGE,
+  DELIVERY_DATE_IN_FUTURE_MESSAGE,
+  DELIVERY_NOTE_EDITED_MESSAGE,
+  DELIVERY_NOTE_GAP_LABEL,
+  DELIVERY_NOTE_NOT_A_GAP_MESSAGE,
 } from "@/messages/delivery-note";
 import { CLIENT_REFERENCE_DESCRIPTION_LABEL } from "@/messages/part";
 import { DELIVERY_LABEL, SELL_ORDER_LABEL } from "@/messages/sell-order";
+import { createDeliveryNoteSchema } from "@/schemas/delivery-note";
 import type { TTableDeliveryNoteState } from "@/schemas/delivery-note";
 import { updateDeliveryNoteLinePriceSchema, updateDeliveryNoteLineSchema } from "@/schemas/delivery-note-line";
 import {
@@ -74,17 +94,32 @@ import {
   mockDeliveryMethods,
   mockDeliveryNoteLines,
   mockDeliveryNotes,
+  mockInvoices,
+  mockMachines,
+  mockPendingDeliveryNotes,
   mockPartPrices,
   mockParts,
   mockSellOrders,
 } from "@/tests/mock-data";
 import { countTestIdInsertions, getTestId } from "@/tests/utils/components";
-import { closeDialog } from "@/tests/utils/components/alert-dialog";
-import { assertComboboxValue, getClearComboboxButton, selectComboboxOption } from "@/tests/utils/components/combobox";
-import { getDateInputValue } from "@/tests/utils/components/date-input";
+import {
+  closeDialog,
+  closeDialogKeepingItsContents,
+  openAndConfirmAlertDialog,
+} from "@/tests/utils/components/alert-dialog";
+import {
+  assertComboboxOptionTexts,
+  assertComboboxValue,
+  closeCombobox,
+  getClearComboboxButton,
+  openCombobox,
+  selectComboboxOption,
+} from "@/tests/utils/components/combobox";
+import { getDateInputValue, selectDateInputDate } from "@/tests/utils/components/date-input";
 import {
   InputElementType,
   assertFormLoaded,
+  assertFormSchemaErrors,
   getFormInputByLabel,
   getInvalidFields,
 } from "@/tests/utils/components/form";
@@ -108,31 +143,37 @@ import {
   getTableSkeletonRows,
   getTableSubrowById,
 } from "@/tests/utils/components/table";
-import { expectSingleToast, expectSingleSuccessToast } from "@/tests/utils/components/toast";
+import { expectSingleToast, expectSingleSuccessToast, getToastType, getToasts } from "@/tests/utils/components/toast";
 import { getInvoiceById } from "@/tests/utils/db-readers";
 import {
   clientErrorEvent,
   expectRejectedMutation,
+  expectRejectedToast,
   schemaErrorMessage,
   schemaToastMessage,
 } from "@/tests/utils/errors-log";
-import { TestAnnotations, expectErrorsLog, setUserMode, test } from "@/tests/utils/fixtures";
+import { TestAnnotations, expectErrorsLog, inAnotherTab, setUserMode, test } from "@/tests/utils/fixtures";
 import {
   getMockClientParts,
   getMockDeliveryNoteLines,
   getMockDeliveryNotesOfPart,
+  getMockPendingSellOrderLines,
   getMockPartReferenceById,
   getMockPartReferences,
   getMockSellOrderById,
   getMockSellOrderLineById,
 } from "@/tests/utils/mock-data-utils";
-import { countProcedureRequests, holdRequestWhile } from "@/tests/utils/trpc";
+import { countProcedureRequests, holdRequestWhile, sendRequestsTogether } from "@/tests/utils/trpc";
 import {
+  getButtonSubmitFormDeliveryNote,
   workflowDeleteDeliveryNote,
   workflowEditDeliveryNoteLineQuantity,
   workflowFillCustomDeliveryNoteLine,
+  workflowOpenCreateDeliveryNoteForClient,
   workflowOpenCreateDeliveryNoteLine,
   workflowOpenEditDeliveryNote,
+  workflowStageSingleSellOrderLine,
+  workflowSubmitDeliveryNoteDialog,
 } from "@/tests/workflows/delivery-note";
 import { workflowOpenAndCloseEditPartPrice } from "@/tests/workflows/part";
 import { expectTagField, getTagNamePrefix, workflowPrintTag } from "@/tests/workflows/tag";
@@ -505,6 +546,11 @@ test("manage the delivery notes", { annotation: TestAnnotations.ResetTags }, asy
   await test.step("user should not be able to modify prices of the delivery note lines", async () => {
     await setUserMode(page, UserMode.User);
 
+    await page.goto("/delivery-note");
+    const rowDeliveryNote = getTableRowByTestId(tableDeliveryNotes, pendingDeliveryNotes[0].id);
+    await expect(rowDeliveryNote).toBeVisible();
+    await expect(rowDeliveryNote.getByTestId(BUTTON_DELETE_TEST_ID)).toHaveCount(0);
+
     for (const deliveryNote of pendingDeliveryNotes) {
       await workflowOpenEditDeliveryNote(page, deliveryNote.id);
 
@@ -552,7 +598,7 @@ test("manage the delivery notes", { annotation: TestAnnotations.ResetTags }, asy
     await setUserMode(page, UserMode.Admin);
   });
 
-  await test.step("a price sent by an admin is rejected if the session changes to user meanwhile", async () => {
+  await test.step("a price or a deletion sent by an admin is rejected if the session changes to user meanwhile", async () => {
     const deliveryNote = pendingDeliveryNotes[0];
     const deliveryNoteLines = await getDeliveryNoteLinesByDeliveryNoteId(deliveryNote.id);
     const userDeliveryNoteLine = deliveryNoteLines.find(
@@ -609,6 +655,29 @@ test("manage the delivery notes", { annotation: TestAnnotations.ResetTags }, asy
       userConfig: { userMode: UserMode.User },
     });
     expect((await getDeliveryNoteLine({ id: userDeliveryNoteLine.id }))?.unitPrice).toBeNull();
+
+    await page.goto("/delivery-note");
+    await holdRequestWhile({
+      page,
+      procedurePath: "deliveryNote.delete",
+      send: async () =>
+        openAndConfirmAlertDialog(
+          page,
+          getTableRowByTestId(tableDeliveryNotes, deliveryNote.id).getByTestId(BUTTON_DELETE_TEST_ID),
+          DIALOG_DELETE_MODEL_CONTENT_TEST_ID,
+        ),
+      meanwhile: async () => setUserMode(page, UserMode.User),
+    });
+    await assertRejected(ADMIN_ONLY_MESSAGE);
+    expectRejectedMutation({
+      code: "FORBIDDEN",
+      message: ADMIN_ONLY_MESSAGE,
+      procedurePath: "deliveryNote.delete",
+      serverError: null,
+      userConfig: { userMode: UserMode.User },
+    });
+    expect(await getDeliveryNote({ id: deliveryNote.id })).toBeDefined();
+    expect(await getDeliveryNoteLinesByDeliveryNoteId(deliveryNote.id)).toHaveLength(deliveryNoteLines.length);
   });
 
   await test.step("an admin sets the price of the delivery note lines, over the one of their sell order line", async () => {
@@ -803,7 +872,7 @@ test("manage the delivery notes", { annotation: TestAnnotations.ResetTags }, asy
         getFormInputByLabel(dialogCreateEditDeliveryNote, DATE_LABEL, InputElementType.Date),
       );
       expect(actualDate).not.toBeNull();
-      expect(isSameAppDay(actualDate!, deliveryNote.deliveryDate!)).toBeTruthy();
+      expect(isSameAppDay(actualDate!, deliveryNote.deliveryDate)).toBeTruthy();
 
       await assertComboboxValue(
         getFormInputByLabel(dialogCreateEditDeliveryNote, CLIENT_LABEL, InputElementType.Combobox),
@@ -875,6 +944,40 @@ test("manage the delivery notes", { annotation: TestAnnotations.ResetTags }, asy
       }
     });
   }
+
+  await test.step("a delivery note keeps its values while its dialog closes, and drops the unsaved ones", async () => {
+    const deliveryNote = pendingDeliveryNotes[0];
+    const otherDeliveryMethod = mockDeliveryMethods.find(
+      (deliveryMethod) => deliveryMethod.deletedAt === null && deliveryMethod.id !== deliveryNote.deliveryMethodId,
+    );
+    expect(otherDeliveryMethod, "Some other active Transporte should exist").toBeDefined();
+    const savedDeliveryMethodId = deliveryNote.deliveryMethodId === null ? null : String(deliveryNote.deliveryMethodId);
+    const comboboxDeliveryMethod = getFormInputByLabel(
+      dialogCreateEditDeliveryNote,
+      DELIVERY_METHOD_LABEL,
+      InputElementType.Combobox,
+    );
+
+    await workflowOpenEditDeliveryNote(page, deliveryNote.id);
+    await closeDialogKeepingItsContents(dialogCreateEditDeliveryNote);
+
+    // Going back reopens it without reloading the page, which would reset the form anyway
+    await page.goBack();
+    await assertFormLoaded(dialogCreateEditDeliveryNote);
+    await selectComboboxOption(
+      page,
+      comboboxDeliveryMethod,
+      otherDeliveryMethod!.name,
+      String(otherDeliveryMethod!.id),
+    );
+    await closeDialog(dialogCreateEditDeliveryNote);
+
+    await page.goBack();
+    await assertFormLoaded(dialogCreateEditDeliveryNote);
+    await assertComboboxValue(comboboxDeliveryMethod, savedDeliveryMethodId);
+    await closeDialog(dialogCreateEditDeliveryNote);
+    expect((await getDeliveryNote({ id: deliveryNote.id }))?.deliveryMethodId).toBe(deliveryNote.deliveryMethodId);
+  });
 
   for (const deliveryNote of pendingDeliveryNotes) {
     const deliveryNoteClient = mockClients.find((c) => c.id === deliveryNote.clientId)!;
@@ -1194,11 +1297,11 @@ test("manage the delivery notes", { annotation: TestAnnotations.ResetTags }, asy
   const activeDeliveryMethods = mockDeliveryMethods.filter((deliveryMethod) => deliveryMethod.deletedAt === null);
   for (const [index, deliveryNoteClient] of mockClients.filter((client) => client.deletedAt === null).entries()) {
     const deliveryMethod = activeDeliveryMethods[index % activeDeliveryMethods.length];
-    await test.step(`create a new delivery note of ${deliveryNoteClient.name}, numbered by the database after a deleted one`, async () => {
-      // The identity never reuses a deleted id, so the number after it is shown instead of the gap it leaves
+    await test.step(`create a new delivery note of ${deliveryNoteClient.name}, reusing the number of a deleted last one`, async () => {
+      // The Albarán takes the number after the highest one, so deleting the last one leaves no gap
       const [deletedDeliveryNote] = await db
         .insert(dbTableDeliveryNote)
-        .values({ clientId: deliveryNoteClient.id, createdAt: MOCK_INITIAL_DATE })
+        .values({ clientId: deliveryNoteClient.id, createdAt: MOCK_INITIAL_DATE, deliveryDate: MOCK_INITIAL_DATE })
         .returning();
       await db.delete(dbTableDeliveryNote).where(eq(dbTableDeliveryNote.id, deletedDeliveryNote.id));
 
@@ -1221,17 +1324,33 @@ test("manage the delivery notes", { annotation: TestAnnotations.ResetTags }, asy
         DELIVERY_NOTE_NUMBER_LABEL,
         InputElementType.Number,
       );
-      await expect(inputDeliveryNoteId).toHaveValue(String(deletedDeliveryNote.id + 1));
-
-      // Another user takes the shown number while the dialog is open
-      const [otherUserDeliveryNote] = await db
-        .insert(dbTableDeliveryNote)
-        .values({ clientId: deliveryNoteClient.id, createdAt: MOCK_INITIAL_DATE })
-        .returning();
-      expect(otherUserDeliveryNote.id).toBe(deletedDeliveryNote.id + 1);
-      const newDeliveryNoteId = otherUserDeliveryNote.id + 1;
+      const newDeliveryNoteId = deletedDeliveryNote.id;
       await expect(inputDeliveryNoteId).toHaveValue(String(newDeliveryNoteId));
-      await db.delete(dbTableDeliveryNote).where(eq(dbTableDeliveryNote.id, otherUserDeliveryNote.id));
+
+      // Another user takes the shown number while the dialog is open, and then deletes it
+      await db.insert(dbTableDeliveryNote).values({
+        clientId: deliveryNoteClient.id,
+        createdAt: MOCK_INITIAL_DATE,
+        deliveryDate: MOCK_INITIAL_DATE,
+        id: newDeliveryNoteId,
+      });
+      await expect(inputDeliveryNoteId).toHaveValue(String(newDeliveryNoteId + 1));
+      await db.delete(dbTableDeliveryNote).where(eq(dbTableDeliveryNote.id, newDeliveryNoteId));
+      await expect(inputDeliveryNoteId).toHaveValue(String(newDeliveryNoteId));
+
+      if (index === 0) {
+        // Closing resets the form, which must neither keep the Cliente nor leave the number empty when it reopens
+        await selectComboboxOption(
+          page,
+          getFormInputByLabel(dialogCreateEditDeliveryNote, CLIENT_LABEL, InputElementType.Combobox),
+          deliveryNoteClient.name,
+          String(deliveryNoteClient.id),
+        );
+        await closeDialog(dialogCreateEditDeliveryNote);
+        await page.goBack();
+        await assertFormLoaded(dialogCreateEditDeliveryNote);
+        await expect(inputDeliveryNoteId).toHaveValue(String(newDeliveryNoteId));
+      }
       await expect(getFormInputByLabel(dialogCreateEditDeliveryNote, DATE_LABEL, InputElementType.Date)).toBeVisible();
       const actualDate = await getDateInputValue(
         getFormInputByLabel(dialogCreateEditDeliveryNote, DATE_LABEL, InputElementType.Date),
@@ -1267,7 +1386,7 @@ test("manage the delivery notes", { annotation: TestAnnotations.ResetTags }, asy
       expect(dbDeliveryNote!.id).toBe(newDeliveryNoteId);
       expect(dbDeliveryNote!.clientId).toBe(deliveryNoteClient.id);
       expect(dbDeliveryNote!.deliveryMethodId).toBe(deliveryMethod.id);
-      expect(isSameAppDay(dbDeliveryNote!.deliveryDate!, MOCK_INITIAL_DATE)).toBeTruthy();
+      expect(isSameAppDay(dbDeliveryNote!.deliveryDate, MOCK_INITIAL_DATE)).toBeTruthy();
     });
   }
 
@@ -1317,8 +1436,21 @@ test("manage the delivery notes", { annotation: TestAnnotations.ResetTags }, asy
 
     // From the last one, so an Albarán serving a Línea twice is deleted before the one that served it first
     const remainingDeliveryNoteIds = (await db.query.dbTableDeliveryNote.findMany()).map(({ id }) => id);
-    for (const deliveryNote of [...mockDeliveryNotes].reverse()) {
-      await workflowDeleteDeliveryNote(page, deliveryNote.id);
+    const deliveryNotesToDelete = [...mockDeliveryNotes].reverse();
+
+    // The closed dialog still holds the Albarán edited last, and must not take it for a missing one once it is deleted
+    await page.goto("/delivery-note");
+    await getTableRowByTestId(tableDeliveryNotes, deliveryNotesToDelete[0].id).getByTestId(BUTTON_EDIT_TEST_ID).click();
+    await assertFormLoaded(dialogCreateEditDeliveryNote);
+    await closeDialog(dialogCreateEditDeliveryNote);
+    const countGetDeliveryNoteByIdQueryErrors = await countTestIdInsertions(
+      page,
+      DIALOG_ERROR_GET_DELIVERY_NOTE_BY_ID_QUERY_TEST_ID,
+    );
+
+    for (const [index, deliveryNote] of deliveryNotesToDelete.entries()) {
+      await workflowDeleteDeliveryNote(page, deliveryNote.id, { isPageOpen: index === 0 });
+      if (index === 0) expect(await countGetDeliveryNoteByIdQueryErrors()).toBe(0);
       remainingDeliveryNoteIds.splice(remainingDeliveryNoteIds.indexOf(deliveryNote.id), 1);
       expect((await db.query.dbTableDeliveryNote.findMany()).map(({ id }) => id).sort((a, b) => a - b)).toEqual(
         remainingDeliveryNoteIds.sort((a, b) => a - b),
@@ -1328,5 +1460,488 @@ test("manage the delivery notes", { annotation: TestAnnotations.ResetTags }, asy
     // The delivered quantity is pending again, up to the ordered quantity
     expect((await getSellOrderLineById(customSellOrderLine.id))?.pendingQuantity).toBe(7);
     expect((await getSellOrderLineById(almostPendingCustomSellOrderLine.id))?.pendingQuantity).toBe(10);
+  });
+});
+
+test("the numbering of the Albaranes shows its gaps, which are filled keeping the dates in order", async ({
+  page,
+  openPage,
+  db,
+}) => {
+  const [previousDeliveryNote, gapDeliveryNote, nextDeliveryNote] = mockPendingDeliveryNotes;
+  expect(previousDeliveryNote.id).toBe(Math.min(...mockDeliveryNotes.map((deliveryNote) => deliveryNote.id)));
+  expect(gapDeliveryNote.id).toBe(previousDeliveryNote.id + 1);
+  expect(nextDeliveryNote.id).toBe(gapDeliveryNote.id + 1);
+  const previousDeliveryDate = previousDeliveryNote.deliveryDate;
+  const nextDeliveryDate = nextDeliveryNote.deliveryDate;
+  // A day is left between them, so a date on each side of the gap is rejected
+  expect(addAppDays(startOfAppDay(previousDeliveryDate), 1).getTime()).toBeLessThan(
+    startOfAppDay(nextDeliveryDate).getTime(),
+  );
+  const gapClient = mockClients.find((client) => client.id === gapDeliveryNote.clientId)!;
+  const pendingSellOrderLine = (await getMockPendingSellOrderLines(gapClient.id)).at(0)!;
+  expect(pendingSellOrderLine).toBeDefined();
+
+  const cardGapsWarning = page.getByTestId(CARD_DELIVERY_NOTE_GAPS_WARNING_TEST_ID);
+  const linksGap = cardGapsWarning.getByRole("link");
+  const getLinkGap = (deliveryNoteId: number) =>
+    cardGapsWarning.getByRole("link", { name: DELIVERY_NOTE_GAP_LABEL(deliveryNoteId), exact: true });
+  const comboboxDeliveryNoteGap = page.getByTestId(COMBOBOX_DELIVERY_NOTE_GAP_TEST_ID);
+  const inputDeliveryDate = getFormInputByLabel(dialogCreateEditDeliveryNote, DATE_LABEL, InputElementType.Date);
+  const beforePreviousMessage = DELIVERY_DATE_BEFORE_PREVIOUS_MESSAGE(
+    previousDeliveryNote.id,
+    formatDate(previousDeliveryDate)!,
+  );
+  const afterNextMessage = DELIVERY_DATE_AFTER_NEXT_MESSAGE(nextDeliveryNote.id, formatDate(nextDeliveryDate)!);
+  const getFillGapUrl = (deliveryNoteId: number) =>
+    `/delivery-note?createDeliveryNote=true&fillDeliveryNoteGapId=${deliveryNoteId}`;
+  const lastDeliveryNote = mockDeliveryNotes.at(-1)!;
+  expect(lastDeliveryNote.id).toBe(Math.max(...mockDeliveryNotes.map((deliveryNote) => deliveryNote.id)));
+
+  await test.step("the mocked Albaranes leave no gap", async () => {
+    await page.goto("/delivery-note");
+    await expect(getTableRowByTestId(tableDeliveryNotes, gapDeliveryNote.id)).toBeVisible();
+    await expect(cardGapsWarning).toHaveCount(0);
+  });
+
+  await test.step("deleting an Albarán in the middle leaves a gap, shown on the pages of the Albaranes and of invoicing", async () => {
+    await workflowDeleteDeliveryNote(page, gapDeliveryNote.id);
+    for (const url of ["/delivery-note", "/create-delivery-note", "/invoicing"]) {
+      await page.goto(url);
+      await expect(linksGap).toHaveText([DELIVERY_NOTE_GAP_LABEL(gapDeliveryNote.id)]);
+    }
+  });
+
+  await test.step("the numbers up to the last imported Albarán are not gaps, and can not be filled", async () => {
+    const setLastImportedDeliveryNoteId = async (lastImportedDeliveryNoteId: number | null) =>
+      db.update(dbTableConfiguration).set({ lastImportedDeliveryNoteId });
+
+    await setLastImportedDeliveryNoteId(gapDeliveryNote.id);
+    await page.goto("/delivery-note");
+    await expect(getTableRowByTestId(tableDeliveryNotes, nextDeliveryNote.id)).toBeVisible();
+    await expect(cardGapsWarning).toHaveCount(0);
+    await page.goto(getFillGapUrl(gapDeliveryNote.id));
+    await assertFormLoaded(dialogCreateEditDeliveryNote);
+    await workflowSubmitDeliveryNoteDialog(page, { client: gapClient, deliveryDate: nextDeliveryDate });
+    await expectRejectedToast(page, {
+      code: "BAD_REQUEST",
+      message: DELIVERY_NOTE_NOT_A_GAP_MESSAGE(gapDeliveryNote.id),
+      procedurePath: "deliveryNote.create",
+    });
+    expect(await getDeliveryNote({ id: gapDeliveryNote.id })).toBeUndefined();
+
+    await setLastImportedDeliveryNoteId(null);
+    await page.goto("/delivery-note");
+    await expect(linksGap).toHaveText([DELIVERY_NOTE_GAP_LABEL(gapDeliveryNote.id)]);
+  });
+
+  await test.step("a Máquina sees the gaps, but can not fill them", async () => {
+    const machine = mockMachines.find((current) => current.deletedAt === null)!;
+    const machinePage = await openPage({ machineId: machine.id, userMode: UserMode.Machine });
+    await machinePage.goto("/delivery-note");
+    const machineCardGapsWarning = machinePage.getByTestId(CARD_DELIVERY_NOTE_GAPS_WARNING_TEST_ID);
+    await expect(
+      machineCardGapsWarning.getByText(DELIVERY_NOTE_GAP_LABEL(gapDeliveryNote.id), { exact: true }),
+    ).toBeVisible();
+    await expect(machineCardGapsWarning.getByRole("link")).toHaveCount(0);
+  });
+
+  await test.step("a gap filled by another user while the pending sell order lines are sent is not filled twice", async () => {
+    const previousPendingQuantity = (await getSellOrderLineById(pendingSellOrderLine.id))!.pendingQuantity;
+    await workflowOpenCreateDeliveryNoteForClient(page, gapClient);
+    await workflowStageSingleSellOrderLine(page, pendingSellOrderLine.id);
+    await selectComboboxOption(
+      page,
+      comboboxDeliveryNoteGap,
+      DELIVERY_NOTE_GAP_LABEL(gapDeliveryNote.id),
+      String(gapDeliveryNote.id),
+    );
+
+    await holdRequestWhile({
+      page,
+      procedurePath: "deliveryNote.createWithLines",
+      send: async () => getButtonSubmitFormDeliveryNote(page).click(),
+      meanwhile: async () =>
+        inAnotherTab(page, async (anotherPage) => {
+          await anotherPage.goto(getFillGapUrl(gapDeliveryNote.id));
+          await workflowSubmitDeliveryNoteDialog(anotherPage, { client: gapClient });
+          await expectSingleSuccessToast(anotherPage, DELIVERY_NOTE_CREATED_MESSAGE);
+        }),
+    });
+    await expectRejectedToast(page, {
+      code: "BAD_REQUEST",
+      message: DELIVERY_NOTE_NOT_A_GAP_MESSAGE(gapDeliveryNote.id),
+      procedurePath: "deliveryNote.createWithLines",
+    });
+
+    expect(await getDeliveryNoteLinesByDeliveryNoteId(gapDeliveryNote.id)).toHaveLength(0);
+    expect((await getSellOrderLineById(pendingSellOrderLine.id))?.pendingQuantity).toBe(previousPendingQuantity);
+    expect(await getDeliveryNote({ id: lastDeliveryNote.id + 1 })).toBeUndefined();
+    // The gap it had picked is gone, so it is not sent to a taken number again
+    await expect(comboboxDeliveryNoteGap).toHaveCount(0);
+    await expect(cardGapsWarning).toHaveCount(0);
+  });
+
+  await test.step("fill the gap with the pending sell order lines, dated as the next Albarán", async () => {
+    await workflowDeleteDeliveryNote(page, gapDeliveryNote.id);
+    await workflowOpenCreateDeliveryNoteForClient(page, gapClient);
+    await workflowStageSingleSellOrderLine(page, pendingSellOrderLine.id);
+    await selectComboboxOption(
+      page,
+      comboboxDeliveryNoteGap,
+      DELIVERY_NOTE_GAP_LABEL(gapDeliveryNote.id),
+      String(gapDeliveryNote.id),
+    );
+    await getButtonSubmitFormDeliveryNote(page).click();
+    await expectSingleSuccessToast(page, DELIVERY_NOTE_CREATED_MESSAGE);
+
+    const filledDeliveryNote = await getDeliveryNote({ id: gapDeliveryNote.id });
+    expect(filledDeliveryNote?.clientId).toBe(gapClient.id);
+    expect(isSameAppDay(filledDeliveryNote!.deliveryDate, nextDeliveryDate)).toBeTruthy();
+    expect(
+      (await getDeliveryNoteLinesByDeliveryNoteId(gapDeliveryNote.id)).map((line) => line.sellOrderLineId),
+    ).toEqual([pendingSellOrderLine.id]);
+    expect(await getDeliveryNote({ id: lastDeliveryNote.id + 1 })).toBeUndefined();
+    await expect(cardGapsWarning).toHaveCount(0);
+    await expect(comboboxDeliveryNoteGap).toHaveCount(0);
+  });
+
+  await test.step("any user fills a gap from the Albarán dialog, only between the days of its neighbours", async () => {
+    await workflowDeleteDeliveryNote(page, gapDeliveryNote.id);
+    await setUserMode(page, UserMode.User);
+    await page.goto("/delivery-note");
+    await getLinkGap(gapDeliveryNote.id).click();
+    await expect(page).toHaveURL(getFillGapUrl(gapDeliveryNote.id));
+    await assertFormLoaded(dialogCreateEditDeliveryNote);
+    await expect(
+      getFormInputByLabel(dialogCreateEditDeliveryNote, DELIVERY_NOTE_NUMBER_LABEL, InputElementType.Number),
+    ).toHaveValue(String(gapDeliveryNote.id));
+    await expect(inputDeliveryDate).toHaveAttribute("data-value", nextDeliveryDate.toISOString());
+
+    // Closing must not turn the dialog of the gap into the one of the next number while it fades out, and the next
+    // Albarán opened is not given the number nor the date of the gap
+    const inputDeliveryNoteId = getFormInputByLabel(
+      dialogCreateEditDeliveryNote,
+      DELIVERY_NOTE_NUMBER_LABEL,
+      InputElementType.Number,
+    );
+    await closeDialogKeepingItsContents(dialogCreateEditDeliveryNote);
+    await page.getByRole("link", { name: DELIVERY_NOTE_CREATE_TITLE, exact: true }).click();
+    await assertFormLoaded(dialogCreateEditDeliveryNote);
+    await expect(inputDeliveryNoteId).toHaveValue(String(await getNextDeliveryNoteId()));
+    await expect(inputDeliveryDate).not.toHaveAttribute("data-value", nextDeliveryDate.toISOString());
+    await closeDialogKeepingItsContents(dialogCreateEditDeliveryNote);
+    await getLinkGap(gapDeliveryNote.id).click();
+    await assertFormLoaded(dialogCreateEditDeliveryNote);
+    await expect(inputDeliveryNoteId).toHaveValue(String(gapDeliveryNote.id));
+    await expect(inputDeliveryDate).toHaveAttribute("data-value", nextDeliveryDate.toISOString());
+
+    await selectComboboxOption(
+      page,
+      getFormInputByLabel(dialogCreateEditDeliveryNote, CLIENT_LABEL, InputElementType.Combobox),
+      gapClient.name,
+      String(gapClient.id),
+    );
+    const futureDate = addAppDays(new Date(), 1);
+    await selectDateInputDate(page, inputDeliveryDate, futureDate);
+    await assertFormSchemaErrors(dialogCreateEditDeliveryNote, createDeliveryNoteSchema, {
+      clientId: gapClient.id,
+      deliveryDate: startOfAppDay(futureDate),
+      deliveryMethodId: null,
+      id: gapDeliveryNote.id,
+    });
+    await expect(dialogCreateEditDeliveryNote.getByText(DELIVERY_DATE_IN_FUTURE_MESSAGE)).toBeVisible();
+
+    for (const [deliveryDate, message] of [
+      [addAppDays(previousDeliveryDate, -1), beforePreviousMessage],
+      [addAppDays(nextDeliveryDate, 1), afterNextMessage],
+    ] as const) {
+      await workflowSubmitDeliveryNoteDialog(page, { deliveryDate });
+      await expectRejectedToast(page, { code: "BAD_REQUEST", message, procedurePath: "deliveryNote.create" });
+    }
+    expect(await getDeliveryNote({ id: gapDeliveryNote.id })).toBeUndefined();
+
+    // The day of the previous Albarán is the earliest one the gap can have
+    await workflowSubmitDeliveryNoteDialog(page, { deliveryDate: previousDeliveryDate });
+    await expectSingleSuccessToast(page, DELIVERY_NOTE_CREATED_MESSAGE);
+    await expect(page).toHaveURL(`/delivery-note?editDeliveryNoteId=${gapDeliveryNote.id}`);
+    const filledDeliveryNote = await getDeliveryNote({ id: gapDeliveryNote.id });
+    expect(filledDeliveryNote?.clientId).toBe(gapClient.id);
+    expect(isSameAppDay(filledDeliveryNote!.deliveryDate, previousDeliveryDate)).toBeTruthy();
+    await expect(cardGapsWarning).toHaveCount(0);
+    await setUserMode(page, UserMode.Admin);
+  });
+
+  await test.step("a gap link kept after the gap is filled, or one past the last Albarán, fills nothing", async () => {
+    for (const deliveryNoteId of [gapDeliveryNote.id, lastDeliveryNote.id + 1]) {
+      await page.goto(getFillGapUrl(deliveryNoteId));
+      await workflowSubmitDeliveryNoteDialog(page, { client: gapClient });
+      await expectRejectedToast(page, {
+        code: "BAD_REQUEST",
+        message: DELIVERY_NOTE_NOT_A_GAP_MESSAGE(deliveryNoteId),
+        procedurePath: "deliveryNote.create",
+      });
+    }
+    expect(isSameAppDay((await getDeliveryNote({ id: gapDeliveryNote.id }))!.deliveryDate, previousDeliveryDate)).toBe(
+      true,
+    );
+    expect(await getDeliveryNote({ id: lastDeliveryNote.id + 1 })).toBeUndefined();
+  });
+
+  await test.step("a new date of an Albarán stays between the days of its neighbours", async () => {
+    await workflowOpenEditDeliveryNote(page, gapDeliveryNote.id);
+    for (const [deliveryDate, message] of [
+      [addAppDays(previousDeliveryDate, -1), beforePreviousMessage],
+      [addAppDays(nextDeliveryDate, 1), afterNextMessage],
+    ] as const) {
+      await workflowSubmitDeliveryNoteDialog(page, { deliveryDate });
+      await expectRejectedToast(page, { code: "BAD_REQUEST", message, procedurePath: "deliveryNote.update" });
+    }
+    expect(isSameAppDay((await getDeliveryNote({ id: gapDeliveryNote.id }))!.deliveryDate, previousDeliveryDate)).toBe(
+      true,
+    );
+
+    // The day of the next Albarán is the latest one it can have
+    await workflowSubmitDeliveryNoteDialog(page, { deliveryDate: nextDeliveryDate });
+    await expectSingleSuccessToast(page, DELIVERY_NOTE_EDITED_MESSAGE);
+    expect(isSameAppDay((await getDeliveryNote({ id: gapDeliveryNote.id }))!.deliveryDate, nextDeliveryDate)).toBe(
+      true,
+    );
+  });
+
+  await test.step("an Albarán already out of order keeps being edited, though no new day fits it", async () => {
+    const outOfOrderIndex = mockDeliveryNotes.findIndex(
+      (_, index) =>
+        index > 0 &&
+        index < mockDeliveryNotes.length - 1 &&
+        startOfAppDay(mockDeliveryNotes[index - 1].deliveryDate) >
+          startOfAppDay(mockDeliveryNotes[index + 1].deliveryDate),
+    );
+    expect(outOfOrderIndex, "The mock data should have Albaranes out of order, as the migrated ones").toBeGreaterThan(
+      0,
+    );
+    const [beforeDeliveryNote, outOfOrderDeliveryNote, afterDeliveryNote] = mockDeliveryNotes.slice(
+      outOfOrderIndex - 1,
+      outOfOrderIndex + 2,
+    );
+    expect([beforeDeliveryNote.id + 1, afterDeliveryNote.id - 1]).toEqual([
+      outOfOrderDeliveryNote.id,
+      outOfOrderDeliveryNote.id,
+    ]);
+    const invoice = mockInvoices.find((current) => current.id === outOfOrderDeliveryNote.invoiceId);
+    const deliveryMethod = mockDeliveryMethods.find(
+      (current) => current.deletedAt === null && current.id !== outOfOrderDeliveryNote.deliveryMethodId,
+    )!;
+
+    const dialog = await workflowOpenEditDeliveryNote(page, outOfOrderDeliveryNote.id);
+    await selectComboboxOption(
+      page,
+      getFormInputByLabel(dialog, DELIVERY_METHOD_LABEL, InputElementType.Combobox),
+      deliveryMethod.name,
+      String(deliveryMethod.id),
+    );
+    await workflowSubmitDeliveryNoteDialog(page, {});
+    await expectSingleSuccessToast(page, DELIVERY_NOTE_EDITED_MESSAGE);
+    expect(await getDeliveryNote({ id: outOfOrderDeliveryNote.id })).toMatchObject({
+      deliveryDate: outOfOrderDeliveryNote.deliveryDate,
+      deliveryMethodId: deliveryMethod.id,
+    });
+
+    await workflowOpenEditDeliveryNote(page, outOfOrderDeliveryNote.id);
+    for (const [deliveryDate, message] of [
+      [
+        afterDeliveryNote.deliveryDate,
+        DELIVERY_DATE_BEFORE_PREVIOUS_MESSAGE(beforeDeliveryNote.id, formatDate(beforeDeliveryNote.deliveryDate)!),
+      ],
+      [
+        beforeDeliveryNote.deliveryDate,
+        DELIVERY_DATE_AFTER_NEXT_MESSAGE(afterDeliveryNote.id, formatDate(afterDeliveryNote.deliveryDate)!),
+      ],
+    ] as const) {
+      await workflowSubmitDeliveryNoteDialog(page, { deliveryDate });
+      await expectRejectedToast(page, { code: "BAD_REQUEST", message, procedurePath: "deliveryNote.update" });
+    }
+    expect((await getDeliveryNote({ id: outOfOrderDeliveryNote.id }))?.deliveryDate).toEqual(
+      outOfOrderDeliveryNote.deliveryDate,
+    );
+    // Its Factura lists the date, which did not change
+    if (invoice !== undefined) {
+      expect(await getInvoiceById(invoice.id)).toMatchObject({ accounted: invoice.accounted, sent: invoice.sent });
+    }
+  });
+
+  await test.step("consecutive gaps both end at the next Albarán, which here leaves them no day", async () => {
+    await workflowDeleteDeliveryNote(page, gapDeliveryNote.id);
+    await workflowDeleteDeliveryNote(page, nextDeliveryNote.id);
+    const followingDeliveryNote = mockDeliveryNotes.find((current) => current.id === nextDeliveryNote.id + 1)!;
+    expect(startOfAppDay(followingDeliveryNote.deliveryDate) < startOfAppDay(previousDeliveryDate)).toBe(true);
+    const gapLabels = [DELIVERY_NOTE_GAP_LABEL(gapDeliveryNote.id), DELIVERY_NOTE_GAP_LABEL(nextDeliveryNote.id)];
+    await expect(linksGap).toHaveText(gapLabels);
+
+    await workflowOpenCreateDeliveryNoteForClient(page, gapClient);
+    await expect(linksGap).toHaveText(gapLabels);
+    await openCombobox(comboboxDeliveryNoteGap);
+    await assertComboboxOptionTexts(page, gapLabels);
+    await closeCombobox(page);
+
+    for (const deliveryNoteId of [gapDeliveryNote.id, nextDeliveryNote.id]) {
+      await page.goto(getFillGapUrl(deliveryNoteId));
+      await assertFormLoaded(dialogCreateEditDeliveryNote);
+      await expect(inputDeliveryDate).toHaveAttribute("data-value", followingDeliveryNote.deliveryDate.toISOString());
+      await workflowSubmitDeliveryNoteDialog(page, { client: gapClient });
+      await expectRejectedToast(page, {
+        code: "BAD_REQUEST",
+        message: beforePreviousMessage,
+        procedurePath: "deliveryNote.create",
+      });
+    }
+  });
+
+  await test.step("a new Albarán is not dated before the last one, and a gap between Albaranes of one day takes that day", async () => {
+    const lastDeliveryDate = lastDeliveryNote.deliveryDate;
+    const beforeLastMessage = DELIVERY_DATE_BEFORE_PREVIOUS_MESSAGE(lastDeliveryNote.id, formatDate(lastDeliveryDate)!);
+    await page.goto("/delivery-note?createDeliveryNote=true");
+    await workflowSubmitDeliveryNoteDialog(page, { client: gapClient, deliveryDate: addAppDays(lastDeliveryDate, -1) });
+    await expectRejectedToast(page, {
+      code: "BAD_REQUEST",
+      message: beforeLastMessage,
+      procedurePath: "deliveryNote.create",
+    });
+
+    // The rejected one took no number
+    const [sameDayGapId, sameDayNextId] = [lastDeliveryNote.id + 1, lastDeliveryNote.id + 2];
+    for (const deliveryNoteId of [sameDayGapId, sameDayNextId]) {
+      await page.goto("/delivery-note?createDeliveryNote=true");
+      await workflowSubmitDeliveryNoteDialog(page, { client: gapClient, deliveryDate: lastDeliveryDate });
+      await expectSingleSuccessToast(page, DELIVERY_NOTE_CREATED_MESSAGE);
+      await expect(page).toHaveURL(`/delivery-note?editDeliveryNoteId=${deliveryNoteId}`);
+    }
+
+    await workflowDeleteDeliveryNote(page, sameDayGapId);
+    await getLinkGap(sameDayGapId).click();
+    for (const [index, [deliveryDate, message]] of (
+      [
+        [addAppDays(lastDeliveryDate, -1), beforeLastMessage],
+        [
+          addAppDays(lastDeliveryDate, 1),
+          DELIVERY_DATE_AFTER_NEXT_MESSAGE(sameDayNextId, formatDate(lastDeliveryDate)!),
+        ],
+      ] as const
+    ).entries()) {
+      await workflowSubmitDeliveryNoteDialog(page, { client: index === 0 ? gapClient : undefined, deliveryDate });
+      await expectRejectedToast(page, { code: "BAD_REQUEST", message, procedurePath: "deliveryNote.create" });
+    }
+    await workflowSubmitDeliveryNoteDialog(page, { deliveryDate: lastDeliveryDate });
+    await expectSingleSuccessToast(page, DELIVERY_NOTE_CREATED_MESSAGE);
+    expect(isSameAppDay((await getDeliveryNote({ id: sameDayGapId }))!.deliveryDate, lastDeliveryDate)).toBe(true);
+    await expect(linksGap).toHaveText([
+      DELIVERY_NOTE_GAP_LABEL(gapDeliveryNote.id),
+      DELIVERY_NOTE_GAP_LABEL(nextDeliveryNote.id),
+    ]);
+  });
+
+  await test.step("the numbers before the first Albarán are not gaps, and can not be filled", async () => {
+    await workflowDeleteDeliveryNote(page, previousDeliveryNote.id);
+    await expect(getTableRowByTestId(tableDeliveryNotes, lastDeliveryNote.id)).toBeVisible();
+    await expect(cardGapsWarning).toHaveCount(0);
+
+    await page.goto(getFillGapUrl(previousDeliveryNote.id));
+    await workflowSubmitDeliveryNoteDialog(page, { client: gapClient });
+    await expectRejectedToast(page, {
+      code: "BAD_REQUEST",
+      message: DELIVERY_NOTE_NOT_A_GAP_MESSAGE(previousDeliveryNote.id),
+      procedurePath: "deliveryNote.create",
+    });
+    expect(await getDeliveryNote({ id: previousDeliveryNote.id })).toBeUndefined();
+  });
+
+  // Last, as it moves the clock of the page
+  await test.step("a page left open overnight dates a new Albarán on the new day", async () => {
+    await page.goto("/delivery-note");
+    const nextDay = addAppDays(MOCK_INITIAL_DATE, 1);
+    await page.clock.setSystemTime(nextDay);
+    await page.clock.runFor(TODAY_CHECK_INTERVAL_MS);
+    await page.getByRole("link", { name: DELIVERY_NOTE_CREATE_TITLE, exact: true }).click();
+    await assertFormLoaded(dialogCreateEditDeliveryNote);
+    expect(isSameAppDay((await getDateInputValue(inputDeliveryDate))!, nextDay)).toBe(true);
+  });
+});
+
+test("Albaranes sent at the same time take consecutive numbers, and a gap is filled once", async ({
+  page,
+  openPage,
+}) => {
+  const pages = [page, await openPage({ userMode: UserMode.User })];
+  const pendingSellOrderLines = await getMockPendingSellOrderLines();
+  expect(pendingSellOrderLines.length).toBeGreaterThanOrEqual(pages.length * 2);
+  const getClientOfLine = (sellOrderLine: (typeof pendingSellOrderLines)[number]) =>
+    mockClients.find((client) => client.id === getMockSellOrderById(sellOrderLine.sellOrderId)!.clientId)!;
+  const stageLines = async (sellOrderLines: typeof pendingSellOrderLines) => {
+    for (const [index, currentPage] of pages.entries()) {
+      await workflowOpenCreateDeliveryNoteForClient(currentPage, getClientOfLine(sellOrderLines[index]));
+      await workflowStageSingleSellOrderLine(currentPage, sellOrderLines[index].id);
+    }
+  };
+  const submitTogether = async () =>
+    sendRequestsTogether({
+      procedurePath: "deliveryNote.createWithLines",
+      requests: pages.map((currentPage) => ({
+        page: currentPage,
+        send: async () => getButtonSubmitFormDeliveryNote(currentPage).click(),
+      })),
+    });
+  const getDeliveredSellOrderLineIds = async (deliveryNoteIds: Array<number>) =>
+    (await Promise.all(deliveryNoteIds.map(async (id) => getDeliveryNoteLinesByDeliveryNoteId(id))))
+      .flat()
+      .map((line) => line.sellOrderLineId)
+      .sort((a, b) => a! - b!);
+  const lastDeliveryNoteId = Math.max(...mockDeliveryNotes.map((deliveryNote) => deliveryNote.id));
+
+  await test.step("two Albaranes sent at the same time take the next two numbers", async () => {
+    const sellOrderLines = pendingSellOrderLines.slice(0, pages.length);
+    await stageLines(sellOrderLines);
+    await submitTogether();
+    for (const currentPage of pages) {
+      await expectSingleSuccessToast(currentPage, DELIVERY_NOTE_CREATED_MESSAGE);
+    }
+    expect(await getDeliveredSellOrderLineIds([lastDeliveryNoteId + 1, lastDeliveryNoteId + 2])).toEqual(
+      sellOrderLines.map((line) => line.id).sort((a, b) => a - b),
+    );
+    expect(await getDeliveryNote({ id: lastDeliveryNoteId + 3 })).toBeUndefined();
+  });
+
+  await test.step("two users filling the same gap at the same time do not both fill it", async () => {
+    const gapDeliveryNoteId = mockPendingDeliveryNotes[1].id;
+    await workflowDeleteDeliveryNote(page, gapDeliveryNoteId);
+    const sellOrderLines = pendingSellOrderLines.slice(pages.length, pages.length * 2);
+    await stageLines(sellOrderLines);
+    for (const currentPage of pages) {
+      await selectComboboxOption(
+        currentPage,
+        currentPage.getByTestId(COMBOBOX_DELIVERY_NOTE_GAP_TEST_ID),
+        DELIVERY_NOTE_GAP_LABEL(gapDeliveryNoteId),
+        String(gapDeliveryNoteId),
+      );
+    }
+    await submitTogether();
+
+    const toastTypes = await Promise.all(
+      pages.map(async (currentPage) => {
+        await expect(getToasts(currentPage)).toHaveCount(1);
+        return getToastType(getToasts(currentPage).first());
+      }),
+    );
+    const rejectedIndex = toastTypes.indexOf(ToastType.Error);
+    expect(rejectedIndex, "One of them fills the gap and the other one is rejected").not.toBe(-1);
+    expect(toastTypes.filter((type) => type === ToastType.Success)).toHaveLength(1);
+    await expectRejectedToast(pages[rejectedIndex], {
+      code: "BAD_REQUEST",
+      message: DELIVERY_NOTE_NOT_A_GAP_MESSAGE(gapDeliveryNoteId),
+      procedurePath: "deliveryNote.createWithLines",
+    });
+    await expectSingleSuccessToast(pages[1 - rejectedIndex], DELIVERY_NOTE_CREATED_MESSAGE);
+
+    expect(await getDeliveredSellOrderLineIds([gapDeliveryNoteId])).toEqual([sellOrderLines[1 - rejectedIndex].id]);
+    expect(await getDeliveryNote({ id: lastDeliveryNoteId + 3 })).toBeUndefined();
   });
 });

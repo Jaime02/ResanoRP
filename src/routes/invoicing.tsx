@@ -1,6 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { z } from "zod";
 
+import DeliveryNoteGapsWarning from "@/components/delivery-note-gaps-warning";
 import TableInvoice from "@/components/table/invoice";
 import { UserMode } from "@/contexts/app-context";
 import { preloadLiveQueries } from "@/lib/preload-live-queries";
@@ -31,5 +32,10 @@ export const Route = createFileRoute("/invoicing")({
 function RouteComponent() {
   const { createInvoice, [TABLE_INVOICE_TEST_ID]: tableInvoiceState } = Route.useSearch();
 
-  return <TableInvoice className="mx-auto" state={tableInvoiceState} createInvoice={createInvoice} />;
+  return (
+    <>
+      <DeliveryNoteGapsWarning />
+      <TableInvoice className="mx-auto" state={tableInvoiceState} createInvoice={createInvoice} />
+    </>
+  );
 }

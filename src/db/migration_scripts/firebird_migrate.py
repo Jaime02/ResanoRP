@@ -321,6 +321,10 @@ def firebird_migrate_albaran(migrated_pagos_ids: OldRefToNewId, client_id_map: I
                 )
         # The tables were analyzed while empty after the commit above, which makes the planner nest loops over every line
         postgres_cursor.execute("ANALYZE delivery_note, delivery_note_line")
+        # Prisma left numbers unused, and the Albaranes of the ignored Clientes are skipped
+        postgres_cursor.execute(
+            'UPDATE configuration SET "lastImportedDeliveryNoteId" = (SELECT MAX(id) FROM delivery_note)'
+        )
         assign_part_reference_clients(postgres_cursor)
         price_sell_order_lines_from_albaranes(postgres_cursor, albaran_prices_by_sell_order_line_id)
         # Prisma priced each Albarán on its own. A Línea keeps its price only where it differs from its Pedido de venta,

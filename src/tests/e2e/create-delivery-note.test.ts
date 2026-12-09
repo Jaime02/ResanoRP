@@ -694,6 +694,8 @@ for (const client of clientsWithPendingLines) {
       const createdDeliveryNote = (await getDeliveryNotes()).find(
         (deliveryNote) => !previousDeliveryNoteIds.includes(deliveryNote.id),
       )!;
+      // The Albaranes rejected before it took no number, so the numbering has no gaps
+      expect(createdDeliveryNote.id).toBe(Math.max(...previousDeliveryNoteIds) + 1);
       return getDeliveryNoteLinesByDeliveryNoteId(createdDeliveryNote.id);
     };
     const expectDeliveryNoteRejected = async (stagedQuantities: Array<[BaseSellOrderLine, number]>) => {
@@ -1831,7 +1833,7 @@ for (const client of clientsWithPendingLines) {
 
       const [newDeliveryNote] = await db
         .insert(dbTableDeliveryNote)
-        .values({ clientId: client.id, createdAt: new Date() })
+        .values({ clientId: client.id, createdAt: new Date(), deliveryDate: new Date() })
         .returning();
       await appendWhile(
         newDeliveryNote.id,

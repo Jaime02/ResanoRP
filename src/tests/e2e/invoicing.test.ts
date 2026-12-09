@@ -119,7 +119,7 @@ function getTableInvoiceDeliveryNotes(table: Locator, invoiceId: number): Locato
 function getClientDeliveryNotes(clientId: number) {
   return mockPendingDeliveryNotes
     .filter((deliveryNote) => deliveryNote.clientId === clientId)
-    .sort((a, b) => a.deliveryDate!.getTime() - b.deliveryDate!.getTime());
+    .sort((a, b) => a.deliveryDate.getTime() - b.deliveryDate.getTime());
 }
 
 test("create, change and delete invoices", async ({ page, db }) => {
@@ -129,9 +129,9 @@ test("create, change and delete invoices", async ({ page, db }) => {
   // Cliente out
   const otherClientDeliveryNote = mockPendingDeliveryNotes.find((deliveryNote) => deliveryNote.clientId !== client.id);
   expect(otherClientDeliveryNote).toBeDefined();
-  const endDate = otherClientDeliveryNote!.deliveryDate!;
+  const endDate = otherClientDeliveryNote!.deliveryDate;
   const invoicedDeliveryNotes = clientDeliveryNotes.filter(
-    (deliveryNote) => deliveryNote.deliveryDate! <= endOfAppDay(endDate),
+    (deliveryNote) => deliveryNote.deliveryDate <= endOfAppDay(endDate),
   );
   expect(invoicedDeliveryNotes.length).toBeGreaterThan(0);
   expect(invoicedDeliveryNotes.length).toBeLessThan(clientDeliveryNotes.length);
@@ -372,7 +372,7 @@ test("create, change and delete invoices", async ({ page, db }) => {
     await selectDateInputDate(
       page,
       getFormInputByLabel(dialogCreateInvoice, TO_LABEL, InputElementType.Date),
-      firstDeliveryNote.deliveryDate!,
+      firstDeliveryNote.deliveryDate,
     );
     await assertTablePendingDeliveryNotes(dialogCreateInvoice, [firstDeliveryNote]);
 
@@ -384,7 +384,7 @@ test("create, change and delete invoices", async ({ page, db }) => {
     await assertTablePendingDeliveryNotes(
       dialogCreateInvoice,
       mockPendingDeliveryNotes.filter(
-        (deliveryNote) => deliveryNote.deliveryDate! <= endOfAppDay(firstDeliveryNote.deliveryDate!),
+        (deliveryNote) => deliveryNote.deliveryDate <= endOfAppDay(firstDeliveryNote.deliveryDate),
       ),
     );
     await expect(getFormInputByLabel(dialogCreateInvoice, FROM_LABEL, InputElementType.Date)).toHaveAttribute(
@@ -393,7 +393,7 @@ test("create, change and delete invoices", async ({ page, db }) => {
     );
     await expect(getFormInputByLabel(dialogCreateInvoice, TO_LABEL, InputElementType.Date)).toHaveAttribute(
       "data-value",
-      startOfAppDay(firstDeliveryNote.deliveryDate!).toISOString(),
+      startOfAppDay(firstDeliveryNote.deliveryDate).toISOString(),
     );
   });
 
@@ -402,7 +402,7 @@ test("create, change and delete invoices", async ({ page, db }) => {
     const dateWithoutDeliveryNotes = MOCK_INITIAL_DATE;
     expect(
       mockPendingDeliveryNotes.some((deliveryNote) =>
-        isSameAppDay(deliveryNote.deliveryDate!, dateWithoutDeliveryNotes),
+        isSameAppDay(deliveryNote.deliveryDate, dateWithoutDeliveryNotes),
       ),
     ).toBe(false);
 
@@ -502,7 +502,7 @@ test("create, change and delete invoices", async ({ page, db }) => {
       );
       await assertTablePendingDeliveryNotes(
         dialogCreateInvoice,
-        mockPendingDeliveryNotes.filter((deliveryNote) => deliveryNote.deliveryDate! <= endOfAppDay(endDate)),
+        mockPendingDeliveryNotes.filter((deliveryNote) => deliveryNote.deliveryDate <= endOfAppDay(endDate)),
       );
 
       // Picking the Cliente fills in the start of the range from its Albaranes, but keeps the picked end
@@ -550,8 +550,8 @@ test("create, change and delete invoices", async ({ page, db }) => {
 
     const invoice = await workflowCreateInvoice(page, {
       client: getMockClientById(deliveryNote.clientId)!,
-      endDate: deliveryNote.deliveryDate!,
-      startDate: deliveryNote.deliveryDate!,
+      endDate: deliveryNote.deliveryDate,
+      startDate: deliveryNote.deliveryDate,
     });
     expect(invoice.deliveryNotes.map((invoiceDeliveryNote) => invoiceDeliveryNote.id)).toEqual([deliveryNote.id]);
 
@@ -653,7 +653,7 @@ test("the pending delivery notes are paged without keeping the page in the url",
     )
     .returning();
   const pendingDeliveryNotes = [
-    ...[...mockPendingDeliveryNotes].sort((a, b) => a.deliveryDate!.getTime() - b.deliveryDate!.getTime()),
+    ...[...mockPendingDeliveryNotes].sort((a, b) => a.deliveryDate.getTime() - b.deliveryDate.getTime()),
     ...newDeliveryNotes,
   ];
   const pageCount = Math.ceil(pendingDeliveryNotes.length / PENDING_DELIVERY_NOTES_PAGE_SIZE);

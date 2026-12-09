@@ -25,6 +25,10 @@ interface TablePartTransactionsProps extends PublicBaseTableProps<TPartStockReco
   rows?: Array<TPartStockRecord>;
 }
 
+const TRANSACTION_TYPE_COLUMN_SIZE = 200;
+const STOCK_COLUMN_SIZE = 120;
+const ORIGIN_COLUMN_SIZE = 380;
+
 const columnHelper = createTableColumnHelper<TPartStockRecord>();
 
 export default function TablePartTransactions({ partId, rows, ...props }: TablePartTransactionsProps) {
@@ -38,7 +42,7 @@ export default function TablePartTransactions({ partId, rows, ...props }: TableP
         cell: ({ row }) => <TransactionTypeDisplay transaction={row.original.transaction} />,
         header: TRANSACTION_LABEL,
         id: "transactionType",
-        size: 200,
+        size: TRANSACTION_TYPE_COLUMN_SIZE,
       }),
       columnHelper.display({
         cell: ({ row }) => (
@@ -54,7 +58,7 @@ export default function TablePartTransactions({ partId, rows, ...props }: TableP
         ),
         header: STOCK_LABEL,
         id: "stock",
-        size: 120,
+        size: STOCK_COLUMN_SIZE,
         meta: { dataType: CellDataType.Number },
       }),
       columnHelper.display({
@@ -73,7 +77,7 @@ export default function TablePartTransactions({ partId, rows, ...props }: TableP
         cell: ({ row }) => <TransactionOperationDisplay transaction={row.original.transaction} />,
         header: ORIGIN_LABEL,
         id: "origin",
-        size: 380,
+        size: ORIGIN_COLUMN_SIZE,
       }),
     ],
     [],

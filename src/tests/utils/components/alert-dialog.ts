@@ -8,6 +8,28 @@ export async function closeDialog(dialog: Locator) {
   await expect(dialog).not.toBeVisible();
 }
 
+// Closing clears the url a dialog is built from, and the values it shows must not change while it fades out.
+// Read on every frame, as the fade out is too short for a retried assertion to tell them apart
+export async function closeDialogKeepingItsContents(dialog: Locator) {
+  const recording = await dialog.evaluateHandle((element) => {
+    const recorded = { contents: new Set<string>(), isClosed: false };
+    const record = () => {
+      if (!element.isConnected) {
+        recorded.isClosed = true;
+        return;
+      }
+      const inputValues = [...element.querySelectorAll("input")].map((input) => input.value);
+      recorded.contents.add([(element as HTMLElement).innerText, ...inputValues].join("\n"));
+      requestAnimationFrame(record);
+    };
+    record();
+    return recorded;
+  });
+  await closeDialog(dialog);
+  await expect.poll(async () => recording.evaluate((recorded) => recorded.isClosed)).toBe(true);
+  expect(await recording.evaluate((recorded) => [...recorded.contents])).toHaveLength(1);
+}
+
 export async function openAndConfirmAlertDialog(page: Page, trigger: Locator, dialogContentId: string) {
   await expect(trigger).toBeVisible();
   await expect(trigger).toBeEnabled();

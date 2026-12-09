@@ -8,7 +8,7 @@ import CreateDeliveryNoteLineDialog from "@/components/dialog/create-delivery-no
 import DialogPartTag from "@/components/dialog/delivery-note-line-tag";
 import BaseTable from "@/components/table/base-table";
 import { NUMBER_CLASS_NAME } from "@/components/table/class-names";
-import { createTableColumnHelper } from "@/components/table/column-helper";
+import { DEFAULT_DESCRIPTION_COLUMN_SIZE, createTableColumnHelper } from "@/components/table/column-helper";
 import EditablePartPriceCell from "@/components/table/editable-part-price-cell";
 import { Button } from "@/components/ui/button";
 import ButtonLink from "@/components/ui/button-link";
@@ -107,7 +107,7 @@ export default function TableDeliveryNoteLine({
         header: DESCRIPTION_LABEL,
         id: "description",
         enableResizing: true,
-        size: 600,
+        size: DEFAULT_DESCRIPTION_COLUMN_SIZE,
       }),
       columnHelper.accessor("quantity", {
         header: QUANTITY_LABEL,

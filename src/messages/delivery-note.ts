@@ -62,6 +62,17 @@ export const SELL_ORDER_LINE_NOT_OF_CLIENT_MESSAGE = (sellOrderLineId: number) =
   `La Línea de pedido de venta ${sellOrderLineId} no es del Cliente del Albarán`;
 export const CLIENT_SPLITS_SELL_ORDERS_MESSAGE = "Este Cliente no admite Pedidos distintos en el mismo Albarán";
 export const DELIVERY_NOTE_FILE_GENERATED_MESSAGE = "Albarán generado";
+export const DELIVERY_DATE_IN_FUTURE_MESSAGE = "La fecha del Albarán no puede ser posterior a hoy";
+export const DELIVERY_DATE_BEFORE_PREVIOUS_MESSAGE = (deliveryNoteId: number, deliveryDate: string) =>
+  `La fecha no puede ser anterior a la del Albarán ${deliveryNoteId} (${deliveryDate})`;
+export const DELIVERY_DATE_AFTER_NEXT_MESSAGE = (deliveryNoteId: number, deliveryDate: string) =>
+  `La fecha no puede ser posterior a la del Albarán ${deliveryNoteId} (${deliveryDate})`;
+export const DELIVERY_NOTE_NOT_A_GAP_MESSAGE = (deliveryNoteId: number) =>
+  `El número ${deliveryNoteId} no es un hueco de la numeración de Albaranes`;
+export const DELIVERY_NOTE_GAPS_WARNING_TITLE = "Hay huecos en la numeración de los Albaranes";
+export const DELIVERY_NOTE_GAPS_WARNING_MESSAGE = "Crea un Albarán en cada número que falta:";
+export const DELIVERY_NOTE_GAP_LABEL = (deliveryNoteId: number) => `Hueco ${deliveryNoteId}`;
+export const NEXT_DELIVERY_NOTE_NUMBER_LABEL = "Siguiente número";
 export const STAGE_LINE_LABEL = "Añadir al Albarán";
 export const UNSTAGE_LINE_LABEL = "Quitar del Albarán";
 export const REMOVE_LABEL_GROUP_LABEL = "Quitar grupo de Etiquetas";

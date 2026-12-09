@@ -1,6 +1,6 @@
 import type { InitialQueryBuilder } from "@tanstack/react-db";
-import { count, eq, useLiveQuery, max, materialize } from "@tanstack/react-db";
-import { useEffect, useState } from "react";
+import { count, eq, gt, useLiveQuery, max, materialize } from "@tanstack/react-db";
+import { useMemo } from "react";
 
 import clientCollection from "@/collections/client";
 import deliveryNoteCollection from "@/collections/delivery-note";
@@ -10,37 +10,45 @@ import partCollection from "@/collections/part";
 import partReferenceCollection from "@/collections/part-reference";
 import sellOrderCollection from "@/collections/sell-order";
 import sellOrderLineCollection from "@/collections/sell-order-line";
+import { getDeliveryNoteGaps } from "@/lib/delivery-note";
+import type { TDeliveryNoteGap } from "@/lib/delivery-note";
 import { optionalLiveQuery } from "@/lib/preload-live-queries";
+import { useQueryConfiguration } from "@/queries/configuration";
 import type { TSort } from "@/schemas";
 import type { TDeliveryNoteFilters } from "@/schemas/delivery-note";
 import { getFilterValue } from "@/schemas/utils";
-import trpc from "@/trpc/trpc-client";
 import { DEFAULT_PAGINATION, type TBaseQueryProps } from "@/types";
 
+// The server numbers a new Albarán after the highest one, see getNextDeliveryNoteId
 export function useQueryNextDeliveryNoteId({ skip = false }: { skip?: boolean } = {}): number | null {
-  const [nextId, setNextId] = useState<number | null>(null);
-
-  // A delivery note created by another user moves the sequence, and arrives here as a new max id
-  const { data: maxIdData } = useLiveQuery((q) => {
+  const { data: maxIdData, isReady } = useLiveQuery((q) => {
     if (skip) return undefined;
     return q
       .from({ deliveryNote: deliveryNoteCollection })
       .select(({ deliveryNote }) => ({ maxId: max(deliveryNote.id) }));
   });
-  const maxId = maxIdData?.at(0)?.maxId;
+  if (skip || !isReady) return null;
+  return (maxIdData?.at(0)?.maxId ?? 0) + 1;
+}
 
-  useEffect(() => {
-    if (skip) return;
-    let ignore = false;
-    void trpc.deliveryNote.nextId.query().then((id) => {
-      if (!ignore) setNextId(id);
-    });
-    return () => {
-      ignore = true;
-    };
-  }, [skip, maxId]);
-
-  return skip ? null : nextId;
+export function useQueryDeliveryNoteGaps(): { data: Array<TDeliveryNoteGap>; isLoading: boolean } {
+  const { data: configuration, isLoading: isLoadingConfiguration } = useQueryConfiguration();
+  const lastImportedDeliveryNoteId = configuration?.lastImportedDeliveryNoteId ?? null;
+  const { data, isLoading } = useLiveQuery((q) => {
+    // Without the last imported Albarán, its history would show as gaps
+    if (isLoadingConfiguration) return undefined;
+    const query = q.from({ deliveryNote: deliveryNoteCollection });
+    return (
+      lastImportedDeliveryNoteId === null
+        ? query
+        : query.where(({ deliveryNote }) => gt(deliveryNote.id, lastImportedDeliveryNoteId))
+    ).select(({ deliveryNote }) => ({ deliveryDate: deliveryNote.deliveryDate, id: deliveryNote.id }));
+  });
+  const deliveryNoteGaps = useMemo(
+    () => getDeliveryNoteGaps(data ?? [], lastImportedDeliveryNoteId),
+    [data, lastImportedDeliveryNoteId],
+  );
+  return { data: deliveryNoteGaps, isLoading: isLoadingConfiguration || isLoading };
 }
 
 const DEFAULT_SORTING: Array<TSort> = [{ id: "id", desc: true }];

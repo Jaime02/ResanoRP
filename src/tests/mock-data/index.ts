@@ -134,6 +134,7 @@ export const mockConfigurations: Array<BaseConfiguration> = [
     id: 1,
     invoiceFootnote: "Pie de factura de prueba",
     invoiceSenderEmail: "facturas@empresa-ejemplo.test",
+    lastImportedDeliveryNoteId: null,
     legalName: "Empresa Ejemplo S.L.",
     phone: "900 000 000",
     postalCode: "00000",

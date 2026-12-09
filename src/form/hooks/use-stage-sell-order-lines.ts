@@ -8,6 +8,7 @@ import log from "@/logging/log";
 import { LogMessages, LoggerLevels } from "@/logging/types";
 import { DELIVERY_NOTE_CREATED_MESSAGE, LINES_ADDED_TO_DELIVERY_NOTE_MESSAGE } from "@/messages/delivery-note";
 import { useQueryClientById } from "@/queries/client";
+import { useQueryDeliveryNoteGaps } from "@/queries/delivery-note";
 import { useQueryPendingSellOrderLines } from "@/queries/sell-order-line";
 import type { TPendingSellOrderLine } from "@/queries/sell-order-line";
 import { appendLinesToDeliveryNoteSchema, createDeliveryNoteWithLinesSchema } from "@/schemas/delivery-note";
@@ -49,6 +50,7 @@ export function useStageSellOrderLinesForm({ defaultClientId, onSubmit }: UseSta
       clientId: defaultClientId ?? (null as number | null),
       deliveryMethodId: null as number | null,
       deliveryNoteId: null as number | null,
+      fillDeliveryNoteGapId: null as number | null,
       stagedSellOrderLines: undefined as Array<TStagedSellOrderLine> | undefined,
     },
     listeners: {
@@ -70,6 +72,7 @@ export function useStageSellOrderLinesForm({ defaultClientId, onSubmit }: UseSta
           ? await showToastOnTRPCMutation({
               mutation: trpc.deliveryNote.createWithLines.mutate({
                 ...value,
+                id: value.fillDeliveryNoteGapId ?? undefined,
                 stagedSellOrderLines,
               } as TCreateDeliveryNoteWithLines),
               onSuccess: { title: DELIVERY_NOTE_CREATED_MESSAGE },
@@ -87,6 +90,7 @@ export function useStageSellOrderLinesForm({ defaultClientId, onSubmit }: UseSta
         return;
       }
       form.setFieldValue("stagedSellOrderLines", undefined);
+      form.setFieldValue("fillDeliveryNoteGapId", null);
       setStageSellOrderLinesFormMode(StageSellOrderLinesFormMode.CreateNewDeliveryNote);
     },
     validators: {
@@ -97,6 +101,19 @@ export function useStageSellOrderLinesForm({ defaultClientId, onSubmit }: UseSta
 
   const clientId = useSelector(form.store, (state) => state.values.clientId);
   const stagedSellOrderLines = useSelector(form.store, (state) => state.values.stagedSellOrderLines);
+  const fillDeliveryNoteGapId = useSelector(form.store, (state) => state.values.fillDeliveryNoteGapId);
+
+  const { data: deliveryNoteGaps, isLoading: isLoadingDeliveryNoteGaps } = useQueryDeliveryNoteGaps();
+  // A gap filled by someone else meanwhile is no longer offered, so the Albarán would keep being sent to a taken number
+  useEffect(() => {
+    if (
+      !isLoadingDeliveryNoteGaps &&
+      fillDeliveryNoteGapId !== null &&
+      !deliveryNoteGaps.some((deliveryNoteGap) => deliveryNoteGap.id === fillDeliveryNoteGapId)
+    ) {
+      form.setFieldValue("fillDeliveryNoteGapId", null);
+    }
+  }, [form, deliveryNoteGaps, isLoadingDeliveryNoteGaps, fillDeliveryNoteGapId]);
 
   const {
     data: pendingSellOrderLines,

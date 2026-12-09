@@ -135,10 +135,10 @@ export default function OtherModels() {
         />
       </TabsContent>
       <TabsContent value={MaintenanceTab.Configuration}>
-        <MaintenanceConfiguration />
-        <ButtonLink testId={BUTTON_LINK_BACKOFFICE_TEST_ID} to="/backoffice" className="self-start">
+        <ButtonLink testId={BUTTON_LINK_BACKOFFICE_TEST_ID} to="/backoffice" className="self-center">
           {BACKOFFICE_LABEL}
         </ButtonLink>
+        <MaintenanceConfiguration />
       </TabsContent>
     </Tabs>
   );

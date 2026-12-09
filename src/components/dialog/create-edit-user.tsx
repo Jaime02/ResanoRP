@@ -6,6 +6,7 @@ import DialogQueryError from "@/components/dialog/query-error";
 import FormUser from "@/form/forms/user";
 import useFormMode from "@/form/hooks/use-form-mode";
 import useUserForm from "@/form/hooks/use-user";
+import useValuesWhileOpen from "@/form/hooks/use-values-while-open";
 import { DIALOG_CREATE_EDIT_USER_TEST_ID, DIALOG_ERROR_GET_USER_BY_ID_QUERY_TEST_ID } from "@/lib/test-ids";
 import {
   USER_CREATE_TITLE,
@@ -20,8 +21,11 @@ interface CreateEditUserDialogProps {
   createUser?: boolean;
 }
 
-export default function CreateEditUserDialog({ editUserId, createUser }: CreateEditUserDialogProps) {
+export default function CreateEditUserDialog(searchProps: CreateEditUserDialogProps) {
   const navigate = useNavigate();
+
+  const open = searchProps.createUser === true || searchProps.editUserId !== undefined;
+  const { createUser, editUserId } = useValuesWhileOpen(open, searchProps);
 
   const formMode = useFormMode({ create: createUser, edit: editUserId !== undefined });
 
@@ -40,7 +44,7 @@ export default function CreateEditUserDialog({ editUserId, createUser }: CreateE
     onSubmit: onClose,
   });
 
-  if (getUserByIdError) {
+  if (open && getUserByIdError) {
     return (
       <DialogQueryError
         testId={DIALOG_ERROR_GET_USER_BY_ID_QUERY_TEST_ID}
@@ -57,7 +61,7 @@ export default function CreateEditUserDialog({ editUserId, createUser }: CreateE
       form={form}
       formMode={formMode}
       validationSchema={validationSchema}
-      open={createUser === true || editUserId !== undefined}
+      open={open}
       onClose={onClose}
       isLoading={isLoading}
       title={

@@ -9,7 +9,13 @@ import PopoverDeletedFilter from "@/components/popover/deleted-filter";
 import type { PublicBaseTableProps } from "@/components/table/base-table";
 import BaseTable from "@/components/table/base-table";
 import CellVerticalList from "@/components/table/cell-vertical-list";
-import { createTableColumnHelper } from "@/components/table/column-helper";
+import {
+  DEFAULT_CITY_COLUMN_SIZE,
+  DEFAULT_CLIENT_COLUMN_SIZE,
+  DEFAULT_EMAIL_COLUMN_SIZE,
+  DEFAULT_TAX_ID_COLUMN_SIZE,
+  createTableColumnHelper,
+} from "@/components/table/column-helper";
 import ButtonLink from "@/components/ui/button-link";
 import { ModelActions } from "@/components/ui/model-actions";
 import { useAppContext } from "@/contexts/app-context";
@@ -74,13 +80,12 @@ export default function TableClient({
         enableSorting: true,
         header: NAME_LABEL,
         enableResizing: true,
-        size: 500,
+        size: DEFAULT_CLIENT_COLUMN_SIZE,
         meta: { dataType: CellDataType.String },
       }),
       columnHelper.accessor("city", {
         enableColumnFilter: true,
-        enableResizing: true,
-        size: 200,
+        size: DEFAULT_CITY_COLUMN_SIZE,
         header: CITY_LABEL,
         meta: { dataType: CellDataType.String },
       }),
@@ -92,8 +97,7 @@ export default function TableClient({
       columnHelper.accessor("taxId", {
         enableColumnFilter: true,
         header: TAX_ID_LABEL,
-        enableResizing: true,
-        size: 140,
+        size: DEFAULT_TAX_ID_COLUMN_SIZE,
         meta: { dataType: CellDataType.String },
       }),
       columnHelper.accessor((row) => row.invoiceEmails.map((email) => email.email).join(", "), {
@@ -106,7 +110,7 @@ export default function TableClient({
         ),
         enableColumnFilter: true,
         enableResizing: true,
-        size: 250,
+        size: DEFAULT_EMAIL_COLUMN_SIZE,
         header: CLIENT_INVOICE_EMAILS_TITLE,
         id: "invoiceEmail",
         meta: { dataType: CellDataType.String },

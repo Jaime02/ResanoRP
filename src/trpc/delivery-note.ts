@@ -2,8 +2,15 @@ import { TRPCError } from "@trpc/server";
 import { eq } from "drizzle-orm";
 
 import type { TDatabase } from "@/db";
+import { AdvisoryLock, takeAdvisoryLock } from "@/db/functions/advisory-lock";
 import { getConfiguration, getConfigurationVatPercentage } from "@/db/functions/configuration";
-import { getDeliveryNoteWithLinesForDocument, getNextDeliveryNoteId } from "@/db/functions/delivery-note";
+import {
+  assertDeliveryDateInOrder,
+  assertDeliveryNoteGap,
+  getDeliveryNoteWithLinesForDocument,
+  getNextDeliveryNoteId,
+  restartDeliveryNoteIdSequence,
+} from "@/db/functions/delivery-note";
 import {
   addSellOrderLinePendingQuantity,
   assertDeliveryNoteHasNoOtherSellOrder,
@@ -18,6 +25,7 @@ import { getSellOrderLineForUpdate } from "@/db/functions/sell-order-line";
 import { dbTableDeliveryNote, dbTableDeliveryNoteLine, dbTableInvoice, dbTableSellOrderLine } from "@/db/schema";
 import { printDeliveryNote } from "@/files/delivery-note";
 import { getSalesDocumentLineWithNotes, getSalesDocumentSellOrderNotes } from "@/files/sales-document";
+import { isSameAppDay } from "@/lib/dates";
 import { sortDeliveryNoteLinesBySellOrder } from "@/lib/delivery-note-line";
 import { formatDate } from "@/lib/formatters";
 import { handleMutationError } from "@/lib/handlers";
@@ -33,6 +41,38 @@ import {
 import type { TStagedSellOrderLine } from "@/schemas/delivery-note";
 import { router, adminProcedure, procedure } from "@/trpc";
 import type { BaseDeliveryNote } from "@/types/delivery-note";
+
+// Takes the next number, or fills the gap of the given id, so the numbering has no holes and its dates are in order
+async function insertDeliveryNote(
+  {
+    id: gapId,
+    deliveryDate: requestedDeliveryDate,
+    ...values
+  }: Omit<typeof dbTableDeliveryNote.$inferInsert, "createdAt" | "deliveryDate"> & { deliveryDate?: Date },
+  tx: TDatabase,
+): Promise<BaseDeliveryNote> {
+  await takeAdvisoryLock(tx, AdvisoryLock.DeliveryNoteNumbering);
+  const nextDeliveryNote = gapId === undefined ? undefined : await assertDeliveryNoteGap(gapId, tx);
+  const id = gapId ?? (await getNextDeliveryNoteId(tx));
+  // Without a date, a gap takes the one of the next Albarán, the latest day it can have
+  const deliveryDate = requestedDeliveryDate ?? nextDeliveryNote?.deliveryDate ?? new Date();
+  await assertDeliveryDateInOrder({ id, deliveryDate }, tx);
+
+  const deliveryNote = (
+    await tx
+      .insert(dbTableDeliveryNote)
+      .values({ ...values, createdAt: new Date(), deliveryDate, id })
+      .returning()
+  ).at(0);
+  if (deliveryNote === undefined) {
+    throw new TRPCError({
+      code: "INTERNAL_SERVER_ERROR",
+      message: "Error al crear el Albarán",
+    });
+  }
+  await restartDeliveryNoteIdSequence(tx);
+  return deliveryNote;
+}
 
 async function insertStagedSellOrderLines(
   deliveryNote: BaseDeliveryNote,
@@ -93,26 +133,13 @@ async function insertStagedSellOrderLines(
 }
 
 export default router({
-  nextId: procedure.query(async ({ ctx }) => getNextDeliveryNoteId(ctx.db)),
   create: procedure
     .meta({ writes: [dbTableDeliveryNote] })
     .input(createDeliveryNoteSchema)
     .mutation(async ({ ctx, input }) =>
       ctx.db.transaction(async (tx) => {
         try {
-          const newDeliveryNote = (
-            await tx
-              .insert(dbTableDeliveryNote)
-              .values({ ...input, createdAt: new Date() })
-              .returning()
-          ).at(0);
-          if (!newDeliveryNote) {
-            throw new TRPCError({
-              code: "INTERNAL_SERVER_ERROR",
-              message: "Error al crear el Albarán",
-            });
-          }
-          return { item: newDeliveryNote };
+          return { item: await insertDeliveryNote(input, tx) };
         } catch (error) {
           handleMutationError({ error });
         }
@@ -124,25 +151,10 @@ export default router({
     .mutation(async ({ ctx, input }) =>
       ctx.db.transaction(async (tx) => {
         try {
-          const deliveryNote = (
-            await tx
-              .insert(dbTableDeliveryNote)
-              .values({
-                clientId: input.clientId,
-                createdAt: new Date(),
-                deliveryDate: new Date(),
-                deliveryMethodId: input.deliveryMethodId,
-              })
-              .returning()
-          ).at(0);
-
-          if (deliveryNote === undefined) {
-            throw new TRPCError({
-              code: "INTERNAL_SERVER_ERROR",
-              message: "Albarán no creado",
-            });
-          }
-
+          const deliveryNote = await insertDeliveryNote(
+            { clientId: input.clientId, deliveryMethodId: input.deliveryMethodId, id: input.id },
+            tx,
+          );
           await insertStagedSellOrderLines(deliveryNote, input.stagedSellOrderLines, tx);
           return { item: deliveryNote };
         } catch (error) {
@@ -180,7 +192,14 @@ export default router({
     .mutation(async ({ ctx, input }) =>
       ctx.db.transaction(async (tx) => {
         try {
+          await takeAdvisoryLock(tx, AdvisoryLock.DeliveryNoteNumbering);
           const previousDeliveryNote = await tx.query.dbTableDeliveryNote.findFirst({ where: { id: input.id } });
+          if (
+            previousDeliveryNote === undefined ||
+            !isSameAppDay(previousDeliveryNote.deliveryDate, input.deliveryDate)
+          ) {
+            await assertDeliveryDateInOrder(input, tx);
+          }
           const updatedDeliveryNote = (
             await tx.update(dbTableDeliveryNote).set(input).where(eq(dbTableDeliveryNote.id, input.id)).returning()
           ).at(0);
@@ -193,7 +212,7 @@ export default router({
           // The Factura lists the delivery date of its Albaranes, so the one the Cliente got no longer matches it
           if (
             updatedDeliveryNote.invoiceId !== null &&
-            previousDeliveryNote.deliveryDate?.getTime() !== updatedDeliveryNote.deliveryDate?.getTime()
+            previousDeliveryNote.deliveryDate.getTime() !== updatedDeliveryNote.deliveryDate.getTime()
           ) {
             await tx
               .update(dbTableInvoice)
@@ -212,6 +231,9 @@ export default router({
     .mutation(async ({ ctx, input }) =>
       ctx.db.transaction(async (tx) => {
         try {
+          // An Albarán created meanwhile would still see this one as the last and leave its number as a gap. Taken
+          // first, as creating does, so both wait for the Líneas de pedido in the same order
+          await takeAdvisoryLock(tx, AdvisoryLock.DeliveryNoteNumbering);
           const deliveryNoteLines = await tx.query.dbTableDeliveryNoteLine.findMany({
             where: { deliveryNoteId: input.id },
           });

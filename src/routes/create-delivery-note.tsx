@@ -5,6 +5,8 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { z } from "zod";
 
 import ComboboxDeliveryNote from "@/components/combobox/delivery-note";
+import ComboboxDeliveryNoteGap from "@/components/combobox/delivery-note-gap";
+import DeliveryNoteGapsWarning from "@/components/delivery-note-gaps-warning";
 import DialogQueryError from "@/components/dialog/query-error";
 import TableDeliveryNote from "@/components/table/delivery-note";
 import { TablePendingSellOrderLines } from "@/components/table/pending-sell-order-lines";
@@ -39,6 +41,7 @@ import {
   COMBOBOX_CLIENT_TEST_ID,
   COMBOBOX_DELIVERY_METHOD_FORM_DELIVERY_NOTE_TEST_ID,
   COMBOBOX_DELIVERY_METHOD_TEST_ID,
+  COMBOBOX_DELIVERY_NOTE_GAP_TEST_ID,
   COMBOBOX_DELIVERY_NOTE_TEST_ID,
   DIALOG_ADD_LINES_TO_EXISTING_DELIVERY_NOTE_CONTENT_TEST_ID,
   DIALOG_ERROR_GET_PENDING_SELL_ORDERS_QUERY_TEST_ID,
@@ -182,6 +185,7 @@ function RouteComponent() {
 
   return (
     <>
+      <DeliveryNoteGapsWarning />
       <FormContextProvider form={form as any} formMode={formMode} validationSchema={validationSchema}>
         {clientNotes !== "" && (
           <>
@@ -263,6 +267,18 @@ function RouteComponent() {
               )}
             />
           )}
+          <form.Field
+            name="fillDeliveryNoteGapId"
+            children={(field) => (
+              <ComboboxDeliveryNoteGap
+                testId={COMBOBOX_DELIVERY_NOTE_GAP_TEST_ID}
+                activeItemId={field.state.value}
+                onValueChange={(value) => {
+                  field.handleChange(value?.id ?? null);
+                }}
+              />
+            )}
+          />
           <AlertDialog
             open={stageSellOrderLinesFormMode === StageSellOrderLinesFormMode.AppendToExistingDeliveryNote}
             onOpenChange={onAddLinesToExistingDeliveryNoteDialogOpenChange}

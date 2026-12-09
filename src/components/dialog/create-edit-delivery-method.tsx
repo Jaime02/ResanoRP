@@ -6,6 +6,7 @@ import DialogQueryError from "@/components/dialog/query-error";
 import FormDeliveryMethod from "@/form/forms/delivery-method";
 import useDeliveryMethodForm from "@/form/hooks/use-delivery-method";
 import useFormMode from "@/form/hooks/use-form-mode";
+import useValuesWhileOpen from "@/form/hooks/use-values-while-open";
 import {
   DIALOG_CREATE_EDIT_DELIVERY_METHOD_TEST_ID,
   DIALOG_ERROR_GET_DELIVERY_METHOD_BY_ID_QUERY_TEST_ID,
@@ -23,11 +24,11 @@ interface CreateEditDeliveryMethodDialogProps {
   editDeliveryMethodId?: number;
 }
 
-export default function CreateEditDeliveryMethodDialog({
-  createDeliveryMethod,
-  editDeliveryMethodId,
-}: CreateEditDeliveryMethodDialogProps) {
+export default function CreateEditDeliveryMethodDialog(searchProps: CreateEditDeliveryMethodDialogProps) {
   const navigate = useNavigate();
+
+  const open = searchProps.createDeliveryMethod === true || searchProps.editDeliveryMethodId !== undefined;
+  const { createDeliveryMethod, editDeliveryMethodId } = useValuesWhileOpen(open, searchProps);
 
   const formMode = useFormMode({ create: createDeliveryMethod, edit: editDeliveryMethodId !== undefined });
 
@@ -50,7 +51,7 @@ export default function CreateEditDeliveryMethodDialog({
     onSubmit: onClose,
   });
 
-  if (getDeliveryMethodByIdError) {
+  if (open && getDeliveryMethodByIdError) {
     return (
       <DialogQueryError
         testId={DIALOG_ERROR_GET_DELIVERY_METHOD_BY_ID_QUERY_TEST_ID}
@@ -64,7 +65,7 @@ export default function CreateEditDeliveryMethodDialog({
   return (
     <MaintenanceDialog
       testId={DIALOG_CREATE_EDIT_DELIVERY_METHOD_TEST_ID}
-      open={createDeliveryMethod === true || editDeliveryMethodId !== undefined}
+      open={open}
       form={form}
       formMode={formMode}
       validationSchema={validationSchema}

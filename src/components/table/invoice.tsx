@@ -8,7 +8,11 @@ import DialogPrintInvoice from "@/components/dialog/print-invoice";
 import DialogUnaccountInvoice from "@/components/dialog/unaccount-invoice";
 import type { PublicBaseTableProps, TBaseTableFeatures } from "@/components/table/base-table";
 import BaseTable from "@/components/table/base-table";
-import { createTableColumnHelper } from "@/components/table/column-helper";
+import {
+  DEFAULT_CLIENT_COLUMN_SIZE,
+  DEFAULT_PRICE_COLUMN_SIZE,
+  createTableColumnHelper,
+} from "@/components/table/column-helper";
 import { TableCellClientName } from "@/components/table/table-cell-client-name";
 import { Button } from "@/components/ui/button";
 import ButtonLink from "@/components/ui/button-link";
@@ -54,6 +58,8 @@ interface TableInvoiceProps extends PublicBaseTableProps<TInvoiceTableRow, TTabl
   createInvoice?: boolean;
 }
 
+const INVOICE_ACTIONS_COLUMN_SIZE = 190;
+
 const columnHelper = createTableColumnHelper<TInvoiceTableRow>();
 
 export default function TableInvoice({
@@ -88,7 +94,7 @@ export default function TableInvoice({
         header: CLIENT_LABEL,
         id: "client",
         enableResizing: true,
-        size: 500,
+        size: DEFAULT_CLIENT_COLUMN_SIZE,
         meta: { dataType: CellDataType.String },
       }),
       columnHelper.accessor((invoice) => invoice.deliveryNotes.length, {
@@ -113,14 +119,14 @@ export default function TableInvoice({
         cell: (info) => formatCents(info.getValue()),
         header: BASE_LABEL,
         id: "taxableBase",
-        size: 100,
+        size: DEFAULT_PRICE_COLUMN_SIZE,
         meta: { dataType: CellDataType.Price },
       }),
       columnHelper.accessor("totalInCents", {
         cell: (info) => formatCents(info.getValue()),
         header: TOTAL_LABEL,
         id: "total",
-        size: 100,
+        size: DEFAULT_PRICE_COLUMN_SIZE,
         meta: { dataType: CellDataType.Price },
       }),
       columnHelper.accessor("accounted", {
@@ -169,7 +175,7 @@ export default function TableInvoice({
                   }
                 />
               ),
-              size: 190,
+              size: INVOICE_ACTIONS_COLUMN_SIZE,
               header: ACTIONS_LABEL,
               id: "actions",
             }),

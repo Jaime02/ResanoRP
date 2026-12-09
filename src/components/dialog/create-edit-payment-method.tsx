@@ -6,6 +6,7 @@ import DialogQueryError from "@/components/dialog/query-error";
 import FormPaymentMethod from "@/form/forms/payment-method";
 import useFormMode from "@/form/hooks/use-form-mode";
 import usePaymentMethodForm from "@/form/hooks/use-payment-method";
+import useValuesWhileOpen from "@/form/hooks/use-values-while-open";
 import {
   DIALOG_CREATE_EDIT_PAYMENT_METHOD_TEST_ID,
   DIALOG_ERROR_GET_PAYMENT_METHOD_BY_ID_QUERY_TEST_ID,
@@ -23,11 +24,11 @@ interface CreateEditPaymentMethodDialogProps {
   createPaymentMethod?: boolean;
 }
 
-export default function CreateEditPaymentMethodDialog({
-  editPaymentMethodId,
-  createPaymentMethod,
-}: CreateEditPaymentMethodDialogProps) {
+export default function CreateEditPaymentMethodDialog(searchProps: CreateEditPaymentMethodDialogProps) {
   const navigate = useNavigate();
+
+  const open = searchProps.createPaymentMethod === true || searchProps.editPaymentMethodId !== undefined;
+  const { createPaymentMethod, editPaymentMethodId } = useValuesWhileOpen(open, searchProps);
 
   const formMode = useFormMode({ create: createPaymentMethod, edit: editPaymentMethodId !== undefined });
 
@@ -50,7 +51,7 @@ export default function CreateEditPaymentMethodDialog({
     onSubmit: onClose,
   });
 
-  if (getPaymentMethodByIdError) {
+  if (open && getPaymentMethodByIdError) {
     return (
       <DialogQueryError
         testId={DIALOG_ERROR_GET_PAYMENT_METHOD_BY_ID_QUERY_TEST_ID}
@@ -67,7 +68,7 @@ export default function CreateEditPaymentMethodDialog({
       form={form}
       formMode={formMode}
       validationSchema={validationSchema}
-      open={createPaymentMethod === true || editPaymentMethodId !== undefined}
+      open={open}
       onClose={onClose}
       isLoading={isLoading}
       title={

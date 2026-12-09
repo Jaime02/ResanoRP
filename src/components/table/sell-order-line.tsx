@@ -9,6 +9,7 @@ import BaseTable from "@/components/table/base-table";
 import { NUMBER_CLASS_NAME } from "@/components/table/class-names";
 import {
   DEFAULT_DESCRIPTION_COLUMN_SIZE,
+  DEFAULT_NOTES_COLUMN_SIZE,
   DEFAULT_STATUS_COLUMN_SIZE,
   createTableColumnHelper,
 } from "@/components/table/column-helper";
@@ -235,7 +236,7 @@ export default function TableSellOrderLine({
         header: NOTES_LABEL,
         id: "notes",
         enableResizing: true,
-        size: 200,
+        size: DEFAULT_NOTES_COLUMN_SIZE,
         meta: { dataType: CellDataType.String, editable: true },
       }),
       columnHelper.display({

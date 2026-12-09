@@ -6,6 +6,7 @@ import DialogQueryError from "@/components/dialog/query-error";
 import FormCoating from "@/form/forms/coating";
 import useCoatingForm from "@/form/hooks/use-coating";
 import useFormMode from "@/form/hooks/use-form-mode";
+import useValuesWhileOpen from "@/form/hooks/use-values-while-open";
 import { DIALOG_CREATE_EDIT_COATING_TEST_ID, DIALOG_ERROR_GET_COATING_BY_ID_QUERY_TEST_ID } from "@/lib/test-ids";
 import {
   COATING_CREATE_TITLE,
@@ -20,8 +21,11 @@ interface CreateEditCoatingDialogProps {
   editCoatingId?: number;
 }
 
-export default function CreateEditCoatingDialog({ createCoating, editCoatingId }: CreateEditCoatingDialogProps) {
+export default function CreateEditCoatingDialog(searchProps: CreateEditCoatingDialogProps) {
   const navigate = useNavigate();
+
+  const open = searchProps.createCoating === true || searchProps.editCoatingId !== undefined;
+  const { createCoating, editCoatingId } = useValuesWhileOpen(open, searchProps);
 
   const requestedFormMode = useFormMode({ create: createCoating, edit: editCoatingId !== undefined });
 
@@ -40,7 +44,7 @@ export default function CreateEditCoatingDialog({ createCoating, editCoatingId }
     onSubmit: onClose,
   });
 
-  if (getCoatingByIdError) {
+  if (open && getCoatingByIdError) {
     return (
       <DialogQueryError
         testId={DIALOG_ERROR_GET_COATING_BY_ID_QUERY_TEST_ID}
@@ -54,7 +58,7 @@ export default function CreateEditCoatingDialog({ createCoating, editCoatingId }
   return (
     <MaintenanceDialog
       testId={DIALOG_CREATE_EDIT_COATING_TEST_ID}
-      open={createCoating === true || editCoatingId !== undefined}
+      open={open}
       form={form}
       formMode={formMode}
       validationSchema={validationSchema}

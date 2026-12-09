@@ -6,6 +6,7 @@ import DialogQueryError from "@/components/dialog/query-error";
 import FormPrinter from "@/form/forms/printer";
 import useFormMode from "@/form/hooks/use-form-mode";
 import usePrinterForm from "@/form/hooks/use-printer";
+import useValuesWhileOpen from "@/form/hooks/use-values-while-open";
 import { DIALOG_CREATE_EDIT_PRINTER_TEST_ID, DIALOG_ERROR_GET_PRINTER_BY_ID_QUERY_TEST_ID } from "@/lib/test-ids";
 import {
   PRINTER_CREATE_TITLE,
@@ -20,8 +21,11 @@ interface CreateEditPrinterDialogProps {
   editPrinterId?: number;
 }
 
-export default function CreateEditPrinterDialog({ createPrinter, editPrinterId }: CreateEditPrinterDialogProps) {
+export default function CreateEditPrinterDialog(searchProps: CreateEditPrinterDialogProps) {
   const navigate = useNavigate();
+
+  const open = searchProps.createPrinter === true || searchProps.editPrinterId !== undefined;
+  const { createPrinter, editPrinterId } = useValuesWhileOpen(open, searchProps);
 
   const formMode = useFormMode({ create: createPrinter, edit: editPrinterId !== undefined });
 
@@ -44,7 +48,7 @@ export default function CreateEditPrinterDialog({ createPrinter, editPrinterId }
     onSubmit: onClose,
   });
 
-  if (getPrinterByIdError) {
+  if (open && getPrinterByIdError) {
     return (
       <DialogQueryError
         testId={DIALOG_ERROR_GET_PRINTER_BY_ID_QUERY_TEST_ID}
@@ -58,7 +62,7 @@ export default function CreateEditPrinterDialog({ createPrinter, editPrinterId }
   return (
     <MaintenanceDialog
       testId={DIALOG_CREATE_EDIT_PRINTER_TEST_ID}
-      open={createPrinter === true || editPrinterId !== undefined}
+      open={open}
       form={form}
       formMode={formMode}
       validationSchema={validationSchema}

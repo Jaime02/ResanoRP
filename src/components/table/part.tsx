@@ -73,6 +73,10 @@ interface TablePartProps extends PublicBaseTableProps<TPartForm, TTablePartState
 
 const DEFAULT_STATE: TTablePartState = { sorts: DEFAULT_PART_SORTING };
 
+const REFERENCES_COLUMN_SIZE = 300;
+const MATERIALS_COLUMN_SIZE = 200;
+const COATING_COLUMN_SIZE = 220;
+
 const columnHelper = createTableColumnHelper<TPartForm>();
 
 export default function TablePart({
@@ -175,7 +179,7 @@ export default function TablePart({
         enableColumnFilter: true,
         header: PART_REFERENCES_TITLE,
         id: "reference",
-        size: 300,
+        size: REFERENCES_COLUMN_SIZE,
         meta: { dataType: CellDataType.String },
       }),
       columnHelper.accessor("description", {
@@ -219,7 +223,7 @@ export default function TablePart({
         enableColumnFilter: true,
         header: MATERIALS_LABEL,
         id: "materials",
-        size: 200,
+        size: MATERIALS_COLUMN_SIZE,
         meta: {
           dataType: CellDataType.String,
           renderFilter: ({ getFilterValue, setFilterValues }) => (
@@ -247,7 +251,7 @@ export default function TablePart({
           ),
           filterFieldName: "coatingId",
         },
-        size: 220,
+        size: COATING_COLUMN_SIZE,
       }),
       columnHelper.accessor((part) => part.stockTransactions.at(0)?.finalQuantity, {
         header: STOCK_LABEL,

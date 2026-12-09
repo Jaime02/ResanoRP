@@ -6,6 +6,7 @@ import DialogQueryError from "@/components/dialog/query-error";
 import FormDeliveryNote from "@/form/forms/delivery-note";
 import useDeliveryNoteForm from "@/form/hooks/use-delivery-note";
 import useFormMode from "@/form/hooks/use-form-mode";
+import useValuesWhileOpen from "@/form/hooks/use-values-while-open";
 import {
   DIALOG_CREATE_EDIT_DELIVERY_NOTE_TEST_ID,
   DIALOG_ERROR_GET_DELIVERY_NOTE_BY_ID_QUERY_TEST_ID,
@@ -23,16 +24,19 @@ interface CreateEditDeliveryNoteDialogProps {
   createDeliveryNote?: boolean;
   createDeliveryNoteLine?: boolean;
   editDeliveryNoteId?: number;
+  fillDeliveryNoteGapId?: number;
   printTagDeliveryNoteLineId?: number;
 }
 
 export default function CreateEditDeliveryNoteDialog({
-  createDeliveryNote,
   createDeliveryNoteLine,
-  editDeliveryNoteId,
   printTagDeliveryNoteLineId,
+  ...searchProps
 }: CreateEditDeliveryNoteDialogProps) {
   const navigate = useNavigate();
+
+  const open = searchProps.createDeliveryNote === true || searchProps.editDeliveryNoteId !== undefined;
+  const { createDeliveryNote, editDeliveryNoteId, fillDeliveryNoteGapId } = useValuesWhileOpen(open, searchProps);
 
   const requestedFormMode = useFormMode({ create: createDeliveryNote, edit: editDeliveryNoteId !== undefined });
 
@@ -43,6 +47,7 @@ export default function CreateEditDeliveryNoteDialog({
           ...prev,
           createDeliveryNote: undefined,
           editDeliveryNoteId: undefined,
+          fillDeliveryNoteGapId: undefined,
         }),
         to: ".",
       }),
@@ -61,6 +66,7 @@ export default function CreateEditDeliveryNoteDialog({
             ...prev,
             createDeliveryNote: undefined,
             editDeliveryNoteId: deliveryNote.id,
+            fillDeliveryNoteGapId: undefined,
           }),
           to: ".",
         });
@@ -72,11 +78,12 @@ export default function CreateEditDeliveryNoteDialog({
 
   const { form, formMode, validationSchema, deliveryNote, isLoading, getDeliveryNoteByIdError } = useDeliveryNoteForm({
     deliveryNoteId: editDeliveryNoteId,
+    fillDeliveryNoteGapId,
     requestedFormMode,
     onSubmit,
   });
 
-  if (getDeliveryNoteByIdError) {
+  if (open && getDeliveryNoteByIdError) {
     return (
       <DialogQueryError
         testId={DIALOG_ERROR_GET_DELIVERY_NOTE_BY_ID_QUERY_TEST_ID}
@@ -90,7 +97,7 @@ export default function CreateEditDeliveryNoteDialog({
   return (
     <MaintenanceDialog
       testId={DIALOG_CREATE_EDIT_DELIVERY_NOTE_TEST_ID}
-      open={createDeliveryNote === true || editDeliveryNoteId !== undefined}
+      open={open}
       title={formMode === FormMode.Create ? DELIVERY_NOTE_CREATE_TITLE : DELIVERY_NOTE_EDIT_TITLE}
       form={form}
       formMode={formMode}

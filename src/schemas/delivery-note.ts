@@ -1,31 +1,38 @@
 import { z } from "zod";
 
+import { endOfAppDay } from "@/lib/dates";
+import { DELIVERY_DATE_IN_FUTURE_MESSAGE } from "@/messages/delivery-note";
 import {
   nullableIdSchema,
   nonZeroQuantitySchema,
+  optionalIdSchema,
   quantitySchema,
   requiredDateSchema,
   requiredIdSchema,
   tableStateSchema,
-  nullableDateSchema,
 } from "@/schemas";
 
+// A later Albarán must not be dated before it, so a date after today would block the ones created until then
 const baseDeliveryNoteSchema = z.object({
-  deliveryDate: requiredDateSchema,
+  deliveryDate: requiredDateSchema.refine((date) => date <= endOfAppDay(new Date()), {
+    error: DELIVERY_DATE_IN_FUTURE_MESSAGE,
+  }),
   deliveryMethodId: nullableIdSchema,
 });
+// The id is only sent to fill a gap of the numbering, otherwise the Albarán takes the next number
 const deliveryNoteCreateFieldsSchema = z.object({
   clientId: requiredIdSchema,
+  id: optionalIdSchema,
 });
 const deliveryNoteUpdateFieldsSchema = z.object({
   id: requiredIdSchema,
 });
 
 export const deliveryNoteSchema = baseDeliveryNoteSchema
-  .extend(deliveryNoteUpdateFieldsSchema.shape)
   .extend(deliveryNoteCreateFieldsSchema.shape)
+  .extend(deliveryNoteUpdateFieldsSchema.shape)
   .extend({
-    deliveryDate: nullableDateSchema,
+    deliveryDate: z.coerce.date(),
     invoiceId: nullableIdSchema,
     createdAt: z.coerce.date(),
   });
@@ -48,8 +55,7 @@ const stagedSellOrderLinesSchema = z
   .pipe(z.array(createDeliveryNoteLineSchema).nonempty());
 export type TStagedSellOrderLine = z.infer<typeof createDeliveryNoteLineSchema>;
 
-export const createDeliveryNoteWithLinesSchema = z.object({
-  clientId: requiredIdSchema,
+export const createDeliveryNoteWithLinesSchema = deliveryNoteCreateFieldsSchema.extend({
   deliveryMethodId: nullableIdSchema,
   stagedSellOrderLines: stagedSellOrderLinesSchema,
 });

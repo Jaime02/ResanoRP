@@ -40,7 +40,7 @@ import type { BaseClient } from "@/types/client";
 import type { BaseDeliveryNote } from "@/types/delivery-note";
 
 export function getDeliveryDatesRange(deliveryNotes: Array<BaseDeliveryNote>) {
-  const deliveryTimes = deliveryNotes.map((deliveryNote) => deliveryNote.deliveryDate!.getTime());
+  const deliveryTimes = deliveryNotes.map((deliveryNote) => deliveryNote.deliveryDate.getTime());
   return { endDate: new Date(Math.max(...deliveryTimes)), startDate: new Date(Math.min(...deliveryTimes)) };
 }
 

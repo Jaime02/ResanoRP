@@ -74,3 +74,34 @@ export async function holdRequestWhile({ page, procedurePath, send, meanwhile }:
   release();
   await sent;
 }
+
+interface SendRequestsTogetherParams {
+  procedurePath: TAppProcedurePath;
+  requests: Array<{ page: Page; send: () => Promise<void> }>;
+}
+
+// Each page sends the request of the procedure from its UI, and the server gets them all at the same time, as if they
+// came from different computers at once. Every `send` can wait for its response, as they are awaited once released
+export async function sendRequestsTogether({ procedurePath, requests }: SendRequestsTogetherParams) {
+  const url = getProcedureUrl(procedurePath);
+  let release!: () => void;
+  const released = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  const sent: Array<Promise<void>> = [];
+  for (const { page, send } of requests) {
+    await page.route(
+      url,
+      async (route) => {
+        await released;
+        await route.fallback();
+      },
+      { times: 1 },
+    );
+    const request = page.waitForRequest(url);
+    sent.push(send());
+    await request;
+  }
+  release();
+  await Promise.all(sent);
+}

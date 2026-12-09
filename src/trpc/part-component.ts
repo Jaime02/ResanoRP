@@ -1,6 +1,7 @@
 import { TRPCError } from "@trpc/server";
-import { and, eq, sql } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
 
+import { AdvisoryLock, takeAdvisoryLock } from "@/db/functions/advisory-lock";
 import { getPartById, isPartInComponentTree } from "@/db/functions/part";
 import { PART_COMPONENT_CONSTRAINT, dbTablePartComponent } from "@/db/schema";
 import { handleMutationError } from "@/lib/handlers";
@@ -14,8 +15,6 @@ import {
 import { partComponentKeySchema, partComponentSchema } from "@/schemas/part-component";
 import type { TPartComponent } from "@/schemas/part-component";
 import { router, adminProcedure } from "@/trpc";
-
-const PART_COMPONENT_LOCK_KEY = 4_242_001;
 
 const uniqueConstraints = [
   {
@@ -39,7 +38,7 @@ export default router({
       ctx.db.transaction(async (tx) => {
         try {
           // Two concurrent inserts (A in B, B in A) would each pass the cycle check on their own snapshot
-          await tx.execute(sql`SELECT pg_advisory_xact_lock(${PART_COMPONENT_LOCK_KEY})`);
+          await takeAdvisoryLock(tx, AdvisoryLock.PartComponent);
           const [parentPart, componentPart] = await Promise.all([
             getPartById(input.parentPartId, tx),
             getPartById(input.componentPartId, tx),

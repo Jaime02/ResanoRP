@@ -2,7 +2,11 @@ import { useMemo } from "react";
 
 import type { PublicBaseTableProps } from "@/components/table/base-table";
 import BaseTable from "@/components/table/base-table";
-import { DEFAULT_DATETIME_COLUMN_SIZE, createTableColumnHelper } from "@/components/table/column-helper";
+import {
+  DEFAULT_DATETIME_COLUMN_SIZE,
+  DEFAULT_DESCRIPTION_COLUMN_SIZE,
+  createTableColumnHelper,
+} from "@/components/table/column-helper";
 import { AUDIT_LOG_PAGE_SIZE, getAuditDocumentLabel, getAuditUserLabel } from "@/lib/backoffice";
 import { DateFormat, formatDate } from "@/lib/formatters";
 import { TABLE_AUDIT_LOG_TEST_ID } from "@/lib/test-ids";
@@ -35,6 +39,13 @@ interface TAuditLogRow extends TBaseModel {
 }
 
 type TableAuditLogProps = Omit<PublicBaseTableProps<TAuditLogRow, TTableAuditLogState>, "onStateChange">;
+
+const AUDIT_ACTION_COLUMN_SIZE = 300;
+const AUDIT_DOCUMENT_COLUMN_SIZE = 220;
+const AUDIT_RESULT_COLUMN_SIZE = 120;
+const AUDIT_USER_COLUMN_SIZE = 220;
+const AUDIT_IP_COLUMN_SIZE = 140;
+const AUDIT_INPUT_COLUMN_SIZE = 400;
 
 const columnHelper = createTableColumnHelper<TAuditLogRow>();
 
@@ -76,15 +87,19 @@ const columns = [
     header: AUDIT_ACTION_LABEL,
     id: "path",
     meta: { dataType: CellDataType.String },
-    size: 300,
+    size: AUDIT_ACTION_COLUMN_SIZE,
   }),
-  columnHelper.accessor("description", { header: AUDIT_DESCRIPTION_LABEL, id: "description", size: 300 }),
+  columnHelper.accessor("description", {
+    header: AUDIT_DESCRIPTION_LABEL,
+    id: "description",
+    size: DEFAULT_DESCRIPTION_COLUMN_SIZE,
+  }),
   columnHelper.accessor("document", {
     enableColumnFilter: true,
     header: AUDIT_DOCUMENT_LABEL,
     id: "document",
     meta: { dataType: CellDataType.String },
-    size: 220,
+    size: AUDIT_DOCUMENT_COLUMN_SIZE,
   }),
   // Checked is the OK, and the in between box the errors
   columnHelper.accessor("result", {
@@ -92,23 +107,23 @@ const columns = [
     header: AUDIT_RESULT_LABEL,
     id: "result",
     meta: { dataType: CellDataType.Boolean, filterFieldName: "ok" },
-    size: 120,
+    size: AUDIT_RESULT_COLUMN_SIZE,
   }),
   columnHelper.accessor("user", {
     enableColumnFilter: true,
     header: AUDIT_USER_LABEL,
     id: "user",
     meta: { dataType: CellDataType.String },
-    size: 220,
+    size: AUDIT_USER_COLUMN_SIZE,
   }),
   columnHelper.accessor("ip", {
     enableColumnFilter: true,
     header: IP_LABEL,
     id: "ip",
     meta: { dataType: CellDataType.String },
-    size: 140,
+    size: AUDIT_IP_COLUMN_SIZE,
   }),
-  columnHelper.accessor("input", { header: AUDIT_INPUT_LABEL, id: "input", size: 400 }),
+  columnHelper.accessor("input", { header: AUDIT_INPUT_LABEL, id: "input", size: AUDIT_INPUT_COLUMN_SIZE }),
 ];
 
 export default function TableAuditLog({ state, ...props }: TableAuditLogProps) {

@@ -14,6 +14,7 @@ import PopoverPartMaterialFilters from "@/components/popover/part-material-filte
 import type { PublicBaseTableProps, TBaseTableFeatures } from "@/components/table/base-table";
 import BaseTable from "@/components/table/base-table";
 import {
+  DEFAULT_CLIENT_COLUMN_SIZE,
   DEFAULT_DESCRIPTION_COLUMN_SIZE,
   DEFAULT_MACHINE_COLUMN_SIZE,
   createTableColumnHelper,
@@ -102,6 +103,10 @@ const DIMENSION_FILTER_IDS = {
   shapeId: "partShapeId",
 } satisfies Record<string, TProductionOrderFilters[number]["id"]>;
 
+const STATUS_COLUMN_SIZE = 180;
+const PART_REFERENCE_COLUMN_SIZE = 280;
+const MACHINE_COLUMN_SIZE = DEFAULT_MACHINE_COLUMN_SIZE + 50;
+
 const columnHelper = createTableColumnHelper<TProductionOrderTableRow>();
 
 export default function TableProductionOrder({
@@ -169,7 +174,7 @@ export default function TableProductionOrder({
           <TableHeaderStatus statuses={PRODUCTION_ORDER_STATUSES} getDisplay={getProductionOrderStatusDisplay} />
         ),
         id: "status",
-        size: 180,
+        size: STATUS_COLUMN_SIZE,
         meta: { dataType: CellDataType.Enum, enumName: "ProductionOrderStatus", filterFieldName: "statuses" },
       }),
       columnHelper.accessor((productionOrder) => productionOrder.part?.references, {
@@ -186,7 +191,7 @@ export default function TableProductionOrder({
             </ButtonLink>
           </ButtonCopyLayout>
         ),
-        size: 280,
+        size: PART_REFERENCE_COLUMN_SIZE,
         enableColumnFilter: true,
         header: REFERENCE_LABEL,
         id: "partReference",
@@ -205,7 +210,7 @@ export default function TableProductionOrder({
         header: CLIENT_LABEL,
         id: "clientName",
         meta: { dataType: CellDataType.String, filterFieldName: "clientName" },
-        size: 200,
+        size: DEFAULT_CLIENT_COLUMN_SIZE,
       }),
       columnHelper.accessor((row) => formatPartDimension(row.part), {
         cell: (info) => (
@@ -350,7 +355,7 @@ export default function TableProductionOrder({
         header: MACHINE_LABEL,
         id: "machineId",
         enableColumnFilter: true,
-        size: DEFAULT_MACHINE_COLUMN_SIZE + 50,
+        size: MACHINE_COLUMN_SIZE,
         meta: {
           dataType: CellDataType.Combobox,
           renderFilter: ({ value, onChange }) => (

@@ -2,7 +2,7 @@
   "type": "base",
   "version": "10",
   "dialect": "postgres",
-  "id": "52806354-c867-478f-bcbc-2b053fb9818d",
+  "id": "34b155aa-fb94-4e1c-ba71-71c809826b4f",
   "prevIds": [
     "00000000-0000-0000-0000-000000000000"
   ],
@@ -3447,6 +3447,19 @@
     {
       "schema": "public",
       "table": "configuration",
+      "name": "lastImportedDeliveryNoteId",
+      "type": "integer",
+      "typeSchema": null,
+      "notNull": false,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
+      "table": "configuration",
       "name": "legalName",
       "type": "text",
       "typeSchema": null,
@@ -3615,7 +3628,7 @@
       "name": "deliveryDate",
       "type": "timestamp with time zone",
       "typeSchema": null,
-      "notNull": false,
+      "notNull": true,
       "dimensions": 0,
       "default": null,
       "generated": null,

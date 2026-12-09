@@ -9,7 +9,13 @@ import DialogSellOrderFile from "@/components/dialog/sell-order-file";
 import PopoverPartPickerFilter from "@/components/popover/part-picker-filter";
 import type { PublicBaseTableProps, TBaseTableFeatures } from "@/components/table/base-table";
 import BaseTable from "@/components/table/base-table";
-import { DEFAULT_REFERENCE_COLUMN_SIZE, createTableColumnHelper } from "@/components/table/column-helper";
+import {
+  DEFAULT_CLIENT_COLUMN_SIZE,
+  DEFAULT_REFERENCE_COLUMN_SIZE,
+  DEFAULT_STATUS_FILTER_COLUMN_SIZE,
+  THREE_BUTTONS_ACTIONS_COLUMN_SIZE,
+  createTableColumnHelper,
+} from "@/components/table/column-helper";
 import { TableCellClientName } from "@/components/table/table-cell-client-name";
 import { TableCellStatus, TableHeaderStatus } from "@/components/table/table-status";
 import ButtonLink from "@/components/ui/button-link";
@@ -83,7 +89,7 @@ export default function TableSellOrder({ testId = TABLE_SELL_ORDER_TEST_ID, stat
         enableColumnFilter: true,
         header: () => <TableHeaderStatus statuses={SELL_ORDER_STATUSES} getDisplay={getSellOrderStatusDisplay} />,
         id: "status",
-        size: 140,
+        size: DEFAULT_STATUS_FILTER_COLUMN_SIZE,
         meta: { dataType: CellDataType.Enum, enumName: "SellOrderStatus", filterFieldName: "statuses" },
       }),
       columnHelper.accessor((sellOrder) => sellOrder.receptionDate, {
@@ -102,7 +108,7 @@ export default function TableSellOrder({ testId = TABLE_SELL_ORDER_TEST_ID, stat
         header: CLIENT_LABEL,
         id: "clientName",
         meta: { dataType: CellDataType.String, filterFieldName: "clientName" },
-        size: 400,
+        size: DEFAULT_CLIENT_COLUMN_SIZE,
       }),
       columnHelper.accessor("clientReference", {
         enableColumnFilter: true,
@@ -154,7 +160,7 @@ export default function TableSellOrder({ testId = TABLE_SELL_ORDER_TEST_ID, stat
                   }
                 />
               ),
-              size: 150,
+              size: THREE_BUTTONS_ACTIONS_COLUMN_SIZE,
               header: ACTIONS_LABEL,
               id: "actions",
             }),

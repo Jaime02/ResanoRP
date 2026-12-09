@@ -6,6 +6,7 @@ import DialogQueryError from "@/components/dialog/query-error";
 import FormRawMaterial from "@/form/forms/raw-material";
 import useFormMode from "@/form/hooks/use-form-mode";
 import useRawMaterialForm from "@/form/hooks/use-raw-material";
+import useValuesWhileOpen from "@/form/hooks/use-values-while-open";
 import {
   DIALOG_CREATE_EDIT_RAW_MATERIAL_TEST_ID,
   DIALOG_ERROR_GET_RAW_MATERIAL_BY_ID_QUERY_TEST_ID,
@@ -23,11 +24,11 @@ interface CreateEditRawMaterialDialogProps {
   editRawMaterialId?: number;
 }
 
-export default function CreateEditRawMaterialDialog({
-  createRawMaterial,
-  editRawMaterialId,
-}: CreateEditRawMaterialDialogProps) {
+export default function CreateEditRawMaterialDialog(searchProps: CreateEditRawMaterialDialogProps) {
   const navigate = useNavigate();
+
+  const open = searchProps.createRawMaterial === true || searchProps.editRawMaterialId !== undefined;
+  const { createRawMaterial, editRawMaterialId } = useValuesWhileOpen(open, searchProps);
 
   const requestedFormMode = useFormMode({ create: createRawMaterial, edit: editRawMaterialId !== undefined });
 
@@ -48,7 +49,7 @@ export default function CreateEditRawMaterialDialog({
     onSubmit: onClose,
   });
 
-  if (getRawMaterialByIdError) {
+  if (open && getRawMaterialByIdError) {
     return (
       <DialogQueryError
         testId={DIALOG_ERROR_GET_RAW_MATERIAL_BY_ID_QUERY_TEST_ID}
@@ -62,7 +63,7 @@ export default function CreateEditRawMaterialDialog({
   return (
     <MaintenanceDialog
       testId={DIALOG_CREATE_EDIT_RAW_MATERIAL_TEST_ID}
-      open={createRawMaterial === true || editRawMaterialId !== undefined}
+      open={open}
       form={form}
       formMode={formMode}
       validationSchema={validationSchema}
