@@ -464,8 +464,11 @@ def firebird_migrate_pedventas(migrated_pagos_ids: OldRefToNewId, client_id_map:
                     "VALUES (%s, %s, %s, %s, %s, %s, %s)",
                     (
                         sell_order_line.cantidad,
+                        # Prisma can mark a Pedido de venta as served while some of its lines still have PENDIENTES
+                        0
+                        if ped_venta.servido
                         # A return has a negative quantity, so what is left of it goes from its quantity up to 0
-                        min(
+                        else min(
                             max(sell_order_line.pendientes, min(sell_order_line.cantidad, 0)),
                             max(sell_order_line.cantidad, 0),
                         ),

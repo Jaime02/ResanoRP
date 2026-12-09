@@ -77,7 +77,6 @@ interface WorkflowRejectCreateWithTakenNameParams<T extends TNamedItem> {
   errorMessage: string;
 }
 
-// Ends with the exact name of the last item typed, as the create forms keep a cancelled draft
 export async function workflowRejectCreateWithTakenName<T extends TNamedItem>({
   page,
   items,

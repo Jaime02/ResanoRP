@@ -139,15 +139,15 @@ def fetch_albaran(migrated_pagos_ids: OldRefToNewId) -> list[FBAlbaran]:
 def fetch_cab_pedventas(migrated_pagos_ids: OldRefToNewId) -> list[FBPedVenta]:
     with get_firebird_cursor() as cursor:
         cursor.execute(
-            "SELECT ID_NUMERO, FECHA, CLIENTE, FORMAPAGO, SPEDIDO FROM CAB_PEDVENTAS"
+            "SELECT ID_NUMERO, FECHA, CLIENTE, FORMAPAGO, SPEDIDO, SERVIDO FROM CAB_PEDVENTAS"
         )
         ped_ventas: list[FBPedVenta] = []
         for row in cursor.fetchall():
-            id_numero, fecha, cliente, formapago, spedido = row
+            id_numero, fecha, cliente, formapago, spedido, servido = row
             if cliente is None or spedido is None:
                 continue
             formapago = migrated_pagos_ids.get(formapago)
-            ped_ventas.append(FBPedVenta(id_numero, fecha, cliente, formapago, spedido))
+            ped_ventas.append(FBPedVenta(id_numero, fecha, cliente, formapago, spedido, servido == "S"))
         return ped_ventas
 
 

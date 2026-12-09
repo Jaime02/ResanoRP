@@ -769,6 +769,19 @@ export const mockSellOrderLines: Array<BaseSellOrderLine> = [
     requestedDeliveryDate: null,
     sellOrderId: 6,
   },
+  {
+    // Client 1, part 4. Pending
+    deletedAt: null,
+    description: null,
+    id: 12,
+    notes: null,
+    partPrice: "12",
+    partReferenceId: 5,
+    pendingQuantity: 4,
+    quantity: 4,
+    requestedDeliveryDate: null,
+    sellOrderId: 1,
+  },
 ];
 
 export const mockDeliveryNotes: Array<BaseDeliveryNote> = [

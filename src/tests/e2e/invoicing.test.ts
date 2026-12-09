@@ -9,7 +9,7 @@ import { UserMode } from "@/contexts/app-context";
 import { getDeliveryNote } from "@/db/functions/delivery-note";
 import { getDeliveryNoteLinesByDeliveryNoteId } from "@/db/functions/delivery-note-line";
 import { dbTableClient, dbTableDeliveryNote, dbTableDeliveryNoteLine, dbTableInvoice } from "@/db/schema";
-import { endOfAppDay, isSameAppDay, startOfAppDay } from "@/lib/dates";
+import { addAppDays, endOfAppDay, isSameAppDay, startOfAppDay } from "@/lib/dates";
 import { formatDate, formatPrice } from "@/lib/formatters";
 import { formatCents, getLineTotalInCents } from "@/lib/prices";
 import {
@@ -545,8 +545,12 @@ test("create, change and delete invoices", async ({ page, db }) => {
     });
     expect(deletedLineTotalInCents).toBeGreaterThan(0);
     const newTotalInCents = (await getDeliveryNoteTotalInCents(deliveryNote.id)) - deletedLineTotalInCents!;
-    // The new date is outside of the invoiced range, and the Albarán must stay in its Factura anyway
-    const newDeliveryDate = MOCK_INITIAL_DATE;
+    // The new date is outside of the invoiced range, and the Albarán must stay in its Factura anyway. It stays before the
+    // next Albarán, which a later date would be rejected for
+    const newDeliveryDate = addAppDays(deliveryNote.deliveryDate, 1);
+    expect(startOfAppDay(newDeliveryDate).getTime()).toBeLessThanOrEqual(
+      startOfAppDay(getMockDeliveryNoteById(deliveryNote.id + 1)!.deliveryDate).getTime(),
+    );
 
     const invoice = await workflowCreateInvoice(page, {
       client: getMockClientById(deliveryNote.clientId)!,

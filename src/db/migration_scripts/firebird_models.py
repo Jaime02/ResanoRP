@@ -34,6 +34,7 @@ class FBPedVenta:
     cliente: int
     formapago: int | None
     spedido: str
+    servido: bool
 
 
 @dataclass

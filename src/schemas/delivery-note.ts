@@ -32,7 +32,7 @@ export const deliveryNoteSchema = baseDeliveryNoteSchema
   .extend(deliveryNoteCreateFieldsSchema.shape)
   .extend(deliveryNoteUpdateFieldsSchema.shape)
   .extend({
-    deliveryDate: z.coerce.date(),
+    deliveryDate: requiredDateSchema,
     invoiceId: nullableIdSchema,
     createdAt: z.coerce.date(),
   });

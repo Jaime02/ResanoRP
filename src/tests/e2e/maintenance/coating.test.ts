@@ -95,9 +95,9 @@ test("manage the Tratamientos", async ({ page, db }) => {
       errorMessage: COATING_NAME_TAKEN_MESSAGE,
     });
 
-    // A cancelled draft is kept
+    // A cancelled draft is discarded
     await openCreateCoating();
-    await expect(getFormInputByLabel(dialogCreateEditCoating, NAME_LABEL)).toHaveValue(activeCoatings.at(-1)!.name);
+    await expect(getFormInputByLabel(dialogCreateEditCoating, NAME_LABEL)).toHaveValue("");
     await closeDialog(dialogCreateEditCoating);
 
     await workflowRejectRenameToTakenName({
