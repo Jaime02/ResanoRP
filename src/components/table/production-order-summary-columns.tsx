@@ -1,6 +1,7 @@
 import DialogBlueprintViewer from "@/components/dialog/blueprint-viewer";
 import ShapeIcon from "@/components/icons/shape";
 import { createTableColumnHelper } from "@/components/table/column-helper";
+import ButtonLink from "@/components/ui/button-link";
 import { formatDate, formatPartDimension } from "@/lib/formatters";
 import { BLUEPRINTS_OF_PART_TITLE } from "@/messages/blueprint";
 import { DESCRIPTION_LABEL, REFERENCE_LABEL, SIZE_LABEL } from "@/messages/common";
@@ -15,6 +16,12 @@ export function getProductionOrderSummaryColumns<TRow extends TProductionOrderSu
   const columnHelper = createTableColumnHelper<TRow>();
   return {
     reference: columnHelper.accessor((row) => row.sellOrderLine?.partReference?.reference, {
+      cell: (info) =>
+        info.getValue() !== undefined ? (
+          <ButtonLink to="/part/$id" params={{ id: info.row.original.part?.id }} target="_blank">
+            {info.getValue()}
+          </ButtonLink>
+        ) : null,
       header: REFERENCE_LABEL,
       id: "partReference",
     }),

@@ -1,4 +1,4 @@
-import { ListPlusIcon } from "lucide-react";
+import { KeyboardMusicIcon, ListPlusIcon } from "lucide-react";
 import { useMemo } from "react";
 
 import BaseTable from "@/components/table/base-table";
@@ -8,6 +8,7 @@ import {
   renderProductionOrderBlueprintViewer,
 } from "@/components/table/production-order-summary-columns";
 import { Button } from "@/components/ui/button";
+import ButtonLink from "@/components/ui/button-link";
 import { ModelActions } from "@/components/ui/model-actions";
 import { PendingScope } from "@/components/ui/pending-scope";
 import { useAppContext } from "@/contexts/app-context";
@@ -22,12 +23,12 @@ import {
   AVAILABLE_PRODUCTION_ORDERS_TITLE,
   NO_AVAILABLE_PRODUCTION_ORDERS_MESSAGE,
   PRODUCTION_ORDER_QUEUED_MESSAGE,
+  PRODUCTION_ORDERS_LABEL,
 } from "@/messages/production-order";
 import type { TMachineAvailableProductionOrder } from "@/queries/production-order";
 import { useQueryMachineAvailableProductionOrders } from "@/queries/production-order";
 import type { TTableState } from "@/schemas";
 import trpc from "@/trpc/trpc-client";
-import { MACHINE_AVAILABLE_PRODUCTION_ORDERS_VISIBLE_ROWS_COUNT } from "@/types/machine";
 
 const columnHelper = createTableColumnHelper<TMachineAvailableProductionOrder>();
 const summaryColumns = getProductionOrderSummaryColumns<TMachineAvailableProductionOrder>();
@@ -89,11 +90,17 @@ export default function TableMachineAvailableProductionOrders() {
     <PendingScope>
       <BaseTable
         testId={TABLE_MACHINE_AVAILABLE_PRODUCTION_ORDERS_TEST_ID}
+        // Shrinks before the dialog does, so that the table scrolls only once the dialog reaches its max height
+        className="min-h-0"
         title={AVAILABLE_PRODUCTION_ORDERS_TITLE}
+        headerEndContent={
+          <ButtonLink to="/production-order">
+            <KeyboardMusicIcon /> {PRODUCTION_ORDERS_LABEL}
+          </ButtonLink>
+        }
         rows={availableProductionOrders}
         columns={columns}
         state={STATE}
-        visibleRowsCount={MACHINE_AVAILABLE_PRODUCTION_ORDERS_VISIBLE_ROWS_COUNT}
         isLoading={isLoading}
         skeletonRowsCount={3}
         noDataMessage={NO_AVAILABLE_PRODUCTION_ORDERS_MESSAGE}

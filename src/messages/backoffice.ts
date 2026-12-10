@@ -1,6 +1,7 @@
 export const BACKOFFICE_LABEL = "Backoffice";
 export const AUDIT_LOG_LABEL = "Auditoría";
 export const ERRORS_LOG_LABEL = "Errores";
+export const DEBUG_LOG_LABEL = "Depuración";
 export const AUDIT_ACTION_LABEL = "Acción";
 export const AUDIT_DESCRIPTION_LABEL = "Descripción";
 export const AUDIT_RESULT_LABEL = "Resultado";

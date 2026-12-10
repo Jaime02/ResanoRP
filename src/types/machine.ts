@@ -7,4 +7,3 @@ export type BaseMachine = InferSelectModel<typeof dbTableMachine>;
 export type BaseMachineSerialized = SerializeDateFields<BaseMachine>;
 
 export const MACHINE_PRODUCTION_HISTORY_PAGE_SIZE = 10;
-export const MACHINE_AVAILABLE_PRODUCTION_ORDERS_VISIBLE_ROWS_COUNT = 5;

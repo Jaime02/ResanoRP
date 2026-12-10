@@ -29,6 +29,7 @@ import {
   PICKER_TREATMENT_HISTORY_PART_TEST_ID,
   POPOVER_CONTENT_TEST_ID,
   SPAN_CURRENT_USER_MODE_TEST_ID,
+  BUTTON_FULL_SCREEN_TEST_ID,
   SPAN_SELL_ORDER_LINES_TOTAL_TEST_ID,
   TABLE_DELIVERY_NOTE_LINE_TEST_ID,
   TABLE_DELIVERY_NOTE_TEST_ID,
@@ -152,6 +153,7 @@ test("login with every user mode", { annotation: TestAnnotations.UserModeNull },
 
     await expect(dialogLogin).toBeVisible();
     await expect(spanCurrentUserMode).toHaveText("");
+    await expect(page.getByTestId(BUTTON_FULL_SCREEN_TEST_ID)).toHaveCount(0);
 
     await dialogLogin.getByRole("button", { name: UserMode.User }).click();
     await expect(dialogLogin).not.toBeVisible();
@@ -219,6 +221,7 @@ test("login with every user mode", { annotation: TestAnnotations.UserModeNull },
 
     await expect(spanCurrentUserMode).toBeVisible();
     await expect(spanCurrentUserMode).toHaveText(UserMode.User);
+    await expect(page.getByTestId(BUTTON_FULL_SCREEN_TEST_ID)).toBeVisible();
   });
 
   for (const selectedMachine of activeMachines) {

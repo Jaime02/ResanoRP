@@ -49,7 +49,7 @@ import {
   TABLE_SELL_ORDER_TEST_ID,
   getCardBlueprintTestId,
 } from "@/lib/test-ids";
-import { printsLogFilePath } from "@/logging/logger";
+import { debugLogFilePath } from "@/logging/logger";
 import { LoggerLevels, LogMessages } from "@/logging/types";
 import { PRICE_LABEL } from "@/messages/common";
 import { BROWSER_PRINTER_LABEL, PRINTER_UNREACHABLE_MESSAGE, SENT_TO_PRINTER_MESSAGE } from "@/messages/printer";
@@ -224,9 +224,9 @@ function getConvertingPrinters() {
   };
 }
 
-function readPrintsLog() {
+function readDebugLog() {
   return fs
-    .readFileSync(printsLogFilePath, "utf-8")
+    .readFileSync(debugLogFilePath, "utf-8")
     .trim()
     .split("\n")
     .map((line) => JSON.parse(line) as { message: string; printerId: number; steps: Array<Record<string, unknown>> });
@@ -284,8 +284,10 @@ test("print the documents on the Impresoras of the server or with the browser", 
     await expectSingleSuccessToast(page, SENT_TO_PRINTER_MESSAGE(PRINTERS.accepting.name));
     await expect(buttonOnce).toBeEnabled();
     const jobOnce = await expectPrintJob(previousJobsCount, { host: PRINTERS.accepting.address });
-    expect(readPrintsLog()).toContainEqual(
+    expect(readDebugLog()).toContainEqual(
       expect.objectContaining({
+        ip: expect.any(String),
+        level: LoggerLevels.debug,
         message: LogMessages.printerPrinted,
         printerId: await getPrinterId(db, PRINTERS.accepting.name),
         steps: expect.arrayContaining([expect.objectContaining({ elapsedMs: expect.any(Number) })]),
@@ -403,7 +405,7 @@ test("print the documents on the Impresoras of the server or with the browser", 
     const dialog = page.getByTestId(DIALOG_PRINT_DELIVERY_NOTE_CONTENT_TEST_ID);
     const [labelJob, laserJob] = readShareJobs();
     const [networkLabelJob] = readRawJobs();
-    const printsLogLength = readPrintsLog().length;
+    const debugLogLength = readDebugLog().length;
 
     // After the jobs of the other printers, so a job gets the Ghostscript as the jobs of other sizes left it
     await inAnotherTab(page, async (anotherPage) => {
@@ -442,8 +444,8 @@ test("print the documents on the Impresoras of the server or with the browser", 
     const printerIds = await Promise.all(
       [labelPrinter, laserPrinter, networkLabelPrinter].map(async ({ name }) => getPrinterId(db, name)),
     );
-    const printed = readPrintsLog()
-      .slice(printsLogLength)
+    const printed = readDebugLog()
+      .slice(debugLogLength)
       .filter(({ message, printerId }) => message === LogMessages.printerPrinted && printerIds.includes(printerId));
     expect(printed).toHaveLength(4);
     for (const { steps } of printed) {

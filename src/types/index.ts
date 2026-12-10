@@ -58,6 +58,7 @@ export enum MaintenanceTab {
 export enum BackofficeTab {
   Audit = "audit",
   Errors = "errors",
+  Debug = "debug",
   Users = "users",
 }
 

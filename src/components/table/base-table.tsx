@@ -321,6 +321,8 @@ export default function BaseTable<TRow extends TBaseModel, TState extends TTable
         }
       }
       tableElement.style.minWidth = tableWidth > scrollerWidth ? "" : `${tableWidth}px`;
+      // Firefox leaves an automatic scrollbar out of the fit-content width, so it would scroll the table sideways
+      scroller.style.scrollbarGutter = scroller.scrollHeight > scroller.clientHeight ? "stable" : "";
     });
     [head, body, scroller, tableElement].forEach((element) => resizeObserver.observe(element));
     return () => resizeObserver.disconnect();

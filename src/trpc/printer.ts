@@ -3,11 +3,12 @@ import { eq } from "drizzle-orm";
 import type { z } from "zod";
 
 import type { TDatabase } from "@/db";
+import { getCaller } from "@/db/functions/user";
 import { dbTablePrinter, PUBLIC_PRINTER_COLUMNS } from "@/db/schema";
 import { pingPrinter, printPdfOnPrinter } from "@/files/printer";
 import { printTrace, traceStep } from "@/files/printer/common";
 import { handleMutationError } from "@/lib/handlers";
-import logger, { printsLogger } from "@/logging/logger";
+import logger from "@/logging/logger";
 import { LogMessages } from "@/logging/types";
 import {
   PRINTER_FILE_UNAVAILABLE_MESSAGE,
@@ -119,6 +120,7 @@ export default router({
     .input(printFileSchema)
     .mutation(async ({ ctx, input }) => {
       const printer = await getPrinter(ctx.db, input.printerId);
+      const caller = await getCaller(ctx.ip, ctx.db);
 
       const startedAt = Date.now();
       const steps: Array<Record<string, unknown>> = [];
@@ -151,16 +153,16 @@ export default router({
         );
       } catch (error) {
         logger.error(LogMessages.printerFileReadFailed, { error, filePath: input.filePath });
-        printsLogger.info(LogMessages.printerFileReadFailed, getPrintDetails());
+        logger.debug(LogMessages.printerFileReadFailed, { ...caller, ...getPrintDetails() });
         throw new TRPCError({ code: "INTERNAL_SERVER_ERROR", message: PRINTER_FILE_UNAVAILABLE_MESSAGE });
       }
 
       try {
         await printTrace.run(steps, async () => printPdfOnPrinter(printer, pdf));
-        printsLogger.info(LogMessages.printerPrinted, getPrintDetails(pdf));
+        logger.debug(LogMessages.printerPrinted, { ...caller, ...getPrintDetails(pdf) });
       } catch (error) {
         logger.error(LogMessages.printerPrintFailed, { ...getPrintDetails(pdf), error });
-        printsLogger.info(LogMessages.printerPrintFailed, getPrintDetails(pdf));
+        logger.debug(LogMessages.printerPrintFailed, { ...caller, ...getPrintDetails(pdf) });
         throw new TRPCError({ code: "INTERNAL_SERVER_ERROR", message: PRINTER_UNREACHABLE_MESSAGE(printer.name) });
       }
     }),

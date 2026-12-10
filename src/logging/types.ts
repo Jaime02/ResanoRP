@@ -9,6 +9,11 @@ export enum LoggerLevels {
   debug = "debug",
 }
 
+export enum LogFile {
+  Errors = "errors",
+  Debug = "debug",
+}
+
 // A conflict is a rejection the procedure already logs as a mutation error
 export const UNLOGGED_HTTP_STATUS_CODE = 409;
 

@@ -6,9 +6,11 @@ import TableAuditLog from "@/components/table/audit-log";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { BACKOFFICE_MAX_LINES, getAuditLogRange, parseLogLine } from "@/lib/backoffice";
 import { formatDate } from "@/lib/formatters";
-import { LIST_ERRORS_LOG_TEST_ID, TABLE_AUDIT_LOG_TEST_ID, TABLE_USER_TEST_ID } from "@/lib/test-ids";
+import { LIST_LOG_TEST_ID, TABLE_AUDIT_LOG_TEST_ID, TABLE_USER_TEST_ID } from "@/lib/test-ids";
+import { LogFile } from "@/logging/types";
 import {
   AUDIT_LOG_LABEL,
+  DEBUG_LOG_LABEL,
   ERRORS_LOG_LABEL,
   USERS_LABEL,
   getAuditLogStartNote,
@@ -20,19 +22,20 @@ import { BackofficeTab } from "@/types";
 
 interface BackofficeProps {
   errors: Array<string>;
+  debug: Array<string>;
 }
 
-function ErrorsLog({ lines }: { lines: Array<string> }) {
+function LogLines({ lines, log }: { lines: Array<string>; log: LogFile }) {
   return (
     <>
       <div className="flex items-center justify-between gap-2">
         <p className="text-muted-foreground">{getLogLinesNote(BACKOFFICE_MAX_LINES)}</p>
-        {lines.length > 0 && <DialogClearLog />}
+        {lines.length > 0 && <DialogClearLog log={log} />}
       </div>
       {lines.length === 0 ? (
         <p>{NO_DATA_MESSAGE}</p>
       ) : (
-        <ul data-testid={LIST_ERRORS_LOG_TEST_ID} className="flex flex-col gap-2">
+        <ul data-testid={LIST_LOG_TEST_ID} className="flex flex-col gap-2">
           {lines.map((line, index) => {
             const { timestamp, level, message, ...meta } = parseLogLine(line);
             return (
@@ -52,7 +55,7 @@ function ErrorsLog({ lines }: { lines: Array<string> }) {
   );
 }
 
-export default function Backoffice({ errors }: BackofficeProps) {
+export default function Backoffice({ errors, debug }: BackofficeProps) {
   const navigate = useNavigate();
   const {
     tab,
@@ -77,6 +80,7 @@ export default function Backoffice({ errors }: BackofficeProps) {
       <TabsList className="self-center">
         <TabsTrigger value={BackofficeTab.Audit}>{AUDIT_LOG_LABEL}</TabsTrigger>
         <TabsTrigger value={BackofficeTab.Errors}>{ERRORS_LOG_LABEL}</TabsTrigger>
+        <TabsTrigger value={BackofficeTab.Debug}>{DEBUG_LOG_LABEL}</TabsTrigger>
         <TabsTrigger value={BackofficeTab.Users}>{USERS_LABEL}</TabsTrigger>
       </TabsList>
       <TabsContent value={BackofficeTab.Audit} className="mx-0">
@@ -88,7 +92,10 @@ export default function Backoffice({ errors }: BackofficeProps) {
         />
       </TabsContent>
       <TabsContent value={BackofficeTab.Errors} className="mx-0">
-        <ErrorsLog lines={errors} />
+        <LogLines lines={errors} log={LogFile.Errors} />
+      </TabsContent>
+      <TabsContent value={BackofficeTab.Debug} className="mx-0">
+        <LogLines lines={debug} log={LogFile.Debug} />
       </TabsContent>
       <TabsContent value={BackofficeTab.Users}>
         <TableUser createUser={createUser} editUserId={editUserId} state={tableUserState} />

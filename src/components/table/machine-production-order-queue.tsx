@@ -201,6 +201,7 @@ export default function TableMachineProductionOrderQueue({
     <PendingScope>
       <BaseTable
         testId={TABLE_MACHINE_PRODUCTION_ORDER_QUEUE_TEST_ID}
+        className="min-h-0"
         rows={productionOrdersQueue}
         columns={columns}
         skeletonRowsCount={3}

@@ -109,6 +109,7 @@ function RouteComponent() {
     }
     if (activeProductionOrder === undefined && userModeMachine && !isLoading) {
       void navigate({
+        replace: true,
         search: (prev) => ({ ...prev, dialogMachineProductionOrderQueueOpen: true }),
         to: ".",
       });

@@ -13,6 +13,7 @@ import { getActivePartSetsUsingPart, getPartById } from "@/db/functions/part";
 import { getPartReferenceById } from "@/db/functions/part-reference";
 import { getSellOrderById } from "@/db/functions/sell-order";
 import { getSellOrderLineById } from "@/db/functions/sell-order-line";
+import { getCaller } from "@/db/functions/user";
 import {
   dbTableBlueprint,
   dbTablePart,
@@ -27,7 +28,7 @@ import { printTrace } from "@/files/printer/common";
 import { handleMutationError } from "@/lib/handlers";
 import { getPartTagName, getTagSellOrder, PartTagSource } from "@/lib/part-tag";
 import type { TTagSellOrder } from "@/lib/part-tag";
-import { printsLogger } from "@/logging/logger";
+import logger from "@/logging/logger";
 import { LogMessages } from "@/logging/types";
 import { PART_IN_ACTIVE_SETS_ERROR_MESSAGE } from "@/messages/part";
 import { requiredIdObjectSchema } from "@/schemas";
@@ -180,7 +181,7 @@ export default router({
   printTag: procedure
     .meta({ writes: [] })
     .input(printTagPartSchema.and(tagPrintIdSchema))
-    .mutation(async ({ input }) => {
+    .mutation(async ({ ctx, input }) => {
       const startedAt = Date.now();
       let reference: string | undefined;
       let partReferenceId: number | null;
@@ -328,11 +329,13 @@ export default router({
           tagName,
         }),
       );
-      printsLogger.info(LogMessages.partTagRendered, {
+      logger.debug(LogMessages.partTagRendered, {
         elapsedMs: Date.now() - startedAt,
         renderElapsedMs: Date.now() - renderStartedAt,
         steps,
         tagName,
+        // Last, so the times above are taken before the lookup
+        ...(await getCaller(ctx.ip, ctx.db)),
       });
     }),
 });

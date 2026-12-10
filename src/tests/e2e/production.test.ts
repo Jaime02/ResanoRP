@@ -16,14 +16,22 @@ import {
   BUTTON_CLOSE_TEST_ID,
   BUTTON_CONFIRM_STOP_PRODUCTION_ORDER_TEST_ID,
   BUTTON_DIALOG_TRIGGER_MACHINE_PRODUCTION_ORDER_QUEUE_TEST_ID,
+  BUTTON_FULL_SCREEN_TEST_ID,
   BUTTON_MOVE_PRODUCTION_ORDER_TO_QUEUE_START_TEST_ID,
   BUTTON_PRINT_TAG_STOP_PRODUCTION_ORDER_TEST_ID,
   BUTTON_REMOVE_PRODUCTION_ORDER_FROM_MACHINE_QUEUE_TEST_ID,
   BUTTON_START_PRODUCTION_ORDER_TEST_ID,
   DIALOG_CONTENT_REMOVE_PRODUCTION_ORDER_FROM_MACHINE_QUEUE_TEST_ID,
+  PDF_VIEWER_TEST_ID,
   TABLE_MACHINE_AVAILABLE_PRODUCTION_ORDERS_TEST_ID,
 } from "@/lib/test-ids";
-import { CLIENT_LABEL, NOTES_LABEL, QUANTITY_LABEL } from "@/messages/common";
+import {
+  CLIENT_LABEL,
+  EXIT_FULL_SCREEN_LABEL,
+  FULL_SCREEN_LABEL,
+  NOTES_LABEL,
+  QUANTITY_LABEL,
+} from "@/messages/common";
 import { PART_NOTES_LABEL } from "@/messages/part";
 import {
   NEXT_PRODUCTION_ORDER_STARTS_ON_STOP_MESSAGE,
@@ -38,6 +46,7 @@ import { DELIVERY_LABEL, SELL_ORDER_LABEL } from "@/messages/sell-order";
 import { ASSIGNABLE_PRODUCTION_ORDER_STATUSES, ProductionOrderStatus } from "@/schemas/production-order";
 import {
   MOCK_INITIAL_DATE,
+  mockBlueprints,
   mockMachineProductionOrderQueues,
   mockMachines,
   mockPartReferences,
@@ -354,6 +363,12 @@ test("a stop keeps what was produced when the production order picked to start n
   const producedQuantityBefore = await getProductionOrderProducedQuantity(productionOrder.id);
 
   await page.getByTestId(BUTTON_DIALOG_TRIGGER_MACHINE_PRODUCTION_ORDER_QUEUE_TEST_ID).click();
+  await dialogContentMachineProductionOrderQueue.getByTestId(BUTTON_CLOSE_TEST_ID).click();
+  // With an active Orden de producción, closing the queue stays on the panel
+  await expect(dialogContentMachineProductionOrderQueue).toBeHidden();
+  await expect(page).toHaveURL(/\/production$/);
+
+  await page.getByTestId(BUTTON_DIALOG_TRIGGER_MACHINE_PRODUCTION_ORDER_QUEUE_TEST_ID).click();
   await getTableRowByTestId(tableMachineProductionOrderQueue, nextProductionOrderId)
     .getByTestId(BUTTON_START_PRODUCTION_ORDER_TEST_ID)
     .click();
@@ -618,7 +633,10 @@ test(
     const earlierId = await insertProductionOrder(partInRange.id, { sellOrderLineId: earlierLine.id });
     const laterWithoutWidthId = await insertProductionOrder(partWithoutWidth.id, { sellOrderLineId: laterLine.id });
     const outOfRangeId = await insertProductionOrder(partOutOfRange.id);
-    const queuedId = await insertProductionOrder(partInRange.id, { queuedMachines: [machine] });
+    const queuedId = await insertProductionOrder(partInRange.id, {
+      queuedMachines: [machine],
+      sellOrderLineId: earlierLine.id,
+    });
     const sharedId = await insertProductionOrder(partInRange.id, { queuedMachines: otherMachines });
     const datedSharedId = await insertProductionOrder(partInRange.id, {
       queuedMachines: [otherMachines[0]],
@@ -673,6 +691,16 @@ test(
       expect(rowIds).not.toContain(queuedId);
       expect(rowIds.slice(0, 2)).toEqual([earlierId, laterWithoutWidthId]);
       expect(rowIds.indexOf(datedSharedId)).toBeLessThan(rowIds.indexOf(sharedId));
+
+      for (const row of [
+        getTableRowByTestId(tableAvailableProductionOrders, earlierId),
+        getTableRowByTestId(tableMachineProductionOrderQueue, queuedId),
+      ]) {
+        await expect(row.getByTestId("partReference").getByRole("link")).toHaveAttribute(
+          "href",
+          `/part/${partInRange.id}`,
+        );
+      }
 
       const cellOtherMachines = getTableRowByTestId(tableAvailableProductionOrders, sharedId).getByTestId(
         "otherMachines",
@@ -753,3 +781,54 @@ test(
     });
   },
 );
+
+test("closing the queue of a machine with no active production order leaves the production panel", async ({ page }) => {
+  await workflowOpenProduction(page, idleMachines[0]);
+
+  for (const close of [
+    async () => dialogContentMachineProductionOrderQueue.getByTestId(BUTTON_CLOSE_TEST_ID).click(),
+    async () => page.keyboard.press("Escape"),
+    // The corner of the page is outside the dialog
+    async () => page.mouse.click(1, 1),
+  ]) {
+    await expect(dialogContentMachineProductionOrderQueue).toBeVisible();
+    await close();
+    await expect(page).toHaveURL("/");
+    await page.goBack();
+  }
+
+  // Opening the queue by itself adds no history entry, which would bring the panel back
+  await expect(dialogContentMachineProductionOrderQueue).toBeVisible();
+  await page.goBack();
+  await expect(page).not.toHaveURL(/\/production/);
+});
+
+test("a machine browses in full screen, which a blueprint leaves again on its own", async ({ page }) => {
+  const machine = busyMachines.find(({ activeProductionOrderId }) => {
+    const { partId } = mockProductionOrders.find(({ id }) => id === activeProductionOrderId)!;
+    return mockBlueprints.some((blueprint) => blueprint.partId === partId);
+  })!;
+  const buttonFullScreen = page.getByTestId(BUTTON_FULL_SCREEN_TEST_ID);
+  // While not in full screen the viewer's buttons are in the header of its card, next to the viewer
+  const pdfViewer = page.getByTestId(PDF_VIEWER_TEST_ID).first();
+
+  await workflowOpenProduction(page, machine);
+
+  await test.step("the header puts the page in full screen", async () => {
+    await expect(buttonFullScreen).toHaveAccessibleName(FULL_SCREEN_LABEL);
+    await buttonFullScreen.click();
+    await expect(buttonFullScreen).toHaveAccessibleName(EXIT_FULL_SCREEN_LABEL);
+  });
+
+  await test.step("a blueprint goes in full screen and back to the page in full screen", async () => {
+    await page.getByRole("button", { name: FULL_SCREEN_LABEL, exact: true }).first().click();
+    await pdfViewer.getByRole("button", { name: EXIT_FULL_SCREEN_LABEL }).click();
+    await expect(pdfViewer.getByRole("button", { name: EXIT_FULL_SCREEN_LABEL })).toHaveCount(0);
+    await expect(buttonFullScreen).toHaveAccessibleName(EXIT_FULL_SCREEN_LABEL);
+  });
+
+  await test.step("the header leaves full screen", async () => {
+    await buttonFullScreen.click();
+    await expect(buttonFullScreen).toHaveAccessibleName(FULL_SCREEN_LABEL);
+  });
+});

@@ -1,13 +1,11 @@
-import { KeyboardMusicIcon, ListIcon } from "lucide-react";
+import { ListIcon } from "lucide-react";
 
 import TableMachineAvailableProductionOrders from "@/components/table/machine-available-production-orders";
 import TableMachineProductionOrderQueue from "@/components/table/machine-production-order-queue";
-import ButtonLink from "@/components/ui/button-link";
 import {
   Dialog,
   DialogContent,
   DialogDescription,
-  DialogFooter,
   DialogHeader,
   DialogTitle,
   DialogTrigger,
@@ -17,12 +15,7 @@ import {
   BUTTON_DIALOG_TRIGGER_MACHINE_PRODUCTION_ORDER_QUEUE_TEST_ID,
   DIALOG_CONTENT_MACHINE_PRODUCTION_ORDER_QUEUE_TEST_ID,
 } from "@/lib/test-ids";
-import {
-  PRODUCTION_ORDERS_LABEL,
-  QUEUE_LABEL,
-  PRODUCTION_ORDER_QUEUE_DESCRIPTION,
-  QUEUE_TITLE_PREFIX,
-} from "@/messages/production-order";
+import { QUEUE_LABEL, PRODUCTION_ORDER_QUEUE_DESCRIPTION, QUEUE_TITLE_PREFIX } from "@/messages/production-order";
 import type { TMachineProductionOrderQueueItem } from "@/queries/machine";
 
 interface DialogMachineProductionOrderQueueProps extends React.ComponentProps<typeof Dialog> {
@@ -50,7 +43,7 @@ export default function DialogMachineProductionOrderQueue({
         {QUEUE_LABEL}
       </DialogTrigger>
       <DialogContent data-testid={DIALOG_CONTENT_MACHINE_PRODUCTION_ORDER_QUEUE_TEST_ID}>
-        <DialogHeader closable={activeProductionOrderId !== undefined}>
+        <DialogHeader>
           <DialogTitle>
             {QUEUE_TITLE_PREFIX} {userModeMachine?.name ?? "..."}
           </DialogTitle>
@@ -62,11 +55,6 @@ export default function DialogMachineProductionOrderQueue({
           isLoading={isLoading}
         />
         <TableMachineAvailableProductionOrders />
-        <DialogFooter>
-          <ButtonLink to="/production-order">
-            <KeyboardMusicIcon /> {PRODUCTION_ORDERS_LABEL}
-          </ButtonLink>
-        </DialogFooter>
       </DialogContent>
     </Dialog>
   );

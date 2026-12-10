@@ -3,8 +3,9 @@ import { z } from "zod";
 
 import Backoffice from "@/components/backoffice/backoffice";
 import { UserMode } from "@/contexts/app-context";
-import { getErrorsLogFn } from "@/lib/backoffice-fns";
+import { getLogFn } from "@/lib/backoffice-fns";
 import { TABLE_AUDIT_LOG_TEST_ID, TABLE_USER_TEST_ID } from "@/lib/test-ids";
+import { LogFile } from "@/logging/types";
 import { BACKOFFICE_LABEL } from "@/messages/backoffice";
 import { optionalIdSchema } from "@/schemas";
 import { tableAuditLogStateSchema } from "@/schemas/audit-log";
@@ -36,7 +37,10 @@ export const Route = createFileRoute("/backoffice")({
   ssr: "data-only",
   staticData: { userModes: [UserMode.Admin] },
   validateSearch: routeSearchSchema,
-  loader: async () => ({ errors: await getErrorsLogFn() }),
+  loader: async () => {
+    const [errors, debug] = await Promise.all([getLogFn({ data: LogFile.Errors }), getLogFn({ data: LogFile.Debug })]);
+    return { debug, errors };
+  },
 });
 
 function RouteComponent() {

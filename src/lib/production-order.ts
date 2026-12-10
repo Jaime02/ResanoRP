@@ -14,7 +14,7 @@ import type { TStatusDisplay } from "@/types";
 
 const PRODUCTION_ORDER_STATUS_STYLES: Record<ProductionOrderStatus, Omit<TStatusDisplay, "statusText">> = {
   [ProductionOrderStatus.Pending]: {
-    statusClassName: "text-status-neutral",
+    statusClassName: "text-status-warning",
     tooltipDescription: PRODUCTION_STATUS_PENDING_TOOLTIP_MESSAGE,
   },
   [ProductionOrderStatus.InProduction]: {

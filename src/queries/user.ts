@@ -34,15 +34,3 @@ export function useQueryUserById(id?: number) {
       .findOne();
   });
 }
-
-export function useQueryUserByIp(ip: string | undefined) {
-  return useLiveQuery((q) => {
-    if (ip === undefined) {
-      return undefined;
-    }
-    return q
-      .from({ user: userCollection })
-      .where(({ user }) => eq(user.ip, ip))
-      .findOne();
-  });
-}

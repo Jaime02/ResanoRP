@@ -3,7 +3,7 @@ import path from "node:path";
 
 import winston from "winston";
 
-import { LoggerLevels } from "@/logging/types";
+import { LogFile, LoggerLevels } from "@/logging/types";
 
 if (process.env.LOGS_PATH === undefined) {
   throw new Error("Environment variable LOGS_PATH is not set");
@@ -18,6 +18,11 @@ if (env === undefined) {
 const isProd = env === "production";
 const isTest = env === "test";
 export const errorsLogFilePath = path.join(process.env.LOGS_PATH, "errors.log");
+export const debugLogFilePath = path.join(process.env.LOGS_PATH, "debug.log");
+export const logFilePaths: Record<LogFile, string> = {
+  [LogFile.Debug]: debugLogFilePath,
+  [LogFile.Errors]: errorsLogFilePath,
+};
 if (!fs.existsSync(process.env.LOGS_PATH)) {
   fs.mkdirSync(process.env.LOGS_PATH, { recursive: true });
 }
@@ -47,23 +52,33 @@ const consoleFormat = winston.format.combine(
   }),
 );
 
-const ERRORS_LOG_MAX_BYTES = 1024 * 1024 * 1; // 1 MB
+const LOG_MAX_BYTES = 1024 * 1024 * 1; // 1 MB
 const LOG_SIZE_CHECK_INTERVAL_MS = 10_000;
 
+// The newest whole lines of a log that fit in maxBytes, so a trimmed log still has one entry per line
+export function keepNewestLogLines(content: Buffer, maxBytes: number) {
+  if (content.length <= maxBytes) return content;
+  return content.subarray(content.indexOf("\n", content.length - maxBytes - 1) + 1);
+}
+
 // Any browser can write to the logs through logFromClientFn, so without a limit a stuck page fills the disk. Winston
-// can only start a new file when one is full, and there must be a single file per log, so a file over its limit is
-// emptied instead. Its stream appends, so it keeps writing to the same file
-function limitLogFileSize(filePath: string, maxBytes: number) {
+// can only start a new file when one is full, and there must be a single file per log, so a file over its limit keeps
+// its newest half instead. Its stream appends, so it keeps writing at the new end. An entry written during the trim
+// can be lost
+function limitLogFileSize(filePath: string) {
   setInterval(() => {
     try {
-      if (fs.statSync(filePath).size > maxBytes) fs.truncateSync(filePath);
+      if (fs.statSync(filePath).size > LOG_MAX_BYTES) {
+        fs.writeFileSync(filePath, keepNewestLogLines(fs.readFileSync(filePath), LOG_MAX_BYTES / 2));
+      }
     } catch {
       // The file does not exist yet
     }
   }, LOG_SIZE_CHECK_INTERVAL_MS).unref();
 }
 
-limitLogFileSize(errorsLogFilePath, ERRORS_LOG_MAX_BYTES);
+limitLogFileSize(errorsLogFilePath);
+limitLogFileSize(debugLogFilePath);
 
 const errorFileTransport = new winston.transports.File({
   filename: errorsLogFilePath,
@@ -71,8 +86,16 @@ const errorFileTransport = new winston.transports.File({
   level: LoggerLevels.warning,
 });
 
+const onlyDebug = winston.format((info) => (info.level === LoggerLevels.debug ? info : false));
+
 const transports: Array<winston.transport> = [
   errorFileTransport,
+  // Written in production too, for instance to profile where the prints spend their time
+  new winston.transports.File({
+    filename: debugLogFilePath,
+    format: winston.format.combine(onlyDebug(), fileFormat),
+    level: LoggerLevels.debug,
+  }),
   new winston.transports.Console({
     format: consoleFormat,
     level: isTest ? LoggerLevels.crit : isProd ? LoggerLevels.warning : LoggerLevels.debug,
@@ -89,14 +112,3 @@ const logger = winston.createLogger({
 });
 
 export default logger;
-
-// Where every print spends its time, to profile the printers in production, which keeps no info logs
-export const printsLogFilePath = path.join(process.env.LOGS_PATH, "prints.log");
-limitLogFileSize(printsLogFilePath, ERRORS_LOG_MAX_BYTES);
-
-export const printsLogger = winston.createLogger({
-  levels: winston.config.syslog.levels,
-  transports: [
-    new winston.transports.File({ filename: printsLogFilePath, format: fileFormat, level: LoggerLevels.info }),
-  ],
-});

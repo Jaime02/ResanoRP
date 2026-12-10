@@ -12,8 +12,9 @@ import {
   AlertDialogTrigger,
 } from "@/components/ui/alert-dialog";
 import { useAppContext } from "@/contexts/app-context";
-import { clearErrorsLogFn } from "@/lib/backoffice-fns";
-import { BUTTON_CLEAR_ERRORS_LOG_TEST_ID, DIALOG_CLEAR_LOG_CONTENT_TEST_ID } from "@/lib/test-ids";
+import { clearLogFn } from "@/lib/backoffice-fns";
+import { BUTTON_CLEAR_LOG_TEST_ID, DIALOG_CLEAR_LOG_CONTENT_TEST_ID } from "@/lib/test-ids";
+import type { LogFile } from "@/logging/types";
 import {
   CLEAR_LOG_DESCRIPTION_MESSAGE,
   CLEAR_LOG_LABEL,
@@ -21,14 +22,14 @@ import {
   LOG_CLEARED_MESSAGE,
 } from "@/messages/backoffice";
 
-export default function DialogClearLog() {
+export default function DialogClearLog({ log }: { log: LogFile }) {
   const { showToastOnTRPCMutation } = useAppContext();
   const router = useRouter();
   const [isOpen, setIsOpen] = useState(false);
 
   return (
     <AlertDialog open={isOpen} onOpenChange={setIsOpen}>
-      <AlertDialogTrigger testId={BUTTON_CLEAR_ERRORS_LOG_TEST_ID} onClick={() => setIsOpen(true)}>
+      <AlertDialogTrigger testId={BUTTON_CLEAR_LOG_TEST_ID} onClick={() => setIsOpen(true)}>
         <Trash2Icon /> {CLEAR_LOG_LABEL}
       </AlertDialogTrigger>
       <AlertDialogContent data-testid={DIALOG_CLEAR_LOG_CONTENT_TEST_ID}>
@@ -38,7 +39,7 @@ export default function DialogClearLog() {
           <AlertDialogAction
             onClick={async () =>
               showToastOnTRPCMutation({
-                mutation: clearErrorsLogFn(),
+                mutation: clearLogFn({ data: log }),
                 onSubmit: async () => router.invalidate(),
                 onSuccess: { title: LOG_CLEARED_MESSAGE },
               })

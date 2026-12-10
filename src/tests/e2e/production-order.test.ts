@@ -15,6 +15,7 @@ import {
   dbTableSellOrderLine,
 } from "@/db/schema";
 import { formatPartDimension } from "@/lib/formatters";
+import { DEFAULT_PDF_SCALE } from "@/lib/pdf";
 import { PRODUCTION_ORDER_STATUSES, getProductionOrderStatusDisplay } from "@/lib/production-order";
 import {
   BADGE_PRODUCTION_ORDER_DELETED_TEST_ID,
@@ -42,6 +43,7 @@ import {
   DIALOG_RESTORE_MODEL_CONTENT_TEST_ID,
   FORM_PRODUCTION_ORDER_URGENT_TEST_ID,
   INPUT_FILTER_MATERIAL_WIDTH_TEST_ID,
+  PDF_VIEWER_TEST_ID,
   POPOVER_PART_MATERIAL_FILTERS_TEST_ID,
   POPOVER_TRIGGER_TEST_ID,
   TABLE_MACHINE_PRODUCTION_ORDER_QUEUE_TEST_ID,
@@ -156,6 +158,7 @@ import {
   workflowStopActiveProductionOrder,
 } from "@/tests/workflows/production";
 import { workflowExpectStatusLegend } from "@/tests/workflows/status-legend";
+import { workflowPinch } from "@/tests/workflows/touch";
 import { DEFAULT_PAGINATION } from "@/types";
 import type { BaseMachine } from "@/types/machine";
 import type { BasePart } from "@/types/part";
@@ -983,6 +986,22 @@ test("filter production orders by the reference, dimension and raw material of t
     await page.keyboard.press("Escape");
   });
 
+  await test.step("a filter that makes the table fit while scrolled to the side removes the fade of its left edge", async () => {
+    const getScroll = async () =>
+      tableProductionOrders.evaluate((element) => ({
+        overflows: element.scrollWidth > element.clientWidth,
+        fadeLeft: getComputedStyle(element, "::before").getPropertyValue("--fade-left"),
+      }));
+    await getTableRows(tableProductionOrders).first().hover();
+    await page.mouse.wheel(10_000, 0);
+    await popoverMaterialFilters.getByTestId(POPOVER_TRIGGER_TEST_ID).click();
+    await expect.poll(getScroll).toMatchObject({ overflows: true, fadeLeft: expect.not.stringMatching(/^0px$/) });
+    await inputWidth.pressSequentially("0");
+    await expect(getTableNoDataRow(tableProductionOrders)).toBeVisible();
+    await expect.poll(getScroll).toEqual({ overflows: false, fadeLeft: "0px" });
+    await clearMaterialFilters();
+  });
+
   await test.step("filter by the shape of the part, not by the ones of its materials", async () => {
     const isShapeOfAMaterial = (shapeId: number) =>
       mockPartMaterials.some((partMaterial) => getMaterial(partMaterial.materialId).shapeId === shapeId);
@@ -1540,6 +1559,15 @@ test("hovering a production order shows the blueprints of its part beside the ta
     await expect(rowWithoutBlueprints).not.toHaveAttribute("data-selected");
     await expect(noBlueprints).not.toBeVisible();
     await expect(cardBlueprint).toBeVisible();
+  });
+
+  await test.step("pinching the pinned blueprint zooms it in and out", async () => {
+    const pdfViewer = cardBlueprint.getByTestId(PDF_VIEWER_TEST_ID);
+    await expect(pdfViewer).toHaveAttribute("data-scale", String(DEFAULT_PDF_SCALE));
+    await workflowPinch(page, pdfViewer, 100, 200);
+    await expect(pdfViewer).toHaveAttribute("data-scale", String(DEFAULT_PDF_SCALE * 2));
+    await workflowPinch(page, pdfViewer, 200, 100);
+    await expect(pdfViewer).toHaveAttribute("data-scale", String(DEFAULT_PDF_SCALE));
   });
 
   await test.step("clicking another row moves the pin", async () => {

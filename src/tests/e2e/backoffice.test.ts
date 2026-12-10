@@ -11,7 +11,7 @@ import { addAppDays, startOfAppMonth } from "@/lib/dates";
 import { DateFormat, formatDate } from "@/lib/formatters";
 import {
   BUTTON_ACTION_TEST_ID,
-  BUTTON_CLEAR_ERRORS_LOG_TEST_ID,
+  BUTTON_CLEAR_LOG_TEST_ID,
   BUTTON_DELETE_TEST_ID,
   BUTTON_EDIT_TEST_ID,
   BUTTON_LINK_BACKOFFICE_TEST_ID,
@@ -20,17 +20,18 @@ import {
   DIALOG_CREATE_EDIT_USER_TEST_ID,
   DIALOG_DELETE_MODEL_CONTENT_TEST_ID,
   FORM_CONFIGURATION_TEST_ID,
-  LIST_ERRORS_LOG_TEST_ID,
-  SPAN_CURRENT_USER_NAME_TEST_ID,
+  LIST_LOG_TEST_ID,
   TABLE_AUDIT_LOG_TEST_ID,
   TABLE_USER_TEST_ID,
 } from "@/lib/test-ids";
-import { errorsLogFilePath } from "@/logging/logger";
+import { debugLogFilePath, errorsLogFilePath } from "@/logging/logger";
+import { LoggerLevels } from "@/logging/types";
 import {
   AUDIT_ADMIN_LABEL,
   AUDIT_NOT_ADMIN_LABEL,
   AUDIT_LOG_LABEL,
   AUDIT_OK_LABEL,
+  DEBUG_LOG_LABEL,
   ERRORS_LOG_LABEL,
   IP_LABEL,
   LOG_CLEARED_MESSAGE,
@@ -191,23 +192,25 @@ test("the Backoffice shows the audit log in a readable way and clears the errors
     ).toEqual([]);
   });
 
-  await test.step("the errors log is shown and cleared", async () => {
-    const errorMessage = "Something failed";
-    fs.appendFileSync(
-      errorsLogFilePath,
-      `${JSON.stringify({ level: "error", message: errorMessage, timestamp: "2026-01-01 00:00:00" })}\n`,
-    );
-    await page.goto("/backoffice");
-    await page.getByRole("tab", { name: ERRORS_LOG_LABEL }).click();
-    const listErrors = page.getByTestId(LIST_ERRORS_LOG_TEST_ID);
-    await expect(listErrors).toContainText(errorMessage);
+  await test.step("the errors and debug logs are shown and cleared", async () => {
+    for (const { filePath, level, tabLabel } of [
+      { filePath: errorsLogFilePath, level: LoggerLevels.error, tabLabel: ERRORS_LOG_LABEL },
+      { filePath: debugLogFilePath, level: LoggerLevels.debug, tabLabel: DEBUG_LOG_LABEL },
+    ]) {
+      const message = `Something logged at ${level}`;
+      fs.appendFileSync(filePath, `${JSON.stringify({ level, message, timestamp: "2026-01-01 00:00:00" })}\n`);
+      await page.goto("/backoffice");
+      await page.getByRole("tab", { name: tabLabel }).click();
+      const listLog = page.getByTestId(LIST_LOG_TEST_ID);
+      await expect(listLog).toContainText(message);
 
-    await page.getByTestId(BUTTON_CLEAR_ERRORS_LOG_TEST_ID).click();
-    await page.getByTestId(DIALOG_CLEAR_LOG_CONTENT_TEST_ID).getByTestId(BUTTON_ACTION_TEST_ID).click();
-    await expectSingleSuccessToast(page, LOG_CLEARED_MESSAGE);
-    await expect(listErrors).toHaveCount(0);
-    await expect(page.getByRole("tabpanel").getByText(NO_DATA_MESSAGE)).toBeVisible();
-    expect(fs.readFileSync(errorsLogFilePath, "utf-8")).toBe("");
+      await page.getByTestId(BUTTON_CLEAR_LOG_TEST_ID).click();
+      await page.getByTestId(DIALOG_CLEAR_LOG_CONTENT_TEST_ID).getByTestId(BUTTON_ACTION_TEST_ID).click();
+      await expectSingleSuccessToast(page, LOG_CLEARED_MESSAGE);
+      await expect(listLog).toHaveCount(0);
+      await expect(page.getByRole("tabpanel").getByText(NO_DATA_MESSAGE)).toBeVisible();
+      expect(fs.readFileSync(filePath, "utf-8")).toBe("");
+    }
   });
 
   // Last, as the browser stays a month ahead
@@ -260,13 +263,14 @@ test(
   },
 );
 
-test("the Usuarios of the Backoffice name an IP in the header and in the audit log", async ({ page, db }) => {
+test("the Usuarios of the Backoffice name an IP in the audit log", async ({ page, db }) => {
   const tableUser = page.getByTestId(TABLE_USER_TEST_ID);
   const tableAuditLog = page.getByTestId(TABLE_AUDIT_LOG_TEST_ID);
   const dialogCreateEditUser = page.getByTestId(DIALOG_CREATE_EDIT_USER_TEST_ID);
-  const spanCurrentUserName = page.getByTestId(SPAN_CURRENT_USER_NAME_TEST_ID);
   const userName = "Juan";
   const otherIp = "10.0.0.1";
+  const userFilter: TTableAuditLogState = { filters: [{ id: "user", value: userName.toLowerCase() }] };
+  const userAuditLogUrl = `/backoffice?${new URLSearchParams({ [TABLE_AUDIT_LOG_TEST_ID]: JSON.stringify(userFilter) })}`;
   const buttonSubmitUser = dialogCreateEditUser.getByTestId(BUTTON_SUBMIT_TEST_ID);
   const fillUser = async (name: string, ip: string) => {
     await getFormInputByLabel(dialogCreateEditUser, NAME_LABEL).fill(name);
@@ -281,7 +285,7 @@ test("the Usuarios of the Backoffice name an IP in the header and in the audit l
     await expect(dialogCreateEditUser).toBeVisible();
   };
 
-  await test.step("a Usuario needs a valid IP, and one of another machine does not name this browser", async () => {
+  await test.step("a Usuario needs a valid IP", async () => {
     await page.goto("/backoffice");
     await page.getByRole("tab", { name: USERS_LABEL }).click();
     await openCreateUser();
@@ -294,25 +298,22 @@ test("the Usuarios of the Backoffice name an IP in the header and in the audit l
     await expectSingleSuccessToast(page, USER_CREATED_MESSAGE);
     await expect(await findTableRowByText(tableUser, userName)).toBeVisible();
     expect(await db.select().from(dbTableUser)).toEqual([expect.objectContaining({ ip: otherIp, name: userName })]);
-    await expect(spanCurrentUserName).toHaveCount(0);
   });
 
   // The IP the server sees for this browser is the one of the entry of the create
   const browserIp = (await readAuditLog())[0].ip!;
 
-  await test.step("the IP of this browser shows its name at once in the header and in the audit log", async () => {
+  await test.step("the IP of this browser shows its name at once in the audit log", async () => {
     await (await findTableRowByText(tableUser, userName)).getByTestId(BUTTON_EDIT_TEST_ID).click();
     await assertFormLoaded(dialogCreateEditUser);
     await submitUser(userName, browserIp);
     await expectSingleSuccessToast(page, USER_EDITED_MESSAGE);
-    await expect(spanCurrentUserName).toHaveText(userName);
 
     await page.getByRole("tab", { name: AUDIT_LOG_LABEL }).click();
     await expect(getTableRows(tableAuditLog).first().getByTestId("user")).toHaveText(
       getAuditUserNameLabel(userName, AUDIT_ADMIN_LABEL),
     );
-    const state: TTableAuditLogState = { filters: [{ id: "user", value: userName.toLowerCase() }] };
-    await page.goto(`/backoffice?${new URLSearchParams({ [TABLE_AUDIT_LOG_TEST_ID]: JSON.stringify(state) })}`);
+    await page.goto(userAuditLogUrl);
     await assertTableRowCount(tableAuditLog, (await readAuditLog()).length);
   });
 
@@ -328,14 +329,15 @@ test("the Usuarios of the Backoffice name an IP in the header and in the audit l
     await closeDialog(dialogCreateEditUser);
   });
 
-  await test.step("deleting the Usuario takes its name out of the header", async () => {
+  await test.step("deleting the Usuario takes its name out of the audit log", async () => {
     await openAndConfirmAlertDialog(
       page,
       (await findTableRowByText(tableUser, userName)).getByTestId(BUTTON_DELETE_TEST_ID),
       DIALOG_DELETE_MODEL_CONTENT_TEST_ID,
     );
     await expectSingleSuccessToast(page, USER_DELETED_MESSAGE);
-    await expect(spanCurrentUserName).toHaveCount(0);
     expect(await db.select().from(dbTableUser)).toEqual([]);
+    await page.goto(userAuditLogUrl);
+    await assertTableRowCount(tableAuditLog, 0);
   });
 });

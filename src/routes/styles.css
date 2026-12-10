@@ -193,6 +193,22 @@
     }
   }
 
+  /* Chrome keeps the last progress of a scroll-driven animation once its timeline loses the overflow, e.g. scrolled to the right and then filtered down to a narrower table */
+  @container not scroll-state(scrollable: inline) {
+    &::before {
+      --fade-left: 0px;
+      --fade-right: 0px;
+    }
+  }
+
+  @container not scroll-state(scrollable: block) {
+    & th::after,
+    &::after {
+      --fade-start: 0px;
+      --fade-end: 0px;
+    }
+  }
+
   /* The header and subrow heights also come from script, so until then the max height of a page would cut off the last rows of the server-rendered table. A max height of its own still applies, or an unpaginated table would shrink on hydration */
   &:not([style*="--viewport-height"]) {
     max-height: var(--scroll-max-height, none);

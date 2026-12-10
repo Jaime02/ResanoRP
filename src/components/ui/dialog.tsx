@@ -70,12 +70,12 @@ function DialogContent({
   );
 }
 
-function DialogHeader({ className, closable = true, ...props }: React.ComponentProps<"div"> & { closable?: boolean }) {
+function DialogHeader({ className, ...props }: React.ComponentProps<"div">) {
   return (
     <>
       <div className={cn("flex w-full items-center justify-between gap-2", className)} {...props}>
         <div className="flex flex-1 flex-col gap-2 text-center text-lg sm:text-left">{props.children}</div>
-        {closable && <DialogClose />}
+        <DialogClose />
       </div>
       <Separator />
     </>
