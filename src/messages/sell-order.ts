@@ -18,6 +18,9 @@ export const CLIENT_REFERENCE_COLUMN_LABEL = "Referencia";
 export const ADD_LINES_REQUIRES_SELL_ORDER_MESSAGE =
   "Para añadir líneas al Pedido de venta, primero debes crear el Pedido de venta";
 export const VIEW_FILE_LABEL = "Ver Archivo";
+export const REPLACE_SELL_ORDER_FILE_TITLE = "Reemplazar archivo";
+export const REPLACE_SELL_ORDER_FILE_MESSAGE = "¿Reemplazar el archivo actual del Pedido de venta?";
+export const getSellOrderFileUploadedAtLabel = (uploadedAt: string) => `Subido el ${uploadedAt}`;
 export const DELETE_SELL_ORDER_FILE_TITLE = "Eliminar archivo";
 export const DELETE_SELL_ORDER_FILE_MESSAGE = "¿Estás seguro de que deseas eliminar el archivo del Pedido de venta?";
 export const SELL_ORDER_FILE_DELETED_MESSAGE = "Archivo eliminado";

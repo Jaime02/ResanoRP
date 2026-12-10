@@ -125,7 +125,7 @@ export default function TableSellOrder({ testId = TABLE_SELL_ORDER_TEST_ID, stat
             columnHelper.display({
               cell: ({ row }) => (
                 <ModelActions
-                  extraComponentsStart={<DialogSellOrderFile sellOrder={row.original} iconOnly />}
+                  extraComponentsStart={<DialogSellOrderFile sellOrder={row.original} />}
                   onEdit={async () => onEdit(row.original.id)}
                   deleteButton={
                     row.original.deletedAt === null

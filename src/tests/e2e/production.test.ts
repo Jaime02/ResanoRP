@@ -41,6 +41,8 @@ import {
   PRODUCTION_ORDER_QUEUED_MESSAGE,
   PRODUCTION_ORDER_REMOVED_FROM_QUEUE_MESSAGE,
   PRODUCTION_ORDER_STOPPED_MESSAGE,
+  UNITS_PRODUCED_LABEL,
+  UNITS_TO_PRODUCE_LABEL,
 } from "@/messages/production-order";
 import { DELIVERY_LABEL, SELL_ORDER_LABEL } from "@/messages/sell-order";
 import { ASSIGNABLE_PRODUCTION_ORDER_STATUSES, ProductionOrderStatus } from "@/schemas/production-order";
@@ -140,8 +142,15 @@ test(
 
         const inputClient = getFormInputByLabel(formMachineProductionOrder, CLIENT_LABEL, InputElementType.Input);
         await expect(inputClient).toHaveValue(await getProductionOrderClientName(dbProductionOrder));
-        await expect(getFormInputByLabel(page, PART_NOTES_LABEL, InputElementType.Textarea)).toHaveValue(
-          mockParts.find((part) => part.id === dbProductionOrder.partId)!.notes ?? "",
+        const partNotes = mockParts.find((part) => part.id === dbProductionOrder.partId)!.notes;
+        const inputPartNotes = getFormInputByLabel(page, PART_NOTES_LABEL, InputElementType.Textarea);
+        await (partNotes === null
+          ? expect(inputPartNotes).toHaveCount(0)
+          : expect(inputPartNotes).toHaveValue(partNotes));
+        const producedQuantity = await getProductionOrderProducedQuantity(dbProductionOrder.id);
+        expect(producedQuantity, "Wrong test set up: The active order should have produced units").toBeGreaterThan(0);
+        await expect(getFormInputByLabel(formMachineProductionOrder, UNITS_PRODUCED_LABEL)).toHaveValue(
+          String(producedQuantity),
         );
 
         const newNotes = `Updated production order notes of ${userMachine.name}`;
@@ -339,6 +348,12 @@ test(
         const dbProductionOrder = await getActiveProductionOrder(userMachine);
         expect(dbProductionOrder.id).toBe(queuedProductionOrder.id);
         const producedQuantityBefore = await getProductionOrderProducedQuantity(dbProductionOrder.id);
+        // Nothing produced yet, so the field is hidden. Checked once the screen shows this order, it is hidden while loading too
+        expect(producedQuantityBefore, "Wrong test set up: The queued order should have nothing produced").toBe(0);
+        await expect(getFormInputByLabel(formMachineProductionOrder, UNITS_TO_PRODUCE_LABEL)).toHaveValue(
+          String(dbProductionOrder.quantity),
+        );
+        await expect(getFormInputByLabel(formMachineProductionOrder, UNITS_PRODUCED_LABEL)).toHaveCount(0);
 
         await workflowStopActiveProductionOrder(page, {
           expectedStatus: getMockProducedProductionOrderStatus(dbProductionOrder.id),

@@ -13,6 +13,7 @@ import {
   DEFAULT_STATUS_COLUMN_SIZE,
   createTableColumnHelper,
 } from "@/components/table/column-helper";
+import { DeliveryDate, DeliveryDateHeader } from "@/components/table/delivery-date";
 import EditablePartPriceCell from "@/components/table/editable-part-price-cell";
 import { TableCellStatus, TableHeaderStatus } from "@/components/table/table-status";
 import { ButtonCopyLayout } from "@/components/ui/button-copy";
@@ -23,6 +24,7 @@ import type { TSellOrderForm, TSellOrderLineForm, TUseSellOrderStatusProps } fro
 import { formatDate, formatPrice } from "@/lib/formatters";
 import { formatCents, getLineTotalInCents, getLinesTotalInCents } from "@/lib/prices";
 import {
+  PENDING_SELL_ORDER_LINE_STATUSES,
   SELL_ORDER_LINE_STATUSES,
   computeSellOrderLineStatus,
   getSellOrderLineStatusDisplay,
@@ -35,6 +37,7 @@ import {
   SPAN_SELL_ORDER_LINES_TOTAL_TEST_ID,
   TABLE_SELL_ORDER_LINE_TEST_ID,
 } from "@/lib/test-ids";
+import { useToday } from "@/lib/use-now";
 import log from "@/logging/log";
 import { LogMessages, LoggerLevels } from "@/logging/types";
 import {
@@ -59,7 +62,6 @@ import {
   SELL_ORDER_LINE_RESTORE_TITLE,
   SELL_ORDER_LINE_RESTORED_MESSAGE,
   SELL_ORDER_LINE_VALIDATION_ERROR_MESSAGE,
-  DELIVERY_LABEL,
 } from "@/messages/sell-order";
 import { useQueryProductionOrderStatusesBySellOrderLineIds } from "@/queries/production-order";
 import { ProductionOrderStatus } from "@/schemas/production-order";
@@ -139,8 +141,25 @@ export default function TableSellOrderLine({
   const { data: productionOrders, isReady: isProductionOrdersReady } =
     useQueryProductionOrderStatusesBySellOrderLineIds(sellOrderLineIds);
 
-  const columns = useMemo(
-    () => [
+  const now = useToday();
+
+  const columns = useMemo(() => {
+    const getLineStatus = (sellOrderLine: TSellOrderLineForm) =>
+      computeSellOrderLineStatus({
+        productionOrderStatuses: getLineProductionOrders(productionOrders, sellOrderLine.id).map(
+          ({ status }) => status,
+        ),
+        sellOrder: sellOrder!,
+        sellOrderLine,
+      });
+    const renderDeliveryDate = (date: Date | null, sellOrderLine: TSellOrderLineForm) =>
+      PENDING_SELL_ORDER_LINE_STATUSES.includes(getLineStatus(sellOrderLine)) ? (
+        <DeliveryDate date={date} now={now} />
+      ) : (
+        formatDate(date)
+      );
+
+    return [
       columnHelper.display({
         id: "status",
         size: DEFAULT_STATUS_COLUMN_SIZE,
@@ -149,17 +168,7 @@ export default function TableSellOrderLine({
         ),
         cell: ({ row }) =>
           isProductionOrdersReady && (
-            <TableCellStatus
-              {...getSellOrderLineStatusDisplay(
-                computeSellOrderLineStatus({
-                  productionOrderStatuses: getLineProductionOrders(productionOrders, row.original.id).map(
-                    ({ status }) => status,
-                  ),
-                  sellOrder: sellOrder!,
-                  sellOrderLine: row.original,
-                }),
-              )}
-            />
+            <TableCellStatus {...getSellOrderLineStatusDisplay(getLineStatus(row.original))} />
           ),
       }),
       columnHelper.display({
@@ -228,9 +237,9 @@ export default function TableSellOrderLine({
           ]
         : []),
       columnHelper.accessor("requestedDeliveryDate", {
-        cell: (info) => formatDate(info.getValue()),
-        header: DELIVERY_LABEL,
-        meta: { dataType: CellDataType.Date, editable: true },
+        cell: (info) => renderDeliveryDate(info.getValue(), info.row.original),
+        header: DeliveryDateHeader,
+        meta: { dataType: CellDataType.Date, editable: true, renderDate: renderDeliveryDate },
       }),
       columnHelper.accessor("notes", {
         header: NOTES_LABEL,
@@ -296,18 +305,18 @@ export default function TableSellOrderLine({
         header: ACTIONS_LABEL,
         id: "actions",
       }),
-    ],
-    [
-      currentClientId,
-      tableMode,
-      isAdmin,
-      sellOrder,
-      productionOrders,
-      isProductionOrdersReady,
-      dbClient,
-      showToastOnTransaction,
-    ],
-  );
+    ];
+  }, [
+    currentClientId,
+    tableMode,
+    isAdmin,
+    sellOrder,
+    productionOrders,
+    isProductionOrdersReady,
+    now,
+    dbClient,
+    showToastOnTransaction,
+  ]);
 
   const totalInCents = getLinesTotalInCents(
     sellOrderLines

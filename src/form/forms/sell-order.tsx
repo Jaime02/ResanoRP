@@ -12,6 +12,7 @@ import { useAppContext } from "@/contexts/app-context";
 import { FormContextProvider } from "@/form";
 import type { UseSellOrderFormProps } from "@/form/hooks/use-sell-order";
 import useSellOrderForm, { getSellOrderStatus } from "@/form/hooks/use-sell-order";
+import { formatDate } from "@/lib/formatters";
 import { serializeSellOrder } from "@/lib/serializers";
 import {
   BADGE_SELL_ORDER_STATUS_TEST_ID,
@@ -40,7 +41,10 @@ import {
 import {
   ADD_LINES_REQUIRES_SELL_ORDER_MESSAGE,
   CLIENT_REFERENCE_LABEL,
+  getSellOrderFileUploadedAtLabel,
   RECEPTION_DATE_LABEL,
+  REPLACE_SELL_ORDER_FILE_MESSAGE,
+  REPLACE_SELL_ORDER_FILE_TITLE,
   SELL_ORDER_DELETE_MESSAGE,
   SELL_ORDER_DELETE_TITLE,
   SELL_ORDER_DELETED_MESSAGE,
@@ -80,7 +84,7 @@ export default function FormSellOrder({
   showActions = true,
 }: FormSellOrderProps) {
   const dbClient = useDbClient();
-  const { showToastOnTransaction, showToastOnTRPCMutation } = useAppContext();
+  const { isAdmin, showToastOnTransaction, showToastOnTRPCMutation } = useAppContext();
 
   const { form, formMode, sellOrder, isLoading, getSellOrderByIdQueryError, validationSchema } = useSellOrderForm({
     controlledSellOrder,
@@ -92,6 +96,7 @@ export default function FormSellOrder({
 
   const clientId = useSelector(form.store, (state) => state.values.clientId);
   const status = getSellOrderStatus(sellOrder);
+  const fileUploadedAt = sellOrder?.fileUploadedAt;
 
   return (
     <FormContextProvider
@@ -111,7 +116,6 @@ export default function FormSellOrder({
                 <TooltipSellOrderStatus status={status} />
               </Badge>
             )}
-            {sellOrder && <DialogSellOrderFile sellOrder={sellOrder} />}
           </div>
         )}
         <div className="flex w-full flex-col gap-2 md:grid md:grid-cols-[repeat(3,auto)] md:justify-center">
@@ -151,7 +155,7 @@ export default function FormSellOrder({
               />
             )}
           />
-          {formMode !== FormMode.ReadOnly && (
+          {isAdmin && (
             <form.AppField
               name="sellOrderFile"
               children={(field) => (
@@ -159,6 +163,18 @@ export default function FormSellOrder({
                   id={FORM_SELL_ORDER_FILE_TEST_ID}
                   label={FILE_LABEL}
                   accept={{ "application/pdf": [] }}
+                  currentFileLabel={
+                    fileUploadedAt != null
+                      ? getSellOrderFileUploadedAtLabel(formatDate(fileUploadedAt) ?? "")
+                      : undefined
+                  }
+                  replaceConfirmation={{
+                    title: REPLACE_SELL_ORDER_FILE_TITLE,
+                    description: REPLACE_SELL_ORDER_FILE_MESSAGE,
+                  }}
+                  renderViewButton={(fileLabel) => (
+                    <DialogSellOrderFile sellOrder={sellOrder} pendingFile={field.state.value} label={fileLabel} />
+                  )}
                 />
               )}
             />

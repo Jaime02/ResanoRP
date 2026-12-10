@@ -5,6 +5,7 @@ import PDFViewer from "@/components/pdf/pdf-viewer";
 import PrintControls from "@/components/print/print-controls";
 import ButtonDeleteModel from "@/components/table/button-delete-model";
 import { Button } from "@/components/ui/button";
+import { FILE_BUTTON_CLASS_NAME, FILE_BUTTON_LABEL_CLASS_NAME } from "@/components/ui/class-names";
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Separator } from "@/components/ui/separator";
 import { useAppContext } from "@/contexts/app-context";
@@ -33,13 +34,16 @@ function getSellOrderFileUrl(sellOrderId: number, fileUploadedAt: Date) {
 }
 
 interface DialogSellOrderFileProps {
-  sellOrder: Pick<TSellOrder, "id" | "fileUploadedAt">;
-  iconOnly?: boolean;
+  sellOrder?: Pick<TSellOrder, "id" | "fileUploadedAt">;
+  // Picked in the form and not saved yet, so it is previewed instead of the saved file
+  pendingFile?: File | null;
+  label?: string;
 }
 
-export default function DialogSellOrderFile({ sellOrder, iconOnly = false }: DialogSellOrderFileProps) {
+export default function DialogSellOrderFile({ sellOrder, pendingFile, label }: DialogSellOrderFileProps) {
   const { isAdmin, showToastOnTRPCMutation } = useAppContext();
-  const { id: sellOrderId, fileUploadedAt } = sellOrder;
+  const fileUploadedAt = sellOrder?.fileUploadedAt ?? null;
+  const isSavedFile = pendingFile == null;
 
   const [previewUrl, setPreviewUrl] = useState<string>();
 
@@ -49,69 +53,78 @@ export default function DialogSellOrderFile({ sellOrder, iconOnly = false }: Dia
     <>
       <Button
         testId={BUTTON_SELL_ORDER_FILE_TEST_ID}
-        size={iconOnly ? "icon" : undefined}
-        disabled={fileUploadedAt === null}
+        size={label === undefined ? "icon" : undefined}
+        className={label === undefined ? undefined : FILE_BUTTON_CLASS_NAME}
+        title={VIEW_FILE_LABEL}
+        disabled={isSavedFile && fileUploadedAt === null}
         onClick={() => {
-          if (fileUploadedAt === null) return;
-          setPreviewUrl(getSellOrderFileUrl(sellOrderId, fileUploadedAt));
+          if (!isSavedFile) {
+            setPreviewUrl(URL.createObjectURL(pendingFile));
+          } else if (sellOrder && fileUploadedAt !== null) {
+            setPreviewUrl(getSellOrderFileUrl(sellOrder.id, fileUploadedAt));
+          }
         }}
       >
         <FileTextIcon />
-        {!iconOnly && VIEW_FILE_LABEL}
+        {label !== undefined && <span className={FILE_BUTTON_LABEL_CLASS_NAME}>{label}</span>}
       </Button>
       <Dialog
         open={previewUrl !== undefined}
         onOpenChange={(open) => {
-          if (!open) {
-            setPreviewUrl(undefined);
+          if (open) return;
+          if (!isSavedFile && previewUrl !== undefined) {
+            URL.revokeObjectURL(previewUrl);
           }
+          setPreviewUrl(undefined);
         }}
       >
         <DialogContent data-testid={DIALOG_SELL_ORDER_FILE_CONTENT_TEST_ID}>
           <DialogHeader>
-            <DialogTitle>Pedido de venta {sellOrderId}</DialogTitle>
+            <DialogTitle>{isSavedFile ? `Pedido de venta ${sellOrder?.id}` : pendingFile.name}</DialogTitle>
           </DialogHeader>
           <PDFViewer url={previewUrl} />
-          <DialogFooter>
-            <ButtonDeleteModel
-              dialogTriggerTestId={BUTTON_DELETE_SELL_ORDER_FILE_TEST_ID}
-              dialogTitle={DELETE_SELL_ORDER_FILE_TITLE}
-              dialogDescription={DELETE_SELL_ORDER_FILE_MESSAGE}
-              onConfirm={async () => {
-                const result = await showToastOnTRPCMutation({
-                  mutation: trpc.sellOrder.deleteFile.mutate(sellOrderId),
-                  onSuccess: { title: SELL_ORDER_FILE_DELETED_MESSAGE },
-                });
-                if (result !== null) {
-                  setPreviewUrl(undefined);
-                }
-              }}
-            />
-            <Button
-              testId={BUTTON_DOWNLOAD_SELL_ORDER_FILE_TEST_ID}
-              variant="secondary"
-              onClick={() => {
-                if (previewUrl === undefined) return;
-                downloadUrl(previewUrl, `Pedido de venta ${sellOrderId}.pdf`);
-              }}
-            >
-              <DownloadIcon />
-              {DOWNLOAD_LABEL}
-            </Button>
-            <Separator orientation="vertical" />
-            <PrintControls>
-              {(printPdf, isPrinting) => (
-                <Button
-                  testId={BUTTON_PRINT_SELL_ORDER_FILE_TEST_ID}
-                  disabled={isPrinting}
-                  onClick={async () => printPdf(previewUrl)}
-                >
-                  <PrinterIcon />
-                  {PRINT_LABEL}
-                </Button>
-              )}
-            </PrintControls>
-          </DialogFooter>
+          {isSavedFile && sellOrder && (
+            <DialogFooter>
+              <ButtonDeleteModel
+                dialogTriggerTestId={BUTTON_DELETE_SELL_ORDER_FILE_TEST_ID}
+                dialogTitle={DELETE_SELL_ORDER_FILE_TITLE}
+                dialogDescription={DELETE_SELL_ORDER_FILE_MESSAGE}
+                onConfirm={async () => {
+                  const result = await showToastOnTRPCMutation({
+                    mutation: trpc.sellOrder.deleteFile.mutate(sellOrder.id),
+                    onSuccess: { title: SELL_ORDER_FILE_DELETED_MESSAGE },
+                  });
+                  if (result !== null) {
+                    setPreviewUrl(undefined);
+                  }
+                }}
+              />
+              <Button
+                testId={BUTTON_DOWNLOAD_SELL_ORDER_FILE_TEST_ID}
+                variant="secondary"
+                onClick={() => {
+                  if (previewUrl === undefined) return;
+                  downloadUrl(previewUrl, `Pedido de venta ${sellOrder.id}.pdf`);
+                }}
+              >
+                <DownloadIcon />
+                {DOWNLOAD_LABEL}
+              </Button>
+              <Separator orientation="vertical" />
+              <PrintControls>
+                {(printPdf, isPrinting) => (
+                  <Button
+                    testId={BUTTON_PRINT_SELL_ORDER_FILE_TEST_ID}
+                    disabled={isPrinting}
+                    onClick={async () => printPdf(previewUrl)}
+                  >
+                    <PrinterIcon />
+                    {PRINT_LABEL}
+                  </Button>
+                )}
+              </PrintControls>
+            </DialogFooter>
+          )}
         </DialogContent>
       </Dialog>
     </>

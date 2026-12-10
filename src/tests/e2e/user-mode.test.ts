@@ -15,7 +15,6 @@ import {
   BUTTON_LOGOUT_TEST_ID,
   BUTTON_RESTORE_SELL_ORDER_TEST_ID,
   BUTTON_RESTORE_TEST_ID,
-  BUTTON_SELL_ORDER_FILE_TEST_ID,
   BUTTON_SUBMIT_FORM_SELL_ORDER_TEST_ID,
   BUTTON_SUBMIT_TEST_ID,
   DIALOG_CREATE_EDIT_DELIVERY_NOTE_TEST_ID,
@@ -45,6 +44,7 @@ import { ADMIN_LOGIN_ERROR_CODES, ADMIN_SESSION_AUDIT_PATHS } from "@/logging/au
 import { LogMessages, LoggerLevels } from "@/logging/types";
 import {
   CLIENT_LABEL,
+  FILE_LABEL,
   MACHINE_LABEL,
   PART_LABEL,
   PRICE_LABEL,
@@ -89,7 +89,7 @@ import {
 } from "@/tests/mock-data";
 import { expectAuditLog, expectAuditedRequest } from "@/tests/utils/audit-log";
 import { openAndConfirmAlertDialog } from "@/tests/utils/components/alert-dialog";
-import { assertFormLoaded, getFormInputByLabel } from "@/tests/utils/components/form";
+import { InputElementType, assertFormLoaded, getFormInputByLabel } from "@/tests/utils/components/form";
 import { openPartPicker } from "@/tests/utils/components/picker";
 import {
   assertTableRowCount,
@@ -287,7 +287,7 @@ async function assertSellOrderPage(page: Page, sellOrderId: number, userMode: Us
       new RegExp(`^(${BUTTON_DELETE_SELL_ORDER_TEST_ID}|${BUTTON_RESTORE_SELL_ORDER_TEST_ID})$`),
     ),
   ).toHaveCount(isAdmin ? 1 : 0);
-  await expect(formSellOrder.getByTestId(BUTTON_SELL_ORDER_FILE_TEST_ID)).toHaveCount(isAdmin ? 1 : 0);
+  await expect(getFormInputByLabel(formSellOrder, FILE_LABEL, InputElementType.File)).toHaveCount(isAdmin ? 1 : 0);
   for (const header of [PRICE_LABEL, TOTAL_LABEL]) {
     await expect(tableSellOrderLine.getByRole("columnheader", { name: header, exact: true })).toBeVisible({
       visible: isAdmin,

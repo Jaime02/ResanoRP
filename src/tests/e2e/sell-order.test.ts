@@ -22,11 +22,13 @@ import {
 import { findFolderById } from "@/files/functions";
 import { getSellOrderPath, getSellOrderRootPath } from "@/files/sell-order";
 import { isSameAppDay } from "@/lib/dates";
-import { formatPrice } from "@/lib/formatters";
+import { formatDate, formatPrice } from "@/lib/formatters";
 import { SELL_ORDER_STATUSES, getSellOrderStatusDisplay } from "@/lib/sell-order";
-import { clampPendingQuantity } from "@/lib/sell-order-line";
+import { clampPendingQuantity, getDeliveryDateUrgency } from "@/lib/sell-order-line";
 import {
   BADGE_SELL_ORDER_STATUS_TEST_ID,
+  BUTTON_ACTION_TEST_ID,
+  BUTTON_CANCEL_TEST_ID,
   BUTTON_CLEAR_FILTERS_TEST_ID,
   BUTTON_CLEAR_TEST_ID,
   BUTTON_CREATE_PRODUCTION_ORDER_TEST_ID,
@@ -43,12 +45,14 @@ import {
   BUTTON_SUCCESS_TEST_ID,
   BUTTON_TOGGLE_CREATE_PART_PRICE_TEST_ID,
   BUTTON_TRIGGER_TEST_ID,
+  BUTTON_UPLOAD_FILE_TEST_ID,
   CARD_CREATE_PART_PRICE_TEST_ID,
   CARD_PART_PRICES_TEST_ID,
   CHECKBOX_CUSTOM_LINE_TEST_ID,
   COMBOBOX_CLIENT_TEST_ID,
   DIALOG_CREATE_SELL_ORDER_LINE_TEST_ID,
   DIALOG_DELETE_MODEL_CONTENT_TEST_ID,
+  DIALOG_REPLACE_FILE_CONTENT_TEST_ID,
   DIALOG_RESTORE_MODEL_CONTENT_TEST_ID,
   DIV_PART_REFERENCE_ROW_TEST_ID,
   FORM_SELL_ORDER_TEST_ID,
@@ -98,6 +102,7 @@ import {
   SELL_ORDER_LINE_EDITED_MESSAGE,
   SELL_ORDER_LINE_RESTORED_MESSAGE,
   SELL_ORDER_LINE_VALIDATION_ERROR_MESSAGE,
+  getSellOrderFileUploadedAtLabel,
 } from "@/messages/sell-order";
 import { ProductionOrderStatus } from "@/schemas/production-order";
 import type { TTableSellOrderState } from "@/schemas/sell-order";
@@ -117,10 +122,10 @@ import {
   mockSellOrders,
 } from "@/tests/mock-data";
 import { getTestId } from "@/tests/utils/components";
-import { openAndConfirmAlertDialog } from "@/tests/utils/components/alert-dialog";
+import { openAndCancelAlertDialog, openAndConfirmAlertDialog } from "@/tests/utils/components/alert-dialog";
 import { assertComboboxValue, getClearComboboxButton, selectComboboxOption } from "@/tests/utils/components/combobox";
 import { selectDateInputDate } from "@/tests/utils/components/date-input";
-import { setInputFiles } from "@/tests/utils/components/file-input";
+import { dropFile, setInputFiles } from "@/tests/utils/components/file-input";
 import {
   InputElementType,
   assertFormLoaded,
@@ -186,6 +191,7 @@ import {
   workflowOpenCreateSellOrderLine,
   workflowOpenSellOrder,
   workflowOpenSellOrderFile,
+  workflowPreviewPickedSellOrderFile,
   workflowSubmitSellOrder,
   workflowUploadSellOrderFile,
   workflowEditSellOrderLineCell,
@@ -229,6 +235,8 @@ test("manage the sell orders", { annotation: TestAnnotations.ResetSellOrders }, 
     const inputSellOrderFile = getFormInputByLabel(page, FILE_LABEL, InputElementType.File);
     await expect(inputSellOrderFile).toBeVisible();
     await setInputFiles(page, inputSellOrderFile, newSellOrderFilePath);
+    // There is no sell order yet, so the picked file is the only one to view
+    await workflowPreviewPickedSellOrderFile(page, path.basename(newSellOrderFilePath));
 
     if (newSellOrder.clientReference !== null) {
       const inputClientReference = getFormInputByLabel(page, CLIENT_REFERENCE_LABEL);
@@ -629,6 +637,13 @@ test("manage the sell orders", { annotation: TestAnnotations.ResetSellOrders }, 
     const rowSellOrderLine = getTableRowByTestId(sellOrderLinesTable, sellOrderLineToBeUpdated.id);
     await expect(rowSellOrderLine).toBeVisible();
 
+    // A Completado line is not coloured by how soon it is due, a pending one is
+    expect(previousSellOrderLine.pendingQuantity, "Wrong test set up: The line has to start Completado").toBe(0);
+    const inputDeliveryDate = getEditableCellById(rowSellOrderLine, "requestedDeliveryDate");
+    await expect(
+      inputDeliveryDate.getByText(formatDate(previousSellOrderLine.requestedDeliveryDate)!),
+    ).not.toHaveAttribute("data-urgency");
+
     const inputQuantity = getEditableCellById(rowSellOrderLine, "quantity");
     await expect(inputQuantity).toBeVisible();
     await workflowEditSellOrderLineCell(page, inputQuantity, String(updatedSellOrderLineData.quantity));
@@ -663,7 +678,6 @@ test("manage the sell orders", { annotation: TestAnnotations.ResetSellOrders }, 
     await workflowEditSellOrderLineCell(page, inputNotes, "");
     expect((await getSellOrderLineById(sellOrderLineWithNotes.id))?.notes).toBeNull();
 
-    const inputDeliveryDate = getEditableCellById(rowSellOrderLine, "requestedDeliveryDate");
     const newDeliveryDate = addDays(previousSellOrderLine.requestedDeliveryDate ?? MOCK_INITIAL_DATE, 1);
     await holdRequestWhile({
       page,
@@ -675,6 +689,10 @@ test("manage the sell orders", { annotation: TestAnnotations.ResetSellOrders }, 
     await expect(inputDeliveryDate.getByTestId(POPOVER_TRIGGER_TEST_ID)).toBeEnabled();
     const lineWithNewDate = await getSellOrderLineById(sellOrderLineToBeUpdated.id);
     expect(isSameAppDay(lineWithNewDate!.requestedDeliveryDate!, newDeliveryDate)).toBe(true);
+    await expect(inputDeliveryDate.getByText(formatDate(newDeliveryDate)!)).toHaveAttribute(
+      "data-urgency",
+      getDeliveryDateUrgency(newDeliveryDate, MOCK_INITIAL_DATE),
+    );
 
     const cellInputPartPicker = rowSellOrderLine.getByTestId("partPrice");
     const inputPickerPartPrice = cellInputPartPicker.getByTestId(INPUT_PICKER_PART_PRICE_TEST_ID);
@@ -806,17 +824,30 @@ test("manage the sell orders", { annotation: TestAnnotations.ResetSellOrders }, 
     expect(sellOrderLines.filter((line) => line.pendingQuantity > 0 && line.deletedAt === null)).toEqual([
       sellOrderLine,
     ]);
+    // Dated, so its delivery date shows it is coloured while pending and not once deleted
+    await db
+      .update(dbTableSellOrderLine)
+      .set({ requestedDeliveryDate: MOCK_INITIAL_DATE })
+      .where(eq(dbTableSellOrderLine.id, sellOrderLine.id));
 
     await page.goto(`/sell-order/${sellOrderLine.sellOrderId}`);
     const formSellOrder = page.getByTestId(FORM_SELL_ORDER_TEST_ID);
     await assertFormLoaded(formSellOrder);
     const badgeSellOrderStatus = formSellOrder.getByTestId(BADGE_SELL_ORDER_STATUS_TEST_ID);
     await expect(badgeSellOrderStatus).toContainText(STATUS_PENDING_LABEL);
+    const deliveryDate = getTableRowByTestId(page.getByTestId(TABLE_SELL_ORDER_LINE_TEST_ID), sellOrderLine.id)
+      .getByTestId("requestedDeliveryDate")
+      .getByText(formatDate(MOCK_INITIAL_DATE)!);
+    await expect(deliveryDate).toHaveAttribute(
+      "data-urgency",
+      getDeliveryDateUrgency(MOCK_INITIAL_DATE, MOCK_INITIAL_DATE),
+    );
 
     const rowSellOrderLine = await workflowDeleteSellOrderLine(page, sellOrderLine.id);
 
     await expect(rowSellOrderLine.getByTestId("status")).toHaveText(STATUS_DELETED_LABEL);
     await expect(badgeSellOrderStatus).toContainText(STATUS_COMPLETED_LABEL);
+    await expect(deliveryDate).not.toHaveAttribute("data-urgency");
 
     // Its Orden de producción is deleted along with it, so it is taken off the Máquinas
     expect(await dbGetProductionOrderStatus((await getProductionOrderById(productionOrder.id))!)).toBe(
@@ -868,11 +899,29 @@ test("manage the sell orders", { annotation: TestAnnotations.ResetSellOrders }, 
     await expectSingleSuccessToast(page, SELL_ORDER_LINE_RESTORED_MESSAGE);
     await expect(badgeSellOrderStatus).toContainText(STATUS_PENDING_LABEL);
     await expect(rowSellOrderLine.getByTestId("status")).not.toHaveText(STATUS_DELETED_LABEL);
+    await expect(deliveryDate).toHaveAttribute(
+      "data-urgency",
+      getDeliveryDateUrgency(MOCK_INITIAL_DATE, MOCK_INITIAL_DATE),
+    );
     expect((await getSellOrderLineById(sellOrderLine.id))?.deletedAt).toBeNull();
     expect(await dbGetProductionOrderStatus((await getProductionOrderById(productionOrder.id))!)).toBe(
       ProductionOrderStatus.Pending,
     );
     expect((await getMachineProductionOrderQueue(machine.id)).map((po) => po.id)).not.toContain(productionOrder.id);
+  });
+
+  await test.step("a pending line of a deleted sell order is not coloured by its delivery date", async () => {
+    const pendingLine = getMockSellOrderLines(deletedSellOrder.id).find(
+      (line) => line.deletedAt === null && line.pendingQuantity > 0 && line.requestedDeliveryDate !== null,
+    );
+    expect(pendingLine, "Wrong test set up: The deleted sell order needs a dated pending line").toBeDefined();
+
+    await workflowOpenSellOrder(page, deletedSellOrder.id);
+    const deliveryDate = getTableRowByTestId(page.getByTestId(TABLE_SELL_ORDER_LINE_TEST_ID), pendingLine!.id)
+      .getByTestId("requestedDeliveryDate")
+      .getByText(formatDate(pendingLine!.requestedDeliveryDate)!);
+    await expect(deliveryDate).toBeVisible();
+    await expect(deliveryDate).not.toHaveAttribute("data-urgency");
   });
 
   // It leaves the Pedido de venta deleted for good, so it goes last
@@ -1476,6 +1525,13 @@ const sellOrderWithoutFile = mockSellOrders.find(
     sellOrder.deletedAt === null,
 )!;
 const deletedSellOrder = mockSellOrders.find((sellOrder) => sellOrder.deletedAt !== null)!;
+// Of another client, so deleting it leaves the sell orders above untouched
+const otherClientSellOrderWithFile = mockSellOrders.find(
+  (sellOrder) =>
+    sellOrder.clientId !== sellOrderWithFile.clientId &&
+    sellOrder.fileUploadedAt !== null &&
+    sellOrder.deletedAt === null,
+)!;
 
 async function getDeletedSellOrderFilePaths(sellOrderId: number) {
   const clientFolder = (await findFolderById(getSellOrderRootPath(), sellOrderWithFile.clientId))!;
@@ -1486,6 +1542,13 @@ async function getDeletedSellOrderFilePaths(sellOrderId: number) {
 }
 
 const getButtonFile = (container: Locator) => container.getByTestId(BUTTON_SELL_ORDER_FILE_TEST_ID);
+const getUploadedAtLabel = async (sellOrderId: number) =>
+  getSellOrderFileUploadedAtLabel(formatDate((await getSellOrderById(sellOrderId))!.fileUploadedAt)!);
+const SAMPLE_PDF_PAYLOAD = {
+  buffer: fs.readFileSync(SAMPLE_PDF_PATH),
+  mimeType: "application/pdf",
+  name: path.basename(SAMPLE_PDF_PATH),
+};
 
 test(
   "view, delete, upload and replace the files of the sell orders",
@@ -1519,6 +1582,9 @@ test(
 
       await test.step("in the form, where the same file keeps its URL so the browser can cache it", async () => {
         const buttonFile = getButtonFile(await workflowOpenSellOrder(page, sellOrderWithFile.id));
+        await expect(getFormInputByLabel(page, FILE_LABEL, InputElementType.File)).toHaveText(
+          await getUploadedAtLabel(sellOrderWithFile.id),
+        );
         const dialogFile = await workflowOpenSellOrderFile(page, buttonFile);
         await expect(dialogFile.getByTestId(BUTTON_DELETE_SELL_ORDER_FILE_TEST_ID)).toBeVisible();
         const url = await workflowDownloadSellOrderFile(page, dialogFile, sellOrderWithFile.id);
@@ -1532,9 +1598,32 @@ test(
           ),
         ).toBe(url);
 
+        // The read-only form of the deleted one still shows the file input, without picking or clearing
         for (const sellOrder of [sellOrderWithoutFile, deletedSellOrder]) {
-          await expect(getButtonFile(await workflowOpenSellOrder(page, sellOrder.id))).toBeDisabled();
+          await expect(getButtonFile(await workflowOpenSellOrder(page, sellOrder.id))).toHaveCount(0);
         }
+        const inputDeletedSellOrderFile = getFormInputByLabel(page, FILE_LABEL, InputElementType.File);
+        await expect(inputDeletedSellOrderFile).toHaveText(DROP_FILE_PLACEHOLDER);
+        await expect(inputDeletedSellOrderFile.getByRole("button", { disabled: false })).toHaveCount(0);
+
+        // A deleted one keeps its file, which can still be viewed but not replaced, by a click or a drop
+        expect(
+          otherClientSellOrderWithFile,
+          "Wrong test set up: Another client needs a sell order with a file",
+        ).toBeDefined();
+        await workflowDeleteSellOrder(page, otherClientSellOrderWithFile.id);
+        const uploadedAtLabel = await getUploadedAtLabel(otherClientSellOrderWithFile.id);
+        await expect(inputDeletedSellOrderFile).toHaveText(uploadedAtLabel);
+        await expect(inputDeletedSellOrderFile.getByTestId(BUTTON_UPLOAD_FILE_TEST_ID)).toBeDisabled();
+        await dropFile(page, inputDeletedSellOrderFile, SAMPLE_PDF_PAYLOAD);
+        await expect(page.getByTestId(DIALOG_REPLACE_FILE_CONTENT_TEST_ID)).toHaveCount(0);
+        await expect(inputDeletedSellOrderFile).toHaveText(uploadedAtLabel);
+        await workflowDownloadSellOrderFile(
+          page,
+          await workflowOpenSellOrderFile(page, getButtonFile(inputDeletedSellOrderFile)),
+          otherClientSellOrderWithFile.id,
+        );
+        await page.keyboard.press("Escape");
       });
     });
 
@@ -1550,6 +1639,9 @@ test(
       getButtonFile(getTableRowByTestId(tablePage.getByTestId(TABLE_SELL_ORDER_TEST_ID), sellOrderId));
 
     const buttonFile = getButtonFile(await workflowOpenSellOrder(page, sellOrderWithFile.id));
+    const inputNotes = getFormInputByLabel(page, NOTES_LABEL, InputElementType.Textarea);
+    const unsavedNotes = `Notas sin guardar ${sellOrderWithFile.id}`;
+    await inputNotes.fill(unsavedNotes);
     const dialogFile = await workflowOpenSellOrderFile(page, buttonFile);
 
     await test.step("cancelling the deletion keeps the file", async () => {
@@ -1572,15 +1664,21 @@ test(
       const deletedFilePaths = await getDeletedSellOrderFilePaths(sellOrderWithFile.id);
       expect(deletedFilePaths).toHaveLength(1);
       expect(fs.readFileSync(deletedFilePaths[0]).equals(fileContent)).toBe(true);
-      await expect(buttonFile).toBeDisabled();
+      await expect(buttonFile).toHaveCount(0);
       await expect(getTableButtonFile(sellOrderWithFile.id)).toBeDisabled();
+      await expect(getFormInputByLabel(page, FILE_LABEL, InputElementType.File)).toHaveText(DROP_FILE_PLACEHOLDER);
+      await expect(inputNotes, "Deleting the file keeps the edits that are not saved yet").toHaveValue(unsavedNotes);
+      expect((await getSellOrderById(sellOrderWithFile.id))?.notes).toBe(sellOrderWithFile.notes);
 
       expect(await getSellOrderById(sameClientSellOrderWithFile.id)).toEqual(sameClientSellOrderWithFile);
       expect(await getSellOrderFilePath(sameClientSellOrderWithFile.id)).not.toBeNull();
       await expect(getTableButtonFile(sameClientSellOrderWithFile.id)).toBeEnabled();
+
+      await workflowOpenSellOrder(page, sellOrderWithFile.id);
+      await expect(inputNotes).toHaveValue(sellOrderWithFile.notes ?? "");
     });
 
-    await test.step("only a PDF can be picked, and it can be cleared before saving", async () => {
+    await test.step("only a PDF can be picked, previewed and cleared before saving", async () => {
       const inputSellOrderFile = getFormInputByLabel(page, FILE_LABEL, InputElementType.File);
       const buttonClearFile = inputSellOrderFile.getByTestId(BUTTON_CLEAR_TEST_ID);
       await expect(inputSellOrderFile).toHaveText(DROP_FILE_PLACEHOLDER);
@@ -1593,13 +1691,19 @@ test(
 
       await setInputFiles(page, inputSellOrderFile, SAMPLE_PDF_PATH);
       await expect(inputSellOrderFile).toContainText(path.basename(SAMPLE_PDF_PATH));
+      await workflowPreviewPickedSellOrderFile(page, path.basename(SAMPLE_PDF_PATH));
+
       await buttonClearFile.click();
       await expect(inputSellOrderFile).toHaveText(DROP_FILE_PLACEHOLDER);
       await expect(buttonClearFile).toHaveCount(0);
+      await expect(buttonFile).toHaveCount(0);
     });
 
     await test.step("uploading a file when there is none archives nothing", async () => {
       await workflowUploadSellOrderFile(page, SAMPLE_PDF_PATH);
+      await expect(getFormInputByLabel(page, FILE_LABEL, InputElementType.File)).toHaveText(
+        await getUploadedAtLabel(sellOrderWithFile.id),
+      );
 
       expect((await getSellOrderById(sellOrderWithFile.id))?.fileUploadedAt).toBeInstanceOf(Date);
       expect(await getDeletedSellOrderFilePaths(sellOrderWithFile.id)).toHaveLength(1);
@@ -1621,7 +1725,41 @@ test(
       );
       await page.keyboard.press("Escape");
 
-      await workflowUploadSellOrderFile(page, SAMPLE_PDF_PATH);
+      const inputSellOrderFile = getFormInputByLabel(page, FILE_LABEL, InputElementType.File);
+      const buttonUploadFile = inputSellOrderFile.getByTestId(BUTTON_UPLOAD_FILE_TEST_ID);
+      const oldUploadedAtLabel = await getUploadedAtLabel(sameClientSellOrderWithFile.id);
+      const dialogReplace = page.getByTestId(DIALOG_REPLACE_FILE_CONTENT_TEST_ID);
+      await expect(inputSellOrderFile).toHaveText(oldUploadedAtLabel);
+
+      await test.step("a click or a drop asks before replacing it, and cancelling keeps it", async () => {
+        // A file that is not a PDF is refused before asking
+        await dropFile(page, inputSellOrderFile, NOT_A_PDF_FILE);
+        await expect(dialogReplace).toHaveCount(0);
+        await expect(inputSellOrderFile).toHaveText(oldUploadedAtLabel);
+
+        await openAndCancelAlertDialog(page, buttonUploadFile, DIALOG_REPLACE_FILE_CONTENT_TEST_ID);
+        await dropFile(page, inputSellOrderFile, SAMPLE_PDF_PAYLOAD);
+        await expect(dialogReplace).toBeVisible();
+        await dialogReplace.getByTestId(BUTTON_CANCEL_TEST_ID).click();
+        await expect(dialogReplace).not.toBeVisible();
+        await expect(inputSellOrderFile).toHaveText(oldUploadedAtLabel);
+
+        await setInputFiles(page, inputSellOrderFile, SAMPLE_PDF_PATH, async () =>
+          openAndConfirmAlertDialog(page, buttonUploadFile, DIALOG_REPLACE_FILE_CONTENT_TEST_ID),
+        );
+        await expect(inputSellOrderFile).toContainText(path.basename(SAMPLE_PDF_PATH));
+        await inputSellOrderFile.getByTestId(BUTTON_CLEAR_TEST_ID).click();
+        await expect(inputSellOrderFile).toHaveText(oldUploadedAtLabel);
+      });
+
+      // Once confirmed, a file that is not saved yet is swapped without asking again
+      await dropFile(page, inputSellOrderFile, SAMPLE_PDF_PAYLOAD);
+      await dialogReplace.getByTestId(BUTTON_ACTION_TEST_ID).click();
+      await expect(inputSellOrderFile).toContainText(path.basename(SAMPLE_PDF_PATH));
+      await setInputFiles(page, inputSellOrderFile, SAMPLE_PDF_PATH);
+      await expect(dialogReplace).not.toBeVisible();
+      await workflowSubmitSellOrder(page, SELL_ORDER_EDITED_MESSAGE);
+      await expect(inputSellOrderFile).toHaveText(await getUploadedAtLabel(sameClientSellOrderWithFile.id));
 
       const { fileUploadedAt, ...dbSellOrder } = (await getSellOrderById(sameClientSellOrderWithFile.id))!;
       const { fileUploadedAt: oldFileUploadedAt, ...mockSellOrder } = sameClientSellOrderWithFile;
@@ -1661,7 +1799,7 @@ test(
         expect(await getSellOrderById(sellOrderId)).toMatchObject({ fileUploadedAt, notes: `Notas ${sellOrderId}` });
         expect((await getSellOrderFilePath(sellOrderId)) !== null).toBe(fileUploadedAt !== null);
         expect(await getDeletedSellOrderFilePaths(sellOrderId)).toEqual(deletedFilePaths);
-        await expect(getButtonFile(formSellOrder)).toBeEnabled({ enabled: fileUploadedAt !== null });
+        await expect(getButtonFile(formSellOrder)).toHaveCount(fileUploadedAt !== null ? 1 : 0);
       }
     });
 
@@ -1676,7 +1814,7 @@ test(
 
       expect((await getSellOrderById(newSellOrderId))?.fileUploadedAt).toBeNull();
       expect(await getSellOrderFilePath(newSellOrderId)).toBeNull();
-      await expect(getButtonFile(await workflowOpenSellOrder(page, newSellOrderId))).toBeDisabled();
+      await expect(getButtonFile(await workflowOpenSellOrder(page, newSellOrderId))).toHaveCount(0);
     });
   },
 );
@@ -1687,7 +1825,7 @@ test(
   async ({ page }) => {
     await test.step("a file copied by hand is not shown until it is uploaded", async () => {
       fs.copyFileSync(SAMPLE_PDF_PATH, (await getSellOrderPath({ sellOrderId: sellOrderWithoutFile.id }))!);
-      await expect(getButtonFile(await workflowOpenSellOrder(page, sellOrderWithoutFile.id))).toBeDisabled();
+      await expect(getButtonFile(await workflowOpenSellOrder(page, sellOrderWithoutFile.id))).toHaveCount(0);
     });
 
     await test.step("deleting a file removed by hand fails and keeps reporting it", async () => {

@@ -81,6 +81,7 @@ declare module "@tanstack/react-table" {
     fillWidth?: boolean;
     renderFilter?: (props: TRenderFilterProps) => React.ReactNode;
     renderEditableCell?: (props: EditableCellRenderProps<TData & TBaseModel>) => React.ReactNode;
+    renderDate?: (date: Date, row: TData) => React.ReactNode;
     enumName?: keyof typeof translatedEnums;
   }
 }

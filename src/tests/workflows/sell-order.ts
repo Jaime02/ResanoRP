@@ -13,6 +13,7 @@ import {
   BUTTON_DELETE_TEST_ID,
   BUTTON_DOWNLOAD_SELL_ORDER_FILE_TEST_ID,
   BUTTON_RESTORE_SELL_ORDER_TEST_ID,
+  BUTTON_SELL_ORDER_FILE_TEST_ID,
   BUTTON_SUBMIT_FORM_SELL_ORDER_TEST_ID,
   DIALOG_CREATE_SELL_ORDER_LINE_TEST_ID,
   DIALOG_DELETE_MODEL_CONTENT_TEST_ID,
@@ -87,6 +88,18 @@ export async function workflowOpenSellOrderFile(page: Page, buttonFile: Locator)
   const dialogFile = page.getByTestId(DIALOG_SELL_ORDER_FILE_CONTENT_TEST_ID);
   await expect(dialogFile).toBeVisible();
   return dialogFile;
+}
+
+// A file that is not saved can only be viewed, the server has nothing to download, print or delete
+export async function workflowPreviewPickedSellOrderFile(page: Page, fileName: string) {
+  const dialogFile = await workflowOpenSellOrderFile(
+    page,
+    page.getByTestId(FORM_SELL_ORDER_TEST_ID).getByTestId(BUTTON_SELL_ORDER_FILE_TEST_ID),
+  );
+  await expect(dialogFile).toContainText(fileName);
+  await expect(dialogFile.getByTestId(BUTTON_DOWNLOAD_SELL_ORDER_FILE_TEST_ID)).toHaveCount(0);
+  await page.keyboard.press("Escape");
+  await expect(dialogFile).not.toBeVisible();
 }
 
 // The download goes through the same URL the PDF viewer loads, so it checks what the user sees

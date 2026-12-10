@@ -151,6 +151,7 @@ export default function FormProductionOrder({
                       part={productionOrderDetail?.part}
                       productionOrderId={productionOrderDetail?.id}
                       canTakeMaterial={formMode !== FormMode.ReadOnly}
+                      hideEmptyFields={formMode === FormMode.ReadOnly}
                     />
                   </Card>
                   <Card>
@@ -160,8 +161,9 @@ export default function FormProductionOrder({
                     <ProductionOrderFields
                       productionOrder={productionOrderDetail}
                       producedQuantity={productionOrder?.producedQuantity?.producedQuantity}
+                      hideEmptyFields={formMode === FormMode.ReadOnly}
                     />
-                    {notesField}
+                    {!(formMode === FormMode.ReadOnly && (productionOrder?.notes ?? "") === "") && notesField}
                     {checkboxFields}
                   </Card>
                   {productionOrderDetail?.qualityControl === true && (

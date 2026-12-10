@@ -11,9 +11,14 @@ import type { TActiveProductionOrder } from "@/queries/production-order";
 interface ProductionOrderFieldsProps {
   productionOrder?: TActiveProductionOrder;
   producedQuantity?: number;
+  hideEmptyFields?: boolean;
 }
 
-export default function ProductionOrderFields({ productionOrder, producedQuantity }: ProductionOrderFieldsProps) {
+export default function ProductionOrderFields({
+  productionOrder,
+  producedQuantity,
+  hideEmptyFields = false,
+}: ProductionOrderFieldsProps) {
   const sellOrder = productionOrder?.sellOrderLine?.sellOrder;
   return (
     <>
@@ -45,10 +50,12 @@ export default function ProductionOrderFields({ productionOrder, producedQuantit
         <FieldLabel>{UNITS_TO_PRODUCE_LABEL}</FieldLabel>
         <Input value={productionOrder?.quantity} readOnly />
       </FieldLayoutContainer>
-      <FieldLayoutContainer>
-        <FieldLabel>{UNITS_PRODUCED_LABEL}</FieldLabel>
-        <Input value={producedQuantity} readOnly />
-      </FieldLayoutContainer>
+      {!(hideEmptyFields && producedQuantity == null) && (
+        <FieldLayoutContainer>
+          <FieldLabel>{UNITS_PRODUCED_LABEL}</FieldLabel>
+          <Input value={producedQuantity} readOnly />
+        </FieldLayoutContainer>
+      )}
     </>
   );
 }

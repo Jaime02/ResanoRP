@@ -111,9 +111,15 @@ interface PartFieldsProps {
   // The Orden de producción whose used Lotes are shown next to each Material
   productionOrderId?: number;
   canTakeMaterial?: boolean;
+  hideEmptyFields?: boolean;
 }
 
-export default function PartFields({ part, productionOrderId, canTakeMaterial = false }: PartFieldsProps) {
+export default function PartFields({
+  part,
+  productionOrderId,
+  canTakeMaterial = false,
+  hideEmptyFields = false,
+}: PartFieldsProps) {
   const dimension = formatPartDimension({ width: part?.width, length: part?.length });
 
   return (
@@ -122,10 +128,12 @@ export default function PartFields({ part, productionOrderId, canTakeMaterial = 
         <FieldLabel>{DESCRIPTION_LABEL}</FieldLabel>
         <Input value={part?.description} readOnly />
       </FieldLayoutContainer>
-      <FieldLayoutContainer>
-        <FieldLabel>{PART_NOTES_LABEL}</FieldLabel>
-        <Textarea value={part?.notes ?? ""} readOnly />
-      </FieldLayoutContainer>
+      {!(hideEmptyFields && (part?.notes ?? "") === "") && (
+        <FieldLayoutContainer>
+          <FieldLabel>{PART_NOTES_LABEL}</FieldLabel>
+          <Textarea value={part?.notes ?? ""} readOnly />
+        </FieldLayoutContainer>
+      )}
       <FieldLayoutContainer>
         <FieldLabel>{SIZE_LABEL}</FieldLabel>
         {dimension ? (

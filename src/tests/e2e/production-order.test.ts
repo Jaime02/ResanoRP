@@ -64,7 +64,9 @@ import {
   PART_LABEL,
   POSITIVE_QUANTITY_MESSAGE,
   NEXT_PAGE_LABEL,
+  NOTES_LABEL,
 } from "@/messages/common";
+import { PART_NOTES_LABEL } from "@/messages/part";
 import {
   ACTIVE_PRODUCTION_ORDER_NOT_REMOVED_FROM_QUEUE_MESSAGE,
   ASSIGNED_MACHINE_LABEL,
@@ -79,6 +81,8 @@ import {
   MACHINE_UNASSIGNED_MESSAGE,
   PRODUCTION_ORDER_CREATED_MESSAGE,
   PRODUCTION_ORDER_EDITED_MESSAGE,
+  UNITS_PRODUCED_LABEL,
+  UNITS_TO_PRODUCE_LABEL,
 } from "@/messages/production-order";
 import { ProductionOrderStatus } from "@/schemas/production-order";
 import type { TProductionOrderFilters, TTableProductionOrderState } from "@/schemas/production-order";
@@ -89,6 +93,7 @@ import {
   mockMachines,
   mockMaterials,
   mockPartMaterials,
+  mockPartProduction,
   mockPartReferences,
   mockParts,
   mockProductionOrders,
@@ -1518,6 +1523,45 @@ test("urgent production orders are tinted and their urgency can be edited", asyn
     await gotoProductionOrdersWithStatuses(page, [ProductionOrderStatus.Pending]);
     await expect(getRow(urgentProductionOrder.id)).not.toHaveAttribute("data-variant", "urgent");
   });
+});
+
+test("an expanded production order hides its empty Notas, Notas del Artículo and Unidades fabricadas", async ({
+  page,
+  db,
+}) => {
+  const isProduced = (productionOrder: BaseProductionOrder) =>
+    mockPartProduction.some(({ productionOrderId }) => productionOrderId === productionOrder.id);
+  const hasPartNotes = (productionOrder: BaseProductionOrder) =>
+    mockParts.find((part) => part.id === productionOrder.partId)!.notes !== null;
+  const activeProductionOrders = mockProductionOrders.filter(({ deletedAt }) => deletedAt === null);
+  const emptyProductionOrder = activeProductionOrders.find((po) => !isProduced(po) && !hasPartNotes(po))!;
+  const fullProductionOrder = activeProductionOrders.find(
+    (po) => po.notes !== null && isProduced(po) && hasPartNotes(po),
+  )!;
+  expect(
+    emptyProductionOrder,
+    "Wrong test set up: Some order should be unproduced and of a part without notes",
+  ).toBeDefined();
+  expect(fullProductionOrder, "Wrong test set up: Some order should be produced and have notes").toBeDefined();
+  await db
+    .update(dbTableProductionOrder)
+    .set({ notes: null })
+    .where(eq(dbTableProductionOrder.id, emptyProductionOrder.id));
+
+  await gotoProductionOrdersWithStatuses(page, Object.values(ProductionOrderStatus));
+  for (const [productionOrder, visible] of [
+    [emptyProductionOrder, false],
+    [fullProductionOrder, true],
+  ] as const) {
+    await test.step(`order ${productionOrder.id} ${visible ? "shows" : "hides"} them`, async () => {
+      await getTableRowByTestId(tableProductionOrders, productionOrder.id).getByTestId(BUTTON_EXPANDER_TEST_ID).click();
+      const subrow = getTableSubrowById(tableProductionOrders, productionOrder.id);
+      await expect(getFormInputByLabel(subrow, UNITS_TO_PRODUCE_LABEL)).toBeVisible();
+      await expect(getFormInputByLabel(subrow, NOTES_LABEL, InputElementType.Textarea)).toBeVisible({ visible });
+      await expect(getFormInputByLabel(subrow, PART_NOTES_LABEL, InputElementType.Textarea)).toBeVisible({ visible });
+      await expect(getFormInputByLabel(subrow, UNITS_PRODUCED_LABEL)).toBeVisible({ visible });
+    });
+  }
 });
 
 test("hovering a production order shows the blueprints of its part beside the table until one is clicked", async ({

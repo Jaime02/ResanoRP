@@ -17,7 +17,7 @@ import {
   TWO_BUTTONS_ACTIONS_COLUMN_SIZE,
   createTableColumnHelper,
 } from "@/components/table/column-helper";
-import TableHeaderLegend from "@/components/table/table-header-legend";
+import { DeliveryDate, DeliveryDateHeader } from "@/components/table/delivery-date";
 import { TableCellStatus, TableHeaderStatus } from "@/components/table/table-status";
 import { Button } from "@/components/ui/button";
 import ButtonCopy from "@/components/ui/button-copy";
@@ -32,11 +32,8 @@ import type { useStageSellOrderLinesForm } from "@/form/hooks/use-stage-sell-ord
 import { tableToClipboard } from "@/lib/clipboard";
 import { formatDate } from "@/lib/formatters";
 import {
-  DELIVERY_DATE_URGENCY_DISPLAY,
-  DeliveryDateUrgency,
   PENDING_SELL_ORDER_LINE_STATUSES,
   computeSellOrderLineStatus,
-  getDeliveryDateUrgency,
   getSellOrderLineStatusDisplay,
 } from "@/lib/sell-order-line";
 import {
@@ -48,7 +45,6 @@ import {
   TABLE_PENDING_SELL_ORDERS_TEST_ID,
 } from "@/lib/test-ids";
 import { useToday } from "@/lib/use-now";
-import { cn } from "@/lib/utils";
 import {
   DESCRIPTION_LABEL,
   NOTES_LABEL,
@@ -247,30 +243,8 @@ export function TablePendingSellOrderLines({
         id: "pendingQuantity",
       }),
       columnHelper.accessor("requestedDeliveryDate", {
-        cell: (info) => {
-          const deliveryDate = info.getValue();
-          const urgency = deliveryDate === null || now === null ? undefined : getDeliveryDateUrgency(deliveryDate, now);
-          return (
-            <span
-              data-urgency={urgency}
-              className={cn(
-                "font-bold",
-                urgency === undefined ? undefined : DELIVERY_DATE_URGENCY_DISPLAY[urgency].className,
-              )}
-            >
-              {formatDate(deliveryDate)}
-            </span>
-          );
-        },
-        header: () => (
-          <TableHeaderLegend
-            title={DELIVERY_LABEL}
-            entries={Object.values(DeliveryDateUrgency).map((urgency) => ({
-              value: urgency,
-              ...DELIVERY_DATE_URGENCY_DISPLAY[urgency],
-            }))}
-          />
-        ),
+        cell: (info) => <DeliveryDate date={info.getValue()} now={now} />,
+        header: DeliveryDateHeader,
         id: "requestedDeliveryDate",
         size: DEFAULT_DATE_COLUMN_SIZE,
       }),

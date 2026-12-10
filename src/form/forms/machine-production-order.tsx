@@ -127,6 +127,7 @@ export default function FormMachineProductionOrder({
                 part={activeProductionOrder?.part}
                 productionOrderId={activeProductionOrder?.id}
                 canTakeMaterial
+                hideEmptyFields
               />
             </Card>
             <Card data-testid={FORM_MACHINE_PRODUCTION_ORDER_TEST_ID}>
@@ -141,6 +142,7 @@ export default function FormMachineProductionOrder({
                 <ProductionOrderFields
                   productionOrder={activeProductionOrder}
                   producedQuantity={producedQuantity?.producedQuantity}
+                  hideEmptyFields
                 />
                 <formUpdateMachineProductionOrder.AppField
                   name="notes"
@@ -301,18 +303,25 @@ export default function FormMachineProductionOrder({
                   </CardTitle>
                 </CardHeader>
                 <CollapsibleContent className="flex flex-col gap-2">
-                  <PartFields part={activeProductionOrder?.part} productionOrderId={activeProductionOrder?.id} />
+                  <PartFields
+                    part={activeProductionOrder?.part}
+                    productionOrderId={activeProductionOrder?.id}
+                    hideEmptyFields
+                  />
                   <Separator />
                   <Card variant="frameless">
                     <CardTitle level={3}>Orden de producción {activeProductionOrder?.id}</CardTitle>
                     <ProductionOrderFields
                       productionOrder={activeProductionOrder}
                       producedQuantity={producedQuantity?.producedQuantity}
+                      hideEmptyFields
                     />
-                    <FieldLayoutContainer>
-                      <FieldLabel>{NOTES_LABEL}</FieldLabel>
-                      <Textarea value={activeProductionOrder?.notes ?? ""} readOnly />
-                    </FieldLayoutContainer>
+                    {(activeProductionOrder?.notes ?? "") !== "" && (
+                      <FieldLayoutContainer>
+                        <FieldLabel>{NOTES_LABEL}</FieldLabel>
+                        <Textarea value={activeProductionOrder?.notes ?? ""} readOnly />
+                      </FieldLayoutContainer>
+                    )}
                   </Card>
                 </CollapsibleContent>
               </Card>

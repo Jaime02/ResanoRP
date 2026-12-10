@@ -1,5 +1,5 @@
 ﻿import { useSelector } from "@tanstack/react-store";
-import { useEffect, useMemo } from "react";
+import { useEffect, useLayoutEffect, useMemo } from "react";
 
 import ButtonLink from "@/components/ui/button-link";
 import { useAppContext } from "@/contexts/app-context";
@@ -125,6 +125,12 @@ export default function useSellOrderForm({
   });
 
   useResetForm(form, defaultValues, formMode);
+
+  // The picked file is not part of the saved values, so a saved or deleted file clears only it, keeping unsaved edits
+  const fileUploadedAtTime = sellOrder?.fileUploadedAt?.getTime();
+  useLayoutEffect(() => {
+    form.resetField("sellOrderFile");
+  }, [form, fileUploadedAtTime]);
 
   const clientId = useSelector(form.store, (state) => state.values.clientId);
   const clientReference = useSelector(form.store, (state) => state.values.clientReference);

@@ -164,12 +164,14 @@ export default function EditableCell<TRowType extends TBaseModel>({
           onKeyDown={(e) => goToNextFocusableElement(ref, e)}
         />
       );
-    case CellDataType.Date:
+    case CellDataType.Date: {
+      const { renderDate } = cell.column.columnDef.meta;
       return (
         <DateInput
           ref={ref as React.Ref<HTMLButtonElement>}
           testId={EDITABLE_CELL_INPUT_TEST_ID}
           date={(value as string | null) !== null ? new Date(value as string) : null}
+          renderDate={renderDate && ((date): React.ReactNode => renderDate(date, cell.row.original))}
           onValueChange={(val) => {
             setValue(val);
             track(onRowEdit(cell, val));
@@ -178,6 +180,7 @@ export default function EditableCell<TRowType extends TBaseModel>({
           className="w-fit"
         />
       );
+    }
     case CellDataType.Picker:
     case CellDataType.Combobox: {
       const renderEditableCell = cell.column.columnDef.meta.renderEditableCell;

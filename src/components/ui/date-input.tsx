@@ -21,6 +21,7 @@ export interface DateInputProps {
   nullable?: boolean;
   onValueChange?: (date: Date | null) => void;
   onBlur?: () => void;
+  renderDate?: (date: Date) => React.ReactNode;
 }
 
 export default function DateInput({
@@ -34,6 +35,7 @@ export default function DateInput({
   nullable = true,
   onValueChange,
   onBlur,
+  renderDate = formatDate,
 }: DateInputProps) {
   const [isOpen, setIsOpen] = useState(false);
 
@@ -55,7 +57,7 @@ export default function DateInput({
       <Popover open={isOpen} onOpenChange={setIsOpen}>
         <PopoverTrigger id={id} ref={ref} disabled={disabled} onBlur={onBlur} className="grow justify-start text-left">
           <CalendarIcon />
-          <span className="min-w-[10ch]">{date ? formatDate(date) : emptyMessage}</span>
+          <span className="min-w-[10ch]">{date ? renderDate(date) : emptyMessage}</span>
         </PopoverTrigger>
         <PopoverContent>
           <Calendar
