@@ -165,6 +165,8 @@ swapped pair.
 | `47-hydrated-wait-subsets.txt` | 11-29 | `tools/subset-requests.ts` of five pages on `base`, `skip` and `fix` | delivery notes 2,415 → 88 KB from Postgres, create delivery note 2,374 → 88, parts 1,044 → 2, sell orders 3,961 → 0, invoicing 1,472 → 96 |
 | `48-hydrated-wait-edit-visibility.txt` | 11-29 | `tools/edit-visibility.ts` on `base`, `skip` and `fix`, and with PowerSync stopped. Copied from the console | row gone after 1.8–2.4 s on `base`, 2.0–2.6 s on the first version, 0.5–0.6 s on the final one; PowerSync stopped: no build shows it within 30 s |
 | `49-hydrated-wait-e2e.txt` | 11-29 | the e2e suite with that change: 24 of 188 tests failed (an edit throws because the row is not in the collection); with only the wait disabled 28 of the 30 rerun tests passed. Not a benchmark | why the change was rejected |
+| `50-tanstack-db-rc18.txt`, `51-…-stacks-swapped.txt` | 12-10 | master `69788b4` with `@tanstack/db` 1.0.0-rc.1.7 (`rc17`) against the same with 1.0.0-rc.1.8 (`rc18`, ordered queries batch their TopK updates), all ten pages, then swapped, on the dump patched as in Traps (the five tables and `client.notes`, `client.splitSellOrdersInDeliveryNotes`, `configuration.lastImportedDeliveryNoteId`) | 10 pages cold 6254 → 6292 ms, warm 5686 → 5542, navigation 4096 → 3831; delivery notes cold 263 → 232, warm 228 → 203; create delivery note 256 → 232, 232 → 203; sell orders navigation 1201 → 972 (rc18 bimodal: 740–780 or ~1180); the other pages within ±6%; kept |
+| `52-production-panel-preload.txt`, `53-…-stacks-swapped.txt` | 12-10 | the production panel only, 9 loads, machine 1: master `69788b4` (`base`) against `0bd49c4` (`preload`: its loader preloads the machine's active order and queue, and the PDF viewer renders only in the browser), then swapped, on the dump patched as for 50 | cold 2151 → 837 ms, warm 1940 → 522 (pair averages); hydration ~100 ms later (cold 424 → 527, warm 231 → 320), as the server waits for Postgres; same row counts, no failed query or preload; kept |
 
 PowerSync with SQLite (`powersync`) was left out after run 6: ~17 s on every first load while it fills SQLite.
 
@@ -278,7 +280,10 @@ Progressive collections (master's on-demand subsets and the PoC's Postgres subse
 - Git Bash turns arguments starting with `/` into Windows paths: keep `MSYS_NO_PATHCONV=1`.
 - The prisma stack syncs `src/` into its container. Writing under `src/` while benchmarking it reloads its open pages.
 - A table disabled behind a message keeps skeleton rows; the benchmark ignores tables marked `inert`. A page whose data
-  is not in a table (e.g. a client) cannot be measured.
+  is not in a table (e.g. a client) cannot be measured, except the production panel: its form counts as its table once
+  its `data-loading` is `false`, with the values of its fields, and its row counts are `form <length of that content>`.
+  It opens in machine mode on the first machine of the dump with an active order and a queue, so it is measured cold
+  and warm but not in the navigation, which browses as the Administrador.
 - The same build measured ~8% slower on one stack than on another (4–17% per cell). To compare two builds, run them
   twice with the builds swapped between the stacks and average, or switch the change on and off in one build on one
   stack. To swap, start a stack's app with the other image:

@@ -1,0 +1,79 @@
+sell orders: done
+delivery notes: done
+parts: done
+production orders: done
+invoicing: done
+treatment: done
+create delivery note: done
+sell order: done
+delivery note: done
+part: done
+navigation run 1: done
+navigation run 2: done
+navigation run 3: done
+navigation run 4: done
+navigation run 5: done
+┌────┬──────────────────────┬────────────┬────────┬─────────┬───────────┬─────────────┬─────────┬──────────────┬────────────┐
+│    │ page                 │ mode       │ target │ data ms │ min-max   │ hydrated ms │ sent KB │ page heap MB │ row counts │
+├────┼──────────────────────┼────────────┼────────┼─────────┼───────────┼─────────────┼─────────┼──────────────┼────────────┤
+│  0 │ sell orders          │ cold       │ rc17   │ 285     │ 272-319   │ 603         │ 8737    │ 77           │ 13022      │
+│  1 │ sell orders          │ cold       │ rc18   │ 280     │ 240-302   │ 597         │ 8730    │ 77           │ 13022      │
+│  2 │ sell orders          │ warm       │ rc17   │ 253     │ 233-321   │ 412         │ 6644    │ 77           │ 13022      │
+│  3 │ sell orders          │ warm       │ rc18   │ 232     │ 210-306   │ 383         │ 6643    │ 76           │ 13022      │
+│  4 │ sell orders          │ navigation │ rc17   │ 1198    │ 1159-1245 │ -           │ 6567    │ 77           │ 13022      │
+│  5 │ sell orders          │ navigation │ rc18   │ 1164    │ 775-1170  │ -           │ 6567    │ 76           │ 13022      │
+│  6 │ delivery notes       │ cold       │ rc17   │ 270     │ 221-283   │ 587         │ 9188    │ 133          │ 8342       │
+│  7 │ delivery notes       │ cold       │ rc18   │ 243     │ 201-262   │ 563         │ 9185    │ 131          │ 8342       │
+│  8 │ delivery notes       │ warm       │ rc17   │ 234     │ 220-323   │ 410         │ 7092    │ 133          │ 8342       │
+│  9 │ delivery notes       │ warm       │ rc18   │ 209     │ 194-285   │ 401         │ 7092    │ 131          │ 8342       │
+│ 10 │ delivery notes       │ navigation │ rc17   │ 564     │ 549-591   │ -           │ 4363    │ 128          │ 8342       │
+│ 11 │ delivery notes       │ navigation │ rc18   │ 584     │ 538-908   │ -           │ 4363    │ 127          │ 8342       │
+│ 12 │ parts                │ cold       │ rc17   │ 187     │ 164-217   │ 526         │ 8449    │ 145          │ 3647       │
+│ 13 │ parts                │ cold       │ rc18   │ 194     │ 165-227   │ 521         │ 8507    │ 144          │ 3647       │
+│ 14 │ parts                │ warm       │ rc17   │ 170     │ 165-291   │ 371         │ 6403    │ 144          │ 3647       │
+│ 15 │ parts                │ warm       │ rc18   │ 173     │ 156-225   │ 371         │ 6404    │ 142          │ 3647       │
+│ 16 │ parts                │ navigation │ rc17   │ 283     │ 265-305   │ -           │ 752     │ 129          │ 3647       │
+│ 17 │ parts                │ navigation │ rc18   │ 273     │ 257-282   │ -           │ 752     │ 129          │ 3647       │
+│ 18 │ production orders    │ cold       │ rc17   │ 2294    │ 2196-2435 │ 390         │ 5013    │ 93           │ 48         │
+│ 19 │ production orders    │ cold       │ rc18   │ 2400    │ 2226-2440 │ 388         │ 5009    │ 93           │ 48         │
+│ 20 │ production orders    │ warm       │ rc17   │ 2145    │ 2012-2366 │ 222         │ 2869    │ 93           │ 48         │
+│ 21 │ production orders    │ warm       │ rc18   │ 2102    │ 2079-2275 │ 248         │ 2869    │ 93           │ 48         │
+│ 22 │ production orders    │ navigation │ rc17   │ 571     │ 551-612   │ -           │ 170     │ 143          │ 48         │
+│ 23 │ production orders    │ navigation │ rc18   │ 560     │ 545-563   │ -           │ 171     │ 143          │ 48         │
+│ 24 │ invoicing            │ cold       │ rc17   │ 151     │ 142-171   │ 491         │ 10449   │ 136          │ 4698       │
+│ 25 │ invoicing            │ cold       │ rc18   │ 156     │ 129-173   │ 479         │ 10442   │ 136          │ 4698       │
+│ 26 │ invoicing            │ warm       │ rc17   │ 140     │ 125-269   │ 306         │ 8399    │ 136          │ 4698       │
+│ 27 │ invoicing            │ warm       │ rc18   │ 131     │ 115-217   │ 300         │ 8401    │ 136          │ 4698       │
+│ 28 │ invoicing            │ navigation │ rc17   │ 389     │ 379-395   │ -           │ 1573    │ 142          │ 4698       │
+│ 29 │ invoicing            │ navigation │ rc18   │ 375     │ 344-411   │ -           │ 1573    │ 142          │ 4698       │
+│ 30 │ treatment            │ cold       │ rc17   │ 2068    │ 1947-2080 │ 395         │ 4900    │ 100          │ 0,3        │
+│ 31 │ treatment            │ cold       │ rc18   │ 1996    │ 1967-2122 │ 385         │ 4895    │ 100          │ 0,3        │
+│ 32 │ treatment            │ warm       │ rc17   │ 1825    │ 1791-2046 │ 209         │ 2791    │ 100          │ 0,3        │
+│ 33 │ treatment            │ warm       │ rc18   │ 1835    │ 1826-1931 │ 209         │ 2792    │ 100          │ 0,3        │
+│ 34 │ treatment            │ navigation │ rc17   │ 394     │ 385-413   │ -           │ 25      │ 152          │ 0,3        │
+│ 35 │ treatment            │ navigation │ rc18   │ 389     │ 376-395   │ -           │ 25      │ 152          │ 0,3        │
+│ 36 │ create delivery note │ cold       │ rc17   │ 241     │ 211-260   │ 615         │ 9139    │ 142          │ 0,0,8342   │
+│ 37 │ create delivery note │ cold       │ rc18   │ 226     │ 185-279   │ 590         │ 9135    │ 140          │ 0,0,8342   │
+│ 38 │ create delivery note │ warm       │ rc17   │ 230     │ 215-289   │ 445         │ 7005    │ 140          │ 0,0,8342   │
+│ 39 │ create delivery note │ warm       │ rc18   │ 190     │ 184-268   │ 395         │ 7007    │ 139          │ 0,0,8342   │
+│ 40 │ create delivery note │ navigation │ rc17   │ 326     │ 323-334   │ -           │ 45      │ 152          │ 0,0,8342   │
+│ 41 │ create delivery note │ navigation │ rc18   │ 341     │ 318-365   │ -           │ 45      │ 152          │ 0,0,8342   │
+│ 42 │ sell order           │ cold       │ rc17   │ 589     │ 552-663   │ 439         │ 5287    │ 138          │ 1          │
+│ 43 │ sell order           │ cold       │ rc18   │ 577     │ 532-671   │ 445         │ 5282    │ 94           │ 1          │
+│ 44 │ sell order           │ warm       │ rc17   │ 463     │ 388-531   │ 286         │ 3199    │ 138          │ 1          │
+│ 45 │ sell order           │ warm       │ rc18   │ 412     │ 383-1602  │ 273         │ 3200    │ 94           │ 1          │
+│ 46 │ sell order           │ navigation │ rc17   │ 165     │ 159-177   │ -           │ 5       │ 139          │ 1          │
+│ 47 │ sell order           │ navigation │ rc18   │ 156     │ 151-176   │ -           │ 5       │ 140          │ 1          │
+│ 48 │ delivery note        │ cold       │ rc17   │ 82      │ 79-97     │ 405         │ 9157    │ 125          │ 1          │
+│ 49 │ delivery note        │ cold       │ rc18   │ 87      │ 64-105    │ 423         │ 9151    │ 125          │ 1          │
+│ 50 │ delivery note        │ warm       │ rc17   │ 65      │ 60-129    │ 232         │ 7075    │ 125          │ 1          │
+│ 51 │ delivery note        │ warm       │ rc18   │ 65      │ 59-125    │ 238         │ 7076    │ 125          │ 1          │
+│ 52 │ delivery note        │ navigation │ rc17   │ 118     │ 116-125   │ -           │ 13      │ 141          │ 1          │
+│ 53 │ delivery note        │ navigation │ rc18   │ 121     │ 116-133   │ -           │ 14      │ 142          │ 1          │
+│ 54 │ part                 │ cold       │ rc17   │ 95      │ 89-115    │ 414         │ 7299    │ 139          │ 1          │
+│ 55 │ part                 │ cold       │ rc18   │ 103     │ 97-114    │ 420         │ 7294    │ 139          │ 1          │
+│ 56 │ part                 │ warm       │ rc17   │ 70      │ 67-134    │ 251         │ 5190    │ 137          │ 1          │
+│ 57 │ part                 │ warm       │ rc18   │ 70      │ 65-144    │ 236         │ 5191    │ 137          │ 1          │
+│ 58 │ part                 │ navigation │ rc17   │ 64      │ 64-67     │ -           │ 4       │ 139          │ 1          │
+│ 59 │ part                 │ navigation │ rc18   │ 64      │ 63-70     │ -           │ 4       │ 139          │ 1          │
+└────┴──────────────────────┴────────────┴────────┴─────────┴───────────┴─────────────┴─────────┴──────────────┴────────────┘

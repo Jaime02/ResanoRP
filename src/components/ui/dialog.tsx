@@ -55,7 +55,8 @@ function DialogContent({
         data-loading={isLoading}
         {...props}
       >
-        <div className="relative flex max-h-full min-h-0 flex-1 flex-col items-center gap-3 overflow-auto p-4">
+        {/* The margin keeps the scrollbar off the edges and rounded corners of the dialog, the padding makes up for it */}
+        <div className="relative m-1.5 flex max-h-full min-h-0 flex-1 flex-col items-center gap-3 overflow-auto rounded-md p-2.5">
           {children}
           {isLoading && (
             // A dialog closed by its own submission fades out while the submission ends

@@ -43,6 +43,7 @@ import shapeCollection from "@/collections/shape";
 import treatmentReceptionCollection from "@/collections/treatment-reception";
 import treatmentShipmentCollection from "@/collections/treatment-shipment";
 import { getNumericPartWidth, isMachineCompatible } from "@/lib/machine";
+import { optionalLiveQuery } from "@/lib/preload-live-queries";
 import { computeProductionOrderStatus } from "@/lib/production-order";
 import type { TProductionOrderStatusInput } from "@/lib/production-order";
 import { usePowerSynced } from "@/lib/use-power-synced";
@@ -209,100 +210,126 @@ export function useQueryProductionOrderStatusesBySellOrderLineIds(sellOrderLineI
   return { ...rest, data: productionOrderStatuses };
 }
 
+function productionOrderDetailFields(q: InitialQueryBuilder, productionOrder: Ref<TProductionOrder>) {
+  return {
+    sellOrderLine: materialize(
+      q
+        .from({ sellOrderLine: sellOrderLineCollection })
+        .where(({ sellOrderLine }) => eq(sellOrderLine.id, productionOrder.sellOrderLineId))
+        .select(({ sellOrderLine }) => ({
+          ...sellOrderLine,
+          sellOrder: materialize(
+            q
+              .from({ sellOrder: sellOrderCollection })
+              .where(({ sellOrder }) => eq(sellOrder.id, sellOrderLine.sellOrderId))
+              .select(({ sellOrder }) => ({
+                ...sellOrder,
+                client: materialize(
+                  q
+                    .from({ client: clientCollection })
+                    .where(({ client }) => eq(client.id, sellOrder.clientId))
+                    .findOne(),
+                ),
+              }))
+              .findOne(),
+          ),
+        }))
+        .findOne(),
+    ),
+    part: materialize(
+      q
+        .from({ part: partCollection })
+        .where(({ part }) => eq(part.id, productionOrder.partId))
+        .select(({ part }) => ({
+          ...part,
+          coating: materialize(
+            q
+              .from({ coating: coatingCollection })
+              .where(({ coating }) => eq(coating.id, part.coatingId))
+              .findOne(),
+          ),
+          materials: materialize(
+            q
+              .from({ partMaterial: partMaterialCollection })
+              .innerJoin({ material: materialCollection }, ({ material, partMaterial }) =>
+                eq(partMaterial.materialId, material.id),
+              )
+              .where(({ partMaterial }) => eq(partMaterial.partId, part.id))
+              .select(({ material }) => ({
+                ...material,
+                rawMaterial: materialize(
+                  q
+                    .from({ rawMaterial: rawMaterialCollection })
+                    .where(({ rawMaterial }) => eq(rawMaterial.id, material.rawMaterialId))
+                    .findOne(),
+                ),
+                shape: materialize(
+                  q
+                    .from({ shape: shapeCollection })
+                    .where(({ shape }) => eq(shape.id, material.shapeId))
+                    .findOne(),
+                ),
+              })),
+          ),
+          shape: materialize(
+            q
+              .from({ shape: shapeCollection })
+              .where(({ shape }) => eq(shape.id, part.shapeId))
+              .findOne(),
+          ),
+          blueprints: materialize(
+            q.from({ blueprint: blueprintCollection }).where(({ blueprint }) => eq(blueprint.partId, part.id)),
+          ),
+          features: materialize(
+            q
+              .from({ partFeature: partFeatureCollection })
+              .where(({ partFeature }) => eq(partFeature.partId, part.id))
+              .orderBy(({ partFeature }) => partFeature.id),
+          ),
+        }))
+        .findOne(),
+    ),
+    qualityChecks: materialize(
+      q
+        .from({ qualityCheck: qualityCheckCollection })
+        .where(({ qualityCheck }) => eq(qualityCheck.productionOrderId, productionOrder.id))
+        .orderBy(({ qualityCheck }) => qualityCheck.checkedAt),
+    ),
+  };
+}
+
 export function useQueryActiveProductionOrder({ productionOrderId }: { productionOrderId?: number | null }) {
   return useLiveQuery((q) => {
     if (productionOrderId == null) return undefined;
     return q
       .from({ productionOrder: productionOrderCollection })
       .where(({ productionOrder }) => eq(productionOrder.id, productionOrderId))
-      .select(({ productionOrder }) => ({
-        ...productionOrder,
-        sellOrderLine: materialize(
-          q
-            .from({ sellOrderLine: sellOrderLineCollection })
-            .where(({ sellOrderLine }) => eq(sellOrderLine.id, productionOrder.sellOrderLineId))
-            .select(({ sellOrderLine }) => ({
-              ...sellOrderLine,
-              sellOrder: materialize(
-                q
-                  .from({ sellOrder: sellOrderCollection })
-                  .where(({ sellOrder }) => eq(sellOrder.id, sellOrderLine.sellOrderId))
-                  .select(({ sellOrder }) => ({
-                    ...sellOrder,
-                    client: materialize(
-                      q
-                        .from({ client: clientCollection })
-                        .where(({ client }) => eq(client.id, sellOrder.clientId))
-                        .findOne(),
-                    ),
-                  }))
-                  .findOne(),
-              ),
-            }))
-            .findOne(),
-        ),
-        part: materialize(
-          q
-            .from({ part: partCollection })
-            .where(({ part }) => eq(part.id, productionOrder.partId))
-            .select(({ part }) => ({
-              ...part,
-              coating: materialize(
-                q
-                  .from({ coating: coatingCollection })
-                  .where(({ coating }) => eq(coating.id, part.coatingId))
-                  .findOne(),
-              ),
-              materials: materialize(
-                q
-                  .from({ partMaterial: partMaterialCollection })
-                  .innerJoin({ material: materialCollection }, ({ material, partMaterial }) =>
-                    eq(partMaterial.materialId, material.id),
-                  )
-                  .where(({ partMaterial }) => eq(partMaterial.partId, part.id))
-                  .select(({ material }) => ({
-                    ...material,
-                    rawMaterial: materialize(
-                      q
-                        .from({ rawMaterial: rawMaterialCollection })
-                        .where(({ rawMaterial }) => eq(rawMaterial.id, material.rawMaterialId))
-                        .findOne(),
-                    ),
-                    shape: materialize(
-                      q
-                        .from({ shape: shapeCollection })
-                        .where(({ shape }) => eq(shape.id, material.shapeId))
-                        .findOne(),
-                    ),
-                  })),
-              ),
-              shape: materialize(
-                q
-                  .from({ shape: shapeCollection })
-                  .where(({ shape }) => eq(shape.id, part.shapeId))
-                  .findOne(),
-              ),
-              blueprints: materialize(
-                q.from({ blueprint: blueprintCollection }).where(({ blueprint }) => eq(blueprint.partId, part.id)),
-              ),
-              features: materialize(
-                q
-                  .from({ partFeature: partFeatureCollection })
-                  .where(({ partFeature }) => eq(partFeature.partId, part.id))
-                  .orderBy(({ partFeature }) => partFeature.id),
-              ),
-            }))
-            .findOne(),
-        ),
-        qualityChecks: materialize(
-          q
-            .from({ qualityCheck: qualityCheckCollection })
-            .where(({ qualityCheck }) => eq(qualityCheck.productionOrderId, productionOrder.id))
-            .orderBy(({ qualityCheck }) => qualityCheck.checkedAt),
-        ),
-      }))
+      .select(({ productionOrder }) => ({ ...productionOrder, ...productionOrderDetailFields(q, productionOrder) }))
       .findOne();
   });
+}
+
+// Shared with the loader of the production panel. It starts from the machine, whose active order the loader cannot
+// know yet, as the root loader is still preloading the machine
+export function machineActiveProductionOrderQuery(machineId: number) {
+  return {
+    queryKey: ["machineActiveProductionOrder", machineId],
+    query: (q: InitialQueryBuilder) =>
+      q
+        .from({ machine: machineCollection })
+        .where(({ machine }) => eq(machine.id, machineId))
+        .innerJoin({ productionOrder: productionOrderCollection }, ({ machine, productionOrder }) =>
+          eq(machine.activeProductionOrderId, productionOrder.id),
+        )
+        .select(({ productionOrder }) => ({ ...productionOrder, ...productionOrderDetailFields(q, productionOrder) }))
+        .findOne(),
+  };
+}
+
+export function useQueryMachineActiveProductionOrder(machineId?: number) {
+  return useLiveQuery(
+    optionalLiveQuery(machineId === undefined ? undefined : machineActiveProductionOrderQuery(machineId)),
+  );
 }
 export type TActiveProductionOrder = NonNullable<ReturnType<typeof useQueryActiveProductionOrder>["data"]>;
 

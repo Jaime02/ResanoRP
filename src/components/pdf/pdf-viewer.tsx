@@ -1,3 +1,4 @@
+import { ClientOnly } from "@tanstack/react-router";
 import { Maximize2Icon, Minimize2Icon, RotateCwIcon, ZoomInIcon, ZoomOutIcon } from "lucide-react";
 import type { ComponentType } from "react";
 import { Suspense, lazy, useCallback, useEffect, useRef, useState } from "react";
@@ -135,6 +136,7 @@ export default function PDFViewer({
       scale={scale}
     />
   );
+  const placeholder = <PDFPagePlaceholder scale={scale} landscape={landscape} />;
 
   return (
     <div className="flex h-full max-h-[80vh] min-h-0 flex-1 flex-col items-center gap-1">
@@ -158,18 +160,21 @@ export default function PDFViewer({
           />
         )}
         {isFullscreen && fullScreenContent}
-        <Suspense fallback={<PDFPagePlaceholder scale={scale} landscape={landscape} />}>
-          {import.meta.env.VITE_ENV_NAME !== "test" && (
-            <PDFViewerClient
-              url={url}
-              scale={scale}
-              rotation={rotation}
-              landscape={landscape}
-              setLoading={setLoading}
-              setError={setError}
-            />
-          )}
-        </Suspense>
+        {/* pdf.js reads document as soon as it loads, which fails a server render */}
+        <ClientOnly fallback={placeholder}>
+          <Suspense fallback={placeholder}>
+            {import.meta.env.VITE_ENV_NAME !== "test" && (
+              <PDFViewerClient
+                url={url}
+                scale={scale}
+                rotation={rotation}
+                landscape={landscape}
+                setLoading={setLoading}
+                setError={setError}
+              />
+            )}
+          </Suspense>
+        </ClientOnly>
       </div>
     </div>
   );

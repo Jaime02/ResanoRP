@@ -76,9 +76,11 @@ export function useQueryMachineById(id?: number) {
   return useLiveQuery(optionalLiveQuery(id === undefined ? undefined : machineByIdQuery(id)));
 }
 
-export function useQueryMachineProductionOrderQueue({ machineId }: { machineId?: number }) {
-  return useLiveQuery({
-    query: (q) =>
+// Shared with the loader of the production panel
+export function machineProductionOrderQueueQuery(machineId: number) {
+  return {
+    queryKey: ["machineProductionOrderQueue", machineId],
+    query: (q: InitialQueryBuilder) =>
       q
         .from({ machineProductionOrderQueue: machineProductionOrderQueueCollection })
         .where(({ machineProductionOrderQueue }) => eq(machineProductionOrderQueue.machineId, machineId))
@@ -97,7 +99,13 @@ export function useQueryMachineProductionOrderQueue({ machineId }: { machineId?:
           ),
         }))
         .orderBy(({ machineProductionOrderQueue }) => machineProductionOrderQueue.timestamp, "desc"),
-  });
+  };
+}
+
+export function useQueryMachineProductionOrderQueue({ machineId }: { machineId?: number }) {
+  return useLiveQuery(
+    optionalLiveQuery(machineId === undefined ? undefined : machineProductionOrderQueueQuery(machineId)),
+  );
 }
 export type TMachineProductionOrderQueueItem = NonNullable<
   ReturnType<typeof useQueryMachineProductionOrderQueue>["data"]

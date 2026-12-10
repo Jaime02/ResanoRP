@@ -8,10 +8,13 @@ PowerSync. The measurements and the reasoning behind this are in `docs/powersync
 
 The parts, sell orders and delivery notes lists, invoicing, the delivery notes table of the create delivery note page and,
 with a `clientId` in its URL, its pending lines (with the Órdenes de producción their status is computed from) and Cliente,
-the part, delivery note and sell order pages, and the machine of the user mode (the root loader reads its id from the user mode cookie). Each
-loader calls `preloadLiveQueries` with a builder that the hook of the component builds its query from too:
-`partTableQueries`, `sellOrderTableQueries`, `deliveryNoteTableQueries`, `invoiceTableQueries`, `partFormQuery`, `deliveryNoteByIdQuery`, `sellOrderByIdQuery`, `pendingSellOrderLinesQuery`, `clientByIdQuery` and
-`machineByIdQuery` (`src/queries/`). The sell order page does not preload the production statuses of its lines.
+the part, delivery note and sell order pages, the machine of the user mode (the root loader reads its id from the user mode cookie)
+and, on the production panel, that machine's active Orden de producción and queue (read through the machine, whose row
+the root loader is still preloading). Each loader calls `preloadLiveQueries` with a builder that the hook of the
+component builds its query from too: `partTableQueries`, `sellOrderTableQueries`, `deliveryNoteTableQueries`,
+`invoiceTableQueries`, `partFormQuery`, `deliveryNoteByIdQuery`, `sellOrderByIdQuery`, `pendingSellOrderLinesQuery`,
+`clientByIdQuery`, `machineByIdQuery`, `machineActiveProductionOrderQuery` and `machineProductionOrderQueueQuery`
+(`src/queries/`). The sell order page does not preload the production statuses of its lines.
 
 ## How a preload works
 
@@ -46,6 +49,10 @@ React reports a hydration error (the e2e tests fail on it) when the two differ. 
 so a page must not read the current time while it renders. Use `useNow` (`src/lib/use-now.ts`), which is `null` until
 hydrated, or give the route `ssr: "data-only"`, which skips rendering its component on the server. The Backoffice does
 the latter, since its audit log note starts at the current month.
+
+A `LoadingOverlay` renders nothing until hydration, as the root's overlay covers the page until then and a second one
+would stack on it. The PDF viewer renders only in the browser (`ClientOnly`): pdf.js reads `document` as soon as it
+loads.
 
 ## Tests
 

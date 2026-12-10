@@ -1,0 +1,18 @@
+production panel: done
+navigation run 1: done
+navigation run 2: done
+navigation run 3: done
+navigation run 4: done
+navigation run 5: done
+navigation run 6: done
+navigation run 7: done
+navigation run 8: done
+navigation run 9: done
+┌───┬──────────────────┬──────┬─────────┬─────────┬───────────┬─────────────┬─────────┬──────────────┬────────────┐
+│   │ page             │ mode │ target  │ data ms │ min-max   │ hydrated ms │ sent KB │ page heap MB │ row counts │
+├───┼──────────────────┼──────┼─────────┼─────────┼───────────┼─────────────┼─────────┼──────────────┼────────────┤
+│ 0 │ production panel │ cold │ base    │ 1977    │ 1901-3154 │ 350         │ 8169    │ 94           │ form 331   │
+│ 1 │ production panel │ cold │ preload │ 775     │ 580-997   │ 473         │ 8093    │ 94           │ form 331   │
+│ 2 │ production panel │ warm │ base    │ 1839    │ 1635-2230 │ 195         │ 5377    │ 94           │ form 331   │
+│ 3 │ production panel │ warm │ preload │ 452     │ 414-679   │ 273         │ 5301    │ 94           │ form 331   │
+└───┴──────────────────┴──────┴─────────┴─────────┴───────────┴─────────────┴─────────┴──────────────┴────────────┘

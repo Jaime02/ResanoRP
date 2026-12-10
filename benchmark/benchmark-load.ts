@@ -27,6 +27,7 @@ import { Pool } from "pg";
 
 import { AppContextStorage, UserMode } from "@/contexts/app-context";
 import { ADMIN_SESSION_COOKIE_NAME, getAdminSessionToken } from "@/lib/admin-session";
+import { CONTAINER_PRODUCTION_TEST_ID } from "@/lib/test-ids";
 
 function getEnv(name: string): string {
   const value = process.env[name];
@@ -55,16 +56,20 @@ const STABLE_MS = 1_500;
 
 const pool = new Pool({ connectionString: getEnv("DATABASE_URL") });
 // Bun 1.4.4 exits with code 0 and prints nothing when this top-level await rejects in this file
-const latestId = async (table: string) =>
-  String(
-    (
-      await pool.query<{ id: number }>(`SELECT max(id) AS id FROM ${table}`).catch((error: unknown) => {
-        console.error("Cannot read the detail page ids from DATABASE_URL", error);
-        process.exit(1);
-      })
-    ).rows[0].id,
-  );
-const pages: Array<[name: string, path: string]> = [
+const queryId = async (sql: string) =>
+  (
+    await pool.query<{ id: number }>(sql).catch((error: unknown) => {
+      console.error("Cannot read the page ids from DATABASE_URL", error);
+      process.exit(1);
+    })
+  ).rows[0].id;
+const latestId = async (table: string) => String(await queryId(`SELECT max(id) AS id FROM ${table}`));
+// The production panel opens in machine mode, on a machine with an active order and a queue to show
+const productionMachineId = await queryId(
+  `SELECT id FROM machine WHERE "activeProductionOrderId" IS NOT NULL
+   AND EXISTS (SELECT 1 FROM machine_production_order_queue WHERE "machineId" = machine.id) ORDER BY id LIMIT 1`,
+);
+const pages: Array<[name: string, path: string, machineId?: number]> = [
   ["sell orders", "/sell-order"],
   ["delivery notes", "/delivery-note"],
   ["parts", "/part"],
@@ -75,8 +80,11 @@ const pages: Array<[name: string, path: string]> = [
   ["sell order", `/sell-order/${await latestId("sell_order")}`],
   ["delivery note", `/delivery-note/${await latestId("delivery_note")}`],
   ["part", `/part/${await latestId("part")}`],
-].filter(([name]) => name.includes(pageFilter)) as Array<[string, string]>;
+  ["production panel", "/production", productionMachineId],
+].filter(([name]) => name.includes(pageFilter)) as Array<[string, string, number?]>;
 await pool.end();
+// A session browses as the Administrador, who cannot open the pages of a machine
+const navigationPages = pages.filter(([, , machineId]) => machineId === undefined);
 
 type TShown = { at: number; rowCounts: string; tables: string };
 type TPageState = {
@@ -91,10 +99,12 @@ type TMode = "cold" | "warm" | "navigation";
 
 const browser = await chromium.launch();
 
-async function newPage({ baseURL }: TTarget): Promise<Page> {
+async function newPage({ baseURL }: TTarget, machineId?: number): Promise<Page> {
   const context = await browser.newContext({ baseURL, ignoreHTTPSErrors: true });
   await context.addCookies([
-    AppContextStorage.testCookie(baseURL, UserMode.Admin),
+    machineId === undefined
+      ? AppContextStorage.testCookie(baseURL, UserMode.Admin)
+      : AppContextStorage.testCookie(baseURL, UserMode.Machine, machineId),
     {
       httpOnly: true,
       name: ADMIN_SESSION_COOKIE_NAME,
@@ -106,26 +116,39 @@ async function newPage({ baseURL }: TTarget): Promise<Page> {
   ]);
   // Checked on every frame from the start of the document, so data a server render already shows counts from its
   // first frame. `shown` is the last time the page's path or tables changed while none of the tables was loading
-  await context.addInitScript(() => {
+  await context.addInitScript((productionTestId) => {
     const state = window as unknown as TPageState;
     let content: string | undefined;
     const check = () => {
       if (state.hydratedAt === undefined && document.querySelector("body[data-hydrated]") !== null) {
         state.hydratedAt = performance.now();
       }
+      // The production panel shows its data in a form, which counts as its table, with the values of its fields
+      const production = document.querySelector<HTMLElement>(`[data-testid='${productionTestId}']`);
       const tables = [...document.querySelectorAll("table")];
       // A disabled table keeps its skeletons behind its message
       const loaded =
-        tables.some((table) => table.hasAttribute("data-row-count")) &&
-        document.querySelector(":not([inert]) > table [data-testid='tr-skeleton']") === null;
-      const tablesContent = tables.map((table) => table.textContent).join("\n");
+        production === null
+          ? tables.some((table) => table.hasAttribute("data-row-count")) &&
+            document.querySelector(":not([inert]) > table [data-testid='tr-skeleton']") === null
+          : production.dataset.loading === "false";
+      const tablesContent =
+        production === null
+          ? tables.map((table) => table.textContent).join("\n")
+          : [
+              production.textContent,
+              ...[...production.querySelectorAll<HTMLInputElement>("input, textarea")].map(({ value }) => value),
+            ].join("\n");
       const nextContent = loaded ? `${location.pathname}\n${tablesContent}` : undefined;
       if (nextContent !== content) {
         content = nextContent;
         state.shown = loaded
           ? {
               at: performance.now(),
-              rowCounts: tables.map((table) => table.dataset.rowCount ?? "-").join(","),
+              rowCounts:
+                production === null
+                  ? tables.map((table) => table.dataset.rowCount ?? "-").join(",")
+                  : `form ${tablesContent.length}`,
               tables: tablesContent,
             }
           : undefined;
@@ -133,7 +156,7 @@ async function newPage({ baseURL }: TTarget): Promise<Page> {
       requestAnimationFrame(check);
     };
     requestAnimationFrame(check);
-  });
+  }, CONTAINER_PRODUCTION_TEST_ID);
   return context.newPage();
 }
 
@@ -196,7 +219,7 @@ async function session(target: TTarget) {
   await page.goto("/");
   await page.waitForFunction(() => (window as unknown as TPageState).hydratedAt !== undefined);
   const samples: Array<TSample> = [];
-  for (const [, path] of pages) samples.push(await navigate(target, page, path));
+  for (const [, path] of navigationPages) samples.push(await navigate(target, page, path));
   await page.context().close();
   return samples;
 }
@@ -210,16 +233,16 @@ const rotated = (run: number) => [...targets.slice(run % targets.length), ...tar
 
 for (const target of targets) await session(target);
 
-for (const [name, path] of pages) {
+for (const [name, path, machineId] of pages) {
   const warmPages = new Map<TTarget, Page>();
   for (const target of targets) {
-    const page = await newPage(target);
+    const page = await newPage(target, machineId);
     await load(target, page, path);
     warmPages.set(target, page);
   }
   for (let run = 0; run < runs; run++) {
     for (const target of rotated(run)) {
-      const page = await newPage(target);
+      const page = await newPage(target, machineId);
       add(name, "cold", target, await load(target, page, path));
       await page.context().close();
       add(name, "warm", target, await load(target, warmPages.get(target)!, path));
@@ -231,7 +254,7 @@ for (const [name, path] of pages) {
 
 for (let run = 0; run < runs; run++) {
   for (const target of rotated(run)) {
-    (await session(target)).forEach((sample, index) => add(pages[index][0], "navigation", target, sample));
+    (await session(target)).forEach((sample, index) => add(navigationPages[index][0], "navigation", target, sample));
   }
   console.log(`navigation run ${run + 1}: done`);
 }

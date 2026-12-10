@@ -4,14 +4,16 @@ import { z } from "zod";
 
 import { LoadingOverlay } from "@/components/ui/loading-overlay";
 import { UserMode, useAppContext } from "@/contexts/app-context";
+import { AppContextStorage } from "@/contexts/app-context-storage";
 import FormMachineProductionOrder from "@/form/forms/machine-production-order";
 import useMachineProductionOrderForm from "@/form/hooks/use-machine-production-order";
+import { preloadLiveQueries } from "@/lib/preload-live-queries";
 import { CONTAINER_PRODUCTION_TEST_ID, LOADING_OVERLAY_FORM_PRODUCTION_TEST_ID } from "@/lib/test-ids";
 import log from "@/logging/log";
 import { LogMessages, LoggerLevels } from "@/logging/types";
 import { ACTIVE_PRODUCTION_ORDER_NOT_FOUND_MESSAGE, PRODUCTION_PANEL_TITLE } from "@/messages/production-order";
-import { useQueryMachineProductionOrderQueue } from "@/queries/machine";
-import { useQueryActiveProductionOrder } from "@/queries/production-order";
+import { machineProductionOrderQueueQuery, useQueryMachineProductionOrderQueue } from "@/queries/machine";
+import { machineActiveProductionOrderQuery, useQueryMachineActiveProductionOrder } from "@/queries/production-order";
 
 const routeSearchSchema = z.object({
   dialogMachineProductionOrderQueueOpen: z.boolean().optional().catch(undefined),
@@ -23,22 +25,28 @@ export const Route = createFileRoute("/production")({
     title: PRODUCTION_PANEL_TITLE,
   }),
   component: RouteComponent,
+  loader: async ({ context }) => {
+    const { userModeMachineId } = AppContextStorage.parse(context.userStateCookie);
+    if (userModeMachineId === undefined) return;
+    await preloadLiveQueries(context.dbClient, [
+      machineActiveProductionOrderQuery(userModeMachineId),
+      machineProductionOrderQueueQuery(userModeMachineId),
+    ]);
+  },
   staticData: { userModes: [UserMode.Machine] },
   validateSearch: routeSearchSchema,
 });
 
 function RouteComponent() {
   const { dialogStopProductionOrderOpen, dialogMachineProductionOrderQueueOpen } = Route.useSearch();
-  const { isDocumentHydrated, userModeMachine, isLoadingUserModeMachine } = useAppContext();
+  const { userModeMachine, isLoadingUserModeMachine } = useAppContext();
   const navigate = useNavigate();
 
   const {
     data: activeProductionOrder,
     isLoading: isLoadingActiveProductionOrder,
     isReady: isActiveProductionOrderReady,
-  } = useQueryActiveProductionOrder({
-    productionOrderId: userModeMachine?.activeProductionOrderId,
-  });
+  } = useQueryMachineActiveProductionOrder(userModeMachine?.id);
 
   const { data: machineProductionOrdersQueue, isLoading: isLoadingMachineProductionOrdersQueue } =
     useQueryMachineProductionOrderQueue({
@@ -64,7 +72,6 @@ function RouteComponent() {
   });
 
   const isLoading =
-    !isDocumentHydrated ||
     isLoadingUserModeMachine ||
     isLoadingActiveProductionOrder ||
     isLoadingMachineProductionOrdersQueue ||
