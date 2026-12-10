@@ -26,7 +26,7 @@ import {
 import { CLIENT_LABEL, NOTES_LABEL, QUANTITY_LABEL } from "@/messages/common";
 import { PART_NOTES_LABEL } from "@/messages/part";
 import {
-  ASSIGN_PRODUCTION_ORDER_REQUIRES_STOP_MESSAGE,
+  NEXT_PRODUCTION_ORDER_STARTS_ON_STOP_MESSAGE,
   NO_AVAILABLE_PRODUCTION_ORDERS_MESSAGE,
   PRODUCTION_ORDER_EDITED_MESSAGE,
   PRODUCTION_ORDER_PRIORITIZED_MESSAGE,
@@ -55,9 +55,9 @@ import {
   getTableRowByTestId,
   getTableRows,
 } from "@/tests/utils/components/table";
-import { expectSingleSuccessToast, expectSingleToast } from "@/tests/utils/components/toast";
+import { expectSingleSuccessToast } from "@/tests/utils/components/toast";
 import { getMachineProductionOrderQueue, getProductionOrderAssignedMachines } from "@/tests/utils/db-readers";
-import { TestAnnotations, test } from "@/tests/utils/fixtures";
+import { TestAnnotations, inAnotherTab, test } from "@/tests/utils/fixtures";
 import {
   getMockClientById,
   getMockProducedProductionOrderStatus,
@@ -73,6 +73,7 @@ import {
   getQueueActionButtons,
   getProductionOrderClientName,
   getQueuedProductionOrderIds,
+  workflowConfirmStopWithoutTag,
   workflowFillProducedQuantity,
   workflowOpenProduction,
   workflowOpenStopDialog,
@@ -83,7 +84,6 @@ import {
 } from "@/tests/workflows/production";
 import { expectTagField, getTagSellOrderText } from "@/tests/workflows/tag";
 import type { BaseMachine } from "@/types/machine";
-import { ToastType } from "@/types/toast";
 
 const getMockQueue = (machine: BaseMachine) =>
   mockMachineProductionOrderQueues.filter((queue) => queue.machineId === machine.id);
@@ -202,15 +202,6 @@ test(
             BUTTON_REMOVE_PRODUCTION_ORDER_FROM_MACHINE_QUEUE_TEST_ID,
           ),
         ).toBeDisabled();
-
-        // Another Orden de producción cannot be started while the active one runs, it has to be stopped first
-        await getTableRowByTestId(tableMachineProductionOrderQueue, queuedProductionOrder.id)
-          .getByTestId(BUTTON_START_PRODUCTION_ORDER_TEST_ID)
-          .click();
-        await expectSingleToast(page, { title: ASSIGN_PRODUCTION_ORDER_REQUIRES_STOP_MESSAGE, type: ToastType.Info });
-        await expect(dialogContentStopProductionOrder).toBeVisible();
-        await expect(dialogContentMachineProductionOrderQueue).toBeHidden();
-        expect((await getMachineById(userMachine.id))?.activeProductionOrderId).toBe(activeProductionOrderId);
       });
 
       await test.step(`cancel stopping the production order of ${userMachine.name} when no tag has been printed`, async () => {
@@ -283,11 +274,24 @@ test(
         });
       });
 
-      await test.step(`stop the production order of ${userMachine.name}, produce the whole remaining quantity`, async () => {
+      await test.step(`start another production order of ${userMachine.name}, which stops the active one producing the whole remaining quantity`, async () => {
         await workflowStartProductionOrderFromQueue(page, userMachine, activeProductionOrderId);
         const dbProductionOrder = await getActiveProductionOrder(userMachine);
 
-        await workflowOpenStopDialog(page);
+        await page.getByTestId(BUTTON_DIALOG_TRIGGER_MACHINE_PRODUCTION_ORDER_QUEUE_TEST_ID).click();
+        await getTableRowByTestId(tableMachineProductionOrderQueue, queuedProductionOrder.id)
+          .getByTestId(BUTTON_START_PRODUCTION_ORDER_TEST_ID)
+          .click();
+        // The active one has to be stopped first to record what was produced
+        await expect(dialogContentMachineProductionOrderQueue).toBeHidden();
+        await expect(dialogContentStopProductionOrder).toBeVisible();
+        await expect(
+          dialogContentStopProductionOrder.getByText(
+            NEXT_PRODUCTION_ORDER_STARTS_ON_STOP_MESSAGE(queuedProductionOrder.id),
+          ),
+        ).toBeVisible();
+        expect((await getMachineById(userMachine.id))?.activeProductionOrderId).toBe(activeProductionOrderId);
+
         const producedQuantityBefore = await getProductionOrderProducedQuantity(dbProductionOrder.id);
         const producedQuantity = (dbProductionOrder.quantity ?? 0) - producedQuantityBefore;
         await workflowFillProducedQuantity(page, producedQuantity);
@@ -315,6 +319,7 @@ test(
         await assertProductionOrderStopped(page, {
           expectedStatus: getMockProducedProductionOrderStatus(dbProductionOrder.id),
           machine: userMachine,
+          nextProductionOrderId: queuedProductionOrder.id,
           producedQuantity,
           producedQuantityBefore,
           productionOrder: dbProductionOrder,
@@ -322,8 +327,8 @@ test(
       });
 
       await test.step(`stop the production order of ${userMachine.name}, produce more than the pending quantity`, async () => {
-        await workflowStartProductionOrderFromQueue(page, userMachine, queuedProductionOrder.id);
         const dbProductionOrder = await getActiveProductionOrder(userMachine);
+        expect(dbProductionOrder.id).toBe(queuedProductionOrder.id);
         const producedQuantityBefore = await getProductionOrderProducedQuantity(dbProductionOrder.id);
 
         await workflowStopActiveProductionOrder(page, {
@@ -335,6 +340,55 @@ test(
     }
   },
 );
+
+test("a stop keeps what was produced when the production order picked to start next leaves the queue meanwhile", async ({
+  page,
+}) => {
+  const [machine] = busyMachines;
+  const nextProductionOrderId = getMockQueue(machine).find(
+    (queue) => queue.productionOrderId !== machine.activeProductionOrderId,
+  )!.productionOrderId;
+
+  await workflowOpenProduction(page, machine);
+  const productionOrder = await getActiveProductionOrder(machine);
+  const producedQuantityBefore = await getProductionOrderProducedQuantity(productionOrder.id);
+
+  await page.getByTestId(BUTTON_DIALOG_TRIGGER_MACHINE_PRODUCTION_ORDER_QUEUE_TEST_ID).click();
+  await getTableRowByTestId(tableMachineProductionOrderQueue, nextProductionOrderId)
+    .getByTestId(BUTTON_START_PRODUCTION_ORDER_TEST_ID)
+    .click();
+  await expect(
+    dialogContentStopProductionOrder.getByText(NEXT_PRODUCTION_ORDER_STARTS_ON_STOP_MESSAGE(nextProductionOrderId)),
+  ).toBeVisible();
+
+  await inAnotherTab(page, async (anotherPage) => {
+    await anotherPage.goto("/production");
+    await anotherPage.getByTestId(BUTTON_DIALOG_TRIGGER_MACHINE_PRODUCTION_ORDER_QUEUE_TEST_ID).click();
+    await openAndConfirmAlertDialog(
+      anotherPage,
+      getTableRowByTestId(
+        getProductionLocators(anotherPage).tableMachineProductionOrderQueue,
+        nextProductionOrderId,
+      ).getByTestId(BUTTON_REMOVE_PRODUCTION_ORDER_FROM_MACHINE_QUEUE_TEST_ID),
+      DIALOG_CONTENT_REMOVE_PRODUCTION_ORDER_FROM_MACHINE_QUEUE_TEST_ID,
+    );
+    await expectSingleSuccessToast(anotherPage, PRODUCTION_ORDER_REMOVED_FROM_QUEUE_MESSAGE);
+  });
+  expect(await getQueuedProductionOrderIds(machine.id)).not.toContain(nextProductionOrderId);
+
+  const producedQuantity = (productionOrder.quantity ?? 0) - producedQuantityBefore;
+  await workflowFillProducedQuantity(page, producedQuantity);
+  await dialogContentStopProductionOrder.getByTestId(BUTTON_CONFIRM_STOP_PRODUCTION_ORDER_TEST_ID).click();
+  await workflowConfirmStopWithoutTag(page);
+
+  await assertProductionOrderStopped(page, {
+    expectedStatus: getMockProducedProductionOrderStatus(productionOrder.id),
+    machine,
+    producedQuantity,
+    producedQuantityBefore,
+    productionOrder,
+  });
+});
 
 test(
   "the tag of a production order without a sell order names the client of the only reference of its part",

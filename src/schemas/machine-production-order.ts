@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-import { quantitySchema, requiredIdSchema, stringSchema } from "@/schemas";
+import { optionalIdSchema, quantitySchema, requiredIdSchema, stringSchema } from "@/schemas";
 
 export const updateMachineProductionOrderSchema = z.object({
   notes: stringSchema({ nullable: true }),
@@ -9,6 +9,7 @@ export const updateMachineProductionOrderSchema = z.object({
 
 export const stopMachineProductionOrderSchema = z.object({
   machineId: requiredIdSchema,
+  nextProductionOrderId: optionalIdSchema,
   producedQuantity: quantitySchema.nullable(),
 });
 export type TStopMachineProductionOrder = z.infer<typeof stopMachineProductionOrderSchema>;

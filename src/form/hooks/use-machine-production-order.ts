@@ -19,12 +19,14 @@ import type { BaseProductionOrderSerialized } from "@/types/production-order";
 
 interface UseMachineProductionOrderFormProps {
   productionOrder?: TActiveProductionOrder;
+  nextProductionOrderId?: number;
   onMachineProductionOrderUpdateSubmit?: (productionOrder?: BaseProductionOrderSerialized) => Promise<void>;
   onMachineProductionOrderStopSubmit?: () => Promise<void>;
 }
 
 export default function useMachineProductionOrderForm({
   productionOrder,
+  nextProductionOrderId,
   onMachineProductionOrderUpdateSubmit,
   onMachineProductionOrderStopSubmit,
 }: UseMachineProductionOrderFormProps) {
@@ -63,9 +65,10 @@ export default function useMachineProductionOrderForm({
     },
     onSubmit: async ({ value: stopMachineProductionOrderFormData }) => {
       await showToastOnTRPCMutation({
-        mutation: trpc.machine.stopProductionOrder.mutate(
-          stopMachineProductionOrderFormData as TStopMachineProductionOrder,
-        ),
+        mutation: trpc.machine.stopProductionOrder.mutate({
+          ...(stopMachineProductionOrderFormData as TStopMachineProductionOrder),
+          nextProductionOrderId,
+        }),
         onSuccess: { title: PRODUCTION_ORDER_STOPPED_MESSAGE },
         onSubmit: onMachineProductionOrderStopSubmit,
       });

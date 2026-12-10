@@ -148,7 +148,7 @@ export async function workflowFillProducedQuantity(page: Page, producedQuantity:
   await expect(inputProducedQuantity).toHaveValue(String(producedQuantity));
 }
 
-async function workflowConfirmStopWithoutTag(page: Page) {
+export async function workflowConfirmStopWithoutTag(page: Page) {
   const { dialogContentNoTagPrinted } = getProductionLocators(page);
   await expect(dialogContentNoTagPrinted).toBeVisible();
   await dialogContentNoTagPrinted.getByTestId(BUTTON_CONFIRM_NO_TAG_PRINTED_STOP_PRODUCTION_ORDER_TEST_ID).click();
@@ -160,12 +160,14 @@ export async function assertProductionOrderStopped(
   {
     expectedStatus,
     machine,
+    nextProductionOrderId,
     producedQuantity,
     producedQuantityBefore,
     productionOrder,
   }: {
     expectedStatus: ProductionOrderStatus;
     machine: BaseMachine;
+    nextProductionOrderId?: number;
     producedQuantity: number;
     producedQuantityBefore: number;
     productionOrder: BaseProductionOrder;
@@ -185,7 +187,7 @@ export async function assertProductionOrderStopped(
     producedQuantity + producedQuantityBefore,
   );
 
-  expect((await getMachineById(machine.id))?.activeProductionOrderId).toBeNull();
+  expect((await getMachineById(machine.id))?.activeProductionOrderId).toBe(nextProductionOrderId ?? null);
 
   expect(await dbGetProductionOrderStatus(dbUpdatedProductionOrder!)).toBe(expectedStatus);
 
@@ -196,11 +198,18 @@ export async function assertProductionOrderStopped(
   } else {
     expect(await getQueuedProductionOrderIds(machine.id)).not.toContain(productionOrder.id);
   }
-  // Without an active production order the queue is opened to pick the next one
-  await expect(dialogContentMachineProductionOrderQueue).toBeVisible();
-  await expect(getTableRowByTestId(tableMachineProductionOrderQueue, productionOrder.id)).toBeAttached({
-    attached: isQueued,
-  });
+  if (nextProductionOrderId === undefined) {
+    // Without an active production order the queue is opened to pick the next one
+    await expect(dialogContentMachineProductionOrderQueue).toBeVisible();
+    await expect(getTableRowByTestId(tableMachineProductionOrderQueue, productionOrder.id)).toBeAttached({
+      attached: isQueued,
+    });
+  } else {
+    // The picked one starts with the stop, so there is nothing left to pick
+    expect((await getMachineProductionOrderQueue(machine.id)).at(0)?.id).toBe(nextProductionOrderId);
+    await assertPartLink(page, (await getProductionOrderById(nextProductionOrderId))!.partId);
+    await expect(dialogContentMachineProductionOrderQueue).toBeHidden();
+  }
 
   if (producedQuantity > 0) {
     const dbPartProduction = await getPartProductionsOfMachineAndPart({

@@ -14,10 +14,12 @@ import { LogMessages, LoggerLevels } from "@/logging/types";
 import { ACTIVE_PRODUCTION_ORDER_NOT_FOUND_MESSAGE, PRODUCTION_PANEL_TITLE } from "@/messages/production-order";
 import { machineProductionOrderQueueQuery, useQueryMachineProductionOrderQueue } from "@/queries/machine";
 import { machineActiveProductionOrderQuery, useQueryMachineActiveProductionOrder } from "@/queries/production-order";
+import { optionalIdSchema } from "@/schemas";
 
 const routeSearchSchema = z.object({
   dialogMachineProductionOrderQueueOpen: z.boolean().optional().catch(undefined),
   dialogStopProductionOrderOpen: z.boolean().optional().catch(undefined),
+  nextProductionOrderId: optionalIdSchema.catch(undefined),
 });
 
 export const Route = createFileRoute("/production")({
@@ -38,7 +40,8 @@ export const Route = createFileRoute("/production")({
 });
 
 function RouteComponent() {
-  const { dialogStopProductionOrderOpen, dialogMachineProductionOrderQueueOpen } = Route.useSearch();
+  const { dialogStopProductionOrderOpen, dialogMachineProductionOrderQueueOpen, nextProductionOrderId } =
+    Route.useSearch();
   const { userModeMachine, isLoadingUserModeMachine } = useAppContext();
   const navigate = useNavigate();
 
@@ -55,7 +58,7 @@ function RouteComponent() {
 
   const onMachineProductionOrderStopSubmit = useCallback(async () => {
     await navigate({
-      search: (prev) => ({ ...prev, dialogStopProductionOrderOpen: undefined }),
+      search: (prev) => ({ ...prev, dialogStopProductionOrderOpen: undefined, nextProductionOrderId: undefined }),
       to: ".",
     });
   }, [navigate]);
@@ -67,6 +70,7 @@ function RouteComponent() {
     formUpdateMachineProductionOrderValidationSchema,
     formStopCurrentProductionOrderValidationSchema,
   } = useMachineProductionOrderForm({
+    nextProductionOrderId,
     onMachineProductionOrderStopSubmit,
     productionOrder: activeProductionOrder,
   });
@@ -99,7 +103,7 @@ function RouteComponent() {
   useLayoutEffect(() => {
     if (activeProductionOrder === undefined && dialogStopProductionOrderOpen === true) {
       void navigate({
-        search: (prev) => ({ ...prev, dialogStopProductionOrderOpen: undefined }),
+        search: (prev) => ({ ...prev, dialogStopProductionOrderOpen: undefined, nextProductionOrderId: undefined }),
         to: ".",
       });
     }
@@ -143,6 +147,7 @@ function RouteComponent() {
         formStopCurrentProductionOrderValidationSchema={formStopCurrentProductionOrderValidationSchema}
         productionOrdersQueue={machineProductionOrdersQueue}
         dialogStopProductionOrderOpen={dialogStopProductionOrderOpen}
+        nextProductionOrderId={nextProductionOrderId}
         dialogMachineProductionOrderQueueOpen={dialogMachineProductionOrderQueueOpen}
         isLoading={isLoading}
       />

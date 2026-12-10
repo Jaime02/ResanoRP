@@ -27,7 +27,6 @@ import { LoggerLevels } from "@/logging/types";
 import { ACTIONS_LABEL, CLIENT_LABEL, QUANTITY_LABEL, STATUS_PENDING_LABEL } from "@/messages/common";
 import {
   ASSIGN_PRODUCTION_ORDER_NO_ACTIVE_MACHINE_MESSAGE,
-  ASSIGN_PRODUCTION_ORDER_REQUIRES_STOP_MESSAGE,
   MOVE_TO_QUEUE_START_LABEL,
   NO_QUEUED_PRODUCTION_ORDERS_MESSAGE,
   PRODUCING_MACHINE_LABEL,
@@ -57,7 +56,7 @@ export default function TableMachineProductionOrderQueue({
   productionOrdersQueue,
   isLoading,
 }: TableMachineProductionOrderQueueProps) {
-  const { toaster, userModeMachine, showToastOnTRPCMutation } = useAppContext();
+  const { userModeMachine, showToastOnTRPCMutation } = useAppContext();
   const navigate = useNavigate();
 
   const onAssignProductionOrderButtonClick = useCallback(
@@ -68,11 +67,10 @@ export default function TableMachineProductionOrderQueue({
             ...prev,
             dialogMachineProductionOrderQueueOpen: undefined,
             dialogStopProductionOrderOpen: true,
+            nextProductionOrderId: productionOrderId,
           }),
           to: ".",
         });
-        // The toasts are closed on a route change, so it has to be shown after the navigation
-        toaster.info({ title: ASSIGN_PRODUCTION_ORDER_REQUIRES_STOP_MESSAGE });
         return;
       }
 
@@ -94,7 +92,7 @@ export default function TableMachineProductionOrderQueue({
           }),
       });
     },
-    [activeProductionOrderId, navigate, toaster, userModeMachine, showToastOnTRPCMutation],
+    [activeProductionOrderId, navigate, userModeMachine, showToastOnTRPCMutation],
   );
 
   const columns = useMemo(

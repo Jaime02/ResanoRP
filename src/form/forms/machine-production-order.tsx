@@ -50,6 +50,7 @@ import { BLUEPRINTS_TITLE } from "@/messages/blueprint";
 import { NOTES_LABEL, PART_LABEL } from "@/messages/common";
 import {
   LABEL_NOT_PRINTED_TITLE,
+  NEXT_PRODUCTION_ORDER_STARTS_ON_STOP_MESSAGE,
   STOP_PRODUCTION_ORDER_TITLE,
   UNITS_PRODUCED_LABEL,
   NO_LABEL_PRINTED_MESSAGE,
@@ -71,6 +72,7 @@ interface FormMachineProductionOrderProps extends Pick<
   activeProductionOrder?: TActiveProductionOrder;
   productionOrdersQueue?: Array<TMachineProductionOrderQueueItem>;
   dialogStopProductionOrderOpen?: boolean;
+  nextProductionOrderId?: number;
   dialogMachineProductionOrderQueueOpen?: boolean;
 }
 
@@ -83,6 +85,7 @@ export default function FormMachineProductionOrder({
   activeProductionOrder,
   productionOrdersQueue,
   dialogStopProductionOrderOpen,
+  nextProductionOrderId,
   dialogMachineProductionOrderQueueOpen,
 }: FormMachineProductionOrderProps) {
   const { userModeMachine } = useAppContext();
@@ -192,6 +195,11 @@ export default function FormMachineProductionOrder({
                 </AlertDialogTrigger>
                 <AlertDialogContent data-testid={DIALOG_CONTENT_STOP_PRODUCTION_ORDER_TEST_ID}>
                   <AlertDialogTitle>{STOP_PRODUCTION_ORDER_TITLE}</AlertDialogTitle>
+                  {nextProductionOrderId !== undefined && (
+                    <AlertDialogDescription>
+                      {NEXT_PRODUCTION_ORDER_STARTS_ON_STOP_MESSAGE(nextProductionOrderId)}
+                    </AlertDialogDescription>
+                  )}
                   <formStopCurrentProductionOrder.AppField
                     name="producedQuantity"
                     children={(field) => (

@@ -1,6 +1,7 @@
 import { TRPCError } from "@trpc/server";
 import { and, eq, isNotNull, notExists } from "drizzle-orm";
 
+import type { TDatabase } from "@/db";
 import { dbGetProductionOrderStatus, getProductionOrderById } from "@/db/functions/production-order";
 import {
   MACHINE_NAME_CONSTRAINT,
@@ -31,6 +32,27 @@ const uniqueConstraints = [
     errorMessage: MACHINE_NAME_TAKEN_MESSAGE,
   },
 ];
+
+// The machine filter of the Órdenes de producción only looks at the queue, so only a queued Orden can be started
+async function startQueuedProductionOrder(machineId: number, productionOrderId: number, tx: TDatabase) {
+  const updatedQueueRows = await tx
+    .update(dbTableMachineProductionOrderQueue)
+    .set({ timestamp: new Date() })
+    .where(
+      and(
+        eq(dbTableMachineProductionOrderQueue.machineId, machineId),
+        eq(dbTableMachineProductionOrderQueue.productionOrderId, productionOrderId),
+      ),
+    )
+    .returning();
+  if (updatedQueueRows.length === 0) return false;
+
+  await tx
+    .update(dbTableMachine)
+    .set({ activeProductionOrderId: productionOrderId })
+    .where(eq(dbTableMachine.id, machineId));
+  return true;
+}
 
 export default router({
   create: adminProcedure
@@ -205,6 +227,11 @@ export default router({
             );
           }
 
+          // An Orden that left the queue meanwhile is not started, but the stop and its produced quantity are kept
+          if (input.nextProductionOrderId !== undefined) {
+            await startQueuedProductionOrder(input.machineId, input.nextProductionOrderId, tx);
+          }
+
           return {};
         } catch (error) {
           handleMutationError({ error });
@@ -242,32 +269,12 @@ export default router({
             });
           }
 
-          const updatedQueueRows = await tx
-            .update(dbTableMachineProductionOrderQueue)
-            .set({
-              timestamp: new Date(),
-            })
-            .where(
-              and(
-                eq(dbTableMachineProductionOrderQueue.machineId, input.machineId),
-                eq(dbTableMachineProductionOrderQueue.productionOrderId, input.productionOrderId),
-              ),
-            )
-            .returning();
-          // The machine filter of the Órdenes de producción only looks at the queue
-          if (updatedQueueRows.length === 0) {
+          if (!(await startQueuedProductionOrder(input.machineId, input.productionOrderId, tx))) {
             throw new TRPCError({
               code: "BAD_REQUEST",
               message: `La Orden de producción ${input.productionOrderId} no está en la cola de la Máquina "${machine.name}"`,
             });
           }
-
-          await tx
-            .update(dbTableMachine)
-            .set({
-              activeProductionOrderId: input.productionOrderId,
-            })
-            .where(eq(dbTableMachine.id, input.machineId));
           return {};
         } catch (error) {
           handleMutationError({ error });

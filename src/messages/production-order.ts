@@ -19,6 +19,8 @@ export const PRODUCTION_ORDER_ASSIGNED_MESSAGE = "Orden de producción asignada"
 export const PRODUCTION_ORDER_PRIORITIZED_MESSAGE = "Orden de producción priorizada";
 export const ASSIGN_PRODUCTION_ORDER_REQUIRES_STOP_MESSAGE =
   "Para asignar una nueva Orden de producción, primero debes detener la Orden activa";
+export const NEXT_PRODUCTION_ORDER_STARTS_ON_STOP_MESSAGE = (productionOrderId: number) =>
+  `Al detener la Orden activa empezará la Orden de producción ${productionOrderId}`;
 export const ASSIGN_PRODUCTION_ORDER_NO_ACTIVE_MACHINE_MESSAGE =
   "No se puede asignar la Orden de producción: no hay Máquina activa en el modo usuario";
 export const NO_QUEUED_PRODUCTION_ORDERS_MESSAGE = "No hay órdenes de producción en la cola";
