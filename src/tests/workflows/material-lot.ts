@@ -429,10 +429,6 @@ export async function assertMaterialLotMovementsTable(
   }
 }
 
-export function getMockMaterialLotMovementsOfProductionOrder(productionOrderId: number) {
-  return mockMaterialLotMovements.filter((movement) => movement.productionOrderId === productionOrderId);
-}
-
 export async function getDbMaterialLotMovementsOfProductionOrder(db: TDatabase, productionOrderId: number) {
   return db
     .select()

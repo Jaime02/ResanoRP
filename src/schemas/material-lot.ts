@@ -76,7 +76,6 @@ export const createMaterialLotMovementSchema = z
     error: MATERIAL_LOT_USE_WITHOUT_ORDER_MESSAGE,
     path: ["quantity"],
   });
-export type TCreateMaterialLotMovement = z.infer<typeof createMaterialLotMovementSchema>;
 
 export const removeMaterialLotFromProductionOrderSchema = z.object({
   materialLotId: requiredIdSchema,

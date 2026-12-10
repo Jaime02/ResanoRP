@@ -128,7 +128,7 @@ async function insertStagedSellOrderLines(
       vatPercentage,
     });
 
-    await addSellOrderLinePendingQuantity(sellOrderLine.id, -stagedSellOrderLine.quantity, tx);
+    await addSellOrderLinePendingQuantity(sellOrderLine, -stagedSellOrderLine.quantity, tx);
   }
 }
 

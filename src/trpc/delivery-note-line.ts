@@ -85,8 +85,10 @@ export default router({
             updatedDeliveryNoteLine.sellOrderLineId === null
               ? undefined
               : await getSellOrderLineForUpdate(updatedDeliveryNoteLine.sellOrderLineId, tx);
-          if (sellOrderLine) assertPendingQuantityWithinQuantity(sellOrderLine, addedPendingQuantity);
-          await addSellOrderLinePendingQuantity(updatedDeliveryNoteLine.sellOrderLineId, addedPendingQuantity, tx);
+          if (sellOrderLine) {
+            assertPendingQuantityWithinQuantity(sellOrderLine, addedPendingQuantity);
+            await addSellOrderLinePendingQuantity(sellOrderLine, addedPendingQuantity, tx);
+          }
           await resetChangedDeliveryNoteInvoice(
             { deliveryNoteId: updatedDeliveryNoteLine.deliveryNoteId, isAdmin: ctx.isAdmin },
             tx,

@@ -1,16 +1,13 @@
 import { TRPCError } from "@trpc/server";
 import { and, eq } from "drizzle-orm";
 
-import { getMachineById } from "@/db/functions/machine";
+import { getMachineById, getMachineForUpdate } from "@/db/functions/machine";
 import { dbGetProductionOrderStatus, getProductionOrderById } from "@/db/functions/production-order";
-import {
-  MACHINE_PRODUCTION_ORDER_QUEUE_CONSTRAINT,
-  dbTableMachine,
-  dbTableMachineProductionOrderQueue,
-} from "@/db/schema";
+import { MACHINE_PRODUCTION_ORDER_QUEUE_CONSTRAINT, dbTableMachineProductionOrderQueue } from "@/db/schema";
 import { handleMutationError } from "@/lib/handlers";
 import { translatedEnums } from "@/lib/translations";
 import {
+  ACTIVE_PRODUCTION_ORDER_NOT_REMOVED_FROM_QUEUE_MESSAGE,
   PRODUCTION_ORDER_NOT_ASSIGNABLE_MESSAGE,
   PRODUCTION_ORDER_NOT_FOUND_MESSAGE,
 } from "@/messages/production-order";
@@ -135,11 +132,19 @@ export default router({
     .mutation(async ({ ctx, input }) =>
       ctx.db.transaction(async (tx) => {
         try {
-          const machine = await getMachineById(input.machineId, tx);
+          // Locked, as a screen that missed the start of the Orden on the Máquina would otherwise remove it while running
+          const machine = await getMachineForUpdate(input.machineId, tx);
           if (machine === undefined) {
             throw new TRPCError({
               code: "NOT_FOUND",
               message: "La Máquina no existe",
+            });
+          }
+          // Only a stop records what the Máquina produced of it
+          if (machine.activeProductionOrderId === input.productionOrderId) {
+            throw new TRPCError({
+              code: "BAD_REQUEST",
+              message: ACTIVE_PRODUCTION_ORDER_NOT_REMOVED_FROM_QUEUE_MESSAGE(machine.name, input.productionOrderId),
             });
           }
 
@@ -159,13 +164,6 @@ export default router({
               code: "NOT_FOUND",
               message: "La Orden de producción no existe en la cola de la Máquina",
             });
-          }
-
-          if (machine.activeProductionOrderId === input.productionOrderId) {
-            await tx
-              .update(dbTableMachine)
-              .set({ activeProductionOrderId: null })
-              .where(eq(dbTableMachine.id, input.machineId));
           }
 
           return { item: deletedMachineProductionOrder };

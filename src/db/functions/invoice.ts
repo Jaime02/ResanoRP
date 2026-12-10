@@ -138,5 +138,6 @@ export function getDeliveryNotesToInvoice(
       invoiceId: { isNull: true },
     },
     orderBy: { id: "asc" },
+    with: { deliveryNoteLines: { with: { sellOrderLine: true } } },
   });
 }

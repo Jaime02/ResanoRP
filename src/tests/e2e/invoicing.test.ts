@@ -40,6 +40,7 @@ import {
 } from "@/messages/delivery-note";
 import {
   INVOICE_CREATE_TITLE,
+  INVOICE_NOT_CREATED_UNPRICED_MESSAGE,
   INVOICE_NOT_DELETED_NOT_LAST_MESSAGE,
   INVOICE_NOT_SENT_UNPRICED_MESSAGE,
   INVOICE_CREATED_MESSAGE,
@@ -720,8 +721,11 @@ test("an invoice is not created while its delivery notes have lines without pric
   await workflowPickInvoiceClient(page, dialogCreateInvoice, client);
   await dialogCreateInvoice.getByTestId(BUTTON_SUBMIT_TEST_ID).click();
 
-  const unpricedMessage = `Los Albaranes ${unpricedDeliveryNoteIds.join(", ")} tienen Líneas sin precio`;
-  await expectRejectedToast(page, { code: "BAD_REQUEST", message: unpricedMessage, procedurePath: "invoice.create" });
+  await expectRejectedToast(page, {
+    code: "BAD_REQUEST",
+    message: INVOICE_NOT_CREATED_UNPRICED_MESSAGE(unpricedDeliveryNoteIds),
+    procedurePath: "invoice.create",
+  });
   await expect(dialogCreateInvoice).toBeVisible();
 
   expect(await getInvoices()).toHaveLength(mockInvoices.length);

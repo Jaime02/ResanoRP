@@ -71,6 +71,8 @@ const services: Array<TService> = [
     command: path.join(bin, "bun.exe"),
     args: ["run", ".output/server/index.mjs"],
     env: {
+      // The app trusts X-Forwarded-For for the IP it audits and throttles logins by, which only Caddy may set
+      HOST: LOOPBACK,
       PLAYWRIGHT_BROWSERS_PATH: path.join(root, "browsers"),
       PORT: APP_PORT,
     },

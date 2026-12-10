@@ -5,6 +5,7 @@ import type { TDatabase } from "@/db";
 import db from "@/db";
 import { getSellOrderLineForUpdate } from "@/db/functions/sell-order-line";
 import { dbTableDeliveryNote, dbTableDeliveryNoteLine, dbTableSellOrderLine } from "@/db/schema";
+import { clampPendingQuantity } from "@/lib/sell-order-line";
 import {
   CLIENT_SPLITS_SELL_ORDERS_MESSAGE,
   PENDING_QUANTITY_EXCEEDED_MESSAGE,
@@ -16,27 +17,23 @@ interface TDeleteDeliveryNoteLineResult {
   deletedDeliveryNoteLine: BaseDeliveryNoteLine;
 }
 
-export async function deleteDeliveryNoteLine(
-  id: number,
-  dbConnection: TDatabase = db,
-): Promise<TDeleteDeliveryNoteLineResult> {
+export async function deleteDeliveryNoteLine(id: number, tx: TDatabase): Promise<TDeleteDeliveryNoteLineResult> {
   const deletedDeliveryNoteLine = (
-    await dbConnection.delete(dbTableDeliveryNoteLine).where(eq(dbTableDeliveryNoteLine.id, id)).returning()
+    await tx.delete(dbTableDeliveryNoteLine).where(eq(dbTableDeliveryNoteLine.id, id)).returning()
   ).at(0);
 
   if (deletedDeliveryNoteLine === undefined) {
     throw new Error(`Línea del Albarán con ID ${id} no encontrada`);
   }
 
-  // Waits for an Albarán of the same Línea de pedido being created, so the delivered sum of the next statement sees it
-  if (deletedDeliveryNoteLine.sellOrderLineId !== null) {
-    await getSellOrderLineForUpdate(deletedDeliveryNoteLine.sellOrderLineId, dbConnection);
+  // Waits for an Albarán of the same Línea de pedido being created, so the delivered sum sees it
+  const sellOrderLine =
+    deletedDeliveryNoteLine.sellOrderLineId === null
+      ? undefined
+      : await getSellOrderLineForUpdate(deletedDeliveryNoteLine.sellOrderLineId, tx);
+  if (sellOrderLine) {
+    await addSellOrderLinePendingQuantity(sellOrderLine, deletedDeliveryNoteLine.quantity, tx);
   }
-  await addSellOrderLinePendingQuantity(
-    deletedDeliveryNoteLine.sellOrderLineId,
-    deletedDeliveryNoteLine.quantity,
-    dbConnection,
-  );
   return { deletedDeliveryNoteLine };
 }
 
@@ -105,38 +102,31 @@ export async function lockDeliveryNote(deliveryNoteId: number, tx: TDatabase) {
     .for("no key update");
 }
 
-const deliveredQuantitySql = (sellOrderLineId: number) =>
-  sql`select coalesce(sum(${dbTableDeliveryNoteLine.quantity}), 0)::integer from ${dbTableDeliveryNoteLine} where ${dbTableDeliveryNoteLine.sellOrderLineId} = ${sellOrderLineId}`;
-
 export async function getSellOrderLineDeliveredQuantity(
   sellOrderLineId: number,
   dbConnection: TDatabase = db,
 ): Promise<number> {
   const result: { rows: Array<{ deliveredQuantity: number }> } = await dbConnection.execute(
-    sql`select (${deliveredQuantitySql(sellOrderLineId)}) as "deliveredQuantity"`,
+    sql`select coalesce(sum(${dbTableDeliveryNoteLine.quantity}), 0)::integer as "deliveredQuantity" from ${dbTableDeliveryNoteLine} where ${dbTableDeliveryNoteLine.sellOrderLineId} = ${sellOrderLineId}`,
   );
   return result.rows[0].deliveredQuantity;
 }
 
+// The Línea de pedido must come from getSellOrderLineForUpdate, so changes made at the same time add up one after the
+// other. An over-delivery is not stored in the pendingQuantity, so without the limit of what was not delivered,
+// deleting an earlier Línea after it would give back parts that were already delivered
 export async function addSellOrderLinePendingQuantity(
-  sellOrderLineId: number | null,
+  sellOrderLine: { id: number; pendingQuantity: number; quantity: number },
   quantity: number,
-  dbConnection: TDatabase = db,
+  tx: TDatabase,
 ): Promise<void> {
-  if (sellOrderLineId === null) return;
-  const notDeliveredQuantity = sql`${dbTableSellOrderLine.quantity} - (${deliveredQuantitySql(sellOrderLineId)})`;
-  const newPendingQuantity = sql<number>`least(greatest(${dbTableSellOrderLine.pendingQuantity} + ${quantity}, least(${dbTableSellOrderLine.quantity}, 0), least(${notDeliveredQuantity}, 0)), greatest(${dbTableSellOrderLine.quantity}, 0), greatest(${notDeliveredQuantity}, 0))`;
-
-  // The sum is done by the database in the same statement, so two changes at the same time do not overwrite each other.
-  // Mirrors clampPendingQuantity: an over-delivery is not stored in the pendingQuantity, so without the limit of what was
-  // not delivered, deleting an earlier Línea after it would give back parts that were already delivered. That limit wins
-  // over a pendingQuantity typed by hand.
-  await dbConnection
-    .update(dbTableSellOrderLine)
-    .set({ pendingQuantity: newPendingQuantity })
-    .where(
-      and(eq(dbTableSellOrderLine.id, sellOrderLineId), ne(dbTableSellOrderLine.pendingQuantity, newPendingQuantity)),
-    );
+  const pendingQuantity = clampPendingQuantity(
+    sellOrderLine.pendingQuantity + quantity,
+    sellOrderLine.quantity,
+    await getSellOrderLineDeliveredQuantity(sellOrderLine.id, tx),
+  );
+  if (pendingQuantity === sellOrderLine.pendingQuantity) return;
+  await tx.update(dbTableSellOrderLine).set({ pendingQuantity }).where(eq(dbTableSellOrderLine.id, sellOrderLine.id));
 }
 
 interface GetDeliveryNoteLineProps {

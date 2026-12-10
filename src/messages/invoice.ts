@@ -34,6 +34,8 @@ export const INVOICE_NOT_DELETED_SENT_MESSAGE = (invoiceId: number) =>
   `No se puede eliminar la Factura ${invoiceId} porque ya se ha enviado al Cliente`;
 export const INVOICE_NOT_DELETED_NOT_LAST_MESSAGE = (invoiceId: number, lastInvoiceId: number) =>
   `No se puede eliminar la Factura ${invoiceId} porque la numeración quedaría con huecos, solo se puede eliminar la última Factura (${lastInvoiceId})`;
+export const INVOICE_NOT_CREATED_UNPRICED_MESSAGE = (deliveryNoteIds: Array<number>) =>
+  `Los Albaranes ${deliveryNoteIds.join(", ")} tienen Líneas sin precio`;
 export const INVOICE_NOT_SENT_UNPRICED_MESSAGE = (deliveryNoteIds: Array<number>) =>
   `No se ha enviado la Factura porque estos Albaranes tienen Líneas sin precio: ${deliveryNoteIds.join(", ")}`;
 export const NO_PENDING_INVOICES_TO_ACCOUNT_MESSAGE = "No hay Facturas pendientes de contabilizar";

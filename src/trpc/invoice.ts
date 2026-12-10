@@ -12,7 +12,7 @@ import {
   sendInvoice,
   unaccountInvoice,
 } from "@/db/functions/invoice";
-import { dbTableDeliveryNote, dbTableDeliveryNoteLine, dbTableInvoice, dbTableSellOrderLine } from "@/db/schema";
+import { dbTableDeliveryNote, dbTableInvoice } from "@/db/schema";
 import {
   encodeAccountingExportCsv,
   getAccountingExportCsv,
@@ -28,6 +28,7 @@ import { formatDate } from "@/lib/formatters";
 import { handleMutationError } from "@/lib/handlers";
 import { formatCents, getDeliveryNoteLineUnitPrice, getUnpricedDeliveryNoteIds, getVatBreakdown } from "@/lib/prices";
 import {
+  INVOICE_NOT_CREATED_UNPRICED_MESSAGE,
   INVOICE_NOT_DELETED_NOT_LAST_MESSAGE,
   INVOICE_NOT_DELETED_SENT_MESSAGE,
   INVOICE_NOT_SENT_UNPRICED_MESSAGE,
@@ -210,25 +211,11 @@ export default router({
             });
           }
 
-          const unpricedDeliveryNotes = await tx
-            .selectDistinct({ id: dbTableDeliveryNoteLine.deliveryNoteId })
-            .from(dbTableDeliveryNoteLine)
-            .leftJoin(dbTableSellOrderLine, eq(dbTableSellOrderLine.id, dbTableDeliveryNoteLine.sellOrderLineId))
-            .where(
-              and(
-                inArray(
-                  dbTableDeliveryNoteLine.deliveryNoteId,
-                  deliveryNotes.map((deliveryNote) => deliveryNote.id),
-                ),
-                isNull(dbTableDeliveryNoteLine.unitPrice),
-                isNull(dbTableSellOrderLine.partPrice),
-              ),
-            )
-            .orderBy(dbTableDeliveryNoteLine.deliveryNoteId);
-          if (unpricedDeliveryNotes.length > 0) {
+          const unpricedDeliveryNoteIds = getUnpricedDeliveryNoteIds(deliveryNotes);
+          if (unpricedDeliveryNoteIds.length > 0) {
             throw new TRPCError({
               code: "BAD_REQUEST",
-              message: `Los Albaranes ${unpricedDeliveryNotes.map((deliveryNote) => deliveryNote.id).join(", ")} tienen Líneas sin precio`,
+              message: INVOICE_NOT_CREATED_UNPRICED_MESSAGE(unpricedDeliveryNoteIds),
             });
           }
 

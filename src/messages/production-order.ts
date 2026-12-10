@@ -58,6 +58,11 @@ export const REMOVE_LABEL = "Quitar";
 export const REMOVE_FROM_QUEUE_DESCRIPTION =
   "La Orden de producción dejará de estar en la cola de esta Máquina. Podrás volver a añadirla desde Órdenes disponibles.";
 export const PRODUCTION_ORDER_REMOVED_FROM_QUEUE_MESSAGE = "Orden de producción quitada de la cola";
+export const ACTIVE_PRODUCTION_ORDER_NOT_REMOVED_FROM_QUEUE_MESSAGE = (
+  machineName: string,
+  productionOrderId: number,
+) =>
+  `La Máquina "${machineName}" está produciendo la Orden de producción ${productionOrderId}, detenla antes de quitarla de la cola`;
 export const STOP_PRODUCTION_LABEL = "Detener producción";
 export const PRINT_LABEL_LABEL = "Imprimir etiqueta";
 export const NO_LABEL_PRINTED_MESSAGE =

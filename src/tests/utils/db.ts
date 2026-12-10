@@ -81,3 +81,11 @@ export async function expectUniqueViolation(query: Promise<unknown>, constraintN
 export async function expectCheckViolation(query: Promise<unknown>, constraintName: string) {
   await expectConstraintViolation(query, constraintName, PG_CHECK_VIOLATION);
 }
+
+// Waiting for a lock, either the one of the test or the one of another request
+export async function countBlockedTransactions(db: TDatabase) {
+  const result: { rows: Array<{ count: number }> } = await db.execute(
+    sql`SELECT count(*)::int AS count FROM pg_stat_activity WHERE datname = current_database() AND cardinality(pg_blocking_pids(pid)) > 0`,
+  );
+  return result.rows[0].count;
+}

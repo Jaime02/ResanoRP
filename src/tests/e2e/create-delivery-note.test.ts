@@ -3,10 +3,9 @@ import fs from "node:fs";
 import { expect } from "@playwright/test";
 import type { Locator } from "@playwright/test";
 import { addDays, isMonday } from "date-fns";
-import { eq, inArray, sql } from "drizzle-orm";
+import { eq, inArray } from "drizzle-orm";
 
 import { UserMode } from "@/contexts/app-context";
-import type { TDatabase } from "@/db";
 import { getClientById } from "@/db/functions/client";
 import { getDeliveryNote } from "@/db/functions/delivery-note";
 import { getDeliveryNoteLine, getDeliveryNoteLinesByDeliveryNoteId } from "@/db/functions/delivery-note-line";
@@ -132,6 +131,7 @@ import {
   getSettledBackgroundColor,
 } from "@/tests/utils/components/table";
 import { expectSingleToast, getToasts, getToastType, expectSingleSuccessToast } from "@/tests/utils/components/toast";
+import { countBlockedTransactions } from "@/tests/utils/db";
 import {
   getDeliveryNotes,
   getInvoiceById,
@@ -191,14 +191,6 @@ test.beforeEach(({ page }) => {
     .getByTestId(POPOVER_PENDING_SELL_ORDER_LINES_SETTINGS_TEST_ID)
     .getByTestId(POPOVER_TRIGGER_TEST_ID);
 });
-
-// Waiting for a lock, either the one of the test or the one of another request
-async function countBlockedTransactions(db: TDatabase) {
-  const result: { rows: Array<{ count: number }> } = await db.execute(
-    sql`SELECT count(*)::int AS count FROM pg_stat_activity WHERE datname = current_database() AND cardinality(pg_blocking_pids(pid)) > 0`,
-  );
-  return result.rows[0].count;
-}
 
 // The rows of the staged table once every given pending line is staged with its whole pending quantity
 function getMockStagedPartRows(pendingSellOrderLines: Array<BaseSellOrderLine>) {

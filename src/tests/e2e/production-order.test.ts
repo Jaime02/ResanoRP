@@ -1,6 +1,6 @@
 import { expect } from "@playwright/test";
 import type { Locator } from "@playwright/test";
-import { eq, gt } from "drizzle-orm";
+import { and, eq, gt } from "drizzle-orm";
 
 import { UserMode } from "@/contexts/app-context";
 import { getMachineById } from "@/db/functions/machine";
@@ -8,6 +8,7 @@ import { getPartById } from "@/db/functions/part";
 import { getProductionOrderById, dbGetProductionOrderStatus } from "@/db/functions/production-order";
 import {
   dbTableMachine,
+  dbTableMachineProductionOrderQueue,
   dbTablePart,
   dbTableProductionOrder,
   dbTableSellOrder,
@@ -26,6 +27,7 @@ import {
   BUTTON_NEXT_FILE_TEST_ID,
   BUTTON_PRODUCTION_ORDER_TEST_ID,
   BUTTON_RESTORE_TEST_ID,
+  BUTTON_START_PRODUCTION_ORDER_TEST_ID,
   BUTTON_SUBMIT_TEST_ID,
   BUTTON_SUCCESS_TEST_ID,
   BUTTON_TRIGGER_TEST_ID,
@@ -62,8 +64,10 @@ import {
   NEXT_PAGE_LABEL,
 } from "@/messages/common";
 import {
+  ACTIVE_PRODUCTION_ORDER_NOT_REMOVED_FROM_QUEUE_MESSAGE,
   ASSIGNED_MACHINE_LABEL,
   UNASSIGN_MACHINE_LABEL,
+  PRODUCTION_ORDER_ASSIGNED_MESSAGE,
   PRODUCTION_ORDERS_LABEL,
   PRODUCTION_ORDER_NOT_ASSIGNABLE_MESSAGE,
   QUANTITY_TO_PRODUCE_LABEL,
@@ -118,6 +122,7 @@ import {
   getElementCenter,
 } from "@/tests/utils/components/table";
 import { expectSingleSuccessToast } from "@/tests/utils/components/toast";
+import { countBlockedTransactions } from "@/tests/utils/db";
 import {
   getMachineProductionOrderQueue,
   getProductionOrderAssignedMachines,
@@ -139,10 +144,12 @@ import {
 } from "@/tests/utils/mock-data-utils";
 import { holdRequestWhile } from "@/tests/utils/trpc";
 import {
+  getProductionLocators,
   getQueuedProductionOrderIds,
   gotoProductionOrdersWithStatuses,
   workflowAssignMachineToProductionOrder,
   workflowCreateProductionOrder,
+  workflowOpenProduction,
   workflowRestoreProductionOrder,
   workflowDeleteProductionOrder,
   workflowRunProductionOrderOnMachines,
@@ -161,7 +168,7 @@ test.beforeEach(({ page }) => {
   tableProductionOrders = page.getByTestId(TABLE_PRODUCTION_ORDER_TEST_ID);
 });
 
-test("assign, unassign and filter the machines of the production orders", async ({ page }) => {
+test("assign, unassign and filter the machines of the production orders", async ({ db, page, openPage }) => {
   await test.step("filter production orders by machine", async () => {
     const machineWithActiveProductionOrder = mockMachines.find((machine) => machine.activeProductionOrderId !== null)!;
     const machineWithoutProductionOrders = mockMachines.find(
@@ -321,6 +328,59 @@ test("assign, unassign and filter the machines of the production orders", async 
     const divAssignedMachine = rowProductionOrder.getByTestId(getDivAssignedMachineTestId(machine.id));
     await expect(divAssignedMachine).toBeVisible();
     await expect(divAssignedMachine.getByTestId(BUTTON_UNASSIGN_MACHINE_TEST_ID)).toHaveCount(0);
+  });
+
+  await test.step("nor by a screen that has not seen the machine start it yet", async () => {
+    const machine = mockMachines.find(
+      (mockMachine) =>
+        mockMachine.activeProductionOrderId === null &&
+        mockMachineProductionOrderQueues.some((queue) => queue.machineId === mockMachine.id),
+    )!;
+    expect(machine, "Wrong test set up: a machine should have a queue and no active production order").toBeDefined();
+    const { productionOrderId } = mockMachineProductionOrderQueues.find((queue) => queue.machineId === machine.id)!;
+
+    const machinePage = await openPage({ userMode: UserMode.Machine });
+    await workflowOpenProduction(machinePage, machine);
+    const buttonStart = getTableRowByTestId(
+      getProductionLocators(machinePage).tableMachineProductionOrderQueue,
+      productionOrderId,
+    ).getByTestId(BUTTON_START_PRODUCTION_ORDER_TEST_ID);
+    await expect(buttonStart).toBeEnabled();
+
+    await setUserMode(page, UserMode.Admin);
+    await gotoProductionOrdersWithStatuses(page, [ProductionOrderStatus.Pending, ProductionOrderStatus.InProduction]);
+    const buttonUnassignMachine = getTableRowByTestId(tableProductionOrders, productionOrderId)
+      .getByTestId(getDivAssignedMachineTestId(machine.id))
+      .getByTestId(BUTTON_UNASSIGN_MACHINE_TEST_ID);
+    await expect(buttonUnassignMachine).toBeEnabled();
+
+    // Holding the queue entry until both requests wait makes the start take it first while the unassignment reads the
+    // Máquina before the start is committed, which is how a screen that has not seen the start yet races it
+    await db.transaction(async (tx) => {
+      await tx
+        .select()
+        .from(dbTableMachineProductionOrderQueue)
+        .where(
+          and(
+            eq(dbTableMachineProductionOrderQueue.machineId, machine.id),
+            eq(dbTableMachineProductionOrderQueue.productionOrderId, productionOrderId),
+          ),
+        )
+        .for("update");
+      await buttonStart.click();
+      await expect.poll(async () => countBlockedTransactions(db)).toBe(1);
+      await buttonUnassignMachine.click();
+      await expect.poll(async () => countBlockedTransactions(db)).toBe(2);
+    });
+
+    await expectSingleSuccessToast(machinePage, PRODUCTION_ORDER_ASSIGNED_MESSAGE);
+    await expectRejectedToast(page, {
+      code: "BAD_REQUEST",
+      message: ACTIVE_PRODUCTION_ORDER_NOT_REMOVED_FROM_QUEUE_MESSAGE(machine.name, productionOrderId),
+      procedurePath: "machineProductionOrderQueue.delete",
+    });
+    expect((await getMachineById(machine.id))?.activeProductionOrderId).toBe(productionOrderId);
+    expect(await getQueuedProductionOrderIds(machine.id)).toContain(productionOrderId);
   });
 });
 

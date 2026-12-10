@@ -2,6 +2,7 @@ import { TRPCError } from "@trpc/server";
 import { and, eq, isNotNull, notExists } from "drizzle-orm";
 
 import type { TDatabase } from "@/db";
+import { getMachineForUpdate } from "@/db/functions/machine";
 import { dbGetProductionOrderStatus, getProductionOrderById } from "@/db/functions/production-order";
 import {
   MACHINE_NAME_CONSTRAINT,
@@ -155,10 +156,8 @@ export default router({
     .mutation(async ({ ctx, input }) =>
       ctx.db.transaction(async (tx) => {
         try {
-          // Locked, so a second stop at the same time waits and then finds the Máquina already stopped
-          const machine = (
-            await tx.select().from(dbTableMachine).where(eq(dbTableMachine.id, input.machineId)).for("update")
-          ).at(0);
+          // A second stop at the same time waits and then finds the Máquina already stopped
+          const machine = await getMachineForUpdate(input.machineId, tx);
           if (machine === undefined) {
             throw new TRPCError({
               code: "NOT_FOUND",
@@ -251,11 +250,8 @@ export default router({
             });
           }
 
-          // Locked like in stopProductionOrder, so a screen that missed the start of another Orden cannot replace it
-          // and lose its produced quantity
-          const machine = (
-            await tx.select().from(dbTableMachine).where(eq(dbTableMachine.id, input.machineId)).for("update")
-          ).at(0);
+          // A screen that missed the start of another Orden cannot replace it and lose its produced quantity
+          const machine = await getMachineForUpdate(input.machineId, tx);
           if (machine === undefined) {
             throw new TRPCError({
               code: "NOT_FOUND",
