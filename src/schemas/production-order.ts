@@ -75,6 +75,7 @@ const productionOrderFiltersSchema = z.array(
     z.object({ id: z.literal("partWidth"), value: decimalFilterSchema(1).nullable() }),
     z.object({ id: z.literal("quantity"), value: z.number().nullable() }),
     z.object({ id: z.literal("sellOrderId"), value: z.number().nullable() }),
+    z.object({ id: z.literal("sellOrderReference"), value: z.string().nullable() }),
     z.object({ id: z.literal("statuses"), value: z.array(productionOrderStatusSchema).nullable() }),
   ]),
 );

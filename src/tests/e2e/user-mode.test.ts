@@ -10,13 +10,17 @@ import { ADMIN_SESSION_COOKIE_NAME } from "@/lib/admin-session";
 import {
   BADGE_SELL_ORDER_STATUS_TEST_ID,
   BUTTON_ADD_SELL_ORDER_LINE_TEST_ID,
+  BUTTON_CONFIRM_PRINT_TAG_PART_PRODUCTION_TEST_ID,
   BUTTON_DELETE_SELL_ORDER_TEST_ID,
   BUTTON_DELETE_TEST_ID,
   BUTTON_LOGOUT_TEST_ID,
+  BUTTON_PRINT_TAG_PART_PRODUCTION_TEST_ID,
   BUTTON_RESTORE_SELL_ORDER_TEST_ID,
   BUTTON_RESTORE_TEST_ID,
   BUTTON_SUBMIT_FORM_SELL_ORDER_TEST_ID,
   BUTTON_SUBMIT_TEST_ID,
+  COMBOBOX_FILTER_MACHINE_TEST_ID,
+  DIALOG_CONTENT_PRINT_TAG_PART_PRODUCTION_TEST_ID,
   DIALOG_CREATE_EDIT_DELIVERY_NOTE_TEST_ID,
   DIALOG_CREATE_SELL_ORDER_LINE_TEST_ID,
   DIALOG_DELETE_MODEL_CONTENT_TEST_ID,
@@ -89,6 +93,7 @@ import {
 } from "@/tests/mock-data";
 import { expectAuditLog, expectAuditedRequest } from "@/tests/utils/audit-log";
 import { openAndConfirmAlertDialog } from "@/tests/utils/components/alert-dialog";
+import { getClearComboboxButton } from "@/tests/utils/components/combobox";
 import { InputElementType, assertFormLoaded, getFormInputByLabel } from "@/tests/utils/components/form";
 import { openPartPicker } from "@/tests/utils/components/picker";
 import {
@@ -116,6 +121,7 @@ import {
 } from "@/tests/utils/mock-data-utils";
 import { workflowFillCustomDeliveryNoteLine, workflowOpenEditDeliveryNote } from "@/tests/workflows/delivery-note";
 import { workflowUnaccountInvoice } from "@/tests/workflows/invoice";
+import { getComboboxPrinter } from "@/tests/workflows/printer";
 import { TRPC_URL } from "@/trpc/trpc-client";
 import { MaintenanceTab } from "@/types";
 import { ToastType } from "@/types/toast";
@@ -402,21 +408,31 @@ for (const { userMode, machineId, allowedPaths, blockedPaths } of [
     }
 
     if (machineId !== undefined) {
-      // A Máquina only looks up its own production history, even when the URL asks for every Máquina
+      // A Máquina starts on its own production history, and clears the Máquina filter to see every one
       const tableMachineProductionHistory = page.getByTestId(TABLE_MACHINE_PRODUCTION_HISTORY_TEST_ID);
+      const machine = activeMachines.find(({ id }) => id === machineId)!;
       const machineProductions = mockPartProduction.filter((production) => production.machineId === machineId);
-      await page.goto(
-        `/production-history?${new URLSearchParams({
-          [TABLE_MACHINE_PRODUCTION_HISTORY_TEST_ID]: JSON.stringify({ filters: [{ id: "machineId", value: null }] }),
-        })}`,
-      );
+      await page.goto("/production-history");
       await assertTableRowCount(tableMachineProductionHistory, machineProductions.length);
       await expect(tableMachineProductionHistory.getByRole("columnheader", { name: REFERENCE_LABEL })).toBeVisible();
       await expect(tableMachineProductionHistory.getByRole("columnheader", { name: ORDER_LABEL })).toBeVisible();
-      await expect(tableMachineProductionHistory.getByRole("columnheader", { name: MACHINE_LABEL })).toHaveCount(0);
+      await expect(tableMachineProductionHistory.getByRole("columnheader", { name: MACHINE_LABEL })).toBeVisible();
+
+      const printedProduction = machineProductions.find(({ quantity }) => quantity > 0);
+      if (printedProduction !== undefined) {
+        await getTableRowByTestId(tableMachineProductionHistory, printedProduction.id)
+          .getByTestId(BUTTON_PRINT_TAG_PART_PRODUCTION_TEST_ID)
+          .click();
+        const dialogPrintTag = page.getByTestId(DIALOG_CONTENT_PRINT_TAG_PART_PRODUCTION_TEST_ID);
+        await expect(getComboboxPrinter(dialogPrintTag)).toBeVisible();
+        await expect(dialogPrintTag.getByTestId(BUTTON_CONFIRM_PRINT_TAG_PART_PRODUCTION_TEST_ID)).toBeEnabled();
+        await page.keyboard.press("Escape");
+        await expect(dialogPrintTag).toBeHidden();
+      }
 
       for (const production of machineProductions) {
         const rowProduction = getTableRowByTestId(tableMachineProductionHistory, production.id);
+        await expect(rowProduction).toContainText(machine.name);
         const productionOrder = mockProductionOrders.find(({ id }) => id === production.productionOrderId)!;
         if (productionOrder.sellOrderLineId === null) {
           // Without a Línea there is no Referencia of a Cliente, so it lists every Referencia of the Artículo
@@ -447,6 +463,9 @@ for (const { userMode, machineId, allowedPaths, blockedPaths } of [
           ).toHaveCount(0);
         }
       }
+
+      await getClearComboboxButton(tableMachineProductionHistory.getByTestId(COMBOBOX_FILTER_MACHINE_TEST_ID)).click();
+      await assertTableRowCount(tableMachineProductionHistory, mockPartProduction.length);
     }
 
     // The pages every user mode opens link to the Pedido de venta

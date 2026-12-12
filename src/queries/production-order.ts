@@ -657,10 +657,10 @@ function referencedProductionOrderIds(q: InitialQueryBuilder, reference: string)
     .distinct();
 }
 
-function buildFilteredProductionOrders(q: InitialQueryBuilder, filters?: TProductionOrderFilters) {
+// Every filter but the statuses, which need the produced quantities of buildFilteredProductionOrders
+export function filterProductionOrders(q: InitialQueryBuilder, filters?: TProductionOrderFilters) {
   const statuses = getFilterValue(filters, "statuses");
-  const hasStatuses = statuses != null && statuses.length > 0;
-  const candidates = hasStatuses ? statusCandidates(q, statuses, filters) : undefined;
+  const candidates = statuses != null && statuses.length > 0 ? statusCandidates(q, statuses, filters) : undefined;
   // The candidates already have the filters of ownProductionOrders, and running the Referencia one twice made a
   // broad search slower
   let query =
@@ -674,6 +674,7 @@ function buildFilteredProductionOrders(q: InitialQueryBuilder, filters?: TProduc
 
   if (
     getFilterValue(filters, "sellOrderId") != null ||
+    getFilterValue(filters, "sellOrderReference") != null ||
     getFilterValue(filters, "clientName") != null ||
     getFilterValue(filters, "deliveryNoteId") != null
   ) {
@@ -687,14 +688,23 @@ function buildFilteredProductionOrders(q: InitialQueryBuilder, filters?: TProduc
         eq(sellOrderLine.sellOrderId, getFilterValue(filters, "sellOrderId")),
       );
     }
+    const sellOrderReference = getFilterValue(filters, "sellOrderReference");
     const clientName = getFilterValue(filters, "clientName");
-    if (clientName != null) {
-      joinedQuery = joinedQuery
-        .innerJoin({ sellOrder: sellOrderCollection }, ({ sellOrderLine, sellOrder }) =>
-          eq(sellOrderLine.sellOrderId, sellOrder.id),
-        )
-        .innerJoin({ client: clientCollection }, ({ sellOrder, client }) => eq(sellOrder.clientId, client.id))
-        .fn.where(({ client }) => includesIgnoringAccents(client.name, clientName));
+    if (sellOrderReference != null || clientName != null) {
+      let sellOrderQuery = joinedQuery.innerJoin({ sellOrder: sellOrderCollection }, ({ sellOrderLine, sellOrder }) =>
+        eq(sellOrderLine.sellOrderId, sellOrder.id),
+      );
+      if (sellOrderReference != null) {
+        sellOrderQuery = sellOrderQuery.fn.where(({ sellOrder }) =>
+          includesIgnoringAccents(sellOrder.clientReference ?? String(sellOrder.id), sellOrderReference),
+        );
+      }
+      if (clientName != null) {
+        sellOrderQuery = sellOrderQuery
+          .innerJoin({ client: clientCollection }, ({ sellOrder, client }) => eq(sellOrder.clientId, client.id))
+          .fn.where(({ client }) => includesIgnoringAccents(client.name, clientName));
+      }
+      joinedQuery = sellOrderQuery;
     }
     if (getFilterValue(filters, "deliveryNoteId") != null) {
       joinedQuery = joinedQuery
@@ -756,11 +766,17 @@ function buildFilteredProductionOrders(q: InitialQueryBuilder, filters?: TProduc
       );
   }
 
-  let joinedQuery = query.join({ producedQuantity: producedQuantities(q) }, ({ producedQuantity, productionOrder }) =>
-    eq(productionOrder.id, producedQuantity.productionOrderId),
+  return query;
+}
+
+function buildFilteredProductionOrders(q: InitialQueryBuilder, filters?: TProductionOrderFilters) {
+  const statuses = getFilterValue(filters, "statuses");
+  let joinedQuery = filterProductionOrders(q, filters).join(
+    { producedQuantity: producedQuantities(q) },
+    ({ producedQuantity, productionOrder }) => eq(productionOrder.id, producedQuantity.productionOrderId),
   );
 
-  if (hasStatuses) {
+  if (statuses != null && statuses.length > 0) {
     joinedQuery = joinedQuery
       .leftJoin({ statusSellOrderLine: sellOrderLineCollection }, ({ productionOrder, statusSellOrderLine }) =>
         eq(productionOrder.sellOrderLineId, statusSellOrderLine.id),

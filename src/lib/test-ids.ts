@@ -24,6 +24,7 @@ export const BUTTON_CLEAR_TEST_ID = "button-clear";
 export const BUTTON_CLOSE_TEST_ID = "button-close";
 export const BUTTON_CONFIRM_NO_TAG_PRINTED_STOP_PRODUCTION_ORDER_TEST_ID =
   "button-confirm-no-tag-printed-stop-production-order";
+export const BUTTON_CONFIRM_PRINT_TAG_PART_PRODUCTION_TEST_ID = "button-confirm-print-tag-part-production";
 export const BUTTON_CONFIRM_QUALITY_CHECK_TEST_ID = "button-confirm-quality-check";
 export const BUTTON_CONFIRM_SEND_PART_TREATMENT_TEST_ID = "button-confirm-send-part-treatment";
 export const BUTTON_CONFIRM_STOP_PRODUCTION_ORDER_TEST_ID = "button-confirm-stop-production-order";
@@ -170,6 +171,7 @@ export const DIALOG_CLEAR_LOG_CONTENT_TEST_ID = "dialog-clear-log-content";
 export const DIALOG_CONTENT_MACHINE_PRODUCTION_ORDER_QUEUE_TEST_ID = "dialog-content-machine-production-order-queue";
 export const DIALOG_CONTENT_NO_TAG_PRINTED_STOP_PRODUCTION_ORDER_TEST_ID =
   "dialog-content-no-tag-printed-stop-production-order";
+export const DIALOG_CONTENT_PRINT_TAG_PART_PRODUCTION_TEST_ID = "dialog-content-print-tag-part-production";
 export const DIALOG_CONTENT_REMOVE_PRODUCTION_ORDER_FROM_MACHINE_QUEUE_TEST_ID =
   "dialog-content-remove-production-order-from-machine-queue";
 export const DIALOG_CONTENT_STOP_PRODUCTION_ORDER_TEST_ID = "dialog-content-stop-production-order";

@@ -15,6 +15,10 @@ const partProductionFiltersSchema = z.array(
     z.object({ id: z.literal("date"), value: dateRangeFilterSchema.nullable() }),
     z.object({ id: z.literal("machineId"), value: z.number().nullable() }),
     z.object({ id: z.literal("partId"), value: z.number().nullable() }),
+    z.object({ id: z.literal("partReference"), value: z.string().nullable() }),
+    z.object({ id: z.literal("partDescription"), value: z.string().nullable() }),
+    z.object({ id: z.literal("sellOrderReference"), value: z.string().nullable() }),
+    z.object({ id: z.literal("clientName"), value: z.string().nullable() }),
   ]),
 );
 export type TPartProductionFilters = z.infer<typeof partProductionFiltersSchema>;

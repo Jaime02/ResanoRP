@@ -12,14 +12,16 @@ import productionOrderCollection from "@/collections/production-order";
 import sellOrderCollection from "@/collections/sell-order";
 import sellOrderLineCollection from "@/collections/sell-order-line";
 import { endOfAppDay, startOfAppDay } from "@/lib/dates";
+import { filterProductionOrders } from "@/queries/production-order";
 import type { TSort } from "@/schemas";
 import type { TPartProductionFilters } from "@/schemas/part-production";
+import type { TProductionOrderFilters } from "@/schemas/production-order";
 import { getFilterValue } from "@/schemas/utils";
 import { DEFAULT_PAGINATION, type TBaseQueryProps } from "@/types";
 
 const DEFAULT_SORTING: Array<TSort> = [{ id: "date", desc: true }];
 
-// The ones of the partId filter, from useQueryPartProductionHistory
+// The ones of the Orden de producción filters, from useQueryPartProductionHistory
 function buildFilteredPartProductions(
   query: InitialQueryBuilder,
   filters?: TPartProductionFilters,
@@ -158,19 +160,30 @@ export function useQueryPartProductionHistory({
 } & TBaseQueryProps<TPartProductionFilters> = {}) {
   // Its Órdenes de producción first: filtered through a join, every Producción was read before the filter kept its
   // own, and their Órdenes de producción looked up by too many keys to load them from Postgres
-  const partId = getFilterValue(filters, "partId");
-  const { data: partProductionOrders, isReady: arePartProductionOrdersReady } = useLiveQuery((q) => {
-    if (skip || partId == null) return undefined;
-    return q
-      .from({ productionOrder: productionOrderCollection })
-      .where(({ productionOrder }) => eq(productionOrder.partId, partId))
-      .select(({ productionOrder }) => ({ id: productionOrder.id }));
+  const productionOrderFilters = useMemo(
+    () =>
+      (filters ?? []).filter(
+        (filter): filter is Extract<typeof filter, { id: TProductionOrderFilters[number]["id"] }> =>
+          filter.id !== "date" && filter.id !== "machineId" && filter.value != null,
+      ),
+    [filters],
+  );
+  const hasProductionOrderFilters = productionOrderFilters.length > 0;
+  // The functional filters make the query unhashable, so its identity can only come from a queryKey
+  const { data: partProductionOrders, isReady: arePartProductionOrdersReady } = useLiveQuery({
+    queryKey: ["partProductionOrderIds", productionOrderFilters, skip],
+    query: (q) => {
+      if (skip || !hasProductionOrderFilters) return undefined;
+      return filterProductionOrders(q, productionOrderFilters).select(({ productionOrder }) => ({
+        id: productionOrder.id,
+      }));
+    },
   });
   const partProductionOrderIds = useMemo(
-    () => (partId == null ? undefined : (partProductionOrders ?? []).map(({ id }) => id)),
-    [partId, partProductionOrders],
+    () => (hasProductionOrderFilters ? (partProductionOrders ?? []).map(({ id }) => id) : undefined),
+    [hasProductionOrderFilters, partProductionOrders],
   );
-  const waitsForPartProductionOrders = partId != null && !arePartProductionOrdersReady;
+  const waitsForPartProductionOrders = hasProductionOrderFilters && !arePartProductionOrdersReady;
 
   const { data: countData, isReady: isCountReady } = useLiveQuery((q) => {
     if (skip || waitsForPartProductionOrders) return undefined;

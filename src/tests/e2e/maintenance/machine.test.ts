@@ -9,6 +9,7 @@ import {
   BUTTON_DELETE_TEST_ID,
   BUTTON_RESTORE_TEST_ID,
   BUTTON_SUBMIT_TEST_ID,
+  COMBOBOX_FILTER_MACHINE_TEST_ID,
   DIALOG_CREATE_EDIT_MACHINE_NAME_TEST_ID,
   DIALOG_CREATE_MACHINE_TEST_ID,
   DIALOG_DELETE_MODEL_CONTENT_TEST_ID,
@@ -21,7 +22,9 @@ import {
   TABLE_MACHINE_TEST_ID,
   TABLE_PRODUCTION_ORDER_TEST_ID,
   getDivAssignedMachineTestId,
+  getInputFilterTestId,
 } from "@/lib/test-ids";
+import { includesIgnoringAccents } from "@/lib/utils";
 import { NO_MACHINES_MESSAGE } from "@/messages/combobox";
 import { CLOSE_LABEL, NAME_LABEL, NOT_AVAILABLE_MESSAGE, STATUS_PENDING_LABEL } from "@/messages/common";
 import {
@@ -43,8 +46,12 @@ import {
   mockMachineProductionOrderQueues,
   mockMachines,
   mockPartProduction,
+  mockPartReferences,
+  mockParts,
+  mockProductionOrders,
 } from "@/tests/mock-data";
 import { closeDialog, openAndConfirmAlertDialog } from "@/tests/utils/components/alert-dialog";
+import { getClearComboboxButton } from "@/tests/utils/components/combobox";
 import { assertFormLoaded, getFormInputByLabel } from "@/tests/utils/components/form";
 import {
   assertTableRowCount,
@@ -56,6 +63,12 @@ import {
 import { expectSingleToast, expectSingleSuccessToast } from "@/tests/utils/components/toast";
 import { expectUniqueViolationRejected, uniqueNameViolation } from "@/tests/utils/errors-log";
 import { test } from "@/tests/utils/fixtures";
+import {
+  getMockClientById,
+  getMockPartReferenceById,
+  getMockSellOrderById,
+  getMockSellOrderLineById,
+} from "@/tests/utils/mock-data-utils";
 import {
   EditButtonVisibility,
   workflowDeletedFilterAndRestore,
@@ -124,6 +137,85 @@ test("manage the machines", async ({ page, db, toasts }) => {
 
       await expect(page).toHaveURL(MAINTENANCE_MACHINE_URL);
       await expect(tableMaintenanceMachine.getByText(machine.name, { exact: true })).toBeVisible();
+    }
+  });
+
+  await test.step("filter the production history by Máquina, Referencia, Descripción, Pedido and Cliente", async () => {
+    type TPartProduction = (typeof mockPartProduction)[number];
+    const getProductionOrder = (production: TPartProduction) =>
+      mockProductionOrders.find(({ id }) => id === production.productionOrderId)!;
+    const getSellOrderLine = ({ sellOrderLineId }: ReturnType<typeof getProductionOrder>) =>
+      sellOrderLineId === null ? undefined : getMockSellOrderLineById(sellOrderLineId);
+    const getSellOrder = (production: TPartProduction) => {
+      const sellOrderLine = getSellOrderLine(getProductionOrder(production));
+      return sellOrderLine && getMockSellOrderById(sellOrderLine.sellOrderId);
+    };
+    const getPartDescription = (production: TPartProduction) =>
+      mockParts.find(({ id }) => id === getProductionOrder(production).partId)!.description;
+    // A production without Línea is found by any Referencia of its Artículo, as its tooltip lists them all
+    const matchesReference = (production: TPartProduction, reference: string) => {
+      const productionOrder = getProductionOrder(production);
+      const sellOrderLine = getSellOrderLine(productionOrder);
+      return sellOrderLine === undefined
+        ? mockPartReferences.some(
+            (partReference) =>
+              partReference.partId === productionOrder.partId &&
+              includesIgnoringAccents(partReference.reference, reference),
+          )
+        : includesIgnoringAccents(
+            getMockPartReferenceById(sellOrderLine.partReferenceId)?.reference ?? null,
+            reference,
+          );
+    };
+
+    const production = mockPartProduction.find((partProduction) => getSellOrder(partProduction) !== undefined)!;
+    const sellOrder = getSellOrder(production)!;
+    const reference = getMockPartReferenceById(
+      getSellOrderLine(getProductionOrder(production))!.partReferenceId,
+    )!.reference;
+    const description = getPartDescription(production);
+    const sellOrderReference = sellOrder.clientReference ?? String(sellOrder.id);
+    const clientName = getMockClientById(sellOrder.clientId)!.name;
+
+    await page.goto(`/machine/${activeMachines[0].id}`);
+    await getClearComboboxButton(tableMachineProductionHistory.getByTestId(COMBOBOX_FILTER_MACHINE_TEST_ID)).click();
+    await assertTableRowCount(tableMachineProductionHistory, mockPartProduction.length);
+
+    for (const { columnId, value, matches } of [
+      { columnId: "partReference", value: reference, matches: (p: TPartProduction) => matchesReference(p, reference) },
+      {
+        columnId: "partDescription",
+        value: description,
+        matches: (p: TPartProduction) => includesIgnoringAccents(getPartDescription(p), description),
+      },
+      {
+        columnId: "sellOrderReference",
+        value: sellOrderReference,
+        matches: (p: TPartProduction) => {
+          const pSellOrder = getSellOrder(p);
+          return (
+            pSellOrder !== undefined &&
+            includesIgnoringAccents(pSellOrder.clientReference ?? String(pSellOrder.id), sellOrderReference)
+          );
+        },
+      },
+      {
+        columnId: "clientName",
+        value: clientName,
+        matches: (p: TPartProduction) => {
+          const pSellOrder = getSellOrder(p);
+          return (
+            pSellOrder !== undefined &&
+            includesIgnoringAccents(getMockClientById(pSellOrder.clientId)!.name, clientName)
+          );
+        },
+      },
+    ]) {
+      const inputFilter = tableMachineProductionHistory.getByTestId(getInputFilterTestId(columnId));
+      await inputFilter.fill(value);
+      await assertTableRowCount(tableMachineProductionHistory, mockPartProduction.filter(matches).length);
+      await inputFilter.clear();
+      await assertTableRowCount(tableMachineProductionHistory, mockPartProduction.length);
     }
   });
 
