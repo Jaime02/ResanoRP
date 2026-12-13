@@ -32,9 +32,9 @@ import {
 import { useQueryRawMaterials } from "@/queries/raw-material";
 import type { TTableRawMaterialState } from "@/schemas/delivery-note-line";
 import trpc from "@/trpc/trpc-client";
-import { CellDataType } from "@/types";
+import { CellDataType, DEFAULT_NAME_SORTING } from "@/types";
 
-const DEFAULT_STATE: TTableRawMaterialState = { sorts: [{ desc: false, id: "name" }] };
+const DEFAULT_STATE: TTableRawMaterialState = { sorts: DEFAULT_NAME_SORTING };
 
 interface TableMaintenanceRawMaterialProps extends PublicBaseTableProps<TRawMaterialForm, TTableRawMaterialState> {
   editRawMaterialId?: number;

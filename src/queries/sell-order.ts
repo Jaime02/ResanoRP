@@ -1,4 +1,4 @@
-import type { InitialQueryBuilder } from "@tanstack/react-db";
+import type { DbClient, InitialQueryBuilder } from "@tanstack/react-db";
 import {
   and,
   count,
@@ -15,6 +15,7 @@ import {
   or,
   useLiveQuery,
 } from "@tanstack/react-db";
+import { z } from "zod";
 
 import blueprintCollection from "@/collections/blueprint";
 import clientCollection from "@/collections/client";
@@ -24,8 +25,10 @@ import paymentMethodCollection from "@/collections/payment-method";
 import sellOrderCollection from "@/collections/sell-order";
 import sellOrderLineCollection from "@/collections/sell-order-line";
 import { endOfAppDay, startOfAppDay } from "@/lib/dates";
-import { optionalLiveQuery } from "@/lib/preload-live-queries";
+import { optionalLiveQuery, preloadLiveQueries, preloadLiveQueryRows } from "@/lib/preload-live-queries";
 import { includesIgnoringAccents } from "@/lib/utils";
+import { productionOrderStatusesBySellOrderLineIdsQuery } from "@/queries/production-order";
+import { requiredIdSchema } from "@/schemas";
 import type { TSort } from "@/schemas";
 import { SellOrderStatus } from "@/schemas/sell-order";
 import type { TSellOrderFilters } from "@/schemas/sell-order";
@@ -211,6 +214,22 @@ export function sellOrderByIdQuery(sellOrderId: number) {
         .where(({ sellOrder }) => eq(sellOrder.id, sellOrderId))
         .findOne(),
   };
+}
+
+const sellOrderLineIdsSchema = z.array(z.object({ sellOrderLines: z.array(z.object({ id: requiredIdSchema })) }));
+
+/**
+ * Preloads the sell order page, with the production statuses of its lines: without them the server's rows had no
+ * status until the browser loaded them after hydrating. The table builds that query from the ids of the lines of the
+ * Pedido de venta, so this does too
+ */
+export async function preloadSellOrder(dbClient: DbClient, sellOrderId: number) {
+  const sellOrders = sellOrderLineIdsSchema.safeParse(
+    await preloadLiveQueryRows(dbClient, sellOrderByIdQuery(sellOrderId)),
+  );
+  if (!sellOrders.success) return;
+  const sellOrderLineIds = sellOrders.data.flatMap(({ sellOrderLines }) => sellOrderLines.map(({ id }) => id));
+  await preloadLiveQueries(dbClient, [productionOrderStatusesBySellOrderLineIdsQuery(sellOrderLineIds)]);
 }
 
 export function useQuerySellOrder({ editSellOrderId, skip = false }: { editSellOrderId?: number; skip?: boolean }) {

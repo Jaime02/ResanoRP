@@ -19,6 +19,7 @@ import {
   MACHINE_EDITED_MESSAGE,
   MACHINE_MIN_DIAMETER_LABEL,
 } from "@/messages/machine";
+import { PRODUCTION_HISTORY_PAGE_TITLE } from "@/messages/production-order";
 import { expectAllDisabled } from "@/tests/utils/components";
 import { openAndConfirmAlertDialog } from "@/tests/utils/components/alert-dialog";
 import { assertFormLoaded, getFormInputByLabel } from "@/tests/utils/components/form";
@@ -26,6 +27,11 @@ import { findTableRowByText } from "@/tests/utils/components/table";
 import { expectSingleSuccessToast } from "@/tests/utils/components/toast";
 import { holdRequestWhile } from "@/tests/utils/trpc";
 import { MaintenanceTab } from "@/types";
+
+export async function workflowOpenMachineProductionHistory(page: Page) {
+  await page.getByTestId(FORM_MACHINE_TEST_ID).getByRole("button", { name: PRODUCTION_HISTORY_PAGE_TITLE }).click();
+  await expect(page).toHaveURL((url) => url.pathname === "/production-history");
+}
 
 export async function workflowCreateMachine(page: Page, machineId: number, machineName: string, minDiameter?: number) {
   const tableMaintenanceMachine = page.getByTestId(TABLE_MACHINE_TEST_ID);

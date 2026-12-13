@@ -92,6 +92,8 @@ export interface TBaseQueryProps<TFilters extends TBaseFilters> {
   pagination?: TPagination | null;
 }
 export const DEFAULT_PAGINATION: TPagination = { pageIndex: 0, pageSize: 10 };
+// Shared by the tables sorted by name and the loader that preloads them, which only matches queries built the same way
+export const DEFAULT_NAME_SORTING: Array<TSort> = [{ desc: false, id: "name" }];
 
 export type TFormFieldLabel<TModel> = Partial<Record<keyof TModel, string>>;
 

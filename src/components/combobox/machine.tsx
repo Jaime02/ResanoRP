@@ -30,10 +30,12 @@ export default function ComboboxMachine({
   placeholder = SELECT_MACHINE_PLACEHOLDER,
   noItemsMessage = NO_MACHINES_MESSAGE,
   loading,
+  onOpenChange,
   ...props
 }: ComboboxMachineProps) {
   const [filter, setFilter] = useState<string | undefined>(undefined);
   const [onlyCompatible, setOnlyCompatible] = useState(true);
+  const [isOpen, setIsOpen] = useState(false);
 
   const compatiblePartWidth = onlyCompatible ? getNumericPartWidth(partWidth) : undefined;
 
@@ -48,10 +50,17 @@ export default function ComboboxMachine({
     if (compatiblePartWidth !== undefined) {
       filters.push({ id: "compatiblePartWidth" as const, value: compatiblePartWidth });
     }
-    return filters.length > 0 ? { filters } : undefined;
+    return filters.length > 0 ? filters : undefined;
   }, [filter, excludeItemIds, compatiblePartWidth]);
 
-  const { data: machines, isLoading: isLoadingMachines, isLoadingError, isCrashed } = useQueryMachines(queryFilters);
+  // A table shows one per row, and each one with its own filters was a request to Postgres until PowerSync had the
+  // machines, so the list only loads once it opens, unless it shows a chosen machine
+  const {
+    data: machines,
+    isLoading: isLoadingMachines,
+    isLoadingError,
+    isCrashed,
+  } = useQueryMachines({ filters: queryFilters, skip: !isOpen && activeItemId === undefined });
 
   const activeItem =
     activeItemId !== undefined ? (machines.find((machine) => machine.id === activeItemId) ?? null) : null;
@@ -67,6 +76,10 @@ export default function ComboboxMachine({
       itemsLoading={isLoadingMachines}
       filter={filter}
       onFilterChange={setFilter}
+      onOpenChange={(open) => {
+        setIsOpen(open);
+        onOpenChange?.(open);
+      }}
       formatItem={(machine) => machine?.name ?? ""}
       placeholder={placeholder}
       noItemsMessage={noItemsMessage}

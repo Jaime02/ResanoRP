@@ -85,7 +85,7 @@ function DialogHeader({ className, ...props }: React.ComponentProps<"div">) {
 function DialogFooter({ className, ...props }: React.ComponentProps<"div">) {
   return (
     <>
-      <Separator />
+      <Separator className="[[role=separator]+&]:hidden" />
       <div className={cn("flex w-full flex-row flex-wrap justify-end gap-2", className)} {...props} />
     </>
   );

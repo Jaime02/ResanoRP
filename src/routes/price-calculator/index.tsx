@@ -3,8 +3,10 @@ import { z } from "zod";
 
 import TablePendingPartPrice from "@/components/table/pending-part-price";
 import { UserMode } from "@/contexts/app-context";
+import { preloadLiveQueries } from "@/lib/preload-live-queries";
 import { TABLE_PENDING_PART_PRICE_TEST_ID } from "@/lib/test-ids";
 import { PRICE_CALCULATOR_TITLE } from "@/messages/part-price";
+import { pendingPartPricesQuery } from "@/queries/part-price";
 import { tablePendingPartPriceStateSchema } from "@/schemas/part-price";
 
 const routeSearchSchema = z.object({
@@ -15,6 +17,10 @@ export const Route = createFileRoute("/price-calculator/")({
   beforeLoad: () => ({
     title: PRICE_CALCULATOR_TITLE,
   }),
+  loaderDeps: ({ search }) => ({ tablePendingPartPriceState: search[TABLE_PENDING_PART_PRICE_TEST_ID] }),
+  loader: async ({ context, deps }) => {
+    await preloadLiveQueries(context.dbClient, [pendingPartPricesQuery(deps.tablePendingPartPriceState)]);
+  },
   component: RouteComponent,
   staticData: { userModes: [UserMode.Admin] },
   validateSearch: routeSearchSchema,

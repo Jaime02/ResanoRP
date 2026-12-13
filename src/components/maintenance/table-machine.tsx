@@ -29,9 +29,9 @@ import {
 import { useQueryMachines } from "@/queries/machine";
 import type { TTableMachineState } from "@/schemas/machine";
 import trpc from "@/trpc/trpc-client";
-import { CellDataType } from "@/types";
+import { CellDataType, DEFAULT_NAME_SORTING } from "@/types";
 
-const DEFAULT_STATE: TTableMachineState = { sorts: [{ desc: false, id: "name" }] };
+const DEFAULT_STATE: TTableMachineState = { sorts: DEFAULT_NAME_SORTING };
 
 interface TableMaintenanceMachineProps extends PublicBaseTableProps<TMachineForm, TTableMachineState> {
   createMachine?: boolean;

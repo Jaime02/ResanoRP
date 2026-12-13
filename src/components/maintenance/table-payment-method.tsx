@@ -32,9 +32,9 @@ import {
 import { useQueryPaymentMethods } from "@/queries/payment-method";
 import type { TTablePaymentMethodState } from "@/schemas/payment-method";
 import trpc from "@/trpc/trpc-client";
-import { CellDataType } from "@/types";
+import { CellDataType, DEFAULT_NAME_SORTING } from "@/types";
 
-const DEFAULT_STATE: TTablePaymentMethodState = { sorts: [{ desc: false, id: "name" }] };
+const DEFAULT_STATE: TTablePaymentMethodState = { sorts: DEFAULT_NAME_SORTING };
 
 interface TableMaintenancePaymentMethodProps extends PublicBaseTableProps<
   TPaymentMethodForm,

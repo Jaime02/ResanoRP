@@ -186,9 +186,10 @@ export function getLineProductionOrderStatus(
   });
 }
 
-export function useQueryProductionOrderStatusesBySellOrderLineIds(sellOrderLineIds: Array<number>) {
-  const { data, ...rest } = useLiveQuery({
-    query: (q) =>
+export function productionOrderStatusesBySellOrderLineIdsQuery(sellOrderLineIds: Array<number>) {
+  return {
+    queryKey: ["productionOrderStatusesBySellOrderLineIds", sellOrderLineIds],
+    query: (q: InitialQueryBuilder) =>
       q
         .from({ productionOrder: productionOrderCollection })
         .where(({ productionOrder }) => inArray(productionOrder.sellOrderLineId, sellOrderLineIds))
@@ -196,7 +197,11 @@ export function useQueryProductionOrderStatusesBySellOrderLineIds(sellOrderLineI
           ...productionOrder,
           ...productionOrderStatusFields(q, productionOrder),
         })),
-  });
+  };
+}
+
+export function useQueryProductionOrderStatusesBySellOrderLineIds(sellOrderLineIds: Array<number>) {
+  const { data, ...rest } = useLiveQuery(productionOrderStatusesBySellOrderLineIdsQuery(sellOrderLineIds));
 
   const productionOrderStatuses = useMemo(
     () =>
@@ -695,13 +700,22 @@ export function filterProductionOrders(q: InitialQueryBuilder, filters?: TProduc
         eq(sellOrderLine.sellOrderId, sellOrder.id),
       );
       if (sellOrderReference != null) {
-        sellOrderQuery = sellOrderQuery.fn.where(({ sellOrder }) =>
-          includesIgnoringAccents(sellOrder.clientReference ?? String(sellOrder.id), sellOrderReference),
-        );
+        sellOrderQuery = sellOrderQuery
+          // Without a reference the id stands in for it, which only the functional filter matches
+          .where(({ sellOrder }) =>
+            or(
+              isNull(sellOrder.clientReference),
+              ilike(sellOrder.clientReference, getAccentInsensitiveLikePattern(sellOrderReference)),
+            ),
+          )
+          .fn.where(({ sellOrder }) =>
+            includesIgnoringAccents(sellOrder.clientReference ?? String(sellOrder.id), sellOrderReference),
+          );
       }
       if (clientName != null) {
         sellOrderQuery = sellOrderQuery
           .innerJoin({ client: clientCollection }, ({ sellOrder, client }) => eq(sellOrder.clientId, client.id))
+          .where(({ client }) => ilike(client.name, getAccentInsensitiveLikePattern(clientName)))
           .fn.where(({ client }) => includesIgnoringAccents(client.name, clientName));
       }
       joinedQuery = sellOrderQuery;

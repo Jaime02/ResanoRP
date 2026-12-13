@@ -15,12 +15,12 @@ import {
   PENDING_PART_PRICES_TITLE,
   QUANTITIES_LABEL,
 } from "@/messages/part-price";
-import { useQueryPendingPartPrices } from "@/queries/part-price";
+import { DEFAULT_PENDING_PART_PRICE_SORTING, useQueryPendingPartPrices } from "@/queries/part-price";
 import type { TPendingPartPrice } from "@/queries/part-price";
 import type { TTablePendingPartPriceState } from "@/schemas/part-price";
 import { CellDataType } from "@/types";
 
-const DEFAULT_STATE: TTablePendingPartPriceState = { sorts: [{ desc: false, id: "description" }] };
+const DEFAULT_STATE: TTablePendingPartPriceState = { sorts: DEFAULT_PENDING_PART_PRICE_SORTING };
 
 type TablePendingPartPriceProps = PublicBaseTableProps<TPendingPartPrice, TTablePendingPartPriceState>;
 

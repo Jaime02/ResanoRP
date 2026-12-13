@@ -38,13 +38,13 @@ import { ACTIONS_LABEL, CITY_LABEL, NAME_LABEL, TAX_ID_LABEL } from "@/messages/
 import { useQueryClients } from "@/queries/client";
 import type { TTableClientState } from "@/schemas/client";
 import trpc from "@/trpc/trpc-client";
-import { CellDataType } from "@/types";
+import { CellDataType, DEFAULT_NAME_SORTING } from "@/types";
 
 interface TableClientProps extends PublicBaseTableProps<TClientForm, TTableClientState> {
   createClient?: boolean;
 }
 
-const DEFAULT_STATE: TTableClientState = { sorts: [{ id: "name", desc: false }] };
+const DEFAULT_STATE: TTableClientState = { sorts: DEFAULT_NAME_SORTING };
 
 const columnHelper = createTableColumnHelper<TClientForm>();
 

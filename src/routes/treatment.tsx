@@ -72,7 +72,7 @@ function RouteComponent() {
 
   return (
     <ResizablePanelGroup orientation="horizontal" className="min-h-0 grow">
-      <ResizablePanel defaultSize="75" className="min-w-0 overflow-auto">
+      <ResizablePanel defaultSize="75%" className="min-w-0 overflow-auto">
         <div className="mx-auto flex w-fit flex-col gap-6">
           <TableTreatmentPending
             state={tableTreatmentPendingState}
@@ -92,19 +92,21 @@ function RouteComponent() {
           </section>
           <section data-testid={SECTION_TREATMENT_HISTORY_TEST_ID} className="flex flex-col gap-3">
             <Separator />
-            <Header>{TREATMENT_HISTORY_TITLE}</Header>
-            <div className="flex flex-row flex-wrap justify-center gap-3">
-              <DateInput
-                testId={INPUT_TREATMENT_HISTORY_DATE_TEST_ID}
-                date={historyDate}
-                onValueChange={setHistoryDate}
-              />
-              <PickerPart
-                testId={PICKER_TREATMENT_HISTORY_PART_TEST_ID}
-                pickerMode={TablePartPickerMode.PickParts}
-                defaultFilters={HISTORY_PART_FILTERS}
-                onRowSelect={(row) => setHistoryPartId(row?.partId ?? null)}
-              />
+            <div className="flex flex-row flex-wrap items-center justify-between gap-3">
+              <Header>{TREATMENT_HISTORY_TITLE}</Header>
+              <div className="flex flex-row flex-wrap justify-center gap-3">
+                <DateInput
+                  testId={INPUT_TREATMENT_HISTORY_DATE_TEST_ID}
+                  date={historyDate}
+                  onValueChange={setHistoryDate}
+                />
+                <PickerPart
+                  testId={PICKER_TREATMENT_HISTORY_PART_TEST_ID}
+                  pickerMode={TablePartPickerMode.PickParts}
+                  defaultFilters={HISTORY_PART_FILTERS}
+                  onRowSelect={(row) => setHistoryPartId(row?.partId ?? null)}
+                />
+              </div>
             </div>
             {isHistoryFiltered ? (
               <TreatmentBatches
@@ -119,7 +121,7 @@ function RouteComponent() {
         </div>
       </ResizablePanel>
       <ResizablePanelSeparator />
-      <ResizablePanel defaultSize="25" className="flex min-h-0 min-w-0 flex-col gap-3">
+      <ResizablePanel defaultSize="25%" className="flex min-h-0 min-w-0 flex-col gap-3">
         <Header>{BLUEPRINTS_TITLE}</Header>
         <LayoutBlueprintViewer
           blueprints={shownBlueprints}

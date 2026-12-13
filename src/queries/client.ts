@@ -12,10 +12,10 @@ import type { TBaseQueryProps } from "@/types";
 
 const DEFAULT_SORTING: Array<TSort> = [{ id: "name", desc: false }];
 
-export function useQueryClients({ filters, sorts }: TBaseQueryProps<TClientFilters> = {}) {
-  return useLiveQuery({
+export function clientsQuery({ filters, sorts }: TBaseQueryProps<TClientFilters> = {}) {
+  return {
     queryKey: ["clients", filters, sorts],
-    query: (q) => {
+    query: (q: InitialQueryBuilder) => {
       let query = q.from({ client: clientCollection });
       const city = getFilterValue(filters, "city");
       if (city != null) {
@@ -59,7 +59,11 @@ export function useQueryClients({ filters, sorts }: TBaseQueryProps<TClientFilte
         }))
         .distinct();
     },
-  });
+  };
+}
+
+export function useQueryClients(props: TBaseQueryProps<TClientFilters> = {}) {
+  return useLiveQuery(clientsQuery(props));
 }
 
 export function useQueryClientDefaultPaymentMethod(id: number | null) {

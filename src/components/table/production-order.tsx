@@ -434,7 +434,7 @@ export default function TableProductionOrder({
 
   return (
     <ResizablePanelGroup orientation="horizontal" className="h-auto grow">
-      <ResizablePanel defaultSize="75" className="flex min-w-0 flex-col">
+      <ResizablePanel defaultSize="75%" className="flex min-w-0 flex-col">
         <BaseTable
           defaultState={DEFAULT_STATE}
           testId={testId}
@@ -460,7 +460,7 @@ export default function TableProductionOrder({
         />
       </ResizablePanel>
       <ResizablePanelSeparator />
-      <ResizablePanel defaultSize="25" className="flex min-h-0 min-w-0 flex-col gap-3">
+      <ResizablePanel defaultSize="25%" className="flex min-h-0 min-w-0 flex-col gap-3">
         <Header>{BLUEPRINTS_TITLE}</Header>
         <LayoutBlueprintViewer
           blueprints={shownProductionOrder?.part?.blueprints}

@@ -33,6 +33,7 @@ export interface ComboboxProps<TItem extends TBaseModel> {
   renderItem?: (item: TItem) => React.ReactNode;
   // A returned promise disables the combobox, and every control of its PendingScope, until it settles
   onValueChange?: (value: TItem | null) => void | Promise<unknown>;
+  onOpenChange?: (open: boolean) => void;
   loading?: boolean;
   itemsLoading?: boolean;
   readOnly?: boolean;
@@ -58,6 +59,7 @@ export function Combobox<TItem extends TBaseModel>({
   formatItem,
   renderItem,
   onValueChange,
+  onOpenChange,
   loading = false,
   itemsLoading = false,
   readOnly = false,
@@ -97,6 +99,7 @@ export function Combobox<TItem extends TBaseModel>({
       onValueChange={(value) => track(onValueChange?.(value))}
       onOpenChange={(open, { reason }) => {
         itemSelectedRef.current = !open && reason === "item-press";
+        onOpenChange?.(open);
       }}
       disabled={loading || isPending}
       readOnly={readOnly}

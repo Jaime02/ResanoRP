@@ -4,15 +4,19 @@ import { z } from "zod";
 
 import DialogQueryError from "@/components/dialog/query-error";
 import ButtonRestoreModel from "@/components/table/button-restore-model";
-import TableMachineProductionHistory from "@/components/table/machine-production-history";
 import { Badge } from "@/components/ui/badge";
 import ButtonLink from "@/components/ui/button-link";
 import { useAppContext } from "@/contexts/app-context";
 import { FormContextProvider } from "@/form";
 import FormMachine from "@/form/forms/machine";
 import useMachineForm from "@/form/hooks/use-machine";
+import { preloadLiveQueries } from "@/lib/preload-live-queries";
 import { serializeMachine } from "@/lib/serializers";
-import { DIALOG_ERROR_GET_MACHINE_BY_ID_QUERY_TEST_ID, FORM_MACHINE_TEST_ID } from "@/lib/test-ids";
+import {
+  DIALOG_ERROR_GET_MACHINE_BY_ID_QUERY_TEST_ID,
+  FORM_MACHINE_TEST_ID,
+  TABLE_MACHINE_PRODUCTION_HISTORY_TEST_ID,
+} from "@/lib/test-ids";
 import { MACHINE_LABEL, RESTORE_LABEL } from "@/messages/common";
 import {
   MACHINE_FETCH_ERROR_MESSAGE,
@@ -25,6 +29,7 @@ import {
   VIEW_MACHINES_LABEL,
 } from "@/messages/machine";
 import { PRODUCTION_HISTORY_PAGE_TITLE } from "@/messages/production-order";
+import { machineByIdQuery } from "@/queries/machine";
 import trpc from "@/trpc/trpc-client";
 import { FormMode, MaintenanceTab } from "@/types";
 
@@ -36,6 +41,9 @@ export const Route = createFileRoute("/machine/$id")({
   beforeLoad: () => ({
     title: MACHINE_LABEL,
   }),
+  loader: async ({ context, params }) => {
+    await preloadLiveQueries(context.dbClient, [machineByIdQuery(params.id)]);
+  },
   component: RouteComponent,
   params: routeParamsSchema,
 });
@@ -94,16 +102,25 @@ function RouteComponent() {
           />
         </div>
       )}
-      <ButtonLink to="/maintenance" search={{ tab: MaintenanceTab.Machine }}>
-        {VIEW_MACHINES_LABEL}
-      </ButtonLink>
+      <div className="flex flex-row items-center gap-2">
+        <ButtonLink to="/maintenance" search={{ tab: MaintenanceTab.Machine }}>
+          {VIEW_MACHINES_LABEL}
+        </ButtonLink>
+        <ButtonLink
+          to="/production-history"
+          search={{
+            [TABLE_MACHINE_PRODUCTION_HISTORY_TEST_ID]: { filters: [{ id: "machineId", value: machineId }] },
+          }}
+        >
+          {PRODUCTION_HISTORY_PAGE_TITLE}
+        </ButtonLink>
+      </div>
       <div className="mx-auto flex w-fit flex-col gap-3">
         <div className="flex flex-row items-start gap-3">
           <FormMachine />
         </div>
         {formMode !== FormMode.ReadOnly && <form.ButtonSubmit className="self-end" customText={MACHINE_EDIT_TITLE} />}
       </div>
-      <TableMachineProductionHistory title={PRODUCTION_HISTORY_PAGE_TITLE} machineId={machineId} />
     </FormContextProvider>
   );
 }

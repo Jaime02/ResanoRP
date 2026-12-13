@@ -74,7 +74,12 @@ import {
   workflowDeletedFilterAndRestore,
   workflowRejectRestoreOfTaken,
 } from "@/tests/workflows/deleted-filter";
-import { workflowCreateMachine, workflowDeleteMachine, workflowEditMachine } from "@/tests/workflows/machine";
+import {
+  workflowCreateMachine,
+  workflowDeleteMachine,
+  workflowEditMachine,
+  workflowOpenMachineProductionHistory,
+} from "@/tests/workflows/machine";
 import { workflowRejectCreateWithTakenName, workflowRejectRenameToTakenName } from "@/tests/workflows/unique-name";
 import { MaintenanceTab } from "@/types";
 import { MACHINE_PRODUCTION_HISTORY_PAGE_SIZE } from "@/types/machine";
@@ -130,8 +135,9 @@ test("manage the machines", async ({ page, db, toasts }) => {
       await assertFormLoaded(formMachine);
       await expect(getFormInputByLabel(formMachine, NAME_LABEL)).toHaveValue(machine.name);
 
-      await expect(tableMachineProductionHistory).toBeVisible();
+      await workflowOpenMachineProductionHistory(page);
       await assertTableRowCount(tableMachineProductionHistory, machineProductions.length);
+      await page.goBack();
 
       await formMachine.getByRole("button", { name: VIEW_MACHINES_LABEL }).click();
 
@@ -178,6 +184,7 @@ test("manage the machines", async ({ page, db, toasts }) => {
     const clientName = getMockClientById(sellOrder.clientId)!.name;
 
     await page.goto(`/machine/${activeMachines[0].id}`);
+    await workflowOpenMachineProductionHistory(page);
     await getClearComboboxButton(tableMachineProductionHistory.getByTestId(COMBOBOX_FILTER_MACHINE_TEST_ID)).click();
     await assertTableRowCount(tableMachineProductionHistory, mockPartProduction.length);
 
@@ -234,6 +241,7 @@ test("manage the machines", async ({ page, db, toasts }) => {
     );
 
     await page.goto(`/machine/${machine.id}`);
+    await workflowOpenMachineProductionHistory(page);
     await expect(getTableRows(tableMachineProductionHistory)).toHaveCount(MACHINE_PRODUCTION_HISTORY_PAGE_SIZE);
     await expect(
       page.getByText(`Página 1 de ${Math.ceil(productionCount / MACHINE_PRODUCTION_HISTORY_PAGE_SIZE)}`),

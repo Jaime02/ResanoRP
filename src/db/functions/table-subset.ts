@@ -20,6 +20,7 @@ const EQUALITY_TYPES: Partial<Record<string, string>> = { PgBoolean: "boolean", 
 const ORDER_TYPES = new Set(["PgInteger", "PgTimestamp"]);
 const ORDER_OPERATORS: Partial<Record<string, string>> = { gt: ">", gte: ">=", lt: "<", lte: "<=" };
 const FLIPPED_OPERATORS: Partial<Record<string, string>> = { gt: "lt", gte: "lte", lt: "gt", lte: "gte" };
+const ASCII_PATTERN = /^[ -~]*$/;
 
 // What docker/powersync/sync-config.yaml keeps from a client, which Postgres must not hand it either
 const ADMIN_ONLY_TABLES = new Set<PgTable>([dbSchema.dbTableAuditLog]);
@@ -97,6 +98,16 @@ export async function loadTableSubset(request: TSubsetRequest, isAdmin: boolean,
         return refuse(`in on ${column.columnType}`);
       }
       return items.length === 0 ? sql`FALSE` : inArray(column, items);
+    }
+    // TanStack DB lowercases with JavaScript and has no escape character. With an ASCII pattern, which the accent
+    // insensitive patterns are, only letters JavaScript and Postgres lowercase differently could tell the two apart
+    if (name === "ilike") {
+      const { column, reversed, value } = operands(args);
+      if (value === null || value === undefined) return sql`NULL`;
+      if (reversed || column.columnType !== "PgText" || typeof value !== "string" || !ASCII_PATTERN.test(value)) {
+        return refuse(`ilike on ${column.columnType}`);
+      }
+      return sql`(${column} ILIKE ${value} ESCAPE '')`;
     }
     const operator = ORDER_OPERATORS[name];
     if (operator !== undefined) {

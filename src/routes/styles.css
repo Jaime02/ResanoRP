@@ -214,13 +214,46 @@
     max-height: var(--scroll-max-height, none);
   }
 
-  /* The overlay above only gets its height from script, so until then it covers the whole server-rendered table */
+  /* The overlay above only gets its height from script, and the scroll restored before hydration would carry a non-sticky overlay away with the rows, so until then an outline draws the border */
+  &:not([style*="--viewport-height"]) {
+    outline: 1px solid var(--border);
+    outline-offset: -1px;
+  }
+
   &:not([style*="--viewport-height"])::before {
+    display: none;
+  }
+
+  /* The sticky header paints over that outline, so until then it draws its part of the border itself */
+  &:not([style*="--viewport-height"]) thead th::before {
+    content: "";
     position: absolute;
     inset: 0;
-    width: auto;
-    height: auto;
-    margin: 0;
+    border-color: var(--border);
+    pointer-events: none;
+  }
+
+  &:not([style*="--viewport-height"]) thead th:first-child::before {
+    border-left-width: 1px;
+  }
+
+  &:not([style*="--viewport-height"]) thead th:last-child::before {
+    border-right-width: 1px;
+  }
+
+  /* A pseudo-element and not the cell, as a collapsed table ignores the radius of its cells */
+  &:not([style*="--viewport-height"]) thead tr:first-child > th {
+    &::before {
+      border-top-width: 1px;
+    }
+
+    &:first-child::before {
+      border-top-left-radius: var(--radius-md);
+    }
+
+    &:last-child::before {
+      border-top-right-radius: var(--radius-md);
+    }
   }
 
   & th::after {

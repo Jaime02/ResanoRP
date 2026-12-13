@@ -33,9 +33,9 @@ import {
 import { useQueryPrinters } from "@/queries/printer";
 import type { TTablePrinterState } from "@/schemas/printer";
 import trpc from "@/trpc/trpc-client";
-import { CellDataType } from "@/types";
+import { CellDataType, DEFAULT_NAME_SORTING } from "@/types";
 
-const DEFAULT_STATE: TTablePrinterState = { sorts: [{ desc: false, id: "name" }] };
+const DEFAULT_STATE: TTablePrinterState = { sorts: DEFAULT_NAME_SORTING };
 
 interface PrintersTableProps extends PublicBaseTableProps<TPrinterForm, TTablePrinterState> {
   editPrinterId?: number;

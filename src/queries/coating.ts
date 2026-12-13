@@ -1,3 +1,4 @@
+import type { InitialQueryBuilder } from "@tanstack/react-db";
 import { eq, isNull, useLiveQuery } from "@tanstack/react-db";
 
 import coatingCollection from "@/collections/coating";
@@ -8,10 +9,10 @@ import type { TBaseQueryProps } from "@/types";
 
 const DEFAULT_SORTING: Array<TSort> = [{ id: "id", desc: false }];
 
-export function useQueryCoatings({ filters, sorts }: TBaseQueryProps<TNameFilters> = {}) {
-  return useLiveQuery({
+export function coatingsQuery({ filters, sorts }: TBaseQueryProps<TNameFilters> = {}) {
+  return {
     queryKey: ["coatings", filters, sorts],
-    query: (q) => {
+    query: (q: InitialQueryBuilder) => {
       let query = q.from({ coating: coatingCollection });
       const name = getFilterValue(filters, "name");
       if (name != null) {
@@ -31,7 +32,11 @@ export function useQueryCoatings({ filters, sorts }: TBaseQueryProps<TNameFilter
         }))
         .distinct();
     },
-  });
+  };
+}
+
+export function useQueryCoatings(props: TBaseQueryProps<TNameFilters> = {}) {
+  return useLiveQuery(coatingsQuery(props));
 }
 
 export function useQueryCoatingById(id?: number) {

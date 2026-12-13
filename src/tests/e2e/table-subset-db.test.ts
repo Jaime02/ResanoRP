@@ -7,6 +7,7 @@ import { loadTableSubset, MAX_LOOKUP_KEYS, MAX_SUBSET_ROWS } from "@/db/function
 import { dbTableAuditLog, dbTablePrinter, dbTableSellOrderLine } from "@/db/schema";
 import type { TSubsetRequest } from "@/lib/table-subset-fns";
 import { toPlainExpression } from "@/lib/table-subset-fns";
+import { getAccentInsensitiveLikePattern } from "@/lib/utils";
 import { test } from "@/tests/utils/fixtures";
 import {
   getMockPrinterShareCredentials,
@@ -77,6 +78,15 @@ test("the rows a query loads from Postgres before PowerSync brings its table, wi
       fn("not", fn("gte", ref("requestedDeliveryDate"), val(withDate!.requestedDeliveryDate))),
       fn("lte", val(withDate!.requestedDeliveryDate), ref("requestedDeliveryDate")),
       fn(
+        "ilike",
+        ref("description"),
+        val(getAccentInsensitiveLikePattern(withDescription!.description!.toUpperCase())),
+      ),
+      fn("not", fn("ilike", ref("description"), val(getAccentInsensitiveLikePattern(withDescription!.description!)))),
+      fn("ilike", ref("description"), val("%a_%")),
+      fn("ilike", ref("description"), val("%\\%")),
+      fn("ilike", ref("description"), val(null)),
+      fn(
         "and",
         fn("gt", ref("quantity"), val(1)),
         fn("or", fn("isNull", ref("deletedAt")), fn("eq", ref("pendingQuantity"), val(0))),
@@ -94,6 +104,10 @@ test("the rows a query loads from Postgres before PowerSync brings its table, wi
       fn("eq", ref("partPrice"), val("1.50")),
       fn("gt", ref("description"), val("a")),
       fn("like", ref("description"), val("%a%")),
+      // JavaScript and Postgres may lowercase other letters apart
+      fn("ilike", ref("description"), val("%ñ%")),
+      fn("ilike", ref("partPrice"), val("%1%")),
+      fn("ilike", val("a"), ref("description")),
       tooManyKeys,
     ]) {
       expect(await load(where), JSON.stringify(toPlainExpression(where))).toBeNull();

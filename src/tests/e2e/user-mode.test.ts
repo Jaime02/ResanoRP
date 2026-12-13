@@ -262,9 +262,9 @@ const adminPaths = [
   "/price-calculator",
   ...mockParts.filter((part) => part.deletedAt === null).map((part) => `/price-calculator/${part.id}`),
 ];
-const machinePaths = ["/production", "/production-history"];
+const machinePaths = ["/production"];
 const createDeliveryNotePaths = ["/create-delivery-note"];
-const everyUserModePaths = ["/treatment"];
+const everyUserModePaths = ["/treatment", "/production-history"];
 const sellOrderDeliveryNoteLines = mockDeliveryNoteLines.filter((line) => line.sellOrderLineId !== null);
 const getSellOrderReference = (sellOrderLineId: number) => {
   const sellOrder = getMockSellOrderById(getMockSellOrderLineById(sellOrderLineId)!.sellOrderId)!;
@@ -407,12 +407,28 @@ for (const { userMode, machineId, allowedPaths, blockedPaths } of [
       expectErrorsLog(httpRequestFailedEvent("GET", 403, fileUrl));
     }
 
-    if (machineId !== undefined) {
+    const tableMachineProductionHistory = page.getByTestId(TABLE_MACHINE_PRODUCTION_HISTORY_TEST_ID);
+    await page.goto("/production-history");
+    // The other user modes have no Máquina of their own, so they start on every production
+    if (machineId === undefined) {
+      await assertTableRowCount(tableMachineProductionHistory, mockPartProduction.length);
+      // Only the Administrador opens the Máquina of a row
+      for (const row of await getTableRows(tableMachineProductionHistory).all()) {
+        const rowId = Number(await row.getAttribute("data-testid"));
+        const production = mockPartProduction.find(({ id }) => id === rowId)!;
+        const machine = mockMachines.find(({ id }) => id === production.machineId)!;
+        const linkMachine = row.getByRole("link", { exact: true, name: machine.name });
+        await expect(row).toContainText(machine.name);
+        await expect(linkMachine).toHaveCount(userMode === UserMode.Admin ? 1 : 0);
+        if (userMode === UserMode.Admin) {
+          await expect(linkMachine).toHaveAttribute("href", `/machine/${machine.id}`);
+          await expect(linkMachine).toHaveAttribute("target", "_blank");
+        }
+      }
+    } else {
       // A Máquina starts on its own production history, and clears the Máquina filter to see every one
-      const tableMachineProductionHistory = page.getByTestId(TABLE_MACHINE_PRODUCTION_HISTORY_TEST_ID);
       const machine = activeMachines.find(({ id }) => id === machineId)!;
       const machineProductions = mockPartProduction.filter((production) => production.machineId === machineId);
-      await page.goto("/production-history");
       await assertTableRowCount(tableMachineProductionHistory, machineProductions.length);
       await expect(tableMachineProductionHistory.getByRole("columnheader", { name: REFERENCE_LABEL })).toBeVisible();
       await expect(tableMachineProductionHistory.getByRole("columnheader", { name: ORDER_LABEL })).toBeVisible();
@@ -426,7 +442,8 @@ for (const { userMode, machineId, allowedPaths, blockedPaths } of [
         const dialogPrintTag = page.getByTestId(DIALOG_CONTENT_PRINT_TAG_PART_PRODUCTION_TEST_ID);
         await expect(getComboboxPrinter(dialogPrintTag)).toBeVisible();
         await expect(dialogPrintTag.getByTestId(BUTTON_CONFIRM_PRINT_TAG_PART_PRODUCTION_TEST_ID)).toBeEnabled();
-        await page.keyboard.press("Escape");
+        // Only a regular dialog closes on a click outside, an alert dialog does not
+        await page.mouse.click(1, 1);
         await expect(dialogPrintTag).toBeHidden();
       }
 

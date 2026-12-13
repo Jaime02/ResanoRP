@@ -1,3 +1,4 @@
+import type { InitialQueryBuilder } from "@tanstack/react-db";
 import { eq, isNull, useLiveQuery } from "@tanstack/react-db";
 
 import deliveryMethodCollection from "@/collections/delivery-method";
@@ -8,10 +9,10 @@ import type { TBaseQueryProps } from "@/types";
 
 const DEFAULT_SORTING: Array<TSort> = [{ id: "id", desc: false }];
 
-export function useQueryDeliveryMethods({ filters, sorts }: TBaseQueryProps<TNameFilters> = {}) {
-  return useLiveQuery({
+export function deliveryMethodsQuery({ filters, sorts }: TBaseQueryProps<TNameFilters> = {}) {
+  return {
     queryKey: ["deliveryMethods", filters, sorts],
-    query: (q) => {
+    query: (q: InitialQueryBuilder) => {
       let query = q.from({ deliveryMethod: deliveryMethodCollection });
       const name = getFilterValue(filters, "name");
       if (name != null) {
@@ -34,7 +35,11 @@ export function useQueryDeliveryMethods({ filters, sorts }: TBaseQueryProps<TNam
         }))
         .distinct();
     },
-  });
+  };
+}
+
+export function useQueryDeliveryMethods(props: TBaseQueryProps<TNameFilters> = {}) {
+  return useLiveQuery(deliveryMethodsQuery(props));
 }
 
 export function useQueryDeliveryMethodById(id?: number) {

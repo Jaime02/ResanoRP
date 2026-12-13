@@ -54,11 +54,15 @@ function materialSelectProjection({
   }));
 }
 
-export function useQueryMaterials({ filters, sorts }: TBaseQueryProps<TMaterialFilters>) {
-  return useLiveQuery({
+export function materialsQuery({ filters, sorts }: TBaseQueryProps<TMaterialFilters>) {
+  return {
     queryKey: ["materialTable", filters, sorts],
-    query: (query) => materialSelectProjection({ query, filters, sorts }),
-  });
+    query: (query: InitialQueryBuilder) => materialSelectProjection({ query, filters, sorts }),
+  };
+}
+
+export function useQueryMaterials(props: TBaseQueryProps<TMaterialFilters>) {
+  return useLiveQuery(materialsQuery(props));
 }
 
 export type TQueryMaterial = ReturnType<typeof useQueryMaterials>["data"][number];

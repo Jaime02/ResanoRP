@@ -1,3 +1,4 @@
+import type { InitialQueryBuilder } from "@tanstack/react-db";
 import { eq, isNull, useLiveQuery } from "@tanstack/react-db";
 
 import rawMaterialCollection from "@/collections/raw-material";
@@ -8,10 +9,10 @@ import type { TBaseQueryProps } from "@/types";
 
 const DEFAULT_SORTING: Array<TSort> = [{ id: "id", desc: false }];
 
-export function useQueryRawMaterials({ filters, sorts }: TBaseQueryProps<TNameFilters> = {}) {
-  return useLiveQuery({
+export function rawMaterialsQuery({ filters, sorts }: TBaseQueryProps<TNameFilters> = {}) {
+  return {
     queryKey: ["rawMaterials", filters, sorts],
-    query: (q) => {
+    query: (q: InitialQueryBuilder) => {
       let query = q.from({ rawMaterial: rawMaterialCollection });
       const name = getFilterValue(filters, "name");
       if (name != null) {
@@ -34,7 +35,11 @@ export function useQueryRawMaterials({ filters, sorts }: TBaseQueryProps<TNameFi
         }))
         .distinct();
     },
-  });
+  };
+}
+
+export function useQueryRawMaterials(props: TBaseQueryProps<TNameFilters> = {}) {
+  return useLiveQuery(rawMaterialsQuery(props));
 }
 
 export function useQueryRawMaterialById(id?: number) {

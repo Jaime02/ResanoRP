@@ -1,5 +1,5 @@
 import { FunnelIcon, LoaderIcon, PrinterIcon } from "lucide-react";
-import { useMemo } from "react";
+import { useMemo, useState } from "react";
 
 import ComboboxMachine from "@/components/combobox/machine";
 import DialogBlueprintViewer from "@/components/dialog/blueprint-viewer";
@@ -19,17 +19,12 @@ import {
 } from "@/components/table/column-helper";
 import { TableCellClientName } from "@/components/table/table-cell-client-name";
 import TooltipPartReferences from "@/components/tooltip/part-references";
-import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogContent,
-  AlertDialogFooter,
-  AlertDialogTitle,
-  AlertDialogTrigger,
-} from "@/components/ui/alert-dialog";
+import { Button } from "@/components/ui/button";
 import { ButtonCopyLayout } from "@/components/ui/button-copy";
 import ButtonLink from "@/components/ui/button-link";
+import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { ModelActions } from "@/components/ui/model-actions";
+import { useAppContext } from "@/contexts/app-context";
 import usePrintProductionOrderTag from "@/form/hooks/use-print-production-order-tag";
 import { formatDate } from "@/lib/formatters";
 import {
@@ -54,20 +49,20 @@ import {
 import { NO_PRODUCTIONS_MESSAGE, ORDER_LABEL, PRINT_LABEL_LABEL } from "@/messages/production-order";
 import { SELL_ORDER_LABEL } from "@/messages/sell-order";
 import type { TPartProductionHistory } from "@/queries/part-production";
-import { useQueryPartProductionHistory } from "@/queries/part-production";
+import { getMachineProductionHistoryQueryProps, useQueryPartProductionHistory } from "@/queries/part-production";
 import type { TTablePartProductionState } from "@/schemas/part-production";
 import { CellDataType } from "@/types";
-import { MACHINE_PRODUCTION_HISTORY_PAGE_SIZE } from "@/types/machine";
 
 const DEFAULT_SORTS: TTablePartProductionState["sorts"] = [{ desc: true, id: "date" }];
 
 type TableMachineProductionHistoryProps = PublicBaseTableProps<TPartProductionHistory, TTablePartProductionState> & {
   machineId: number | undefined;
+  skip?: boolean;
 };
 
 const columnHelper = createTableColumnHelper<TPartProductionHistory>();
 
-function getColumns(printControls: TPrintControls) {
+function getColumns(printControls: TPrintControls, isAdmin: boolean) {
   return [
     columnHelper.accessor((row) => row.productionOrder?.sellOrderLine?.partReference?.reference, {
       cell: ({ row }) => {
@@ -134,6 +129,16 @@ function getColumns(printControls: TPrintControls) {
       size: DEFAULT_CLIENT_COLUMN_SIZE,
     }),
     columnHelper.accessor((row) => row.machine?.name, {
+      cell: ({ row }) => {
+        const machine = row.original.machine;
+        return isAdmin ? (
+          <ButtonLink to="/machine/$id" params={{ id: machine?.id }} target="_blank">
+            {machine?.name}
+          </ButtonLink>
+        ) : (
+          machine?.name
+        );
+      },
       enableColumnFilter: true,
       header: MACHINE_LABEL,
       id: "machineId",
@@ -200,34 +205,39 @@ function DialogPrintPartProductionTag({
   productionOrderId: number;
   partQuantity: number;
 }) {
+  const [open, setOpen] = useState(false);
   const { isPrintingTag, printTag } = usePrintProductionOrderTag(printControls);
 
   return (
-    <AlertDialog>
-      <AlertDialogTrigger
+    <Dialog open={open} onOpenChange={setOpen}>
+      <DialogTrigger
         testId={BUTTON_PRINT_TAG_PART_PRODUCTION_TEST_ID}
         size="icon"
         title={PRINT_LABEL_LABEL}
         disabled={isPrintingTag || partQuantity <= 0}
       >
         {isPrintingTag ? <LoaderIcon className="animate-spin" /> : <PrinterIcon />}
-      </AlertDialogTrigger>
-      <AlertDialogContent data-testid={DIALOG_CONTENT_PRINT_TAG_PART_PRODUCTION_TEST_ID}>
-        <AlertDialogTitle>{PRINT_LABEL_LABEL}</AlertDialogTitle>
-        <AlertDialogFooter>
+      </DialogTrigger>
+      <DialogContent data-testid={DIALOG_CONTENT_PRINT_TAG_PART_PRODUCTION_TEST_ID}>
+        <DialogHeader>
+          <DialogTitle>{PRINT_LABEL_LABEL}</DialogTitle>
+        </DialogHeader>
+        <DialogFooter>
           <ComboboxPrinter printControls={printControls} />
-          <AlertDialogAction
+          <Button
             testId={BUTTON_CONFIRM_PRINT_TAG_PART_PRODUCTION_TEST_ID}
-            variant="default"
             disabled={printControls.isBusy}
-            onClick={async () => printTag(productionOrderId, partQuantity)}
+            onClick={async () => {
+              setOpen(false);
+              await printTag(productionOrderId, partQuantity);
+            }}
           >
             <PrinterIcon />
             {PRINT_LABEL}
-          </AlertDialogAction>
-        </AlertDialogFooter>
-      </AlertDialogContent>
-    </AlertDialog>
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
   );
 }
 
@@ -235,34 +245,27 @@ function DialogPrintPartProductionTag({
 export default function TableMachineProductionHistory({
   testId = TABLE_MACHINE_PRODUCTION_HISTORY_TEST_ID,
   machineId,
+  skip = false,
   state,
   ...props
 }: TableMachineProductionHistoryProps) {
   const defaultState = useMemo<TTablePartProductionState>(
-    () => ({ filters: [{ id: "machineId", value: machineId ?? null }], sorts: DEFAULT_SORTS }),
+    () => ({ filters: getMachineProductionHistoryQueryProps(machineId, undefined).filters, sorts: DEFAULT_SORTS }),
     [machineId],
   );
-  const pagination =
-    state?.pagination === null ? null : { pageSize: MACHINE_PRODUCTION_HISTORY_PAGE_SIZE, ...state?.pagination };
+  const queryProps = getMachineProductionHistoryQueryProps(machineId, state);
+  const { pagination } = queryProps;
 
-  const {
-    data: partProductions,
-    isLoading,
-    rowCount,
-  } = useQueryPartProductionHistory({
-    skip: machineId === undefined,
-    filters: state?.filters ?? defaultState.filters,
-    pagination,
-    sorts: state?.sorts,
-  });
+  const { data: partProductions, isLoading, rowCount } = useQueryPartProductionHistory({ skip, ...queryProps });
 
   // One printer for the tags of every row
   const printControls = usePrintControls({ forTags: true });
+  const { isAdmin } = useAppContext();
 
   return (
     <BaseTable
       testId={testId}
-      columns={getColumns(printControls)}
+      columns={getColumns(printControls, isAdmin)}
       rows={partProductions}
       rowCount={rowCount}
       defaultState={defaultState}

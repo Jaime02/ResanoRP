@@ -1,3 +1,4 @@
+import type { InitialQueryBuilder } from "@tanstack/react-db";
 import { eq, useLiveQuery } from "@tanstack/react-db";
 
 import printerCollection from "@/collections/printer";
@@ -12,10 +13,10 @@ interface UseQueryPrintersProps extends TBaseQueryProps<TNameFilters> {
   forTags?: boolean;
 }
 
-export function useQueryPrinters({ filters, sorts, forTags }: UseQueryPrintersProps = {}) {
-  return useLiveQuery({
+export function printersQuery({ filters, sorts, forTags }: UseQueryPrintersProps = {}) {
+  return {
     queryKey: ["printers", filters, sorts, forTags],
-    query: (q) => {
+    query: (q: InitialQueryBuilder) => {
       let query = q.from({ printer: printerCollection });
       if (forTags !== undefined) {
         query = query.where(({ printer }) => eq(printer.forTags, forTags));
@@ -35,7 +36,11 @@ export function useQueryPrinters({ filters, sorts, forTags }: UseQueryPrintersPr
         }))
         .distinct();
     },
-  });
+  };
+}
+
+export function useQueryPrinters(props: UseQueryPrintersProps = {}) {
+  return useLiveQuery(printersQuery(props));
 }
 
 export function useQueryPrinterById(id?: number) {

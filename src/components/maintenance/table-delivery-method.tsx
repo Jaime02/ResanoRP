@@ -29,9 +29,9 @@ import {
 import { useQueryDeliveryMethods } from "@/queries/delivery-method";
 import type { TTableDeliveryMethodState } from "@/schemas/delivery-method";
 import trpc from "@/trpc/trpc-client";
-import { CellDataType } from "@/types";
+import { CellDataType, DEFAULT_NAME_SORTING } from "@/types";
 
-const DEFAULT_STATE: TTableDeliveryMethodState = { sorts: [{ desc: false, id: "name" }] };
+const DEFAULT_STATE: TTableDeliveryMethodState = { sorts: DEFAULT_NAME_SORTING };
 
 interface DeliveryMethodsTableProps extends PublicBaseTableProps<TDeliveryMethodForm, TTableDeliveryMethodState> {
   editDeliveryMethodId?: number;

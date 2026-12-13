@@ -12,6 +12,7 @@ import {
   not,
   or,
 } from "@tanstack/react-db";
+import type { InitialQueryBuilder } from "@tanstack/react-db";
 
 import clientCollection from "@/collections/client";
 import partCollection from "@/collections/part";
@@ -53,12 +54,15 @@ export function useQueryPartPrices({
 }
 export type TPartPrice = NonNullable<ReturnType<typeof useQueryPartPrices>["data"]>[number];
 
-const DEFAULT_PENDING_SORTING: Array<TSort> = [{ id: "description", desc: false }];
+export const DEFAULT_PENDING_PART_PRICE_SORTING: Array<TSort> = [{ id: "description", desc: false }];
 
-export function useQueryPendingPartPrices({ filters, sorts }: TBaseQueryProps<TPendingPartPriceFilters> = {}) {
-  return useLiveQuery({
+export function pendingPartPricesQuery({
+  filters,
+  sorts = DEFAULT_PENDING_PART_PRICE_SORTING,
+}: TBaseQueryProps<TPendingPartPriceFilters> = {}) {
+  return {
     queryKey: ["pendingPartPrices", filters, sorts],
-    query: (q) => {
+    query: (q: InitialQueryBuilder) => {
       let pendingPartPrices = q
         .from({ pendingPartPrice: partPriceCollection })
         .leftJoin({ client: clientCollection }, ({ pendingPartPrice, client }) =>
@@ -109,7 +113,7 @@ export function useQueryPendingPartPrices({ filters, sorts }: TBaseQueryProps<TP
           .fn.where(({ part }) => includesIgnoringAccents(part.description, description));
       }
 
-      for (const sort of sorts ?? DEFAULT_PENDING_SORTING) {
+      for (const sort of sorts) {
         const direction = sort.desc ? "desc" : "asc";
         query =
           sort.id === "createdAt"
@@ -137,7 +141,11 @@ export function useQueryPendingPartPrices({ filters, sorts }: TBaseQueryProps<TP
         ),
       }));
     },
-  });
+  };
+}
+
+export function useQueryPendingPartPrices(state: TBaseQueryProps<TPendingPartPriceFilters> = {}) {
+  return useLiveQuery(pendingPartPricesQuery(state));
 }
 export type TPendingPartPrice = NonNullable<ReturnType<typeof useQueryPendingPartPrices>["data"]>[number];
 

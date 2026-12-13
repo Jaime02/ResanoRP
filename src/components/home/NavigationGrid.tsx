@@ -61,6 +61,12 @@ export default function NavigationGrid() {
       [UserMode.Machine, UserMode.User, UserMode.Admin],
       [
         new CardData(
+          PRODUCTION_ORDERS_LABEL,
+          <KeyboardMusicIcon className={iconStyle} /> /* eslint-disable-line react/jsx-key */,
+          "/production-order",
+          [UserMode.Machine, UserMode.User, UserMode.Admin],
+        ),
+        new CardData(
           PRODUCTION_LABEL,
           <BoltIcon className={iconStyle} /> /* eslint-disable-line react/jsx-key */,
           "/production",
@@ -70,12 +76,6 @@ export default function NavigationGrid() {
           PRODUCTION_HISTORY_TITLE,
           <HistoryIcon className={iconStyle} /> /* eslint-disable-line react/jsx-key */,
           "/production-history",
-          [UserMode.Machine],
-        ),
-        new CardData(
-          PRODUCTION_ORDERS_LABEL,
-          <KeyboardMusicIcon className={iconStyle} /> /* eslint-disable-line react/jsx-key */,
-          "/production-order",
           [UserMode.Machine, UserMode.User, UserMode.Admin],
         ),
         new CardData(

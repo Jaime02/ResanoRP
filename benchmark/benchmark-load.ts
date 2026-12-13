@@ -80,6 +80,8 @@ const pages: Array<[name: string, path: string, machineId?: number]> = [
   ["sell order", `/sell-order/${await latestId("sell_order")}`],
   ["delivery note", `/delivery-note/${await latestId("delivery_note")}`],
   ["part", `/part/${await latestId("part")}`],
+  ["maintenance", "/maintenance"],
+  ["price calculator", "/price-calculator"],
   ["production panel", "/production", productionMachineId],
 ].filter(([name]) => name.includes(pageFilter)) as Array<[string, string, number?]>;
 await pool.end();

@@ -1,7 +1,9 @@
 import { defaultRangeExtractor, useVirtualizer } from "@tanstack/react-virtual";
-import { memo, useCallback, useLayoutEffect, useState } from "react";
+import { memo, useCallback, useEffect, useLayoutEffect, useReducer, useState } from "react";
 
 import { TABLE_ROW_HEIGHT_PX } from "@/components/table/row-height";
+
+const INITIAL_VIEWPORT_HEIGHT_PX = 1080;
 
 type TMeasureElement = (element: HTMLTableRowElement | null) => void;
 type TVirtualizedRow = { id: string; getIsExpanded: () => boolean };
@@ -54,6 +56,9 @@ export default function VirtualizedRows<TRow extends TVirtualizedRow>({
     count: rows.length,
     getScrollElement: () => getScrollElement(tbodyRef.current?.closest("table")?.parentElement),
     estimateSize: () => TABLE_ROW_HEIGHT_PX,
+    // A server render has no viewport to measure, so it and the first render of the browser show the rows that fit in
+    // a usual screen, until the browser measures its own
+    initialRect: { height: INITIAL_VIEWPORT_HEIGHT_PX, width: 0 },
     overscan: 10,
     scrollMargin,
     getItemKey: useCallback((index: number) => rows[index]?.id ?? index, [rows]),
@@ -74,6 +79,13 @@ export default function VirtualizedRows<TRow extends TVirtualizedRow>({
       );
     },
   });
+
+  // Rows a server render already has mount with their tbody, whose ref React only sets after their layout effects, so
+  // the virtualizer found no scroll element and showed none of them until something else rendered the table again
+  const [, rerender] = useReducer((renders: number) => renders + 1, 0);
+  useEffect(() => {
+    if (rowVirtualizer.scrollElement === null) rerender();
+  }, [rowVirtualizer]);
 
   useLayoutEffect(() => {
     const scrollElement = rowVirtualizer.scrollElement;

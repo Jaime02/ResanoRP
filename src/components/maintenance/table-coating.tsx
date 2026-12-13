@@ -29,9 +29,9 @@ import { ACTIONS_LABEL, NAME_LABEL } from "@/messages/common";
 import { useQueryCoatings } from "@/queries/coating";
 import type { TTableCoatingState } from "@/schemas/coating";
 import trpc from "@/trpc/trpc-client";
-import { CellDataType } from "@/types";
+import { CellDataType, DEFAULT_NAME_SORTING } from "@/types";
 
-const DEFAULT_STATE: TTableCoatingState = { sorts: [{ desc: false, id: "name" }] };
+const DEFAULT_STATE: TTableCoatingState = { sorts: DEFAULT_NAME_SORTING };
 
 interface TableMaintenanceCoatingProps extends PublicBaseTableProps<TCoatingForm, TTableCoatingState> {
   editCoatingId?: number;
