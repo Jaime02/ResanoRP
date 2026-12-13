@@ -50,15 +50,11 @@ export function getDeliveryDateUrgency(deliveryDate: Date, now: Date): DeliveryD
   return DeliveryDateUrgency.Later;
 }
 
-// A return has a negative quantity, so what is left of it to deliver goes from its quantity up to 0.
-// An over-delivery is not stored in the pendingQuantity, so it is also kept within what was not delivered yet
-export function clampPendingQuantity(pendingQuantity: number, quantity: number, deliveredQuantity = 0): number {
-  const notDeliveredQuantity = quantity - deliveredQuantity;
-  return Math.min(
-    Math.max(pendingQuantity, Math.min(quantity, 0), Math.min(notDeliveredQuantity, 0)),
-    Math.max(quantity, 0),
-    Math.max(notDeliveredQuantity, 0),
-  );
+// Computed from what was delivered, not added up change by change: a clamped step would lose what it cut off, and a
+// later deletion would then leave parts owed that are not. A return has a negative quantity, so what is left of it goes
+// from its quantity up to 0, and an over-delivery leaves 0
+export function getPendingQuantity(quantity: number, deliveredQuantity: number): number {
+  return Math.min(Math.max(quantity - deliveredQuantity, Math.min(quantity, 0)), Math.max(quantity, 0));
 }
 
 interface TSortablePendingSellOrderLine {

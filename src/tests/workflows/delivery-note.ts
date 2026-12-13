@@ -7,7 +7,7 @@ import {
   getSellOrderLineDeliveredQuantity,
 } from "@/db/functions/delivery-note-line";
 import { getSellOrderLineById } from "@/db/functions/sell-order-line";
-import { clampPendingQuantity } from "@/lib/sell-order-line";
+import { getPendingQuantity } from "@/lib/sell-order-line";
 import {
   BUTTON_ADD_DELIVERY_NOTE_LINE_TEST_ID,
   BUTTON_ADD_LINES_TO_EXISTING_DELIVERY_NOTE_TEST_ID,
@@ -50,7 +50,6 @@ export async function workflowDeleteDeliveryNote(page: Page, deliveryNoteId: num
   await expect(rowDeliveryNote).toBeVisible();
 
   const affectedSellOrderLines = await getSellOrderLinesByDeliveryNoteId(deliveryNoteId);
-  const deliveryNoteLines = await getDeliveryNoteLinesByDeliveryNoteId(deliveryNoteId);
 
   await openAndConfirmAlertDialog(
     page,
@@ -69,19 +68,11 @@ export async function workflowDeleteDeliveryNote(page: Page, deliveryNoteId: num
 
   expect((await getDeliveryNoteLinesByDeliveryNoteId(deliveryNoteId)).length).toBe(0);
 
-  // The sell order lines get back what every line of the delivery note delivered of them, within what is still not
-  // delivered by the other delivery notes
+  // The sell order lines are pending again for what the other delivery notes did not deliver of them
   for (const sellOrderLine of affectedSellOrderLines) {
-    const deliveredQuantity = deliveryNoteLines
-      .filter((deliveryNoteLine) => deliveryNoteLine.sellOrderLineId === sellOrderLine.id)
-      .reduce((total, deliveryNoteLine) => total + deliveryNoteLine.quantity, 0);
     const dbSellOrderLine = await getSellOrderLineById(sellOrderLine.id);
     expect(dbSellOrderLine?.pendingQuantity).toBe(
-      clampPendingQuantity(
-        sellOrderLine.pendingQuantity + deliveredQuantity,
-        sellOrderLine.quantity,
-        await getSellOrderLineDeliveredQuantity(sellOrderLine.id),
-      ),
+      getPendingQuantity(sellOrderLine.quantity, await getSellOrderLineDeliveredQuantity(sellOrderLine.id)),
     );
   }
 }

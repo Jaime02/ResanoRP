@@ -34,6 +34,7 @@
     "start": "docker compose -p resanorp-production --project-directory . -f docker/docker-compose.base.yml -f docker/docker-compose.production.yml --env-file ./envs/.env.production --profile production up -V",
     "test": "node --env-file=./envs/.env.test ./node_modules/@playwright/test/cli.js test --ui",
     "test:install": "playwright install",
+    "test:oracles": "vitest run",
     "test:restart": "bun run test:stop && bun run test:start",
     "test:serve": "bun run test:up && docker compose -p resanorp-test --project-directory . -f docker/docker-compose.base.yml -f docker/docker-compose.test.yml -f docker/docker-compose.test-production.yml --env-file ./envs/.env.test --profile test logs -f app-test",
     "test:start": "docker compose -p resanorp-test --project-directory . -f docker/docker-compose.base.yml -f docker/docker-compose.test.yml -f docker/docker-compose.test-production.yml --env-file ./envs/.env.test --profile test up --force-recreate -d",
@@ -82,14 +83,17 @@
   },
   "devDependencies": {
     "@playwright/test": "1.65.2",
+    "@tanstack/oracles": "^0.0.7",
     "@tanstack/router-cli": "^1.168.2",
     "@types/react": "19.3.3",
     "@types/react-dom": "19.3.0",
     "@vitejs/plugin-react": "6.3.1",
     "drizzle-kit": "1.0.0-rc.6",
+    "fast-check": "^4",
     "oxc-transform-react": "^0.158.0",
     "oxlint-tsgolint": "^7.0.2009",
-    "typescript": "^7.0.2"
+    "typescript": "^7.0.2",
+    "vitest": "^4.1"
   },
   "patchedDependencies": {
     "@tanstack/db@1.0.0-rc.1.8": "patches/@tanstack%2Fdb@1.0.0-rc.1.8.patch"

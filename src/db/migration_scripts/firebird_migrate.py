@@ -240,7 +240,11 @@ def firebird_migrate_tarifas(client_id_map: IdMap):
                 logger.warning(f"Tarifa no encontrada para articulo {tarifa.articulo}")
 
 
-def firebird_migrate_albaran(migrated_pagos_ids: OldRefToNewId, client_id_map: IdMap):
+def firebird_migrate_albaran(
+    migrated_pagos_ids: OldRefToNewId,
+    client_id_map: IdMap,
+    sell_order_line_ids: dict[tuple[int, int], int],
+):
     albaranes = fetch_albaran(migrated_pagos_ids)
     lineas_albaran = get_lineas_albaran()
     with get_postgres_cursor() as postgres_cursor:
@@ -275,8 +279,11 @@ def firebird_migrate_albaran(migrated_pagos_ids: OldRefToNewId, client_id_map: I
                 # The app does not allow a quantity of 0, Prisma used these lines as notes
                 if delivery_note_line.cantidad == 0:
                     continue
-                sell_order_line_id = None
-                if delivery_note_line.id_pedido and delivery_note_line.articulo:
+                # Prisma lowers the PENDIENTES of the Línea in LINEAP, so the Artículo only finds it when it is the only one
+                sell_order_line_id = sell_order_line_ids.get(
+                    (delivery_note_line.id_pedido, delivery_note_line.linea_pedido)
+                )
+                if not sell_order_line_id and delivery_note_line.id_pedido and delivery_note_line.articulo:
                     sell_order_line_id = get_sell_order_line_id(
                         delivery_note_line.id_pedido,
                         delivery_note_line.articulo,
@@ -333,7 +340,38 @@ def firebird_migrate_albaran(migrated_pagos_ids: OldRefToNewId, client_id_map: I
             'UPDATE delivery_note_line DNL SET "unitPrice" = NULL FROM sell_order_line SOL '
             'WHERE SOL.id = DNL."sellOrderLineId" AND DNL."unitPrice" = SOL."partPrice"'
         )
+        close_sell_order_lines_to_albaranes(postgres_cursor)
     check_invoice_amounts(migrated_pagos_ids)
+
+
+def close_sell_order_lines_to_albaranes(postgres_cursor):
+    # The app computes a Línea's pending quantity from its quantity minus its Albaranes, so the next change to a Línea
+    # that Prisma closed without delivering it in full (a served Pedido de venta) would reopen it. Each one is closed as
+    # in the app: its quantity lowered to what its Albaranes delivered plus what is still pending, or deleted when that
+    # leaves nothing. The ordered quantity is kept in its notes. A Línea whose PENDIENTES were not lowered by its
+    # Albaranes would grow past what was ordered, so it keeps its quantity and gets the pending quantity the app computes,
+    # with the one of Prisma in its notes. Deleted Líneas are skipped, so a re-run changes nothing
+    postgres_cursor.execute(
+        "UPDATE sell_order_line SOL SET "
+        "notes = CONCAT_WS(%s, SOL.notes, "
+        'CASE WHEN C.grows THEN %s || SOL."pendingQuantity" ELSE %s || SOL.quantity END), '
+        '"pendingQuantity" = CASE WHEN C.grows THEN C."pendingQuantity" ELSE SOL."pendingQuantity" END, '
+        "quantity = CASE WHEN NOT C.grows AND SIGN(C.quantity) = SIGN(SOL.quantity) "
+        "THEN C.quantity ELSE SOL.quantity END, "
+        '"deletedAt" = CASE WHEN C.grows OR SIGN(C.quantity) = SIGN(SOL.quantity) THEN NULL ELSE NOW() END '
+        "FROM ("
+        'SELECT id, "pendingQuantity" + delivered AS quantity, computed AS "pendingQuantity", '
+        '("pendingQuantity" + delivered) * SIGN(quantity) > ABS(quantity) AS grows FROM ('
+        'SELECT L.id, L.quantity, L."pendingQuantity", COALESCE(SUM(DNL.quantity), 0) AS delivered, '
+        "LEAST(GREATEST(L.quantity - COALESCE(SUM(DNL.quantity), 0), LEAST(L.quantity, 0)), "
+        "GREATEST(L.quantity, 0)) AS computed "
+        'FROM sell_order_line L LEFT JOIN delivery_note_line DNL ON DNL."sellOrderLineId" = L.id '
+        'WHERE L."deletedAt" IS NULL GROUP BY L.id'
+        ') D WHERE "pendingQuantity" <> computed'
+        ") C WHERE SOL.id = C.id",
+        ("\n", "Pendiente en Prisma: ", "Cantidad pedida en Prisma: "),
+    )
+    tqdm.write(f"Closed {postgres_cursor.rowcount} sell order lines whose PENDIENTES do not match their Albaranes")
 
 
 def check_invoice_amounts(migrated_pagos_ids: OldRefToNewId):
@@ -423,11 +461,14 @@ def assign_part_reference_clients(postgres_cursor):
     )
 
 
-def firebird_migrate_pedventas(migrated_pagos_ids: OldRefToNewId, client_id_map: IdMap):
+def firebird_migrate_pedventas(
+    migrated_pagos_ids: OldRefToNewId, client_id_map: IdMap
+) -> dict[tuple[int, int], int]:
     ped_ventas = fetch_cab_pedventas(migrated_pagos_ids)
     lin_pedventas = fetch_lin_pedventas()
     tqdm.write(f"Found {len(ped_ventas)} ped_ventas")
     seen_spedidos: set[str] = set()
+    sell_order_line_ids: dict[tuple[int, int], int] = {}
 
     with get_postgres_cursor() as postgres_cursor:
         clear_postgres_table(postgres_cursor, "sell_order")
@@ -461,7 +502,7 @@ def firebird_migrate_pedventas(migrated_pagos_ids: OldRefToNewId, client_id_map:
                 )
                 postgres_cursor.execute(
                     'INSERT INTO sell_order_line ("quantity", "pendingQuantity", "partReferenceId", "description", "partPrice", "sellOrderId", "requestedDeliveryDate") '
-                    "VALUES (%s, %s, %s, %s, %s, %s, %s)",
+                    "VALUES (%s, %s, %s, %s, %s, %s, %s) RETURNING id",
                     (
                         sell_order_line.cantidad,
                         # Prisma can mark a Pedido de venta as served while some of its lines still have PENDIENTES
@@ -479,6 +520,8 @@ def firebird_migrate_pedventas(migrated_pagos_ids: OldRefToNewId, client_id_map:
                         sell_order_line.f_entrega,
                     ),
                 )
+                sell_order_line_ids[(ped_venta.id, sell_order_line.linea)] = fetch_id(postgres_cursor)
+    return sell_order_line_ids
 
 
 def firebird_migrate_caracteristicas():

@@ -12,12 +12,13 @@ import {
   restartDeliveryNoteIdSequence,
 } from "@/db/functions/delivery-note";
 import {
-  addSellOrderLinePendingQuantity,
   assertDeliveryNoteHasNoOtherSellOrder,
-  assertPendingQuantityWithinQuantity,
+  assertNoUndeliveredTakeBack,
   assertSellOrderLineNotDelivered,
   deleteDeliveryNoteLine,
+  getSellOrderLineDeliveredQuantity,
   lockDeliveryNote,
+  updateSellOrderLinePendingQuantity,
 } from "@/db/functions/delivery-note-line";
 import { resetChangedDeliveryNoteInvoice, resetInvoiceStatus } from "@/db/functions/invoice";
 import { getSellOrderById } from "@/db/functions/sell-order";
@@ -99,7 +100,9 @@ async function insertStagedSellOrderLines(
         message: SELL_ORDER_LINE_NOT_OF_CLIENT_MESSAGE(stagedSellOrderLine.id),
       });
     }
-    assertPendingQuantityWithinQuantity(sellOrderLine, -stagedSellOrderLine.quantity);
+    const deliveredQuantity = await getSellOrderLineDeliveredQuantity(sellOrderLine.id, tx);
+    const newDeliveredQuantity = deliveredQuantity + stagedSellOrderLine.quantity;
+    assertNoUndeliveredTakeBack(sellOrderLine, deliveredQuantity, newDeliveredQuantity);
     assertSellOrderLineNotDelivered(sellOrderLine);
     if (client?.splitSellOrdersInDeliveryNotes === true) {
       await assertDeliveryNoteHasNoOtherSellOrder(deliveryNote.id, sellOrderLine.sellOrderId, tx);
@@ -128,7 +131,7 @@ async function insertStagedSellOrderLines(
       vatPercentage,
     });
 
-    await addSellOrderLinePendingQuantity(sellOrderLine, -stagedSellOrderLine.quantity, tx);
+    await updateSellOrderLinePendingQuantity(sellOrderLine, newDeliveredQuantity, tx);
   }
 }
 

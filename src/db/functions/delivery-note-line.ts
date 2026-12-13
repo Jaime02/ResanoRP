@@ -5,7 +5,7 @@ import type { TDatabase } from "@/db";
 import db from "@/db";
 import { getSellOrderLineForUpdate } from "@/db/functions/sell-order-line";
 import { dbTableDeliveryNote, dbTableDeliveryNoteLine, dbTableSellOrderLine } from "@/db/schema";
-import { clampPendingQuantity } from "@/lib/sell-order-line";
+import { getPendingQuantity } from "@/lib/sell-order-line";
 import {
   CLIENT_SPLITS_SELL_ORDERS_MESSAGE,
   PENDING_QUANTITY_EXCEEDED_MESSAGE,
@@ -32,23 +32,25 @@ export async function deleteDeliveryNoteLine(id: number, tx: TDatabase): Promise
       ? undefined
       : await getSellOrderLineForUpdate(deletedDeliveryNoteLine.sellOrderLineId, tx);
   if (sellOrderLine) {
-    await addSellOrderLinePendingQuantity(sellOrderLine, deletedDeliveryNoteLine.quantity, tx);
+    await updateSellOrderLinePendingQuantity(
+      sellOrderLine,
+      await getSellOrderLineDeliveredQuantity(sellOrderLine.id, tx),
+      tx,
+    );
   }
   return { deletedDeliveryNoteLine };
 }
 
-// The pendingQuantity is clamped, so giving back more than was delivered would be lost, and deleting or editing the
-// Línea of the Albarán later would take away parts that are still pending
-export function assertPendingQuantityWithinQuantity(
-  sellOrderLine: { id: number; pendingQuantity: number; quantity: number },
-  quantity: number,
+// Parts that were never delivered can not be taken back. Judged on the delivered quantity, not the clamped pending one,
+// so correcting an over-delivery, or shrinking a take-back left after its delivery was deleted, is not refused
+export function assertNoUndeliveredTakeBack(
+  sellOrderLine: { id: number; quantity: number },
+  deliveredQuantity: number,
+  newDeliveredQuantity: number,
 ) {
-  const newPendingQuantity = sellOrderLine.pendingQuantity + quantity;
-  if (
-    sellOrderLine.quantity > 0
-      ? newPendingQuantity > sellOrderLine.quantity
-      : newPendingQuantity < sellOrderLine.quantity
-  ) {
+  const getTakenBackBeyondDelivered = (delivered: number) =>
+    Math.max(0, -Math.sign(sellOrderLine.quantity) * delivered);
+  if (getTakenBackBeyondDelivered(newDeliveredQuantity) > getTakenBackBeyondDelivered(deliveredQuantity)) {
     throw new TRPCError({
       code: "BAD_REQUEST",
       message: PENDING_QUANTITY_EXCEEDED_MESSAGE(sellOrderLine.id),
@@ -112,19 +114,14 @@ export async function getSellOrderLineDeliveredQuantity(
   return result.rows[0].deliveredQuantity;
 }
 
-// The Línea de pedido must come from getSellOrderLineForUpdate, so changes made at the same time add up one after the
-// other. An over-delivery is not stored in the pendingQuantity, so without the limit of what was not delivered,
-// deleting an earlier Línea after it would give back parts that were already delivered
-export async function addSellOrderLinePendingQuantity(
+// The delivered quantity must include the Albarán lines just written. The Línea de pedido must come from
+// getSellOrderLineForUpdate, so changes made at the same time are written one after the other
+export async function updateSellOrderLinePendingQuantity(
   sellOrderLine: { id: number; pendingQuantity: number; quantity: number },
-  quantity: number,
+  deliveredQuantity: number,
   tx: TDatabase,
 ): Promise<void> {
-  const pendingQuantity = clampPendingQuantity(
-    sellOrderLine.pendingQuantity + quantity,
-    sellOrderLine.quantity,
-    await getSellOrderLineDeliveredQuantity(sellOrderLine.id, tx),
-  );
+  const pendingQuantity = getPendingQuantity(sellOrderLine.quantity, deliveredQuantity);
   if (pendingQuantity === sellOrderLine.pendingQuantity) return;
   await tx.update(dbTableSellOrderLine).set({ pendingQuantity }).where(eq(dbTableSellOrderLine.id, sellOrderLine.id));
 }

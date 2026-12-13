@@ -162,7 +162,8 @@ def fetch_lin_pedventas() -> defaultdict[int, list[FBLinPedVenta]]:
                    PRECIO,
                    IMPORTE,
                    F_ENTREGA,
-                   PENDIENTES
+                   PENDIENTES,
+                   LINEA
             FROM LIN_PEDVENTAS
             WHERE ARTICULO IS NOT NULL
               AND CANTIDAD IS NOT NULL
@@ -179,6 +180,7 @@ def fetch_lin_pedventas() -> defaultdict[int, list[FBLinPedVenta]]:
                 importe,
                 f_entrega,
                 pendientes,
+                linea,
             ) = row
             if precio is None:
                 precio = 0.0
@@ -193,6 +195,7 @@ def fetch_lin_pedventas() -> defaultdict[int, list[FBLinPedVenta]]:
                     importe,
                     f_entrega,
                     pendientes,
+                    linea,
                 )
             )
         return lineas
@@ -350,7 +353,7 @@ def get_lineas_albaran() -> defaultdict[int, list[FBLinAlbaran]]:
     with get_firebird_cursor() as cursor:
         cursor.execute(
             """
-            SELECT M.DOCUMENTO, M.TERCERO, M.ARTICULO, M.CANTIDAD, M.PRECIO, M.DESCRIPCION, M.PEDIDO, M.NSERIE
+            SELECT M.DOCUMENTO, M.TERCERO, M.ARTICULO, M.CANTIDAD, M.PRECIO, M.DESCRIPCION, M.PEDIDO, M.NSERIE, M.LINEAP
             FROM MOVIMIENTOS M
             WHERE M.origen = 'ALB'
             AND M.DESCRIPCION is not null AND M.DOCUMENTO is not null
@@ -358,7 +361,17 @@ def get_lineas_albaran() -> defaultdict[int, list[FBLinAlbaran]]:
             """
         )
         lineas: defaultdict[int, list[FBLinAlbaran]] = defaultdict(list)
-        for documento, cliente, articulo, cantidad, precio, descripcion, id_pedido, referencia_pedido_cliente in cursor.fetchall():
+        for (
+            documento,
+            cliente,
+            articulo,
+            cantidad,
+            precio,
+            descripcion,
+            id_pedido,
+            referencia_pedido_cliente,
+            linea_pedido,
+        ) in cursor.fetchall():
             id_albaran = int(documento)
             lineas[id_albaran].append(
                 FBLinAlbaran(
@@ -370,6 +383,7 @@ def get_lineas_albaran() -> defaultdict[int, list[FBLinAlbaran]]:
                     descripcion,
                     id_pedido,
                     referencia_pedido_cliente,
+                    linea_pedido,
                 )
             )
         return lineas

@@ -13,7 +13,7 @@ import {
   dbTableSellOrderLine,
 } from "@/db/schema";
 import { handleMutationError } from "@/lib/handlers";
-import { clampPendingQuantity } from "@/lib/sell-order-line";
+import { getPendingQuantity } from "@/lib/sell-order-line";
 import { requiredIdObjectSchema } from "@/schemas";
 import { createSellOrderLineSchema, updateSellOrderLineSchema } from "@/schemas/sell-order-line";
 import { adminProcedure, router } from "@/trpc";
@@ -62,14 +62,13 @@ export default router({
             });
           }
           // The pending quantity is not edited by hand: it moves with the quantity, so lowering it to what was delivered
-          // completes the Línea. It is taken from the stored row, not the copy the page had
+          // completes the Línea
           const changes =
             input.quantity === undefined
               ? input
               : {
                   ...input,
-                  pendingQuantity: clampPendingQuantity(
-                    previousSellOrderLine.pendingQuantity + input.quantity - previousSellOrderLine.quantity,
+                  pendingQuantity: getPendingQuantity(
                     input.quantity,
                     await getSellOrderLineDeliveredQuantity(input.id, tx),
                   ),

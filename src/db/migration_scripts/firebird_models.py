@@ -47,6 +47,7 @@ class FBLinPedVenta:
     importe: float
     f_entrega: datetime
     pendientes: int
+    linea: int
 
 
 @dataclass
@@ -111,3 +112,4 @@ class FBLinAlbaran:
     descripcion: str
     id_pedido: int | None
     referencia_pedido_cliente: str | None
+    linea_pedido: int | None

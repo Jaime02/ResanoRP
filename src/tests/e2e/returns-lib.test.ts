@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 
-import { clampPendingQuantity, computeSellOrderLineStatus } from "@/lib/sell-order-line";
+import { computeSellOrderLineStatus, getPendingQuantity } from "@/lib/sell-order-line";
 import { buildStockLedger } from "@/queries/part-stock";
 import { appendLinesToDeliveryNoteSchema, createDeliveryNoteWithLinesSchema } from "@/schemas/delivery-note";
 import { createDeliveryNoteLineSchema, updateDeliveryNoteLineSchema } from "@/schemas/delivery-note-line";
@@ -9,23 +9,15 @@ import { createSellOrderLineSchema, SellOrderLineStatus } from "@/schemas/sell-o
 const DATE = new Date("2026-03-02T08:00:00");
 
 test("the returns library", async () => {
-  await test.step("the pending quantity stays between 0 and the quantity, also for a return", () => {
-    expect(clampPendingQuantity(40, 100)).toBe(40);
-    expect(clampPendingQuantity(140, 100)).toBe(100);
-    expect(clampPendingQuantity(-10, 100)).toBe(0);
-    expect(clampPendingQuantity(-40, -100)).toBe(-40);
-    expect(clampPendingQuantity(-140, -100)).toBe(-100);
-    expect(clampPendingQuantity(10, -100)).toBe(0);
-    // Turning a line into a return leaves nothing to deliver until its pending quantity is set again
-    expect(clampPendingQuantity(100, -100)).toBe(0);
-  });
-
-  await test.step("the pending quantity never asks for parts that were already delivered", () => {
-    expect(clampPendingQuantity(6, 10, 6)).toBe(4);
-    expect(clampPendingQuantity(4, 10, -30)).toBe(4);
-    expect(clampPendingQuantity(140, 100, -30)).toBe(100);
-    expect(clampPendingQuantity(-100, -170, -100)).toBe(-70);
-    expect(clampPendingQuantity(-10, -170, -100)).toBe(-10);
+  await test.step("the pending quantity is what was not delivered, between 0 and the quantity, also for a return", () => {
+    expect(getPendingQuantity(10, 6)).toBe(4);
+    expect(getPendingQuantity(100, 140)).toBe(0);
+    expect(getPendingQuantity(100, -30)).toBe(100);
+    expect(getPendingQuantity(-170, -100)).toBe(-70);
+    expect(getPendingQuantity(-100, -140)).toBe(0);
+    expect(getPendingQuantity(-100, 10)).toBe(-100);
+    // Turning a line into a return leaves its whole quantity pending, minus what was delivered
+    expect(getPendingQuantity(-100, 0)).toBe(-100);
   });
 
   await test.step("a line can have a negative quantity, but never 0", () => {

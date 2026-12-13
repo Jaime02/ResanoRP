@@ -73,3 +73,15 @@ jobs:
           merge-multiple: true
 
       - run: node ./node_modules/@playwright/test/cli.js merge-reports --reporter=./src/tests/utils/audit-tables-reporter.ts,line all-blob-reports
+
+  # The oracles call pure functions, so they need no stack
+  oracles:
+    runs-on: ubuntu-slim
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: oven-sh/setup-bun@v2
+
+      - run: bun install --frozen-lockfile
+
+      - run: bun run test:oracles

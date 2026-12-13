@@ -24,7 +24,7 @@ import { getSellOrderPath, getSellOrderRootPath } from "@/files/sell-order";
 import { isSameAppDay } from "@/lib/dates";
 import { formatDate, formatPrice } from "@/lib/formatters";
 import { SELL_ORDER_STATUSES, getSellOrderStatusDisplay } from "@/lib/sell-order";
-import { clampPendingQuantity, getDeliveryDateUrgency } from "@/lib/sell-order-line";
+import { getDeliveryDateUrgency, getPendingQuantity } from "@/lib/sell-order-line";
 import {
   BADGE_SELL_ORDER_STATUS_TEST_ID,
   BUTTON_ACTION_TEST_ID,
@@ -651,8 +651,7 @@ test("manage the sell orders", { annotation: TestAnnotations.ResetSellOrders }, 
     // The pending quantity can not be typed: it moves with the quantity, within what was not delivered
     let updatedSellOrderLine = await getSellOrderLineById(sellOrderLineToBeUpdated.id);
     expect(updatedSellOrderLine).toMatchObject({
-      pendingQuantity: clampPendingQuantity(
-        previousSellOrderLine.pendingQuantity + updatedSellOrderLineData.quantity! - previousSellOrderLine.quantity,
+      pendingQuantity: getPendingQuantity(
         updatedSellOrderLineData.quantity!,
         await getSellOrderLineDeliveredQuantity(sellOrderLineToBeUpdated.id),
       ),

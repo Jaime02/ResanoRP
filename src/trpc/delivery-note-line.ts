@@ -3,9 +3,10 @@ import { eq } from "drizzle-orm";
 
 import { getConfigurationVatPercentage } from "@/db/functions/configuration";
 import {
-  addSellOrderLinePendingQuantity,
-  assertPendingQuantityWithinQuantity,
+  assertNoUndeliveredTakeBack,
   deleteDeliveryNoteLine,
+  getSellOrderLineDeliveredQuantity,
+  updateSellOrderLinePendingQuantity,
 } from "@/db/functions/delivery-note-line";
 import { resetChangedDeliveryNoteInvoice } from "@/db/functions/invoice";
 import { getSellOrderLineForUpdate } from "@/db/functions/sell-order-line";
@@ -86,8 +87,10 @@ export default router({
               ? undefined
               : await getSellOrderLineForUpdate(updatedDeliveryNoteLine.sellOrderLineId, tx);
           if (sellOrderLine) {
-            assertPendingQuantityWithinQuantity(sellOrderLine, addedPendingQuantity);
-            await addSellOrderLinePendingQuantity(sellOrderLine, addedPendingQuantity, tx);
+            // The Albarán line is already updated, so the sum has its new quantity
+            const deliveredQuantity = await getSellOrderLineDeliveredQuantity(sellOrderLine.id, tx);
+            assertNoUndeliveredTakeBack(sellOrderLine, deliveredQuantity + addedPendingQuantity, deliveredQuantity);
+            await updateSellOrderLinePendingQuantity(sellOrderLine, deliveredQuantity, tx);
           }
           await resetChangedDeliveryNoteInvoice(
             { deliveryNoteId: updatedDeliveryNoteLine.deliveryNoteId, isAdmin: ctx.isAdmin },

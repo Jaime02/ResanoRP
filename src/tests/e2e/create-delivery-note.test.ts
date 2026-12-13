@@ -647,7 +647,7 @@ for (const client of clientsWithPendingLines) {
         {
           partPrice: "1.5",
           partReferenceId: partSellOrderLine.partReferenceId,
-          pendingQuantity: 40,
+          pendingQuantity: 100,
           quantity: 100,
           sellOrderId: partSellOrderLine.sellOrderId,
         },
@@ -761,6 +761,8 @@ for (const client of clientsWithPendingLines) {
     });
 
     await test.step("a return against an ordered line gives back at most what was delivered of it", async () => {
+      await createDeliveryNote([[orderedSellOrderLine, 60]]);
+      expect(await getPendingQuantity(orderedSellOrderLine.id)).toBe(40);
       const previousStock = await getStock();
       const [firstReturnLine] = await createDeliveryNote([[orderedSellOrderLine, -30]]);
       expect(await getPendingQuantity(orderedSellOrderLine.id)).toBe(70);

@@ -56,9 +56,9 @@ def migrate():
 
     firebird_migrate_articulos(coatings, raw_materials, materials)
     firebird_migrate_tarifas(client_id_map)
-    firebird_migrate_pedventas(pagos_ids, client_id_map)
+    sell_order_line_ids = firebird_migrate_pedventas(pagos_ids, client_id_map)
     firebird_migrate_facturas(client_id_map, pagos_ids)
-    firebird_migrate_albaran(pagos_ids, client_id_map)
+    firebird_migrate_albaran(pagos_ids, client_id_map, sell_order_line_ids)
     firebird_migrate_caracteristicas()
     raio_migrate_caracteristicas()
     firebird_migrate_pvpespeciales(client_id_map)
