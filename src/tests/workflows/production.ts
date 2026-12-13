@@ -12,7 +12,7 @@ import {
 import { getSellOrderById } from "@/db/functions/sell-order";
 import { getSellOrderLineById } from "@/db/functions/sell-order-line";
 import { PartTagSource } from "@/lib/part-tag";
-import { isProductionFinished } from "@/lib/production-order";
+import { getProductionOrderPendingQuantity, isProductionFinished } from "@/lib/production-order";
 import {
   BUTTON_CONFIRM_NO_TAG_PRINTED_STOP_PRODUCTION_ORDER_TEST_ID,
   BUTTON_CONFIRM_STOP_PRODUCTION_ORDER_TEST_ID,
@@ -186,6 +186,9 @@ export async function assertProductionOrderStopped(
   expect(await getProductionOrderProducedQuantity(dbUpdatedProductionOrder!.id)).toBe(
     producedQuantity + producedQuantityBefore,
   );
+  expect(dbUpdatedProductionOrder!.totalProducedQuantity, "the trigger should add the stop to its total").toBe(
+    producedQuantity + producedQuantityBefore,
+  );
 
   expect((await getMachineById(machine.id))?.activeProductionOrderId).toBe(nextProductionOrderId ?? null);
 
@@ -204,6 +207,15 @@ export async function assertProductionOrderStopped(
     await expect(getTableRowByTestId(tableMachineProductionOrderQueue, productionOrder.id)).toBeAttached({
       attached: isQueued,
     });
+    if (isQueued) {
+      await expect(
+        getTableRowByTestId(tableMachineProductionOrderQueue, productionOrder.id).getByTestId("pendingQuantity"),
+      ).toHaveText(
+        String(
+          getProductionOrderPendingQuantity(productionOrder.quantity, producedQuantity + producedQuantityBefore) ?? "",
+        ),
+      );
+    }
   } else {
     // The picked one starts with the stop, so there is nothing left to pick
     expect((await getMachineProductionOrderQueue(machine.id)).at(0)?.id).toBe(nextProductionOrderId);

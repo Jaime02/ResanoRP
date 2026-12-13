@@ -10,11 +10,35 @@ The parts, sell orders and delivery notes lists, invoicing, the delivery notes t
 with a `clientId` in its URL, its pending lines (with the Órdenes de producción their status is computed from) and Cliente,
 the part, delivery note and sell order pages, the machine of the user mode (the root loader reads its id from the user mode cookie)
 and, on the production panel, that machine's active Orden de producción and queue (read through the machine, whose row
-the root loader is still preloading). Each loader calls `preloadLiveQueries` with a builder that the hook of the
-component builds its query from too: `partTableQueries`, `sellOrderTableQueries`, `deliveryNoteTableQueries`,
-`invoiceTableQueries`, `partFormQuery`, `deliveryNoteByIdQuery`, `sellOrderByIdQuery`, `pendingSellOrderLinesQuery`,
-`clientByIdQuery`, `machineByIdQuery`, `machineActiveProductionOrderQuery` and `machineProductionOrderQueueQuery`
-(`src/queries/`). The sell order page does not preload the production statuses of its lines.
+the root loader is still preloading), and the production history, of that machine or of every one, with every machine
+for its Máquina filter (`preloadPartProductionHistory`). With a filter on its Orden de producción columns, that function first preloads those
+Órdenes de producción (through `preloadLiveQueryRows`) and then builds the history from their ids, sorted, as its hook
+does. The machine page preloads its machine. The
+pending prices of the price calculator and the table of the shown tab of the maintenance page arrive with rows too, and
+so does the production orders list (`productionOrderTableQueries` through `loadLiveQueryRows`; until PowerSync
+has its tables it cannot delete, `docs/query-performance.md` §10).
+Each loader calls `preloadLiveQueries` with a builder that the hook of the component builds its query from too:
+`partTableQueries`, `sellOrderTableQueries`, `deliveryNoteTableQueries`, `invoiceTableQueries`, `partFormQuery`,
+`deliveryNoteByIdQuery`, `sellOrderByIdQuery`, `pendingSellOrderLinesQuery`, `clientByIdQuery`, `machineByIdQuery`,
+`machineActiveProductionOrderQuery`, `machineProductionOrderQueueQuery`, `machinesQuery`, `pendingPartPricesQuery`, and the maintenance tables' `clientsQuery`, `deliveryMethodsQuery`,
+`paymentMethodsQuery`, `coatingsQuery`, `materialsQuery`, `rawMaterialsQuery` and `printersQuery` (sorted by
+`DEFAULT_NAME_SORTING` as their tables are) (`src/queries/`). The sell order page preloads the production
+statuses of its lines after the sell order, from the ids of its lines (`preloadSellOrder`): without them its lines
+arrived with no status until the browser loaded it after hydrating (`docs/query-performance.md` §10).
+
+A loader whose queries read nearly whole tables costs more than it saves. The server loads those tables from Postgres
+and runs them through TanStack DB on every request. The production orders list and treatment took about 1.5 s of CPU
+per render, against 163 ms for the same queries over tables already in memory, while Postgres answered in about
+200 ms. The server process also serves the JavaScript, so meanwhile every other request waits (a 3 ms file took 1.4 s),
+and sending the page first and streaming the rows later cannot make it hydrate sooner. Their rows showed 24–34%
+sooner, but the page responded at 1.3–1.6 s instead of 0.27 s (`benchmark/README.md`, runs 56–57). Both got their
+loader once columns kept by triggers let Postgres return only the rows they show (`docs/query-performance.md` §10).
+The production orders list now takes about 0.1 s of CPU per warm render. Treatment loads its pending production
+orders, the shipments still out (`treatmentPendingProductionOrdersQuery`, `treatmentBatchesQuery`) and the history of
+the server's day (`preloadTreatmentHistory`, below), and no longer waits for PowerSync.
+
+A virtualized table renders the rows of a 1080 px viewport on the server and in the first browser render, as there is
+nothing to measure yet (`initialRect` in `src/components/table/virtualized-rows.tsx`).
 
 ## How a preload works
 
@@ -49,6 +73,12 @@ React reports a hydration error (the e2e tests fail on it) when the two differ. 
 so a page must not read the current time while it renders. Use `useNow` (`src/lib/use-now.ts`), which is `null` until
 hydrated, or give the route `ssr: "data-only"`, which skips rendering its component on the server. The Backoffice does
 the latter, since its audit log note starts at the current month.
+
+A default that filters rows by the day, as the treatment history does, takes the day from the server instead: the
+loader asks `getServerAppDayFn` (`src/lib/app-day-fns.ts`) and the component reads it from the loader data. The server
+and the browser then render the same day, and it is the day of the clock that stamps the rows, as a PC's clock can be
+wrong. It is a server function, so in-app navigation, where the loader runs in the browser, gets the server's day too.
+The e2e tests fix the browser's clock at `MOCK_INITIAL_DATE`, so there the default day is not the browser's.
 
 A `LoadingOverlay` renders nothing until hydration, as the root's overlay covers the page until then and a second one
 would stack on it. The PDF viewer renders only in the browser (`ClientOnly`): pdf.js reads `document` as soon as it

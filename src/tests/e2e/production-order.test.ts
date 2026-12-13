@@ -16,7 +16,11 @@ import {
 } from "@/db/schema";
 import { formatPartDimension } from "@/lib/formatters";
 import { DEFAULT_PDF_SCALE } from "@/lib/pdf";
-import { PRODUCTION_ORDER_STATUSES, getProductionOrderStatusDisplay } from "@/lib/production-order";
+import {
+  PRODUCTION_ORDER_STATUSES,
+  getProductionOrderPendingQuantity,
+  getProductionOrderStatusDisplay,
+} from "@/lib/production-order";
 import {
   BADGE_PRODUCTION_ORDER_DELETED_TEST_ID,
   BUTTON_CLEAR_FILTERS_TEST_ID,
@@ -1215,6 +1219,10 @@ test("only pending and in production orders can be assigned to a machine", async
     await expect(row.getByTestId(COMBOBOX_ASSIGN_MACHINE_TEST_ID)).toBeAttached({
       attached: assignableStatuses.includes(statuses[index]),
     });
+    const { quantity, totalProducedQuantity } = (await getProductionOrderById(productionOrder.id))!;
+    await expect(row.getByTestId("pendingQuantity")).toHaveText(
+      String(getProductionOrderPendingQuantity(quantity, totalProducedQuantity) ?? ""),
+    );
   }
 
   // The server rejects them too, when the status changes while the page assigns them

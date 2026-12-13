@@ -1,0 +1,30 @@
+sell orders: done
+production orders: done
+sell order: done
+navigation run 1: done
+navigation run 2: done
+navigation run 3: done
+navigation run 4: done
+navigation run 5: done
+┌────┬───────────────────┬────────────┬────────┬─────────┬───────────┬─────────────┬─────────┬──────────────┬────────────┐
+│    │ page              │ mode       │ target │ data ms │ min-max   │ hydrated ms │ sent KB │ page heap MB │ row counts │
+├────┼───────────────────┼────────────┼────────┼─────────┼───────────┼─────────────┼─────────┼──────────────┼────────────┤
+│  0 │ sell orders       │ cold       │ new    │ 265     │ 231-274   │ 470         │ 8742    │ 76           │ 13022      │
+│  1 │ sell orders       │ cold       │ old    │ 246     │ 233-275   │ 469         │ 8741    │ 76           │ 13022      │
+│  2 │ sell orders       │ warm       │ new    │ 219     │ 212-289   │ 342         │ 6642    │ 76           │ 13022      │
+│  3 │ sell orders       │ warm       │ old    │ 216     │ 197-274   │ 309         │ 6641    │ 76           │ 13022      │
+│  4 │ sell orders       │ navigation │ new    │ 522     │ 512-557   │ -           │ 6568    │ 76           │ 13022      │
+│  5 │ sell orders       │ navigation │ old    │ 525     │ 508-590   │ -           │ 6568    │ 76           │ 13022      │
+│  6 │ production orders │ cold       │ new    │ 548     │ 545-572   │ 548         │ 5544    │ 88           │ 48         │
+│  7 │ production orders │ cold       │ old    │ 1794    │ 1751-1931 │ 476         │ 5338    │ 87           │ 48         │
+│  8 │ production orders │ warm       │ new    │ 423     │ 416-535   │ 423         │ 3395    │ 88           │ 48         │
+│  9 │ production orders │ warm       │ old    │ 1761    │ 1694-2023 │ 354         │ 3189    │ 87           │ 48         │
+│ 10 │ production orders │ navigation │ new    │ 661     │ 612-717   │ -           │ 460     │ 89           │ 48         │
+│ 11 │ production orders │ navigation │ old    │ 635     │ 597-671   │ -           │ 460     │ 89           │ 48         │
+│ 12 │ sell order        │ cold       │ new    │ 81      │ 70-104    │ 317         │ 5299    │ 94           │ 1          │
+│ 13 │ sell order        │ cold       │ old    │ 423     │ 390-457   │ 312         │ 5303    │ 94           │ 1          │
+│ 14 │ sell order        │ warm       │ new    │ 66      │ 64-118    │ 190         │ 3205    │ 94           │ 1          │
+│ 15 │ sell order        │ warm       │ old    │ 284     │ 269-440   │ 189         │ 3208    │ 94           │ 1          │
+│ 16 │ sell order        │ navigation │ new    │ 129     │ 124-151   │ -           │ 206     │ 86           │ 1          │
+│ 17 │ sell order        │ navigation │ old    │ 132     │ 128-149   │ -           │ 206     │ 86           │ 1          │
+└────┴───────────────────┴────────────┴────────┴─────────┴───────────┴─────────────┴─────────┴──────────────┴────────────┘

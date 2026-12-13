@@ -1,0 +1,16 @@
+treatment: done
+navigation run 1: done
+navigation run 2: done
+navigation run 3: done
+navigation run 4: done
+navigation run 5: done
+┌───┬───────────┬────────────┬────────┬─────────┬───────────┬─────────────┬─────────┬──────────────┬────────────┐
+│   │ page      │ mode       │ target │ data ms │ min-max   │ hydrated ms │ sent KB │ page heap MB │ row counts │
+├───┼───────────┼────────────┼────────┼─────────┼───────────┼─────────────┼─────────┼──────────────┼────────────┤
+│ 0 │ treatment │ cold       │ ssra   │ 2005    │ 1962-2575 │ 331         │ 5112    │ 101          │ 0,3        │
+│ 1 │ treatment │ cold       │ ssrb   │ 108     │ 100-143   │ 389         │ 5077    │ 96           │ 0,3        │
+│ 2 │ treatment │ warm       │ ssra   │ 1836    │ 1812-2156 │ 181         │ 2994    │ 101          │ 0,3        │
+│ 3 │ treatment │ warm       │ ssrb   │ 85      │ 83-146    │ 248         │ 2962    │ 96           │ 0,3        │
+│ 4 │ treatment │ navigation │ ssra   │ 1795    │ 1750-1813 │ -           │ 3016    │ 101          │ 0,3        │
+│ 5 │ treatment │ navigation │ ssrb   │ 247     │ 234-257   │ -           │ 2971    │ 96           │ 0,3        │
+└───┴───────────┴────────────┴────────┴─────────┴───────────┴─────────────┴─────────┴──────────────┴────────────┘

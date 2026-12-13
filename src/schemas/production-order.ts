@@ -36,6 +36,9 @@ export const productionOrderSchema = baseProductionOrderSchema.extend({
   partId: requiredIdSchema,
   sellOrderLineId: nullableIdSchema,
   quantity: positiveQuantitySchema.nullable(),
+  needsTreatment: z.boolean(),
+  totalProducedQuantity: z.number().int(),
+  totalSentQuantity: z.number().int(),
   createdAt: z.coerce.date(),
   deletedAt: nullableDateSchema,
 });

@@ -397,6 +397,9 @@ export const dbTableProductionOrder = pgTable(
     createdAt: datetimeType("createdAt").notNull(),
     deletedAt: deletedAtType,
     id: idType,
+    // Whether its part has a coating, kept by triggers of the migration, so Postgres can tell the Órdenes de producción
+    // pending to send to the treatment apart from the ones of the parts without one, which are most of them
+    needsTreatment: boolean("needsTreatment").notNull().default(false),
     notes: text("notes"),
     partId: integer("partId")
       .notNull()
@@ -404,6 +407,11 @@ export const dbTableProductionOrder = pgTable(
     qualityControl: boolean("qualityControl").notNull().default(false),
     quantity: integer("quantity"),
     sellOrderLineId: integer("sellOrderLineId").references(() => dbTableSellOrderLine.id),
+    // The sum of its part_production quantities, kept by a trigger of the migration, so Postgres can tell the produced
+    // ones apart and a first load only reads the pending ones
+    totalProducedQuantity: integer("totalProducedQuantity").notNull().default(0),
+    // The sum of its treatment_shipment quantities, kept by a trigger of the migration like totalProducedQuantity
+    totalSentQuantity: integer("totalSentQuantity").notNull().default(0),
     urgent: boolean("urgent").notNull().default(false),
   },
   (table) => [index().on(table.partId), index().on(table.sellOrderLineId)],
@@ -422,6 +430,9 @@ export const dbTableTreatmentShipment = pgTable(
     productionOrderId: integer("productionOrderId").references(() => dbTableProductionOrder.id),
     quantity: integer("quantity").notNull(),
     sentAt: datetimeType("sentAt").notNull(),
+    // The sum of its treatment_reception quantities, kept by a trigger of the migration, so a first load only reads the
+    // shipments still out
+    totalReceivedQuantity: integer("totalReceivedQuantity").notNull().default(0),
   },
   (table) => [
     check(TREATMENT_SHIPMENT_QUANTITY_CONSTRAINT, sql`${table.quantity} > 0`),

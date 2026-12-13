@@ -110,6 +110,14 @@ export async function loadTableSubset(request: TSubsetRequest, isAdmin: boolean,
       return sql`(${column} ILIKE ${value} ESCAPE '')`;
     }
     const operator = ORDER_OPERATORS[name];
+    const [firstColumn, secondColumn] = args.map(columnOf);
+    // Two integers compare alike in both, and a null on either side gives null in both too
+    if (operator !== undefined && firstColumn !== undefined && secondColumn !== undefined) {
+      if (firstColumn.columnType !== "PgInteger" || secondColumn.columnType !== "PgInteger") {
+        return refuse(`${name} of two ${firstColumn.columnType} and ${secondColumn.columnType} columns`);
+      }
+      return sql`(${firstColumn} ${sql.raw(operator)} ${secondColumn})`;
+    }
     if (operator !== undefined) {
       const { column, reversed, value } = operands(args);
       if (value === null || value === undefined) return sql`NULL`;

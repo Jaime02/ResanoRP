@@ -1,5 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { z } from "zod";
 
 import LayoutBlueprintViewer from "@/components/pdf/layout-blueprint-viewer";
@@ -11,7 +11,8 @@ import Header from "@/components/ui/header";
 import LoadingSpinner from "@/components/ui/loading-spinner";
 import { ResizablePanel, ResizablePanelGroup, ResizablePanelSeparator } from "@/components/ui/resizable";
 import { Separator } from "@/components/ui/separator";
-import { startOfAppDay } from "@/lib/dates";
+import { getServerAppDayFn } from "@/lib/app-day-fns";
+import { preloadLiveQueries } from "@/lib/preload-live-queries";
 import {
   INPUT_TREATMENT_HISTORY_DATE_TEST_ID,
   PICKER_TREATMENT_HISTORY_PART_TEST_ID,
@@ -19,7 +20,6 @@ import {
   SECTION_TREATMENT_OUT_TEST_ID,
   TABLE_TREATMENT_PENDING_TEST_ID,
 } from "@/lib/test-ids";
-import { useNow } from "@/lib/use-now";
 import { useRowPreview } from "@/lib/use-row-preview";
 import { BLUEPRINTS_TITLE } from "@/messages/blueprint";
 import {
@@ -30,7 +30,12 @@ import {
   TREATMENT_LABEL,
 } from "@/messages/treatment";
 import { useQueryPartBlueprints } from "@/queries/part";
-import { useQueryTreatmentBatches } from "@/queries/treatment";
+import {
+  preloadTreatmentHistory,
+  treatmentBatchesQuery,
+  treatmentPendingProductionOrdersQuery,
+  useQueryTreatmentBatches,
+} from "@/queries/treatment";
 import type { TTreatmentBatch, TTreatmentBatchShipment, TTreatmentPendingProductionOrder } from "@/queries/treatment";
 import type { TPartFilters } from "@/schemas/part";
 import { tableTreatmentPendingStateSchema } from "@/schemas/treatment";
@@ -47,17 +52,29 @@ export const Route = createFileRoute("/treatment")({
     title: TREATMENT_LABEL,
   }),
   component: RouteComponent,
+  loader: async ({ context }) => {
+    const historyDay = await getServerAppDayFn();
+    await Promise.all([
+      preloadLiveQueries(context.dbClient, [
+        treatmentPendingProductionOrdersQuery(),
+        treatmentBatchesQuery({ pending: true }),
+      ]),
+      preloadTreatmentHistory(context.dbClient, new Date(historyDay)),
+    ]);
+    return { historyDay };
+  },
   validateSearch: routeSearchSchema,
 });
 
 function RouteComponent() {
   const { [TABLE_TREATMENT_PENDING_TEST_ID]: tableTreatmentPendingState } = Route.useSearch();
   const [historyPartId, setHistoryPartId] = useState<number | null>(null);
-  const now = useNow();
+  const { historyDay } = Route.useLoaderData();
+  const today = useMemo(() => new Date(historyDay), [historyDay]);
   const [pickedHistoryDate, setHistoryDate] = useState<Date | null>();
-  const historyDate = pickedHistoryDate !== undefined ? pickedHistoryDate : now && startOfAppDay(now);
+  const historyDate = pickedHistoryDate !== undefined ? pickedHistoryDate : today;
   const isHistoryFiltered = historyPartId != null || historyDate != null;
-  const { data: batches, isLoading } = useQueryTreatmentBatches();
+  const { data: batches, isLoading } = useQueryTreatmentBatches({ pending: true });
   const { data: historyBatches, isLoading: isLoadingHistory } = useQueryTreatmentBatches({
     partId: historyPartId,
     date: historyDate,
@@ -84,11 +101,7 @@ function RouteComponent() {
           <section data-testid={SECTION_TREATMENT_OUT_TEST_ID} className="flex flex-col gap-3">
             <Separator />
             <Header>{IN_TREATMENT_TITLE}</Header>
-            <TreatmentBatches
-              batches={batches.filter((batch) => !batch.isReceived)}
-              isLoading={isLoading}
-              {...shipmentRowProps}
-            />
+            <TreatmentBatches batches={batches} isLoading={isLoading} {...shipmentRowProps} />
           </section>
           <section data-testid={SECTION_TREATMENT_HISTORY_TEST_ID} className="flex flex-col gap-3">
             <Separator />

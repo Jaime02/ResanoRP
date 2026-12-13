@@ -8,6 +8,7 @@ export const treatmentShipmentSchema = z.object({
   productionOrderId: requiredIdSchema.nullable(),
   quantity: positiveQuantitySchema,
   sentAt: z.coerce.date(),
+  totalReceivedQuantity: z.number().int(),
 });
 
 export const treatmentReceptionSchema = z.object({

@@ -1,9 +1,9 @@
-import { execSync } from "node:child_process";
 import fs from "node:fs/promises";
 import path from "node:path";
 
 import { sql } from "drizzle-orm";
 
+import { migrateDatabase, MIGRATIONS_FOLDER, MIGRATIONS_SCHEMA } from "@/db/migrate";
 import { WRITE_TRACE_SCHEMA } from "@/logging/audit";
 import logger from "@/logging/logger";
 import { MOCK_DATA_PATH } from "@/tests/mock-data";
@@ -62,24 +62,23 @@ export default async function resetEnv() {
     logger.crit("Failed to clean the database", err);
     process.exit(1);
   });
-  // Dropping the schema stops drizzle-kit from asking rename-or-create questions for new columns, which --force can't
-  // answer. A table it finds outside the app's schema makes it ask them too
+  // With the record of the migrations, so they all run again on the empty schema
   await db
     .execute(
-      sql.raw(`DROP SCHEMA public CASCADE; CREATE SCHEMA public; DROP SCHEMA IF EXISTS ${WRITE_TRACE_SCHEMA} CASCADE;`),
+      sql.raw(
+        `DROP SCHEMA public CASCADE; CREATE SCHEMA public; DROP SCHEMA IF EXISTS ${MIGRATIONS_SCHEMA} CASCADE; DROP SCHEMA IF EXISTS ${WRITE_TRACE_SCHEMA} CASCADE;`,
+      ),
     )
     .catch((err: unknown) => {
       logger.crit("Failed to drop the public schema", err);
       process.exit(1);
     });
 
-  try {
-    // Not bunx: without the local binary it downloads the latest stable drizzle-kit, which fails on drizzle-orm's rc
-    execSync("bun run drizzle-kit push --force", { stdio: "inherit" });
-  } catch (err) {
+  // The migrations, as in production, and not drizzle-kit push: it only knows schema.ts, which has no triggers
+  await migrateDatabase(process.env.DATABASE_URL, MIGRATIONS_FOLDER).catch((err: unknown) => {
     logger.crit("Failed to reset the database", err);
     process.exit(1);
-  }
+  });
 
   // The database readers of the tests (src/tests/utils/db-readers.ts) search ignoring accents
   await db.execute(sql`CREATE EXTENSION IF NOT EXISTS unaccent`);

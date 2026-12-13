@@ -246,6 +246,11 @@ before it (also the rollback of a refresh that fails then).
 
 Never edit or delete a migration that has been deployed.
 
+The one exception is a squash before the cutover, as a database with the old migrations then only recovers with
+`refresh.cmd`. `schema.ts` can not declare triggers or functions, so they are in the custom `triggers` migration
+(`bun run db:generate --custom`), which regenerating does not bring back: delete the migrations, generate `baseline`,
+generate the custom `triggers` one and copy the final version of each function and trigger into it.
+
 ## 9. Backups and restore
 
 The task `ResanoRP-backup` runs `backup.cmd` every night at 02:00 as SYSTEM. It writes `BACKUP_LOCAL_PATH\<yyyyMMdd>\`

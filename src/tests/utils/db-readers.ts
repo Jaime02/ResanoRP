@@ -16,7 +16,7 @@ import {
   sql,
 } from "drizzle-orm";
 import type { AnyColumn, SQL } from "drizzle-orm";
-import type { PgColumn } from "drizzle-orm/pg-core";
+import type { PgColumn, PgTable } from "drizzle-orm/pg-core";
 
 import type { TDatabase } from "@/db";
 import db from "@/db";
@@ -38,6 +38,8 @@ import {
   dbTableProductionOrder,
   dbTableSellOrder,
   dbTableSellOrderLine,
+  dbTableTreatmentReception,
+  dbTableTreatmentShipment,
 } from "@/db/schema";
 import { endOfAppDay, startOfAppDay } from "@/lib/dates";
 import { buildStockLedger } from "@/queries/part-stock";
@@ -205,6 +207,65 @@ export async function getProductionOrderAssignedMachines(
     },
   });
   return machineProductionOrders.map((mpo) => mpo.machine);
+}
+
+const sumOfRows = (table: PgTable, quantity: PgColumn, foreignKey: PgColumn, id: PgColumn) =>
+  sql`(SELECT coalesce(sum(${quantity}), 0) FROM ${table} WHERE ${foreignKey} = ${id})`;
+
+/** The rows whose totals, kept by the triggers, no longer match the rows they add up */
+export async function getRowsWithWrongTotals(dbConnection: TDatabase = db) {
+  const productionOrders = await dbConnection
+    .select({ id: dbTableProductionOrder.id })
+    .from(dbTableProductionOrder)
+    .where(
+      or(
+        ne(
+          dbTableProductionOrder.totalProducedQuantity,
+          sumOfRows(
+            dbTablePartProduction,
+            dbTablePartProduction.quantity,
+            dbTablePartProduction.productionOrderId,
+            dbTableProductionOrder.id,
+          ),
+        ),
+        ne(
+          dbTableProductionOrder.totalSentQuantity,
+          sumOfRows(
+            dbTableTreatmentShipment,
+            dbTableTreatmentShipment.quantity,
+            dbTableTreatmentShipment.productionOrderId,
+            dbTableProductionOrder.id,
+          ),
+        ),
+        ne(
+          dbTableProductionOrder.needsTreatment,
+          exists(
+            dbConnection
+              .select()
+              .from(dbTablePart)
+              .where(and(eq(dbTablePart.id, dbTableProductionOrder.partId), isNotNull(dbTablePart.coatingId))),
+          ),
+        ),
+      ),
+    );
+  const treatmentShipments = await dbConnection
+    .select({ id: dbTableTreatmentShipment.id })
+    .from(dbTableTreatmentShipment)
+    .where(
+      ne(
+        dbTableTreatmentShipment.totalReceivedQuantity,
+        sumOfRows(
+          dbTableTreatmentReception,
+          dbTableTreatmentReception.quantity,
+          dbTableTreatmentReception.treatmentShipmentId,
+          dbTableTreatmentShipment.id,
+        ),
+      ),
+    );
+  return {
+    productionOrderIds: productionOrders.map(({ id }) => id),
+    treatmentShipmentIds: treatmentShipments.map(({ id }) => id),
+  };
 }
 
 const PRODUCTION_ORDER_SORTABLE_COLUMNS = {

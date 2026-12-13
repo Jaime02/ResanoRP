@@ -23,7 +23,7 @@ import {
   COATING_NAME_TAKEN_MESSAGE,
 } from "@/messages/coating";
 import { COATING_LABEL, NAME_LABEL } from "@/messages/common";
-import { mockCoatings, mockParts } from "@/tests/mock-data";
+import { mockCoatings, mockParts, mockProductionOrders } from "@/tests/mock-data";
 import { closeDialog, openAndConfirmAlertDialog } from "@/tests/utils/components/alert-dialog";
 import { assertComboboxValue } from "@/tests/utils/components/combobox";
 import { InputElementType, assertFormLoaded, getFormInputByLabel } from "@/tests/utils/components/form";
@@ -147,6 +147,18 @@ test("manage the Tratamientos", async ({ page, db }) => {
       expect(
         await db.query.dbTablePart.findMany({ columns: { coatingId: true, id: true }, orderBy: { id: "asc" } }),
       ).toEqual(mockParts.map((part) => ({ coatingId: getExpectedCoatingId(part), id: part.id })));
+      // ...and their Órdenes de producción are no longer sent to the treatment
+      expect(
+        await db.query.dbTableProductionOrder.findMany({
+          columns: { id: true, needsTreatment: true },
+          orderBy: { id: "asc" },
+        }),
+      ).toEqual(
+        mockProductionOrders.map(({ id, partId }) => ({
+          id,
+          needsTreatment: getExpectedCoatingId(mockParts.find((part) => part.id === partId)!) !== null,
+        })),
+      );
 
       // Its name can be used again, so the deleted Tratamiento can no longer be restored
       await workflowReuseDeletedName({

@@ -410,18 +410,35 @@ table, and from then on every subset is answered from memory.
 - `loadTableSubset` answers `null` for a filter Postgres would not keep exactly the same rows for (numerics, text order,
   functions it does not translate, `in` with more than `MAX_LOOKUP_KEYS` keys) or for more than `MAX_SUBSET_ROWS` rows.
   The query then waits for PowerSync. An extra row is as wrong as a missing one, since a `not` turns one into the other.
+- `ilike` is translated to `ILIKE … ESCAPE ''` only on a text column with a printable ASCII pattern, which the accent
+  insensitive prefilters (`getAccentInsensitiveLikePattern`) are. A text filter that ignores accents runs in JavaScript
+  (`fn.where`), which Postgres cannot read, so each one also gets that `ilike` prefilter: without it, a Pedido filter on
+  the production history loaded every Pedido and then every Línea de pedido, more than `MAX_SUBSET_ROWS`. Checked on the
+  production data (2026-12-11): 15,484 patterns over every text column, `ilike` and `not ilike`, kept the same rows in
+  Postgres as in TanStack DB. Filtered production history reloads showed their rows in 0.12–0.19 s instead of 0.9–2.4 s.
 - **The production orders table waits for PowerSync** (`usePowerSynced`, `src/lib/use-power-synced.ts`), unless a
   `partId` or `quantity` filter narrows the production orders first. Its joins read every production order, so from
   Postgres it loaded the whole `production_order` and `part` tables (1.9 MB) and then waited for PowerSync anyway, as
   the next joins look up more than `MAX_LOOKUP_KEYS` keys. That download only slowed PowerSync's down. Measured in runs
   34 and 35 (§12): 2.89 → 1.88 s cold and 4.15 → 2.44 s warm, navigation and the other pages unchanged (the parts list
   came out 30 ms slower in both runs, unexplained, as it does not read that query). The hook starts the sync of the
-  tables in `PRODUCTION_ORDER_TABLE_COLLECTIONS` itself, so they arrive in one sync request.
+  tables in `PRODUCTION_ORDER_TABLE_COLLECTIONS` itself, so they arrive in one sync request. Since 2026-12-12 its route
+  loader brings the first rows from the server, and the table shows them meanwhile, without "Eliminar" (`docs/query-performance.md` §10).
 - **The treatment page does the same** for its pending production orders and its unfiltered batches
-  (`TREATMENT_COLLECTIONS`, `src/queries/treatment.ts`); the history, filtered by a part or a day, still loads from
+  (`TREATMENT_COLLECTIONS`, `src/queries/treatment.ts`, until 2026-12-12); the history, filtered by a part or a day, still loads from
   Postgres. Both read every production order of a coated part or every shipment, then looked up 266–680 keys, which
   Postgres refused. Runs 36 and 37 (§12): 1.84 → 1.66 s cold and 2.33 → 1.98 s warm, the other pages unchanged (the
-  parts list again about 16 ms slower cold in both runs).
+  parts list again about 16 ms slower cold in both runs). Since 2026-12-12 it no longer waits: columns kept by triggers
+  (`needsTreatment`, `totalSentQuantity`, `totalReceivedQuantity`) let Postgres return only the pending rows, and a
+  route loader brings them (runs 64–65: 2.01 → 0.13 s cold, `docs/query-performance.md` §10).
+- **Loading both on the server was tried and dropped** (2026-12-11, `docs/ssr.md`): their rows showed 24% and 34%
+  sooner (`benchmark/README.md`, runs 56–57), but the server spends about 1.5 s of CPU per render in TanStack DB,
+  blocking every other request meanwhile, so the page responded at 1.3–1.6 s instead of 0.27 s. The production orders
+  list got its loader back on 2026-12-12, once a stored total let Postgres return only the unproduced orders: a warm
+  render takes about 0.1 s of CPU and the rows show at 0.25 s instead of 1.67 s (runs 58–59,
+  `docs/query-performance.md` §10). Treatment got its loader the same day, from stored totals and a coated flag.
+- **A column added to a synced table** reaches clients only with the rows that are updated (default replica identity),
+  so its migration updates every row.
 - **Rejected: a cap on the rows of every browser subset** (run 33, at most 1,000). It sped production orders up the
   same way, but counts and lists of more rows (sell orders, invoicing, delivery notes) then waited for PowerSync and
   showed up to 1.6 s later: for those, Postgres answering the whole table is faster than PowerSync. No row count

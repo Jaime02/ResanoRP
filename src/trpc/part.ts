@@ -20,6 +20,7 @@ import {
   dbTablePartMaterial,
   dbTablePartPrice,
   dbTablePartReference,
+  dbTableProductionOrder,
 } from "@/db/schema";
 import { archiveBlueprintFiles } from "@/files/blueprint";
 import { removeOnRollback } from "@/files/functions";
@@ -100,7 +101,7 @@ export default router({
       ),
     ),
   update: adminProcedure
-    .meta({ writes: [dbTablePart] })
+    .meta({ writes: [dbTablePart, dbTableProductionOrder] })
     .input(updatePartSchema)
     .mutation(async ({ ctx, input }) =>
       ctx.db.transaction(async (tx) => {

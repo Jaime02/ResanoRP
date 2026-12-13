@@ -151,7 +151,10 @@ export default router({
       }),
     ),
   stopProductionOrder: procedure
-    .meta({ writes: [dbTableMachine, dbTableMachineProductionOrderQueue, dbTablePartProduction] })
+    // Its part_production trigger adds the quantity to the Orden de producción
+    .meta({
+      writes: [dbTableMachine, dbTableMachineProductionOrderQueue, dbTablePartProduction, dbTableProductionOrder],
+    })
     .input(stopMachineProductionOrderSchema)
     .mutation(async ({ ctx, input }) =>
       ctx.db.transaction(async (tx) => {

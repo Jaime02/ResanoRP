@@ -20,6 +20,7 @@ import {
 } from "@/tests/utils/audit-log";
 import { getToasts } from "@/tests/utils/components/toast";
 import { seedDatabase } from "@/tests/utils/db";
+import { getRowsWithWrongTotals } from "@/tests/utils/db-readers";
 import type { BaseMachine } from "@/types/machine";
 
 export const TestAnnotations: Record<string, TestAnnotation> = {
@@ -100,8 +101,7 @@ function getAnnotatedUserConfig(testInfo: TestInfo): TUserConfig | null {
 
 export const test = base.extend<TestFixture>({
   afterEachTest: [
-    // oxlint-disable-next-line no-empty-pattern
-    async ({}, use, testInfo) => {
+    async ({ db }, use, testInfo) => {
       await use();
       if (hasAnnotation(testInfo, TestAnnotations.ResetBlueprints)) {
         await resetBlueprints();
@@ -121,6 +121,10 @@ export const test = base.extend<TestFixture>({
       }
       if (testInfo.errors.length === 0) {
         await assertAuditLog();
+        expect(await getRowsWithWrongTotals(db), "The stored totals should match the rows they add up").toEqual({
+          productionOrderIds: [],
+          treatmentShipmentIds: [],
+        });
       }
     },
     { auto: true },

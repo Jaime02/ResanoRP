@@ -20,6 +20,8 @@ export default function ProductionOrderFields({
   hideEmptyFields = false,
 }: ProductionOrderFieldsProps) {
   const sellOrder = productionOrder?.sellOrderLine?.sellOrder;
+  // Nothing produced yet reads as empty
+  const shownProducedQuantity = producedQuantity === 0 ? undefined : producedQuantity;
   return (
     <>
       <FieldLayoutContainer>
@@ -50,10 +52,10 @@ export default function ProductionOrderFields({
         <FieldLabel>{UNITS_TO_PRODUCE_LABEL}</FieldLabel>
         <Input value={productionOrder?.quantity} readOnly />
       </FieldLayoutContainer>
-      {!(hideEmptyFields && producedQuantity == null) && (
+      {!(hideEmptyFields && shownProducedQuantity === undefined) && (
         <FieldLayoutContainer>
           <FieldLabel>{UNITS_PRODUCED_LABEL}</FieldLabel>
-          <Input value={producedQuantity} readOnly />
+          <Input value={shownProducedQuantity} readOnly />
         </FieldLayoutContainer>
       )}
     </>

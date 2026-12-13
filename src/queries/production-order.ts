@@ -44,6 +44,7 @@ import treatmentReceptionCollection from "@/collections/treatment-reception";
 import treatmentShipmentCollection from "@/collections/treatment-shipment";
 import { getNumericPartWidth, isMachineCompatible } from "@/lib/machine";
 import { optionalLiveQuery } from "@/lib/preload-live-queries";
+import type { TLiveQueriesRows } from "@/lib/preload-live-queries";
 import { computeProductionOrderStatus } from "@/lib/production-order";
 import type { TProductionOrderStatusInput } from "@/lib/production-order";
 import { usePowerSynced } from "@/lib/use-power-synced";
@@ -58,19 +59,6 @@ import { DEFAULT_PAGINATION } from "@/types";
 import type { BaseMachine } from "@/types/machine";
 
 export const DEFAULT_PRODUCTION_ORDER_SORTING: Array<TSort> = [{ id: "dimension", desc: false }];
-
-export function useQueryProductionOrderProducedQuantity(productionOrderId?: number) {
-  return useLiveQuery((q) => {
-    if (productionOrderId === undefined) return undefined;
-    return q
-      .from({ partProduction: partProductionCollection })
-      .where(({ partProduction }) => eq(partProduction.productionOrderId, productionOrderId))
-      .select(({ partProduction }) => ({
-        producedQuantity: sum(partProduction.quantity),
-      }))
-      .findOne();
-  });
-}
 
 function treatmentQuantityFields(q: InitialQueryBuilder, productionOrder: Ref<TProductionOrder>) {
   return {
@@ -98,13 +86,6 @@ function treatmentQuantityFields(q: InitialQueryBuilder, productionOrder: Ref<TP
 export function productionOrderStatusFields(q: InitialQueryBuilder, productionOrder: Ref<TProductionOrder>) {
   return {
     ...treatmentQuantityFields(q, productionOrder),
-    producedQuantity: materialize(
-      q
-        .from({ partProduction: partProductionCollection })
-        .where(({ partProduction }) => eq(partProduction.productionOrderId, productionOrder.id))
-        .select(({ partProduction }) => ({ producedQuantity: sum(partProduction.quantity) }))
-        .findOne(),
-    ),
     part: materialize(
       q
         .from({ part: partCollection })
@@ -174,13 +155,10 @@ export function productionOrderSummaryFields(q: InitialQueryBuilder, productionO
 }
 
 export function getLineProductionOrderStatus(
-  productionOrder: Omit<Parameters<typeof getProductionOrderStatus>[0], "producedQuantity" | "sellOrderLine"> & {
-    producedQuantity: { producedQuantity: number | undefined } | undefined;
-  },
+  productionOrder: Omit<Parameters<typeof getProductionOrderStatus>[0], "sellOrderLine">,
 ) {
   return getProductionOrderStatus({
     ...productionOrder,
-    producedQuantity: productionOrder.producedQuantity?.producedQuantity,
     // The Línea checks its own deletion, and the one of its Pedido, before its Órdenes de producción
     sellOrderLine: undefined,
   });
@@ -394,13 +372,6 @@ export function useQueryProductionOrderForm({
               ),
             })),
         ),
-        producedQuantity: materialize(
-          q
-            .from({ partProduction: partProductionCollection })
-            .where(({ partProduction }) => eq(partProduction.productionOrderId, productionOrder.id))
-            .select(({ partProduction }) => ({ producedQuantity: sum(partProduction.quantity) }))
-            .findOne(),
-        ),
         part: materialize(
           q
             .from({ part: partCollection })
@@ -422,18 +393,14 @@ type TProductionOrderStatusRefs = {
   productionOrder: Ref<TProductionOrder>;
   sellOrderLine: Ref<TSellOrderLine> | undefined;
   sellOrder: Ref<TSellOrder> | undefined;
-  producedQuantity: Ref<{ producedQuantity: number | undefined }>;
   assignedMachineCount: Ref<{ assignedMachineCount: number | undefined }> | undefined;
-  part: Ref<{ coatingId: number | null }>;
+  part: Ref<{ coatingId: number | null }> | undefined;
   sentQuantity: Ref<{ sentQuantity: number | undefined }> | undefined;
   receivedQuantity: Ref<{ receivedQuantity: number | undefined }> | undefined;
 };
 
 // What decides whether an Orden de producción is produced, without the tables of its Pedido, Artículo or Tratamiento
-type TProductionOrderCandidateRefs = Pick<
-  TProductionOrderStatusRefs,
-  "assignedMachineCount" | "producedQuantity" | "productionOrder"
->;
+type TProductionOrderCandidateRefs = Pick<TProductionOrderStatusRefs, "assignedMachineCount" | "productionOrder">;
 
 const hasDeletedSellOrderLine = ({ sellOrderLine }: TProductionOrderStatusRefs) =>
   and(not(isUndefined(sellOrderLine)), not(isNull(sellOrderLine?.deletedAt)));
@@ -456,32 +423,29 @@ const isAnyDeletedProductionOrder = (refs: TProductionOrderStatusRefs) =>
 const hasActiveMachine = ({ assignedMachineCount }: TProductionOrderCandidateRefs) =>
   and(not(isUndefined(assignedMachineCount)), gt(assignedMachineCount?.assignedMachineCount, 0));
 
+const isProducedByQuantity = (productionOrder: Ref<TProductionOrder>) =>
+  and(not(isNull(productionOrder.quantity)), gte(productionOrder.totalProducedQuantity, productionOrder.quantity));
+
 const hasProducedEnough = (refs: TProductionOrderCandidateRefs) =>
-  and(
-    not(isUndefined(refs.producedQuantity.producedQuantity)),
-    or(
-      and(
-        not(isNull(refs.productionOrder.quantity)),
-        gte(refs.producedQuantity.producedQuantity, refs.productionOrder.quantity),
-      ),
-      and(
-        isNull(refs.productionOrder.quantity),
-        gt(refs.producedQuantity.producedQuantity, 0),
-        not(hasActiveMachine(refs)),
-      ),
+  or(
+    isProducedByQuantity(refs.productionOrder),
+    and(
+      isNull(refs.productionOrder.quantity),
+      gt(refs.productionOrder.totalProducedQuantity, 0),
+      not(hasActiveMachine(refs)),
     ),
   );
 
 const isProducedProductionOrder = (refs: TProductionOrderStatusRefs) =>
   and(not(isAnyDeletedProductionOrder(refs)), hasProducedEnough(refs));
 
-const needsTreatment = ({ part }: TProductionOrderStatusRefs) => not(isNull(part.coatingId));
+const needsTreatment = ({ part }: TProductionOrderStatusRefs) => not(isNull(part?.coatingId));
 
 const hasPartsInTreatment = ({ sentQuantity, receivedQuantity }: TProductionOrderStatusRefs) =>
   gt(coalesce(sentQuantity?.sentQuantity, 0), coalesce(receivedQuantity?.receivedQuantity, 0));
 
-const hasPartsPendingTreatment = ({ producedQuantity, sentQuantity }: TProductionOrderStatusRefs) =>
-  gt(coalesce(producedQuantity.producedQuantity, 0), coalesce(sentQuantity?.sentQuantity, 0));
+const hasPartsPendingTreatment = ({ productionOrder, sentQuantity }: TProductionOrderStatusRefs) =>
+  gt(productionOrder.totalProducedQuantity, coalesce(sentQuantity?.sentQuantity, 0));
 
 const isInTreatmentProductionOrder = (refs: TProductionOrderStatusRefs) =>
   and(isProducedProductionOrder(refs), needsTreatment(refs), hasPartsInTreatment(refs));
@@ -525,31 +489,29 @@ const productionOrderStatusPredicates: Record<
   [ProductionOrderStatus.SellOrderLineDeleted]: isSellOrderLineDeletedProductionOrder,
 };
 
-const isUnproducedCandidate = (refs: TProductionOrderCandidateRefs) =>
-  and(not(isDeletedProductionOrder(refs)), not(hasProducedEnough(refs)));
+// The only statuses that read the Artículo and its Tratamientos
+const TREATMENT_STATUSES = new Set([
+  ProductionOrderStatus.Completed,
+  ProductionOrderStatus.InTreatment,
+  ProductionOrderStatus.PendingTreatment,
+]);
+
+const isUnproducedCandidate = (productionOrder: Ref<TProductionOrder>) =>
+  and(isNull(productionOrder.deletedAt), not(isProducedByQuantity(productionOrder)));
 
 /**
- * What a status needs of the Orden de producción alone. Joining the Pedidos, Artículos and Tratamientos of every
- * Orden de producción only to discard most of them took about a second, so these discard them first: almost every one
- * is completed, and the table opens with the pending ones. The other statuses keep most of them, so they have none
+ * The Órdenes de producción a status may keep, from their own columns alone. Joining the Pedidos, Artículos and
+ * Tratamientos of every Orden de producción only to discard most of them took about a second, so these discard them
+ * first: almost every one is completed, and the table opens with the pending ones. Postgres can answer them, so a first
+ * load only reads those. The other statuses keep most of them, so they have none
  */
 const productionOrderStatusCandidates: Partial<
-  Record<ProductionOrderStatus, (refs: TProductionOrderCandidateRefs) => IR.BasicExpression<boolean>>
+  Record<ProductionOrderStatus, (productionOrder: Ref<TProductionOrder>) => IR.BasicExpression<boolean>>
 > = {
-  [ProductionOrderStatus.Deleted]: isDeletedProductionOrder,
-  [ProductionOrderStatus.InProduction]: (refs) => and(isUnproducedCandidate(refs), hasActiveMachine(refs)),
+  [ProductionOrderStatus.Deleted]: (productionOrder) => not(isNull(productionOrder.deletedAt)),
+  [ProductionOrderStatus.InProduction]: isUnproducedCandidate,
   [ProductionOrderStatus.Pending]: isUnproducedCandidate,
 };
-
-function producedQuantities(q: InitialQueryBuilder) {
-  return q
-    .from({ partProduction: partProductionCollection })
-    .groupBy(({ partProduction }) => partProduction.productionOrderId)
-    .select(({ partProduction }) => ({
-      producedQuantity: sum(partProduction.quantity),
-      productionOrderId: partProduction.productionOrderId,
-    }));
-}
 
 // The alias must not collide with the `machine` alias used by the `assignedMachines` subquery of the table,
 // otherwise its filter leaks into it and hides the assigned machines of the rows
@@ -592,21 +554,9 @@ function statusCandidates(
   const predicates = statuses.flatMap((status) => productionOrderStatusCandidates[status] ?? []);
   if (predicates.length < statuses.length) return undefined;
   return ownProductionOrders(q, filters)
-    .join({ candidateProducedQuantity: producedQuantities(q) }, ({ productionOrder, candidateProducedQuantity }) =>
-      eq(productionOrder.id, candidateProducedQuantity.productionOrderId),
-    )
-    .leftJoin({ candidateMachineCount: assignedMachineCounts(q) }, ({ productionOrder, candidateMachineCount }) =>
-      eq(productionOrder.id, candidateMachineCount.activeProductionOrderId),
-    )
-    .where(({ productionOrder, candidateProducedQuantity, candidateMachineCount }) =>
-      predicates
-        .map((predicate) =>
-          predicate({
-            assignedMachineCount: candidateMachineCount,
-            producedQuantity: candidateProducedQuantity,
-            productionOrder,
-          }),
-        )
+    .where(({ productionOrder }) =>
+      [...new Set(predicates)]
+        .map((predicate) => predicate(productionOrder))
         .reduce((combined, predicate) => or(combined, predicate)),
     )
     .select(({ productionOrder }) => ({ id: productionOrder.id }));
@@ -785,13 +735,14 @@ export function filterProductionOrders(q: InitialQueryBuilder, filters?: TProduc
 
 function buildFilteredProductionOrders(q: InitialQueryBuilder, filters?: TProductionOrderFilters) {
   const statuses = getFilterValue(filters, "statuses");
-  let joinedQuery = filterProductionOrders(q, filters).join(
-    { producedQuantity: producedQuantities(q) },
-    ({ producedQuantity, productionOrder }) => eq(productionOrder.id, producedQuantity.productionOrderId),
-  );
+  let joinedQuery = filterProductionOrders(q, filters);
 
   if (statuses != null && statuses.length > 0) {
-    joinedQuery = joinedQuery
+    const matchesStatuses = (refs: TProductionOrderStatusRefs) =>
+      statuses
+        .map((status) => productionOrderStatusPredicates[status](refs))
+        .reduce((combined, predicate) => or(combined, predicate));
+    const statusQuery = joinedQuery
       .leftJoin({ statusSellOrderLine: sellOrderLineCollection }, ({ productionOrder, statusSellOrderLine }) =>
         eq(productionOrder.sellOrderLineId, statusSellOrderLine.id),
       )
@@ -800,42 +751,51 @@ function buildFilteredProductionOrders(q: InitialQueryBuilder, filters?: TProduc
       )
       .leftJoin({ assignedMachineCount: assignedMachineCounts(q) }, ({ productionOrder, assignedMachineCount }) =>
         eq(productionOrder.id, assignedMachineCount.activeProductionOrderId),
-      )
-      .innerJoin({ statusPart: partCollection }, ({ productionOrder, statusPart }) =>
-        eq(productionOrder.partId, statusPart.id),
-      )
-      .leftJoin({ statusSentQuantity: sentQuantities(q) }, ({ productionOrder, statusSentQuantity }) =>
-        eq(productionOrder.id, statusSentQuantity.productionOrderId),
-      )
-      .leftJoin({ statusReceivedQuantity: receivedQuantities(q) }, ({ productionOrder, statusReceivedQuantity }) =>
-        eq(productionOrder.id, statusReceivedQuantity.productionOrderId),
-      )
-      .where(
-        ({
-          productionOrder,
-          statusSellOrderLine,
-          statusSellOrder,
-          producedQuantity,
-          assignedMachineCount,
-          statusPart,
-          statusSentQuantity,
-          statusReceivedQuantity,
-        }) =>
-          statuses
-            .map((status) =>
-              productionOrderStatusPredicates[status]({
+      );
+    // An inner join of two empty collections, as in a server render, loads the Artículos whole and then the Órdenes de
+    // producción of every one of them, so the statuses the table opens with go without the Artículo
+    joinedQuery = statuses.some((status) => TREATMENT_STATUSES.has(status))
+      ? statusQuery
+          .innerJoin({ statusPart: partCollection }, ({ productionOrder, statusPart }) =>
+            eq(productionOrder.partId, statusPart.id),
+          )
+          .leftJoin({ statusSentQuantity: sentQuantities(q) }, ({ productionOrder, statusSentQuantity }) =>
+            eq(productionOrder.id, statusSentQuantity.productionOrderId),
+          )
+          .leftJoin({ statusReceivedQuantity: receivedQuantities(q) }, ({ productionOrder, statusReceivedQuantity }) =>
+            eq(productionOrder.id, statusReceivedQuantity.productionOrderId),
+          )
+          .where(
+            ({
+              productionOrder,
+              statusSellOrderLine,
+              statusSellOrder,
+              assignedMachineCount,
+              statusPart,
+              statusSentQuantity,
+              statusReceivedQuantity,
+            }) =>
+              matchesStatuses({
                 assignedMachineCount,
                 part: statusPart,
-                producedQuantity,
                 productionOrder,
                 receivedQuantity: statusReceivedQuantity,
                 sellOrder: statusSellOrder,
                 sellOrderLine: statusSellOrderLine,
                 sentQuantity: statusSentQuantity,
               }),
-            )
-            .reduce((combined, predicate) => or(combined, predicate)),
-      );
+          )
+      : statusQuery.where(({ productionOrder, statusSellOrderLine, statusSellOrder, assignedMachineCount }) =>
+          matchesStatuses({
+            assignedMachineCount,
+            part: undefined,
+            productionOrder,
+            receivedQuantity: undefined,
+            sellOrder: statusSellOrder,
+            sellOrderLine: statusSellOrderLine,
+            sentQuantity: undefined,
+          }),
+        );
   }
 
   return joinedQuery;
@@ -852,9 +812,8 @@ function filteredProductionOrders(filters?: TProductionOrderFilters) {
   const fansOut =
     getFilterValue(filters, "deliveryNoteId") != null || getFilterValue(filters, "materialRawMaterialId") != null;
   const query = (q: InitialQueryBuilder) => {
-    const filtered = buildFilteredProductionOrders(q, filters).select(({ productionOrder, producedQuantity }) => ({
+    const filtered = buildFilteredProductionOrders(q, filters).select(({ productionOrder }) => ({
       id: productionOrder.id,
-      producedQuantity: producedQuantity.producedQuantity,
     }));
     return fansOut ? filtered.distinct() : filtered;
   };
@@ -887,197 +846,234 @@ const PRODUCTION_ORDER_TABLE_COLLECTIONS = [
   treatmentShipmentCollection,
 ];
 
-export function useQueryProductionOrderTable({
+// Shared with the loader that preloads the table, whose rows only match queries built the same way
+export function getProductionOrderTableQueryProps(
+  state: TTableProductionOrderState | undefined,
+  defaultState: TTableProductionOrderState,
+) {
+  const filters = state?.filters ?? defaultState.filters;
+  // A status filter keeps the list short enough to show it whole
+  const statuses = getFilterValue(filters, "statuses");
+  // Completed ones pile up over time, so a list that can include them is paginated
+  const isPaginated = (statuses?.length ?? 0) === 0 || statuses?.includes(ProductionOrderStatus.Completed) === true;
+  return {
+    filters,
+    pagination: isPaginated ? (state?.pagination ?? undefined) : null,
+    sorts: state?.sorts ?? defaultState.sorts,
+  };
+}
+
+export function productionOrderTableQueries({
   filters,
   pagination = DEFAULT_PAGINATION,
   sorts = DEFAULT_PRODUCTION_ORDER_SORTING,
 }: TTableProductionOrderState = {}) {
-  const isPowerSynced = usePowerSynced(PRODUCTION_ORDER_TABLE_COLLECTIONS);
-  // Without these, the joins read every Production Order
-  const isNarrowed = getFilterValue(filters, "partId") != null || getFilterValue(filters, "quantity") != null;
-  const canQuery = isPowerSynced || isNarrowed;
-
-  // The functional width filters make the query unhashable, so its identity can only come from a queryKey
-  const { data: countData, isReady: isCountReady } = useLiveQuery({
-    queryKey: ["productionOrderTableCount", filters, canQuery],
-    query: (q) => {
-      if (!canQuery) return undefined;
-      return q.from({ order: filteredProductionOrders(filters) }).select(({ order }) => ({ count: count(order.id) }));
-    },
-  });
-
   const limit = pagination?.pageSize ?? 10;
   const offset = (pagination?.pageIndex ?? 0) * limit;
-  const { data, ...rest } = useLiveQuery({
-    queryKey: ["productionOrderTable", filters, sorts, pagination, canQuery],
-    query: (q) => {
-      if (!canQuery) return undefined;
-      let query = q
-        .from({ productionOrder: productionOrderCollection })
-        .innerJoin({ filteredOrder: filteredProductionOrders(filters) }, ({ productionOrder, filteredOrder }) =>
-          eq(productionOrder.id, filteredOrder.id),
-        )
-        .innerJoin({ sortPart: partCollection }, ({ productionOrder, sortPart }) =>
-          eq(productionOrder.partId, sortPart.id),
-        )
-        .leftJoin({ sortSellOrderLine: sellOrderLineCollection }, ({ productionOrder, sortSellOrderLine }) =>
-          eq(productionOrder.sellOrderLineId, sortSellOrderLine.id),
-        );
-
-      for (const sort of sorts) {
-        if (sort.id === "dimension") {
-          query = query
-            .orderBy(({ sortPart }) => multiply(sortPart.width, 1), sort.desc ? "desc" : "asc")
-            .orderBy(({ sortPart }) => sortPart.shapeId, "desc");
-          continue;
-        }
-        if (sort.id === "requestedDeliveryDate") {
-          query = query.orderBy(({ sortSellOrderLine }) => sortSellOrderLine.requestedDeliveryDate, {
-            direction: sort.desc ? "desc" : "asc",
-            nulls: "last",
-          });
-          continue;
-        }
-        query = query.orderBy(
-          ({ productionOrder }) => productionOrder[sort.id as keyof typeof productionOrder],
-          sort.desc ? "desc" : "asc",
-        );
-      }
-
-      if (pagination !== null) {
-        query = query.limit(limit).offset(offset);
-      }
-
-      return query.select(({ productionOrder, filteredOrder }) => ({
-        ...productionOrder,
-        producedQuantity: filteredOrder.producedQuantity,
-        ...treatmentQuantityFields(q, productionOrder),
-        sellOrderLine: materialize(
-          q
-            .from({ sellOrderLine: sellOrderLineCollection })
-            .where(({ sellOrderLine }) => eq(sellOrderLine.id, productionOrder.sellOrderLineId))
-            .select(({ sellOrderLine }) => ({
-              ...sellOrderLine,
-              sellOrder: materialize(
-                q
-                  .from({ sellOrder: sellOrderCollection })
-                  .where(({ sellOrder }) => eq(sellOrder.id, sellOrderLine.sellOrderId))
-                  .select(({ sellOrder }) => ({
-                    ...sellOrder,
-                    client: materialize(
-                      q
-                        .from({ client: clientCollection })
-                        .where(({ client }) => eq(client.id, sellOrder.clientId))
-                        .findOne(),
-                    ),
-                  }))
-                  .findOne(),
-              ),
-              partReference: materialize(
-                q
-                  .from({ partReference: partReferenceCollection })
-                  .where(({ partReference }) => eq(partReference.id, sellOrderLine.partReferenceId))
-                  .findOne(),
-              ),
-            }))
-            .findOne(),
-        ),
-        assignedMachines: materialize(
-          q
-            .from({ machineProductionOrderQueue: machineProductionOrderQueueCollection })
-            .where(({ machineProductionOrderQueue }) =>
-              eq(machineProductionOrderQueue.productionOrderId, productionOrder.id),
-            )
-            .innerJoin({ machine: machineCollection }, ({ machineProductionOrderQueue, machine }) =>
-              eq(machine.id, machineProductionOrderQueue.machineId),
-            )
-            .select(({ machine }) => ({ ...machine })),
-        ),
-        producedMachines: materialize(
-          q
-            .from({ partProduction: partProductionCollection })
-            .where(({ partProduction }) => eq(partProduction.productionOrderId, productionOrder.id))
-            .innerJoin({ machine: machineCollection }, ({ partProduction, machine }) =>
-              eq(machine.id, partProduction.machineId),
-            )
-            .select(({ machine }) => ({ ...machine })),
-        ),
-        part: materialize(
-          q
-            .from({ part: partCollection })
-            .where(({ part }) => eq(part.id, productionOrder.partId))
-            .select(({ part }) => ({
-              ...part,
-              shape: materialize(
-                q
-                  .from({ shape: shapeCollection })
-                  .where(({ shape }) => eq(shape.id, part.shapeId))
-                  .findOne(),
-              ),
-              blueprints: materialize(
-                q.from({ blueprint: blueprintCollection }).where(({ blueprint }) => eq(blueprint.partId, part.id)),
-              ),
-              references: materialize(
-                q
-                  .from({ partReference: partReferenceCollection })
-                  .where(({ partReference }) => eq(partReference.partId, part.id))
-                  .select(({ partReference }) => ({
-                    ...partReference,
-                    client: materialize(
-                      q
-                        .from({ client: clientCollection })
-                        .where(({ client }) => eq(client.id, partReference.clientId))
-                        .findOne(),
-                    ),
-                  })),
-              ),
-            }))
-            .findOne(),
-        ),
-        partProductions: materialize(
-          q
-            .from({ partProduction: partProductionCollection })
-            .where(({ partProduction }) => eq(partProduction.productionOrderId, productionOrder.id))
-            .select(({ partProduction }) => ({
-              ...partProduction,
-              machine: materialize(
-                q
-                  .from({ machine: machineCollection })
-                  .where(({ machine }) => eq(machine.id, partProduction.machineId))
-                  .findOne(),
-              ),
-              productionOrder: materialize(
-                q
-                  .from({ partProductionProductionOrder: productionOrderCollection })
-                  .where(({ partProductionProductionOrder }) =>
-                    eq(partProductionProductionOrder.id, partProduction.productionOrderId),
-                  )
-                  .select(({ partProductionProductionOrder }) => ({
-                    id: partProductionProductionOrder.id,
-                    part: materialize(
-                      q
-                        .from({ part: partCollection })
-                        .where(({ part }) => eq(part.id, partProductionProductionOrder.partId))
-                        .select(({ part }) => ({
-                          id: part.id,
-                          description: part.description,
-                        })),
-                    ),
-                  }))
-                  .findOne(),
-              ),
-            })),
-        ),
-      }));
+  return {
+    // The functional width filters make the query unhashable, so its identity can only come from a queryKey
+    count: {
+      queryKey: ["productionOrderTableCount", filters],
+      query: (q: InitialQueryBuilder) =>
+        q.from({ order: filteredProductionOrders(filters) }).select(({ order }) => ({ count: count(order.id) })),
     },
-  });
+    productionOrders: {
+      queryKey: ["productionOrderTable", filters, sorts, pagination],
+      query: (q: InitialQueryBuilder) => {
+        let query = q
+          .from({ productionOrder: productionOrderCollection })
+          .innerJoin({ filteredOrder: filteredProductionOrders(filters) }, ({ productionOrder, filteredOrder }) =>
+            eq(productionOrder.id, filteredOrder.id),
+          )
+          // Inner, though a server render then loads the Artículos whole: a left join made the broad filters of the
+          // browser up to 40% slower, and it only saved a first load about 30 ms
+          .innerJoin({ sortPart: partCollection }, ({ productionOrder, sortPart }) =>
+            eq(productionOrder.partId, sortPart.id),
+          )
+          .leftJoin({ sortSellOrderLine: sellOrderLineCollection }, ({ productionOrder, sortSellOrderLine }) =>
+            eq(productionOrder.sellOrderLineId, sortSellOrderLine.id),
+          );
 
-  const rows = useMemo(() => data ?? [], [data]);
+        for (const sort of sorts) {
+          if (sort.id === "dimension") {
+            query = query
+              .orderBy(({ sortPart }) => multiply(sortPart.width, 1), sort.desc ? "desc" : "asc")
+              .orderBy(({ sortPart }) => sortPart.shapeId, "desc");
+            continue;
+          }
+          if (sort.id === "requestedDeliveryDate") {
+            query = query.orderBy(({ sortSellOrderLine }) => sortSellOrderLine.requestedDeliveryDate, {
+              direction: sort.desc ? "desc" : "asc",
+              nulls: "last",
+            });
+            continue;
+          }
+          query = query.orderBy(
+            ({ productionOrder }) => productionOrder[sort.id as keyof typeof productionOrder],
+            sort.desc ? "desc" : "asc",
+          );
+        }
+
+        if (pagination !== null) {
+          query = query.limit(limit).offset(offset);
+        }
+
+        return query.select(({ productionOrder }) => ({
+          ...productionOrder,
+          ...treatmentQuantityFields(q, productionOrder),
+          sellOrderLine: materialize(
+            q
+              .from({ sellOrderLine: sellOrderLineCollection })
+              .where(({ sellOrderLine }) => eq(sellOrderLine.id, productionOrder.sellOrderLineId))
+              .select(({ sellOrderLine }) => ({
+                ...sellOrderLine,
+                sellOrder: materialize(
+                  q
+                    .from({ sellOrder: sellOrderCollection })
+                    .where(({ sellOrder }) => eq(sellOrder.id, sellOrderLine.sellOrderId))
+                    .select(({ sellOrder }) => ({
+                      ...sellOrder,
+                      client: materialize(
+                        q
+                          .from({ client: clientCollection })
+                          .where(({ client }) => eq(client.id, sellOrder.clientId))
+                          .findOne(),
+                      ),
+                    }))
+                    .findOne(),
+                ),
+                partReference: materialize(
+                  q
+                    .from({ partReference: partReferenceCollection })
+                    .where(({ partReference }) => eq(partReference.id, sellOrderLine.partReferenceId))
+                    .findOne(),
+                ),
+              }))
+              .findOne(),
+          ),
+          assignedMachines: materialize(
+            q
+              .from({ machineProductionOrderQueue: machineProductionOrderQueueCollection })
+              .where(({ machineProductionOrderQueue }) =>
+                eq(machineProductionOrderQueue.productionOrderId, productionOrder.id),
+              )
+              .innerJoin({ machine: machineCollection }, ({ machineProductionOrderQueue, machine }) =>
+                eq(machine.id, machineProductionOrderQueue.machineId),
+              )
+              .select(({ machine }) => ({ ...machine })),
+          ),
+          producedMachines: materialize(
+            q
+              .from({ partProduction: partProductionCollection })
+              .where(({ partProduction }) => eq(partProduction.productionOrderId, productionOrder.id))
+              .innerJoin({ machine: machineCollection }, ({ partProduction, machine }) =>
+                eq(machine.id, partProduction.machineId),
+              )
+              .select(({ machine }) => ({ ...machine })),
+          ),
+          part: materialize(
+            q
+              .from({ part: partCollection })
+              .where(({ part }) => eq(part.id, productionOrder.partId))
+              .select(({ part }) => ({
+                ...part,
+                shape: materialize(
+                  q
+                    .from({ shape: shapeCollection })
+                    .where(({ shape }) => eq(shape.id, part.shapeId))
+                    .findOne(),
+                ),
+                blueprints: materialize(
+                  q.from({ blueprint: blueprintCollection }).where(({ blueprint }) => eq(blueprint.partId, part.id)),
+                ),
+                references: materialize(
+                  q
+                    .from({ partReference: partReferenceCollection })
+                    .where(({ partReference }) => eq(partReference.partId, part.id))
+                    .select(({ partReference }) => ({
+                      ...partReference,
+                      client: materialize(
+                        q
+                          .from({ client: clientCollection })
+                          .where(({ client }) => eq(client.id, partReference.clientId))
+                          .findOne(),
+                      ),
+                    })),
+                ),
+              }))
+              .findOne(),
+          ),
+          partProductions: materialize(
+            q
+              .from({ partProduction: partProductionCollection })
+              .where(({ partProduction }) => eq(partProduction.productionOrderId, productionOrder.id))
+              .select(({ partProduction }) => ({
+                ...partProduction,
+                machine: materialize(
+                  q
+                    .from({ machine: machineCollection })
+                    .where(({ machine }) => eq(machine.id, partProduction.machineId))
+                    .findOne(),
+                ),
+                productionOrder: materialize(
+                  q
+                    .from({ partProductionProductionOrder: productionOrderCollection })
+                    .where(({ partProductionProductionOrder }) =>
+                      eq(partProductionProductionOrder.id, partProduction.productionOrderId),
+                    )
+                    .select(({ partProductionProductionOrder }) => ({
+                      id: partProductionProductionOrder.id,
+                      part: materialize(
+                        q
+                          .from({ part: partCollection })
+                          .where(({ part }) => eq(part.id, partProductionProductionOrder.partId))
+                          .select(({ part }) => ({
+                            id: part.id,
+                            description: part.description,
+                          })),
+                      ),
+                    }))
+                    .findOne(),
+                ),
+              })),
+          ),
+        }));
+      },
+    },
+  };
+}
+
+export type TProductionOrderTablePreloaded = TLiveQueriesRows<ReturnType<typeof productionOrderTableQueries>>;
+
+export function useQueryProductionOrderTable({
+  preloaded,
+  ...state
+}: TTableProductionOrderState & { preloaded?: TProductionOrderTablePreloaded } = {}) {
+  const isPowerSynced = usePowerSynced(PRODUCTION_ORDER_TABLE_COLLECTIONS);
+  // Without these, the joins read every Production Order
+  const isNarrowed =
+    getFilterValue(state.filters, "partId") != null || getFilterValue(state.filters, "quantity") != null;
+  const canQuery = isPowerSynced || isNarrowed;
+  const queries = productionOrderTableQueries(state);
+  const { data: countData, isReady: isCountReady } = useLiveQuery(
+    optionalLiveQuery(canQuery ? queries.count : undefined),
+  );
+  const { data, ...rest } = useLiveQuery(optionalLiveQuery(canQuery ? queries.productionOrders : undefined));
+  // The server's rows stay on screen until PowerSync brings the tables the query waits for and it has run over them
+  const shownPreloaded = canQuery && rest.isReady && isCountReady ? undefined : preloaded;
+
+  const rows = useMemo(() => shownPreloaded?.productionOrders ?? data ?? [], [shownPreloaded, data]);
   return {
     ...rest,
     data: rows,
-    isLoading: rest.isLoading || !canQuery,
-    rowCount: canQuery && isCountReady ? (countData?.[0]?.count ?? 0) : null,
+    isLoading: shownPreloaded === undefined && (rest.isLoading || !canQuery),
+    isPreloaded: shownPreloaded !== undefined,
+    rowCount:
+      shownPreloaded !== undefined
+        ? (shownPreloaded.count[0]?.count ?? 0)
+        : canQuery && isCountReady
+          ? (countData?.[0]?.count ?? 0)
+          : null,
   };
 }
 
@@ -1149,7 +1145,7 @@ export function getProductionOrderStatus(productionOrder: {
   deletedAt: Date | null;
   quantity: number | null;
   sellOrderLine: TProductionOrderStatusInput["sellOrderLine"];
-  producedQuantity: number | undefined;
+  totalProducedQuantity: number;
   assignedMachines: Array<{ activeProductionOrderId: number | null }>;
   part: { coatingId: number | null } | undefined;
   sentQuantity: { sentQuantity: number | undefined } | undefined;
@@ -1161,7 +1157,7 @@ export function getProductionOrderStatus(productionOrder: {
       (machine) => machine.activeProductionOrderId === productionOrder.id,
     ),
     needsTreatment: productionOrder.part?.coatingId != null,
-    producedQuantity: productionOrder.producedQuantity ?? 0,
+    producedQuantity: productionOrder.totalProducedQuantity,
     receivedQuantity: productionOrder.receivedQuantity?.receivedQuantity ?? 0,
     sentQuantity: productionOrder.sentQuantity?.sentQuantity ?? 0,
   });

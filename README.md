@@ -86,6 +86,9 @@ A git hook (`.githooks`) is installed by `bun install` through `prepare`.
 
 How forms validate, reset and are tested: [docs/forms.md](docs/forms.md).
 
+How the ordered, delivered and pending quantities of sell orders and delivery notes are kept, with their edge cases:
+[docs/sell-order-quantities.md](docs/sell-order-quantities.md).
+
 ## Database
 
 The schema is in `src/db/schema.ts` and managed with Drizzle (`drizzle.config.ts`). A schema change needs a migration

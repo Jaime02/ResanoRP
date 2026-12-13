@@ -1,12 +1,11 @@
 import { eq, sql } from "drizzle-orm";
-import type { PgColumn } from "drizzle-orm/pg-core";
 
 import type { TDatabase } from "@/db";
 import db from "@/db";
 import { getMachinesWorkingOnProductionOrders } from "@/db/functions/machine";
 import { getSellOrderById } from "@/db/functions/sell-order";
 import { getSellOrderLineById } from "@/db/functions/sell-order-line";
-import { dbTableTreatmentReception, dbTableTreatmentShipment } from "@/db/schema";
+import { dbTableTreatmentShipment } from "@/db/schema";
 import { computeProductionOrderStatus } from "@/lib/production-order";
 import type { ProductionOrderStatus } from "@/schemas/production-order";
 import type { BaseProductionOrder } from "@/types/production-order";
@@ -23,30 +22,25 @@ export async function dbGetProductionOrderStatus(
     sellOrderLine !== undefined ? await getSellOrderById(sellOrderLine.sellOrderId, dbConnection) : undefined;
   const part = await dbConnection.query.dbTablePart.findFirst({ where: { id: productionOrder.partId } });
   const machinesWorkingOnOrder = await getMachinesWorkingOnProductionOrders([productionOrder.id], dbConnection);
+  // Read again, as a caller may pass the row from before its own writes moved the totals
+  const { totalProducedQuantity, totalSentQuantity } =
+    (await getProductionOrderById(productionOrder.id, dbConnection)) ?? productionOrder;
+  const [received] = await dbConnection
+    .select({
+      quantity: sql<number>`coalesce(sum(${dbTableTreatmentShipment.totalReceivedQuantity}), 0)`.mapWith(Number),
+    })
+    .from(dbTableTreatmentShipment)
+    .where(eq(dbTableTreatmentShipment.productionOrderId, productionOrder.id));
 
   return computeProductionOrderStatus({
     ...productionOrder,
-    ...(await getProductionOrderTreatmentQuantities(productionOrder.id, dbConnection)),
     isActiveOnMachine: machinesWorkingOnOrder.length > 0,
     needsTreatment: part?.coatingId != null,
-    producedQuantity: await getProductionOrderProducedQuantity(productionOrder.id, dbConnection),
+    producedQuantity: totalProducedQuantity,
+    receivedQuantity: received.quantity,
     sellOrderLine: sellOrderLine && { ...sellOrderLine, sellOrder },
+    sentQuantity: totalSentQuantity,
   });
-}
-
-const sumQuantity = (column: PgColumn) => sql<number>`coalesce(sum(${column}), 0)`.mapWith(Number);
-
-export async function getProductionOrderTreatmentQuantities(productionOrderId: number, dbConnection: TDatabase = db) {
-  const [sent] = await dbConnection
-    .select({ quantity: sumQuantity(dbTableTreatmentShipment.quantity) })
-    .from(dbTableTreatmentShipment)
-    .where(eq(dbTableTreatmentShipment.productionOrderId, productionOrderId));
-  const [received] = await dbConnection
-    .select({ quantity: sumQuantity(dbTableTreatmentReception.quantity) })
-    .from(dbTableTreatmentReception)
-    .innerJoin(dbTableTreatmentShipment, eq(dbTableTreatmentShipment.id, dbTableTreatmentReception.treatmentShipmentId))
-    .where(eq(dbTableTreatmentShipment.productionOrderId, productionOrderId));
-  return { receivedQuantity: received.quantity, sentQuantity: sent.quantity };
 }
 
 export function getProductionOrderById(productionOrderId: number, dbConnection: TDatabase = db) {

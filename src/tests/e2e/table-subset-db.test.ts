@@ -86,6 +86,9 @@ test("the rows a query loads from Postgres before PowerSync brings its table, wi
       fn("ilike", ref("description"), val("%a_%")),
       fn("ilike", ref("description"), val("%\\%")),
       fn("ilike", ref("description"), val(null)),
+      fn("gte", ref("pendingQuantity"), ref("quantity")),
+      fn("not", fn("gt", ref("quantity"), ref("pendingQuantity"))),
+      fn("not", fn("lt", ref("partReferenceId"), ref("quantity"))),
       fn(
         "and",
         fn("gt", ref("quantity"), val(1)),
@@ -108,6 +111,7 @@ test("the rows a query loads from Postgres before PowerSync brings its table, wi
       fn("ilike", ref("description"), val("%ñ%")),
       fn("ilike", ref("partPrice"), val("%1%")),
       fn("ilike", val("a"), ref("description")),
+      fn("gt", ref("partPrice"), ref("quantity")),
       tooManyKeys,
     ]) {
       expect(await load(where), JSON.stringify(toPlainExpression(where))).toBeNull();

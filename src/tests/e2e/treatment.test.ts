@@ -1,7 +1,7 @@
 import { expect } from "@playwright/test";
 import type { Page } from "@playwright/test";
 import { subDays } from "date-fns";
-import { eq } from "drizzle-orm";
+import { eq, sql } from "drizzle-orm";
 
 import { UserMode } from "@/contexts/app-context";
 import {
@@ -28,7 +28,10 @@ import {
   BUTTON_RECEIVE_ALL_PENDING_TEST_ID,
   BUTTON_SEND_ALL_PENDING_TEST_ID,
   BUTTON_SEND_TREATMENT_TEST_ID,
+  BUTTON_SUBMIT_TEST_ID,
+  COMBOBOX_COATING_TEST_ID,
   EDITABLE_CELL_INPUT_TEST_ID,
+  FORM_PART_TEST_ID,
   FORM_SELL_ORDER_TEST_ID,
   INPUT_TREATMENT_HISTORY_DATE_TEST_ID,
   PICKER_TREATMENT_HISTORY_PART_TEST_ID,
@@ -41,6 +44,7 @@ import {
 import { translatedEnums } from "@/lib/translations";
 import { BLUEPRINTS_EMPTY_MESSAGE } from "@/messages/blueprint";
 import { PENDING_LABEL } from "@/messages/common";
+import { PART_EDITED_MESSAGE } from "@/messages/part";
 import {
   TREATMENT_HISTORY_EMPTY_MESSAGE,
   TREATMENT_LABEL,
@@ -66,7 +70,9 @@ import {
   mockTreatmentReceptions,
   mockTreatmentShipments,
 } from "@/tests/mock-data";
+import { selectComboboxOption } from "@/tests/utils/components/combobox";
 import { getDateInputValue } from "@/tests/utils/components/date-input";
+import { assertFormLoaded } from "@/tests/utils/components/form";
 import { clearPicker } from "@/tests/utils/components/picker";
 import {
   assertTableRowCount,
@@ -74,6 +80,7 @@ import {
   getTableRowByTestId,
   getTableRows,
 } from "@/tests/utils/components/table";
+import { expectSingleSuccessToast } from "@/tests/utils/components/toast";
 import { getSellOrderLineStatus } from "@/tests/utils/db-readers";
 import { expectRejectedMutation, holdRequestAndExpectRejection } from "@/tests/utils/errors-log";
 import { inAnotherTab, setUserMode, test } from "@/tests/utils/fixtures";
@@ -92,6 +99,7 @@ import {
   getTreatmentLocators,
   workflowFilterTreatmentHistory,
   isMockCoatedProductionOrder,
+  isMockProductionOrderDeleted,
   workflowDeleteTreatmentReception,
   workflowDeleteTreatmentShipment,
   workflowReceiveFromTreatment,
@@ -238,13 +246,17 @@ test("list the parts pending to send and the batches out and back", async ({ pag
   ] as const) {
     await test.step(`the batch sent at ${batch.sentAt.toISOString()} is listed with its receptions`, async () => {
       const tableBatch = section.getByTestId(getTableTreatmentBatchTestId(batch.sentAt.getTime()));
-      await assertTableRowCount(tableBatch, batch.treatmentShipments.length);
+      // A batch still out only lists its shipments with parts out
+      const listedShipments = batch.isReceived
+        ? batch.treatmentShipments
+        : batch.treatmentShipments.filter(({ pendingQuantity }) => pendingQuantity > 0);
+      await assertTableRowCount(tableBatch, listedShipments.length);
       await expect(otherSection.getByTestId(getTableTreatmentBatchTestId(batch.sentAt.getTime()))).toHaveCount(0);
       await expect(getButtonReceiveTreatment(tableBatch)).toHaveCount(batch.isReceived ? 0 : 1);
       await expect(tableBatch.getByRole("columnheader", { name: RECEPTIONS_LABEL })).toBeVisible();
       await expect(tableBatch.getByRole("columnheader", { name: PENDING_LABEL })).toBeVisible();
 
-      for (const shipment of batch.treatmentShipments) {
+      for (const shipment of listedShipments) {
         const row = getTableRowByTestId(tableBatch, shipment.id);
         await expect(row.getByTestId("quantity")).toHaveText(String(shipment.quantity));
         await expect(row.getByTestId("pendingQuantity")).toHaveText(String(shipment.pendingQuantity));
@@ -272,9 +284,10 @@ test("the history defaults to today and needs a day or a part to be listed", asy
   const { partId } = batchReceived.treatmentShipments[0];
   const partShipments = batchReceived.treatmentShipments.filter((shipment) => shipment.partId === partId);
 
-  await test.step("the day defaults to today", async () => {
+  await test.step("the day defaults to the server's today, the clock that stamps the shipments", async () => {
     const dateInput = sectionHistory.getByTestId(INPUT_TREATMENT_HISTORY_DATE_TEST_ID);
-    expect(isSameAppDay((await getDateInputValue(dateInput))!, MOCK_INITIAL_DATE)).toBe(true);
+    // The browser's clock is fixed at MOCK_INITIAL_DATE, the server's is not
+    expect(isSameAppDay((await getDateInputValue(dateInput))!, new Date())).toBe(true);
     await expect(sectionHistory).toContainText(NO_PARTS_IN_TREATMENT_MESSAGE);
   });
 
@@ -424,10 +437,8 @@ test("receive a batch in several times, then it moves to the history", async ({ 
     ]);
     expect(newReceptions[0].receivedAt.getTime()).toBe(newReceptions[1].receivedAt.getTime());
 
-    const firstRow = getTableRowByTestId(tableBatch, firstShipment.id);
-    await expect(firstRow.getByTestId("pendingQuantity")).toHaveText("0");
-    await expect(firstRow.getByTestId("receiveQuantity").getByTestId(EDITABLE_CELL_INPUT_TEST_ID)).toHaveCount(0);
-    await expect(firstRow.getByTestId(BUTTON_RECEIVE_ALL_PENDING_TEST_ID)).toHaveCount(0);
+    // Only the shipments with parts still out are listed while the rest of the batch is out
+    await expect(getTableRowByTestId(tableBatch, firstShipment.id)).toHaveCount(0);
     const secondRow = getTableRowByTestId(tableBatch, secondShipment.id);
     await expect(secondRow.getByTestId("pendingQuantity")).toHaveText(String(secondShipment.pendingQuantity - 1));
     await expect(secondRow.getByTestId(getDivTreatmentReceptionTestId(newReceptions[1].id))).toBeVisible();
@@ -1106,4 +1117,104 @@ test("parts without a production order can be sent to the treatment", async ({ p
 
   await workflowReceiveFromTreatment(page, shipment.sentAt, [{ quantity, treatmentShipmentId: shipment.id }]);
   expect((await getNewTreatmentReceptions()).map((reception) => reception.quantity)).toEqual([quantity]);
+});
+
+test("the produced parts of a part that gets a coating are pending to send", async ({ page }) => {
+  const productionOrder = mockProductionOrders.find(
+    (mockProductionOrder) =>
+      !isMockCoatedProductionOrder(mockProductionOrder) &&
+      !isMockProductionOrderDeleted(mockProductionOrder) &&
+      mockProductionOrder.totalProducedQuantity > mockProductionOrder.totalSentQuantity &&
+      mockParts.find(({ id }) => id === mockProductionOrder.partId)?.deletedAt === null,
+  )!;
+  expect(productionOrder, "Wrong test set up: An order of a part without coating should be produced").toBeDefined();
+  const coating = mockCoatings.find(({ deletedAt }) => deletedAt === null)!;
+  const { tablePending } = getTreatmentLocators(page);
+  await gotoTreatment(page);
+  await expect(getTableRows(tablePending).first()).toBeVisible();
+  await expect(getTableRowByTestId(tablePending, productionOrder.id)).toHaveCount(0);
+
+  await page.goto(`/part/${productionOrder.partId}`);
+  const formPart = page.getByTestId(FORM_PART_TEST_ID);
+  await assertFormLoaded(formPart);
+  await selectComboboxOption(page, formPart.getByTestId(COMBOBOX_COATING_TEST_ID), coating.name);
+  await formPart.getByTestId(BUTTON_SUBMIT_TEST_ID).click();
+  await expectSingleSuccessToast(page, PART_EDITED_MESSAGE);
+
+  await gotoTreatment(page);
+  await expect(getTableRowByTestId(tablePending, productionOrder.id).getByTestId("unsentQuantity")).toHaveText(
+    String(productionOrder.totalProducedQuantity - productionOrder.totalSentQuantity),
+  );
+});
+
+// Two saves at the same moment, which the UI cannot time, so the database is written directly
+test("an order created while its part gets a coating needs the treatment", async ({ db }) => {
+  const part = mockParts.find(({ coatingId, deletedAt }) => coatingId === null && deletedAt === null)!;
+  expect(part, "Wrong test set up: A part without coating should exist").toBeDefined();
+  const coating = mockCoatings.find(({ deletedAt }) => deletedAt === null)!;
+  const countInsertsWaitingForLock = async () =>
+    (
+      await db.execute<{ count: number }>(
+        sql`SELECT count(*)::int AS count FROM pg_stat_activity WHERE wait_event_type = 'Lock' AND query ILIKE 'insert into "production_order"%'`,
+      )
+    ).rows[0].count;
+
+  const { order } = await db.transaction(async (tx) => {
+    await tx.update(dbTablePart).set({ coatingId: coating.id }).where(eq(dbTablePart.id, part.id));
+    let isInserted = false;
+    const order = db
+      .insert(dbTableProductionOrder)
+      .values({ createdAt: new Date(), partId: part.id })
+      .returning()
+      .then(([row]) => {
+        isInserted = true;
+        return row;
+      });
+    // Committed once the insert waits for the part, or once it got through without waiting, which is the bug
+    await expect.poll(async () => isInserted || (await countInsertsWaitingForLock()) > 0).toBe(true);
+    // In an object, as a returned promise would hold the commit until the insert it waits for is done
+    return { order };
+  });
+  expect((await order).needsTreatment).toBe(true);
+});
+
+test("the history of the server's today lists what came back today, also when reached from the home page", async ({
+  page,
+  db,
+}) => {
+  // Received now by the server's clock, which also picks the day of the history: the browser's is at MOCK_INITIAL_DATE
+  await db.insert(dbTableTreatmentReception).values(
+    batchOut.treatmentShipments
+      .filter(({ pendingQuantity }) => pendingQuantity > 0)
+      .map((shipment) => ({
+        quantity: shipment.pendingQuantity,
+        receivedAt: new Date(),
+        treatmentShipmentId: shipment.id,
+      })),
+  );
+  const { sectionOut, sectionHistory } = getTreatmentLocators(page);
+  const batchTestId = getTableTreatmentBatchTestId(batchOut.sentAt.getTime());
+  const assertTodayHistory = async () => {
+    const dateInput = sectionHistory.getByTestId(INPUT_TREATMENT_HISTORY_DATE_TEST_ID);
+    await expect.poll(async () => isSameAppDay((await getDateInputValue(dateInput))!, new Date())).toBe(true);
+    await assertTableRowCount(sectionHistory.getByTestId(batchTestId), batchOut.treatmentShipments.length);
+    await expect(sectionOut.getByTestId(batchTestId)).toHaveCount(0);
+  };
+
+  await test.step("on a page load", async () => {
+    await gotoTreatment(page);
+    await assertTodayHistory();
+  });
+
+  await test.step("after navigating from the home page, where the browser loads the page", async () => {
+    await page.goto("/");
+    await page.getByRole("link", { name: TREATMENT_LABEL, exact: true }).click();
+    await expect(page).toHaveURL((url) => url.pathname === "/treatment");
+    await assertTodayHistory();
+  });
+
+  await test.step("the day before does not list it", async () => {
+    await workflowFilterTreatmentHistory(page, { date: subDays(new Date(), 1) });
+    await expect(sectionHistory.getByTestId(batchTestId)).toHaveCount(0);
+  });
 });

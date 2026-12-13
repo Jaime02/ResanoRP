@@ -41,12 +41,13 @@ export async function seedDatabase(db: TDatabase) {
       await tx.insert(schema.dbTableDeliveryNoteLine).values(removeRowId(mockData.mockDeliveryNoteLines));
       await tx.insert(schema.dbTableSellOrder).values(removeRowId(mockData.mockSellOrders));
       await tx.insert(schema.dbTableSellOrderLine).values(removeRowId(mockData.mockSellOrderLines));
-      await tx.insert(schema.dbTableProductionOrder).values(removeRowId(mockData.mockProductionOrders));
+      // Without the totals, which the triggers add up as the rows below are inserted
+      await tx.insert(schema.dbTableProductionOrder).values(removeRowId(mockData.mockProductionOrderRows));
       await tx.insert(schema.dbTableMachineProductionOrderQueue).values(mockData.mockMachineProductionOrderQueues);
       await tx.insert(schema.dbTablePartProduction).values(removeRowId(mockData.mockPartProduction));
       await tx.insert(schema.dbTableQualityCheck).values(removeRowId(mockData.mockQualityChecks));
       await tx.insert(schema.dbTablePartStock).values(removeRowId(mockData.mockPartStock));
-      await tx.insert(schema.dbTableTreatmentShipment).values(removeRowId(mockData.mockTreatmentShipments));
+      await tx.insert(schema.dbTableTreatmentShipment).values(removeRowId(mockData.mockTreatmentShipmentRows));
       await tx.insert(schema.dbTableTreatmentReception).values(removeRowId(mockData.mockTreatmentReceptions));
       await tx.insert(schema.dbTableMaterialLot).values(removeRowId(mockData.mockMaterialLots));
       await tx.insert(schema.dbTableMaterialLotMovement).values(removeRowId(mockData.mockMaterialLotMovements));

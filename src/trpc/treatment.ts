@@ -1,9 +1,8 @@
 import { TRPCError } from "@trpc/server";
-import { asc, eq, inArray, sql } from "drizzle-orm";
+import { asc, eq, inArray } from "drizzle-orm";
 
-import type { TDatabase } from "@/db";
 import { dbGetProductionOrderStatus } from "@/db/functions/production-order";
-import { dbTableTreatmentReception, dbTableTreatmentShipment } from "@/db/schema";
+import { dbTableProductionOrder, dbTableTreatmentReception, dbTableTreatmentShipment } from "@/db/schema";
 import { handleMutationError } from "@/lib/handlers";
 import { translatedEnums } from "@/lib/translations";
 import { PRODUCTION_ORDER_NOT_FOUND_MESSAGE } from "@/messages/production-order";
@@ -25,17 +24,9 @@ const DELETED_STATUSES = [
   ProductionOrderStatus.SellOrderLineDeleted,
 ];
 
-async function getShipmentReceivedQuantity(treatmentShipmentId: number, tx: TDatabase) {
-  const [received] = await tx
-    .select({ quantity: sql<number>`coalesce(sum(${dbTableTreatmentReception.quantity}), 0)`.mapWith(Number) })
-    .from(dbTableTreatmentReception)
-    .where(eq(dbTableTreatmentReception.treatmentShipmentId, treatmentShipmentId));
-  return received.quantity;
-}
-
 export default router({
   send: procedure
-    .meta({ writes: [dbTableTreatmentShipment] })
+    .meta({ writes: [dbTableProductionOrder, dbTableTreatmentShipment] })
     .input(sendTreatmentSchema)
     .mutation(async ({ ctx, input }) =>
       ctx.db.transaction(async (tx) => {
@@ -118,7 +109,7 @@ export default router({
       }),
     ),
   receive: procedure
-    .meta({ writes: [dbTableTreatmentReception] })
+    .meta({ writes: [dbTableTreatmentReception, dbTableTreatmentShipment] })
     .input(receiveTreatmentSchema)
     .mutation(async ({ ctx, input }) =>
       ctx.db.transaction(async (tx) => {
@@ -143,8 +134,7 @@ export default router({
                 message: `Envío al tratamiento con ID ${item.treatmentShipmentId} no encontrado`,
               });
             }
-            const pendingQuantity =
-              treatmentShipment.quantity - (await getShipmentReceivedQuantity(treatmentShipment.id, tx));
+            const pendingQuantity = treatmentShipment.quantity - treatmentShipment.totalReceivedQuantity;
             if (item.quantity > pendingQuantity) {
               throw new TRPCError({
                 code: "BAD_REQUEST",
@@ -165,7 +155,7 @@ export default router({
       }),
     ),
   deleteShipment: procedure
-    .meta({ writes: [dbTableTreatmentShipment] })
+    .meta({ writes: [dbTableProductionOrder, dbTableTreatmentShipment] })
     .input(requiredIdObjectSchema)
     .mutation(async ({ ctx, input }) =>
       ctx.db.transaction(async (tx) => {
@@ -195,7 +185,7 @@ export default router({
       }),
     ),
   deleteReception: procedure
-    .meta({ writes: [dbTableTreatmentReception] })
+    .meta({ writes: [dbTableTreatmentReception, dbTableTreatmentShipment] })
     .input(requiredIdObjectSchema)
     .mutation(async ({ ctx, input }) =>
       ctx.db.transaction(async (tx) => {

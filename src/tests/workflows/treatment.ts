@@ -72,7 +72,7 @@ export function getMockProducedQuantity(productionOrderId: number) {
     .reduce((total, partProduction) => total + partProduction.quantity, 0);
 }
 
-function isMockProductionOrderDeleted(productionOrder: BaseProductionOrder) {
+export function isMockProductionOrderDeleted(productionOrder: BaseProductionOrder) {
   const sellOrderLine =
     productionOrder.sellOrderLineId !== null ? getMockSellOrderLineById(productionOrder.sellOrderLineId) : undefined;
   return (

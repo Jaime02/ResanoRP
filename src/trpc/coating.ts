@@ -1,7 +1,7 @@
 import { TRPCError } from "@trpc/server";
 import { and, eq, isNotNull } from "drizzle-orm";
 
-import { COATING_NAME_CONSTRAINT, dbTableCoating, dbTablePart } from "@/db/schema";
+import { COATING_NAME_CONSTRAINT, dbTableCoating, dbTablePart, dbTableProductionOrder } from "@/db/schema";
 import { handleMutationError } from "@/lib/handlers";
 import { COATING_NAME_TAKEN_MESSAGE } from "@/messages/coating";
 import { createModelWithNameSchema, requiredIdObjectSchema, updateModelWithNameSchema } from "@/schemas";
@@ -56,7 +56,7 @@ export default router({
       }),
     ),
   delete: adminProcedure
-    .meta({ writes: [dbTableCoating, dbTablePart] })
+    .meta({ writes: [dbTableCoating, dbTablePart, dbTableProductionOrder] })
     .input(requiredIdObjectSchema)
     .mutation(async ({ ctx, input }) =>
       ctx.db.transaction(async (tx) => {

@@ -160,7 +160,7 @@ export default function FormProductionOrder({
                     </CardHeader>
                     <ProductionOrderFields
                       productionOrder={productionOrderDetail}
-                      producedQuantity={productionOrder?.producedQuantity?.producedQuantity}
+                      producedQuantity={productionOrder?.totalProducedQuantity}
                       hideEmptyFields={formMode === FormMode.ReadOnly}
                     />
                     {!(formMode === FormMode.ReadOnly && (productionOrder?.notes ?? "") === "") && notesField}

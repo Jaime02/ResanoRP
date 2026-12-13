@@ -78,19 +78,20 @@ import {
   UNASSIGN_MACHINE_LABEL,
 } from "@/messages/production-order";
 import { DELIVERY_LABEL } from "@/messages/sell-order";
-import type { TProductionOrderTableRow } from "@/queries/production-order";
+import type { TProductionOrderTablePreloaded, TProductionOrderTableRow } from "@/queries/production-order";
 import {
   DEFAULT_PRODUCTION_ORDER_SORTING,
   getProductionOrderStatus,
+  getProductionOrderTableQueryProps,
   useQueryProductionOrderTable,
 } from "@/queries/production-order";
 import type { TProductionOrderFilters, TTableProductionOrderState } from "@/schemas/production-order";
 import { ASSIGNABLE_PRODUCTION_ORDER_STATUSES, ProductionOrderStatus } from "@/schemas/production-order";
-import { getFilterValue } from "@/schemas/utils";
 import trpc from "@/trpc/trpc-client";
 import { CellDataType, FormMode, TableMode } from "@/types";
 
 interface TableProductionOrderProps extends PublicBaseTableProps<TProductionOrderTableRow, TTableProductionOrderState> {
+  preloaded?: TProductionOrderTablePreloaded;
   tableMode: TableMode;
 }
 
@@ -110,6 +111,7 @@ const MACHINE_COLUMN_SIZE = DEFAULT_MACHINE_COLUMN_SIZE + 50;
 const columnHelper = createTableColumnHelper<TProductionOrderTableRow>();
 
 export default function TableProductionOrder({
+  preloaded,
   tableMode,
   state,
   testId = TABLE_PRODUCTION_ORDER_TEST_ID,
@@ -148,22 +150,15 @@ export default function TableProductionOrder({
     [navigate],
   );
 
-  const filters = state?.filters ?? props.defaultState?.filters;
-  // A status filter keeps the list short enough to show it whole
-  const statuses = getFilterValue(filters, "statuses");
-  // Completed ones pile up over time, so a list that can include them is paginated
-  const isPaginated = (statuses?.length ?? 0) === 0 || statuses?.includes(ProductionOrderStatus.Completed) === true;
-  const pagination = isPaginated ? (state?.pagination ?? undefined) : null;
+  const queryProps = getProductionOrderTableQueryProps(state, props.defaultState ?? {});
+  const { pagination } = queryProps;
 
   const {
     data: productionOrders,
     rowCount,
     isLoading: isLoadingProductionOrders,
-  } = useQueryProductionOrderTable({
-    filters,
-    pagination,
-    sorts: state?.sorts ?? props.defaultState?.sorts,
-  });
+    isPreloaded,
+  } = useQueryProductionOrderTable({ ...queryProps, preloaded });
 
   const columns = useMemo(
     () => [
@@ -234,7 +229,7 @@ export default function TableProductionOrder({
           ),
         },
       }),
-      columnHelper.accessor((row) => getProductionOrderPendingQuantity(row.quantity, row.producedQuantity), {
+      columnHelper.accessor((row) => getProductionOrderPendingQuantity(row.quantity, row.totalProducedQuantity), {
         header: PENDING_LABEL,
         id: "pendingQuantity",
         meta: { dataType: CellDataType.Number },
@@ -376,23 +371,26 @@ export default function TableProductionOrder({
           <ModelActions
             {...(tableMode === TableMode.Editable
               ? {
-                  ...(getProductionOrderStatus(row.original) !== ProductionOrderStatus.Deleted && {
-                    deleteButton: {
-                      dialogTitle: PRODUCTION_ORDER_DELETE_TITLE,
-                      dialogDescription: PRODUCTION_ORDER_DELETE_MESSAGE,
-                      serializedModel: serializeProductionOrder(row.original),
-                      onConfirm: async () =>
-                        showToastOnTransaction({
-                          transaction: () =>
-                            dbClient.collection(productionOrderCollection).delete(row.original.id, {
-                              optimistic: import.meta.env.VITE_ENV_NAME !== "test",
-                            }),
-                          onSuccess: {
-                            title: PRODUCTION_ORDER_DELETED_MESSAGE,
-                          },
-                        }),
-                    },
-                  }),
+                  // A delete needs the row in the collection, which the server's rows are not in until PowerSync
+                  // brings them
+                  ...(!isPreloaded &&
+                    getProductionOrderStatus(row.original) !== ProductionOrderStatus.Deleted && {
+                      deleteButton: {
+                        dialogTitle: PRODUCTION_ORDER_DELETE_TITLE,
+                        dialogDescription: PRODUCTION_ORDER_DELETE_MESSAGE,
+                        serializedModel: serializeProductionOrder(row.original),
+                        onConfirm: async () =>
+                          showToastOnTransaction({
+                            transaction: () =>
+                              dbClient.collection(productionOrderCollection).delete(row.original.id, {
+                                optimistic: import.meta.env.VITE_ENV_NAME !== "test",
+                              }),
+                            onSuccess: {
+                              title: PRODUCTION_ORDER_DELETED_MESSAGE,
+                            },
+                          }),
+                      },
+                    }),
                   // Only an Orden de producción deleted on its own can be restored, the ones deleted along with
                   // their Pedido de venta or Línea come back when those are restored
                   ...(row.original.deletedAt !== null && {
@@ -418,6 +416,7 @@ export default function TableProductionOrder({
     ],
     [
       tableMode,
+      isPreloaded,
       isAdmin,
       machineUserMachine,
       handleOpenEditDialog,

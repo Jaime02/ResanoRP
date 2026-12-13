@@ -44,8 +44,6 @@ export async function getSellOrderLineForUpdate(
   ).at(0);
 }
 
-const sumQuantities = (rows: Array<{ quantity: number }>) => rows.reduce((sum, row) => sum + row.quantity, 0);
-
 // One query per table instead of about seven per Orden de producción, which would fill the connection pool for a
 // Cliente with many Líneas
 export async function getSellOrderLineStatuses(
@@ -54,7 +52,7 @@ export async function getSellOrderLineStatuses(
 ): Promise<Map<number, SellOrderLineStatus>> {
   const productionOrders = await dbConnection.query.dbTableProductionOrder.findMany({
     where: { sellOrderLineId: { in: sellOrderLines.map((sellOrderLine) => sellOrderLine.id) } },
-    with: { part: true, partProductions: true, treatmentShipments: { with: { treatmentReceptions: true } } },
+    with: { part: true, treatmentShipments: { columns: { totalReceivedQuantity: true } } },
   });
   const activeProductionOrderIds = new Set(
     (
@@ -75,11 +73,12 @@ export async function getSellOrderLineStatuses(
             ...productionOrder,
             isActiveOnMachine: activeProductionOrderIds.has(productionOrder.id),
             needsTreatment: productionOrder.part.coatingId != null,
-            producedQuantity: sumQuantities(productionOrder.partProductions),
-            receivedQuantity: sumQuantities(
-              productionOrder.treatmentShipments.flatMap((treatmentShipment) => treatmentShipment.treatmentReceptions),
+            producedQuantity: productionOrder.totalProducedQuantity,
+            receivedQuantity: productionOrder.treatmentShipments.reduce(
+              (total, { totalReceivedQuantity }) => total + totalReceivedQuantity,
+              0,
             ),
-            sentQuantity: sumQuantities(productionOrder.treatmentShipments),
+            sentQuantity: productionOrder.totalSentQuantity,
             sellOrderLine: { ...sellOrderLine, sellOrder },
           }),
         );

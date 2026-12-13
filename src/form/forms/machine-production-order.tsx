@@ -58,7 +58,7 @@ import {
   STOP_PRODUCTION_LABEL,
 } from "@/messages/production-order";
 import type { TMachineProductionOrderQueueItem } from "@/queries/machine";
-import { useQueryProductionOrderProducedQuantity, type TActiveProductionOrder } from "@/queries/production-order";
+import type { TActiveProductionOrder } from "@/queries/production-order";
 import { FormMode } from "@/types";
 
 interface FormMachineProductionOrderProps extends Pick<
@@ -90,7 +90,6 @@ export default function FormMachineProductionOrder({
 }: FormMachineProductionOrderProps) {
   const { userModeMachine } = useAppContext();
   const navigate = useNavigate();
-  const { data: producedQuantity } = useQueryProductionOrderProducedQuantity(activeProductionOrder?.id);
   const [isTagPrinted, setIsTagPrinted] = useState(false);
   const [isDialogNoTagPrintedOpen, setIsDialogNoTagPrintedOpen] = useState(false);
   const printControls = usePrintControls({ forTags: true });
@@ -141,7 +140,7 @@ export default function FormMachineProductionOrder({
               >
                 <ProductionOrderFields
                   productionOrder={activeProductionOrder}
-                  producedQuantity={producedQuantity?.producedQuantity}
+                  producedQuantity={activeProductionOrder?.totalProducedQuantity}
                   hideEmptyFields
                 />
                 <formUpdateMachineProductionOrder.AppField
@@ -313,7 +312,7 @@ export default function FormMachineProductionOrder({
                     <CardTitle level={3}>Orden de producción {activeProductionOrder?.id}</CardTitle>
                     <ProductionOrderFields
                       productionOrder={activeProductionOrder}
-                      producedQuantity={producedQuantity?.producedQuantity}
+                      producedQuantity={activeProductionOrder?.totalProducedQuantity}
                       hideEmptyFields
                     />
                     {(activeProductionOrder?.notes ?? "") !== "" && (

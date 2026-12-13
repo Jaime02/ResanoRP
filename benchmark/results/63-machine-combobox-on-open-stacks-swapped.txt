@@ -1,0 +1,16 @@
+production orders: done
+navigation run 1: done
+navigation run 2: done
+navigation run 3: done
+navigation run 4: done
+navigation run 5: done
+┌───┬───────────────────┬────────────┬────────┬─────────┬───────────┬─────────────┬─────────┬──────────────┬────────────┐
+│   │ page              │ mode       │ target │ data ms │ min-max   │ hydrated ms │ sent KB │ page heap MB │ row counts │
+├───┼───────────────────┼────────────┼────────┼─────────┼───────────┼─────────────┼─────────┼──────────────┼────────────┤
+│ 0 │ production orders │ cold       │ new    │ 525     │ 486-554   │ 525         │ 5423    │ 88           │ 48         │
+│ 1 │ production orders │ cold       │ old    │ 546     │ 510-701   │ 546         │ 5544    │ 88           │ 48         │
+│ 2 │ production orders │ warm       │ new    │ 403     │ 389-587   │ 403         │ 3272    │ 87           │ 48         │
+│ 3 │ production orders │ warm       │ old    │ 412     │ 404-605   │ 412         │ 3394    │ 88           │ 48         │
+│ 4 │ production orders │ navigation │ new    │ 1353    │ 1303-1366 │ -           │ 2907    │ 87           │ 48         │
+│ 5 │ production orders │ navigation │ old    │ 1498    │ 1439-1628 │ -           │ 2915    │ 87           │ 48         │
+└───┴───────────────────┴────────────┴────────┴─────────┴───────────┴─────────────┴─────────┴──────────────┴────────────┘

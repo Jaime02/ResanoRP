@@ -2,7 +2,7 @@
 
 What was made faster, why it works, how it was checked and what was tried and dropped. The migration itself and the
 first benchmark are in `docs/powersync-migration.md` (§10 and §11); this file is about the live queries and the page
-loads built on them. Dates are 2026-11-13 to 2026-11-14, apart from §9 (2026-12-07).
+loads built on them. Dates are 2026-11-13 to 2026-11-14, apart from §9 (2026-12-07) and §10 (2026-12-11 to 2026-12-12).
 
 ## 1. Where the time goes
 
@@ -200,6 +200,17 @@ Details, numbers and the benchmark setup are in `docs/powersync-migration.md` §
   (§9).
 - Before calling a variant faster, run an unchanged copy of the current query beside it: the same query varies by 10–20%
   between runs.
+- A first load from Postgres only reads fewer rows if the filter is on the collection's own columns. A filter that needs
+  a sum or a join runs in JavaScript over every row. When such a filter decides what a page shows, store the value in a
+  column (§10).
+- Before building one, count what the own-column filter keeps on real data. "Produced more than sent" alone kept 2,092
+  orders that are never sent, so the part's coating had to be stored on the order too (§10).
+- On a server, or before any table has loaded, an inner join loads the joined table whole. Use a left join where the
+  query allows it, and run joins that only some filters read only when those filters are set (§10).
+- A loader must also preload the queries a component builds from the preloaded rows (`preloadSellOrder`,
+  `preloadPartProductionHistory`). Otherwise the page arrives incomplete and fills in only after hydrating (§10).
+- A control repeated on every row that runs its own query (a combobox) sends one Postgres request per row until
+  PowerSync has the table, and runs one more live query per row after that. Query only once it opens (§10).
 
 ## 9. Production orders: the Referencia search and one filter for the count and the rows (2026-12-07)
 
@@ -310,3 +321,170 @@ filter, and might gain from starting from the parts; not measured.
 `benchmark/tools/query-bench/setup.ts` mocks `isPowerSynced`, `untilPowerSynced` and `usePowerSynced`, without which
 the production orders hook returns no query. To measure variants, copy the query file next to it, change the copy and
 import both; `captureQueries` hands over the live queries a table hook builds.
+
+## 10. Production orders with rows from the server (2026-12-11 to 2026-12-12)
+
+The goal was the production orders list arriving with its rows, as the other lists do. Its first loader was dropped
+after runs 56–57: a server render spent about 1.5 s of CPU in TanStack DB, and the app process serves the JavaScript
+too, so every other request waited meanwhile (`docs/ssr.md`).
+
+### Where the server time went
+
+Not in the number of requests: loading each table whole, in one request, took as long as the 25 subset requests. The
+time went in rows. A cold server loaded about 34,500 rows (`production_order` and `part` twice each, and every
+`part_production`) to show 10 of the 48 unproduced Órdenes de producción out of 2,761. There were three causes:
+
+1. **The status needs a sum.** Every status reads the produced quantity, a `groupBy` over `part_production`, which
+   Postgres cannot answer as a subset. So every production and every order was loaded, and the status was worked out
+   in JavaScript.
+2. **An inner join on empty collections loads the joined table whole.** For an inner join TanStack DB makes the main
+   collection the active side only if it holds fewer rows than the joined one when the query compiles
+   (`getActiveSource`). On the server both are empty, so it takes the joined side: it loads `part` whole, then looks up
+   the Órdenes de producción of every one of them. A left join always keeps the main side active.
+3. **Joins that only some statuses read ran for all of them.** The Artículo, its Tratamientos and the sent and
+   received quantities matter only for Completado, En tratamiento and Pendiente de tratamiento.
+
+### What worked
+
+- **A stored total: `production_order.totalProducedQuantity`.** A trigger on `part_production` keeps it up to date
+  (migration `20261211232417_production_order_total_produced_quantity`). The status candidates (Pendiente, En
+  producción, Eliminado) are now conditions on the order's own columns. `loadTableSubset` translates them, including a
+  comparison of two integer columns (`src/db/functions/table-subset.ts`; Postgres and TanStack DB both give null when
+  either side is null). So Postgres returns only the unproduced orders. Rows loaded: 34.5k → 13.2k.
+- **Join only what the filter reads.** The inner join with the Artículo and the sent and received sums now run only
+  when the status filter has Completado, En tratamiento or Pendiente de tratamiento (`TREATMENT_STATUSES`). The other
+  status joins are left joins, so the order stays the active side. Rows loaded: 13.2k → 6,783 in 25 requests. A warm
+  server render went from 702 ms wall and 953 ms CPU to 95 ms and 109 ms.
+- **The browser gains too.** `query-bench` gave the same rows in all 28 production order states. Times with every
+  table in memory, before → after, in ms:
+
+  | State                    | Before | After |
+  | ------------------------ | ------ | ----- |
+  | default page             | 165    | 62    |
+  | no filters               | 171    | 123   |
+  | Completado               | 400    | 326   |
+  | En tratamiento           | 231    | 191   |
+  | Pendiente de tratamiento | 260    | 174   |
+  | Pedido eliminado         | 302    | 115   |
+  | every status             | 428    | 343   |
+
+- **The loader is back, without streaming** (`src/routes/production-order/index.tsx`). It calls `loadLiveQueryRows`,
+  which returns the rows of `productionOrderTableQueries` by name. Unlike `preloadLiveQueries`, the browser does not
+  run those queries from Postgres meanwhile, as that read whole tables. The table shows the server's rows until
+  PowerSync has brought its tables and both the count and the rows queries are ready. Waiting for just one of the two
+  queries made the skeleton flash when PowerSync arrived. Meanwhile every action works except "Eliminar": assigning
+  inserts into a collection that need not be loaded, and unassigning and restoring call tRPC, but a delete needs the row
+  in the production order collection, which only PowerSync fills.
+- **A virtualized table now renders on the server** (`src/components/table/virtualized-rows.tsx`). It used to render
+  0 rows there, for two reasons:
+  - react-virtual measures the viewport, and a server has none. `initialRect` (1080 px) gives the server render and the
+    first browser render the same rows.
+  - On hydration the rows mount with their tbody, and React sets the tbody's ref only after the rows' layout effects
+    run. So the virtualizer found no scroll element and showed no rows until something else rendered the table again.
+    An effect now renders once more when the scroll element is missing.
+- **Result.** Runs 58–59 (`benchmark/README.md`), plus a first-rows probe that loaded each stack 5 times cold and then
+  swapped the stacks. The rows show at 249 ms instead of 1,668 ms. The "Asignar" buttons appear at 1,830 ms instead of
+  1,668 ms, because hydration waits for the server's rows (hydrated at 470 instead of 286 ms) and PowerSync starts
+  after it. Each load sends 312 KB more. Kept.
+- **The actions with the server's rows.** In runs 58–59 the table was read-only until PowerSync. It now shows the
+  "Asignar" buttons with the server's rows, and only "Eliminar" waits. Runs 60–61, against the read-only build, both
+  with every loader: a cold load is done at 548 ms instead of 1,839 ms (warm 429 instead of 1,768), as nothing on
+  screen changes when PowerSync arrives. The cost: each row's machine combobox queries the machines with its own
+  filters, closed or not, and before PowerSync every one of those queries goes to Postgres. That is about 20 requests at
+  hydration, 206 KB more per load, and hydration 67 ms later. Navigation came out 54 ms slower too, though it runs the
+  same code in both builds.
+- **The machine combobox loads on open** (`src/components/combobox/machine.tsx`). It queries the machines only once it
+  opens, or when it shows a chosen machine (the Máquina filters). The shared `Combobox` reports `onOpenChange` for it.
+  Runs 62–63: a cold load is done at 519 ms instead of 550 (warm 396 instead of 413), with 121 KB less sent. Navigating
+  to the page takes 1,340 ms instead of 1,488, as the closed comboboxes no longer run their queries in memory either.
+
+### The same lesson on the sell order page (2026-12-12)
+
+Its loader preloaded the sell order but not the production statuses of its lines. So the server's page showed each line
+without its status, and the browser loaded the statuses after hydrating, in about 25 small requests. `preloadSellOrder`
+(`src/queries/sell-order.ts`) now preloads the sell order, then builds the status query from the ids of its lines,
+exactly as the table does, and preloads that too. Runs 60–61: done at 84 ms cold instead of 415 ms (warm 66 instead of
+294), with the same hydration time and bytes.
+
+### What did not work
+
+- **Sync stream priorities.** A page already subscribes only to its own tables. The client also marks a stream synced
+  only when a checkpoint is complete, so a priority cannot bring one table sooner.
+- **Fewer requests.** Loading each table whole took the same time as the subset requests. Only the row count matters.
+- **A left join for the sort's Artículo.** It saved about 30 ms of the server render, but made the broad browser views
+  up to 40% slower (no filters: 147 → 240 ms in memory), so it stays an inner join. Because of it, the server still
+  loads `part` whole (3,647 rows) and the 2,761 orders it looks up.
+- **Always left-joining the Artículo for the statuses.** The treatment statuses got 15–20% slower in memory, so the
+  join only runs for them.
+- **Running the count and the rows queries one after the other on the server.** No gain.
+- **Streaming the rows** (runs 56–57). The CPU blocks the same process that serves the JavaScript, so the page did not
+  hydrate sooner.
+
+### Traps of the stored total
+
+- The trigger is `ENABLE ALWAYS`. The test seed, the environment reset, the RAIO import and `benchmark/anonymize.sql`
+  write in replica mode (`session_replication_role = replica`), which skips ordinary triggers.
+- PowerSync does not send an added column for rows that are not updated (default replica identity), so the migration
+  updates every row, including those whose total stays at 0.
+- The column is not called `producedQuantity`. `machine.stopProductionOrder` receives a `producedQuantity` (the
+  quantity of that stop), and the audit check matches each input key to a column of a written row. A mutation that
+  writes `part_production` also declares `production_order` in `.meta({ writes })`, because the trigger writes it.
+- `reset-env` builds the database from the migrations, not with `drizzle-kit push`: push only knows `schema.ts`, which
+  has no triggers.
+- The other readers of the produced quantity still add up `part_production`: the produced quantity hook, the status
+  fields, the detail page, machine and part. They were not moved. Treatment reads the stored totals (below).
+
+### Measuring a table that turns editable
+
+The benchmark's "data ms" restarts whenever the table's text changes. A read-only table gains the "Asignar" text when
+PowerSync arrives, so its "data ms" is the PowerSync time (1,909 ms with the loader against 1,768 ms without, in the
+pair average) and does not show the earlier rows. The first-rows probe recorded the first frame that showed rows and
+no skeleton, and the first frame that showed "Asignar".
+
+### Treatment: two more stored totals and a coated flag (2026-12-12)
+
+Before, both treatment queries waited until PowerSync had brought ten tables. Pendiente took every production order of
+a coated part and added up its `part_production` and `treatment_shipment` rows. En tratamiento took every shipment ever
+sent, with its receptions, and kept the ones not fully received. Postgres could not answer either: the coated parts
+(281) and the shipments are more keys than a browser lookup may use (`MAX_LOOKUP_KEYS`, 100).
+
+Migration `20261212114537_treatment_totals` adds three columns, each kept by a trigger like `totalProducedQuantity`:
+
+- `production_order.totalSentQuantity`, the sum of its shipments.
+- `treatment_shipment.totalReceivedQuantity`, the sum of its receptions.
+- `production_order.needsTreatment`, whether its part has a coating. It is set when an order is inserted or changes its
+  part, and rewritten for every order of a part that gains or loses its coating (`part.update`, `coating.delete`).
+
+The totals alone were not enough. "Produced more than sent" also kept 2,092 orders of parts without a coating, which are
+never sent, and the coating is a column of another table. Without the flag, only the server could have answered
+Pendiente, as it has no key cap. That was rejected: it would show the server's rows until PowerSync arrived, run a
+second query in the browser, and leave in-app navigation waiting.
+
+Now Pendiente filters on `needsTreatment`, `totalProducedQuantity > totalSentQuantity` and `deletedAt`, and En
+tratamiento on `totalReceivedQuantity < quantity`. Postgres answers both directly: 0 orders and 3 shipments in the
+benchmark's data. Neither waits for PowerSync, and the route loader preloads both, and the history of the day (`preloadTreatmentHistory`: its
+receptions, then the shipments sent or received that day). The history defaults to the server's day (`docs/ssr.md`). En tratamiento now lists only the
+shipments with parts out, so a partly received batch no longer shows its received shipments until the rest comes back.
+
+Result (runs 64–65): the data shows at 126 ms cold instead of 2,007 (warm 86 instead of 1,844), and 258 ms instead of
+1,787 on navigation. The data now arrives before hydration (419 ms instead of 332), and 33 KB less is sent.
+
+Traps, beyond those of `totalProducedQuantity`:
+
+- The shipment trigger only fires on an insert, a delete or an update of `quantity` or `productionOrderId`. Otherwise
+  the reception trigger, which updates the shipment, would rewrite the production order on every reception, and
+  PowerSync would send that row again.
+- The coating trigger only runs when the coating goes from none to some or back (`WHEN`), so a part edit that keeps it
+  writes nothing.
+- The order trigger locks its part (`FOR SHARE`) before it reads the coating
+  (`20261212134350_production_order_needs_treatment_lock`). Without the lock, an order created while its part got a
+  coating kept `needsTreatment` false: neither write waited for the other.
+- `treatment.send`, `treatment.deleteShipment`, `part.update` and `coating.delete` declare `production_order`, and
+  `treatment.receive` and `treatment.deleteReception` declare `treatment_shipment`. `treatment.sendPart` does not: its
+  shipment has no production order, and CI fails on a declared table no test sees written.
+
+### Open
+
+- The production panel (0.65 s in runs 58–59) was not investigated.
+- The production order statuses (En tratamiento, Pendiente de tratamiento) still add up the shipments and receptions.
+  They could read the stored totals.

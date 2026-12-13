@@ -1,10 +1,9 @@
 import type { InitialQueryBuilder } from "@tanstack/react-db";
-import { useLiveQuery, inArray, isNull, not, eq, materialize, sum } from "@tanstack/react-db";
+import { useLiveQuery, inArray, isNull, not, eq } from "@tanstack/react-db";
 import { useMemo } from "react";
 
 import machineCollection from "@/collections/machine";
 import machineProductionOrderQueueCollection from "@/collections/machine-production-order-queue";
-import partProductionCollection from "@/collections/part-production";
 import productionOrderCollection from "@/collections/production-order";
 import { isMachineCompatible } from "@/lib/machine";
 import { optionalLiveQuery } from "@/lib/preload-live-queries";
@@ -101,13 +100,6 @@ export function machineProductionOrderQueueQuery(machineId: number) {
         .select(({ productionOrder }) => ({
           ...productionOrder,
           ...productionOrderSummaryFields(q, productionOrder),
-          producedQuantity: materialize(
-            q
-              .from({ partProduction: partProductionCollection })
-              .where(({ partProduction }) => eq(partProduction.productionOrderId, productionOrder.id))
-              .select(({ partProduction }) => ({ producedQuantity: sum(partProduction.quantity) }))
-              .findOne(),
-          ),
         }))
         .orderBy(({ machineProductionOrderQueue }) => machineProductionOrderQueue.timestamp, "desc"),
   };

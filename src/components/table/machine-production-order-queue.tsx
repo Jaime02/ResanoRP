@@ -14,6 +14,7 @@ import { Button } from "@/components/ui/button";
 import { ModelActions } from "@/components/ui/model-actions";
 import { PendingScope } from "@/components/ui/pending-scope";
 import { useAppContext } from "@/contexts/app-context";
+import { getProductionOrderPendingQuantity } from "@/lib/production-order";
 import { serializeProductionOrder } from "@/lib/serializers";
 import {
   BUTTON_MOVE_PRODUCTION_ORDER_TO_QUEUE_START_TEST_ID,
@@ -107,14 +108,10 @@ export default function TableMachineProductionOrderQueue({
       columnHelper.accessor("quantity", {
         header: QUANTITY_LABEL,
       }),
-      columnHelper.accessor(
-        (row) =>
-          row.quantity !== null ? Math.max(row.quantity - (row.producedQuantity?.producedQuantity ?? 0), 0) : undefined,
-        {
-          header: STATUS_PENDING_LABEL,
-          id: "pendingQuantity",
-        },
-      ),
+      columnHelper.accessor((row) => getProductionOrderPendingQuantity(row.quantity, row.totalProducedQuantity), {
+        header: STATUS_PENDING_LABEL,
+        id: "pendingQuantity",
+      }),
       summaryColumns.dimension,
       summaryColumns.delivery,
       columnHelper.display({

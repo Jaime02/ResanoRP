@@ -668,7 +668,7 @@ export const mockSellOrderLines: Array<BaseSellOrderLine> = [
     sellOrderId: 2,
   },
   {
-    // Client 1, part 1. Delivered with quantity=40 in the delivery note line 3, delivery note 3
+    // Client 1, part 1. Fully served in delivery note line 6, delivery note 4
     deletedAt: null,
     description: null,
     id: 4,
@@ -676,12 +676,12 @@ export const mockSellOrderLines: Array<BaseSellOrderLine> = [
     partPrice: "9.99",
     partReferenceId: 2,
     pendingQuantity: 0,
-    quantity: 30,
+    quantity: 7,
     requestedDeliveryDate: null,
     sellOrderId: 3,
   },
   {
-    // Client 1, part 1. Served partially in delivery note line 3
+    // Client 1, part 1. Served partially in delivery note lines 3, 4 and 5
     deletedAt: null,
     description: null,
     id: 5,
@@ -689,7 +689,7 @@ export const mockSellOrderLines: Array<BaseSellOrderLine> = [
     partPrice: "10.5",
     partReferenceId: 1,
     pendingQuantity: 5,
-    quantity: 10,
+    quantity: 478,
     requestedDeliveryDate: null,
     sellOrderId: 4,
   },
@@ -757,14 +757,14 @@ export const mockSellOrderLines: Array<BaseSellOrderLine> = [
     sellOrderId: 2,
   },
   {
-    // Described by hand, without an Artículo. In the deleted sell order 6 and served, so no list of pending lines shows it
+    // Described by hand, without an Artículo. In the deleted sell order 6, so no list of pending lines shows it
     deletedAt: null,
     description: "Id 11, described by hand",
     id: 11,
     notes: null,
     partPrice: "4",
     partReferenceId: null,
-    pendingQuantity: 0,
+    pendingQuantity: 2,
     quantity: 2,
     requestedDeliveryDate: null,
     sellOrderId: 6,
@@ -1068,7 +1068,9 @@ export const mockBlueprints: Array<BaseBlueprint> = [
   },
 ];
 
-export const mockProductionOrders: Array<BaseProductionOrder> = [
+export const mockProductionOrderRows: Array<
+  Omit<BaseProductionOrder, "needsTreatment" | "totalProducedQuantity" | "totalSentQuantity">
+> = [
   {
     // Status: Completed
     createdAt: new Date(MOCK_INITIAL_DATE.getTime() - DAY_IN_MS * 3),
@@ -1321,7 +1323,7 @@ const MOCK_TREATMENT_BATCH_2_SENT_AT = new Date(MOCK_INITIAL_DATE.getTime() - DA
 
 // Batch 1 came fully back. Batch 2 is still out, partially received. Production order 3 is in both batches, and its
 // production order 5 is still running on a machine. Production order 1 sent and got back more parts than it produced
-export const mockTreatmentShipments: Array<BaseTreatmentShipment> = [
+export const mockTreatmentShipmentRows: Array<Omit<BaseTreatmentShipment, "totalReceivedQuantity">> = [
   { id: 1, partId: 1, productionOrderId: 1, quantity: 17, sentAt: MOCK_TREATMENT_BATCH_1_SENT_AT },
   { id: 2, partId: 2, productionOrderId: 3, quantity: 2, sentAt: MOCK_TREATMENT_BATCH_1_SENT_AT },
   { id: 3, partId: 2, productionOrderId: 3, quantity: 5, sentAt: MOCK_TREATMENT_BATCH_2_SENT_AT },
@@ -1343,6 +1345,29 @@ export const mockTreatmentReceptions: Array<BaseTreatmentReception> = [
   },
   { id: 3, quantity: 2, receivedAt: new Date(MOCK_INITIAL_DATE.getTime() - HOUR_IN_MS * 3), treatmentShipmentId: 3 },
 ];
+
+const sumQuantities = (rows: Array<{ quantity: number }>) => rows.reduce((total, { quantity }) => total + quantity, 0);
+
+// What the treatment_reception trigger adds up when the seed inserts mockTreatmentReceptions
+export const mockTreatmentShipments: Array<BaseTreatmentShipment> = mockTreatmentShipmentRows.map((shipment) => ({
+  ...shipment,
+  totalReceivedQuantity: sumQuantities(
+    mockTreatmentReceptions.filter(({ treatmentShipmentId }) => treatmentShipmentId === shipment.id),
+  ),
+}));
+
+// What the triggers keep: the part_production and treatment_shipment totals the seed adds up as it inserts them, and
+// whether its part has a coating
+export const mockProductionOrders: Array<BaseProductionOrder> = mockProductionOrderRows.map((productionOrder) => ({
+  ...productionOrder,
+  needsTreatment: mockParts.find(({ id }) => id === productionOrder.partId)?.coatingId != null,
+  totalProducedQuantity: sumQuantities(
+    mockPartProduction.filter(({ productionOrderId }) => productionOrderId === productionOrder.id),
+  ),
+  totalSentQuantity: sumQuantities(
+    mockTreatmentShipments.filter(({ productionOrderId }) => productionOrderId === productionOrder.id),
+  ),
+}));
 
 // Orden de producción 1 passes its only check, 5 mixes failed and passed Características over several checks (one of
 // 0 units), 3 has none yet, and 6 has no Características to check

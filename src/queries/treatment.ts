@@ -1,11 +1,11 @@
-import { and, eq, gte, inArray, isNull, lte, materialize, not, or, sum, useLiveQuery } from "@tanstack/react-db";
-import type { InitialQueryBuilder, Ref } from "@tanstack/react-db";
+import { and, eq, gt, gte, inArray, isNull, lt, lte, materialize, or, useLiveQuery } from "@tanstack/react-db";
+import type { DbClient, InitialQueryBuilder, Ref } from "@tanstack/react-db";
 import { useMemo } from "react";
+import { z } from "zod";
 
 import clientCollection from "@/collections/client";
 import coatingCollection from "@/collections/coating";
 import partCollection from "@/collections/part";
-import partProductionCollection from "@/collections/part-production";
 import partReferenceCollection from "@/collections/part-reference";
 import productionOrderCollection from "@/collections/production-order";
 import sellOrderCollection from "@/collections/sell-order";
@@ -13,7 +13,8 @@ import sellOrderLineCollection from "@/collections/sell-order-line";
 import treatmentReceptionCollection from "@/collections/treatment-reception";
 import treatmentShipmentCollection from "@/collections/treatment-shipment";
 import { endOfAppDay, startOfAppDay } from "@/lib/dates";
-import { usePowerSynced } from "@/lib/use-power-synced";
+import { optionalLiveQuery, preloadLiveQueries, preloadLiveQueryRows } from "@/lib/preload-live-queries";
+import { requiredIdSchema } from "@/schemas";
 import type { TProductionOrder } from "@/schemas/production-order";
 
 function treatmentPart(q: InitialQueryBuilder, owner: Ref<{ partId: number }>) {
@@ -84,77 +85,49 @@ function productionOrderSellOrderLine(q: InitialQueryBuilder, productionOrder: R
   };
 }
 
-// The tables the pending and the unfiltered batch queries read, synced together so they arrive in one request
-const TREATMENT_COLLECTIONS = [
-  clientCollection,
-  coatingCollection,
-  partCollection,
-  partProductionCollection,
-  partReferenceCollection,
-  productionOrderCollection,
-  sellOrderCollection,
-  sellOrderLineCollection,
-  treatmentReceptionCollection,
-  treatmentShipmentCollection,
-];
+// Only the stored columns of the Orden de producción filter it, so Postgres answers the pending ones alone
+export function treatmentPendingProductionOrdersQuery() {
+  return {
+    queryKey: ["treatmentPendingProductionOrders"],
+    query: (q: InitialQueryBuilder) =>
+      q
+        .from({ productionOrder: productionOrderCollection })
+        .where(({ productionOrder }) =>
+          and(
+            isNull(productionOrder.deletedAt),
+            eq(productionOrder.needsTreatment, true),
+            gt(productionOrder.totalProducedQuantity, productionOrder.totalSentQuantity),
+          ),
+        )
+        .orderBy(({ productionOrder }) => productionOrder.id)
+        .select(({ productionOrder }) => ({
+          ...productionOrder,
+          part: treatmentPart(q, productionOrder),
+          ...productionOrderSellOrderLine(q, productionOrder),
+        })),
+  };
+}
 
 export function useQueryTreatmentPendingProductionOrders() {
-  // Every Production Order of a coated part, which Postgres cannot look up by so many keys
-  const isPowerSynced = usePowerSynced(TREATMENT_COLLECTIONS);
-  const { data, ...rest } = useLiveQuery((q) => (isPowerSynced ? pendingProductionOrdersQuery(q) : undefined));
+  const { data, ...rest } = useLiveQuery(treatmentPendingProductionOrdersQuery());
 
   const pendingProductionOrders = useMemo(
     () =>
-      (data ?? [])
+      data
         .filter(
           (productionOrder) =>
             productionOrder.sellOrderLine?.deletedAt == null &&
             productionOrder.sellOrderLine?.sellOrder?.deletedAt == null,
         )
-        .map((productionOrder) => {
-          const producedQuantity = productionOrder.producedQuantity?.producedQuantity ?? 0;
-          const sentQuantity = productionOrder.sentQuantity?.sentQuantity ?? 0;
-          return {
-            ...productionOrder,
-            producedQuantity,
-            sentQuantity,
-            unsentQuantity: producedQuantity - sentQuantity,
-          };
-        })
-        .filter((productionOrder) => productionOrder.unsentQuantity > 0),
+        .map((productionOrder) => ({
+          ...productionOrder,
+          producedQuantity: productionOrder.totalProducedQuantity,
+          sentQuantity: productionOrder.totalSentQuantity,
+          unsentQuantity: productionOrder.totalProducedQuantity - productionOrder.totalSentQuantity,
+        })),
     [data],
   );
-  return { ...rest, data: pendingProductionOrders, isLoading: rest.isLoading || !isPowerSynced };
-}
-
-function pendingProductionOrdersQuery(q: InitialQueryBuilder) {
-  return q
-    .from({ productionOrder: productionOrderCollection })
-    .innerJoin({ pendingPart: partCollection }, ({ productionOrder, pendingPart }) =>
-      eq(productionOrder.partId, pendingPart.id),
-    )
-    .where(({ productionOrder }) => isNull(productionOrder.deletedAt))
-    .where(({ pendingPart }) => not(isNull(pendingPart.coatingId)))
-    .orderBy(({ productionOrder }) => productionOrder.id)
-    .select(({ productionOrder }) => ({
-      ...productionOrder,
-      part: treatmentPart(q, productionOrder),
-      ...productionOrderSellOrderLine(q, productionOrder),
-      producedQuantity: materialize(
-        q
-          .from({ partProduction: partProductionCollection })
-          .where(({ partProduction }) => eq(partProduction.productionOrderId, productionOrder.id))
-          .select(({ partProduction }) => ({ producedQuantity: sum(partProduction.quantity) }))
-          .findOne(),
-      ),
-      sentQuantity: materialize(
-        q
-          .from({ treatmentShipment: treatmentShipmentCollection })
-          .where(({ treatmentShipment }) => eq(treatmentShipment.productionOrderId, productionOrder.id))
-          .select(({ treatmentShipment }) => ({ sentQuantity: sum(treatmentShipment.quantity) }))
-          .findOne(),
-      ),
-    }));
+  return { ...rest, data: pendingProductionOrders };
 }
 export type TTreatmentPendingProductionOrder = ReturnType<
   typeof useQueryTreatmentPendingProductionOrders
@@ -163,43 +136,25 @@ export type TTreatmentPendingProductionOrder = ReturnType<
 interface TTreatmentBatchesQueryProps {
   partId?: number | null;
   date?: Date | null;
-  enabled?: boolean;
+  // Only the shipments with parts still out, which Postgres answers alone by their stored received total
+  pending?: boolean;
 }
 
-export function useQueryTreatmentBatches({
+export function treatmentBatchesQuery({
   partId = null,
   date = null,
-  enabled = true,
-}: TTreatmentBatchesQueryProps = {}) {
-  const { data: receptionsOfDate } = useLiveQuery({
-    queryKey: ["treatment-receptions-of-date", date?.getTime(), enabled],
-    query: (q) =>
-      enabled && date != null
-        ? q
-            .from({ treatmentReception: treatmentReceptionCollection })
-            .where(({ treatmentReception }) =>
-              and(
-                gte(treatmentReception.receivedAt, startOfAppDay(date)),
-                lte(treatmentReception.receivedAt, endOfAppDay(date)),
-              ),
-            )
-        : undefined,
-  });
-  const receivedShipmentIds = useMemo(
-    () => [...new Set((receptionsOfDate ?? []).map((treatmentReception) => treatmentReception.treatmentShipmentId))],
-    [receptionsOfDate],
-  );
-
-  // Without filters it reads every shipment, which Postgres cannot look up the Production Orders of by so many keys
-  const isPowerSynced = usePowerSynced(TREATMENT_COLLECTIONS);
-  const canQuery = isPowerSynced || partId != null || date != null;
-
-  // shortcut: without filters it loads every shipment ever sent to find the pending ones, store a received flag once it grows too large
-  const { data, ...rest } = useLiveQuery({
-    queryKey: ["treatment-batches", partId, date?.getTime(), receivedShipmentIds, enabled, canQuery],
-    query: (q) => {
-      if (!enabled || !canQuery) return undefined;
+  pending = false,
+  receivedShipmentIds = [],
+}: TTreatmentBatchesQueryProps & { receivedShipmentIds?: Array<number> } = {}) {
+  return {
+    queryKey: ["treatment-batches", partId, date?.getTime(), pending, receivedShipmentIds],
+    query: (q: InitialQueryBuilder) => {
       let query = q.from({ treatmentShipment: treatmentShipmentCollection });
+      if (pending) {
+        query = query.where(({ treatmentShipment }) =>
+          lt(treatmentShipment.totalReceivedQuantity, treatmentShipment.quantity),
+        );
+      }
       if (partId != null) {
         query = query.where(({ treatmentShipment }) => eq(treatmentShipment.partId, partId));
       }
@@ -237,22 +192,64 @@ export function useQueryTreatmentBatches({
           ),
         }));
     },
-  });
+  };
+}
+
+function treatmentReceptionsOfDateQuery(date: Date) {
+  return {
+    queryKey: ["treatment-receptions-of-date", date.getTime()],
+    query: (q: InitialQueryBuilder) =>
+      q
+        .from({ treatmentReception: treatmentReceptionCollection })
+        .where(({ treatmentReception }) =>
+          and(
+            gte(treatmentReception.receivedAt, startOfAppDay(date)),
+            lte(treatmentReception.receivedAt, endOfAppDay(date)),
+          ),
+        ),
+  };
+}
+
+// Sorted, so the loader and the hook build the same batches query from the same receptions
+function getReceivedShipmentIds(receptions: Array<{ treatmentShipmentId: number }>) {
+  return [...new Set(receptions.map(({ treatmentShipmentId }) => treatmentShipmentId))].sort((a, b) => a - b);
+}
+
+const receptionsOfDateSchema = z.array(z.object({ treatmentShipmentId: requiredIdSchema }));
+
+/** Preloads the history of a day: its receptions, then the shipments sent or received that day, as the hook does */
+export async function preloadTreatmentHistory(dbClient: DbClient, date: Date) {
+  const receptions = receptionsOfDateSchema.safeParse(
+    await preloadLiveQueryRows(dbClient, treatmentReceptionsOfDateQuery(date)),
+  );
+  if (!receptions.success) return;
+  await preloadLiveQueries(dbClient, [
+    treatmentBatchesQuery({ date, receivedShipmentIds: getReceivedShipmentIds(receptions.data) }),
+  ]);
+}
+
+export function useQueryTreatmentBatches({
+  partId = null,
+  date = null,
+  pending = false,
+  enabled = true,
+}: TTreatmentBatchesQueryProps & { enabled?: boolean } = {}) {
+  const { data: receptionsOfDate } = useLiveQuery(
+    optionalLiveQuery(enabled && date != null ? treatmentReceptionsOfDateQuery(date) : undefined),
+  );
+  const receivedShipmentIds = useMemo(() => getReceivedShipmentIds(receptionsOfDate ?? []), [receptionsOfDate]);
+
+  const { data, ...rest } = useLiveQuery(
+    optionalLiveQuery(enabled ? treatmentBatchesQuery({ partId, date, pending, receivedShipmentIds }) : undefined),
+  );
 
   const batches = useMemo(() => {
-    const shipmentsBySentAt = new Map<
-      number,
-      Array<NonNullable<typeof data>[number] & { receivedQuantity: number; pendingQuantity: number }>
-    >();
+    const shipmentsBySentAt = new Map<number, Array<NonNullable<typeof data>[number] & { pendingQuantity: number }>>();
     for (const treatmentShipment of data ?? []) {
-      const receivedQuantity = treatmentShipment.treatmentReceptions.reduce(
-        (total, treatmentReception) => total + treatmentReception.quantity,
-        0,
-      );
       const sentAt = treatmentShipment.sentAt.getTime();
       shipmentsBySentAt.set(sentAt, [
         ...(shipmentsBySentAt.get(sentAt) ?? []),
-        { ...treatmentShipment, receivedQuantity, pendingQuantity: treatmentShipment.quantity - receivedQuantity },
+        { ...treatmentShipment, pendingQuantity: treatmentShipment.quantity - treatmentShipment.totalReceivedQuantity },
       ]);
     }
     return [...shipmentsBySentAt.entries()]
@@ -263,7 +260,7 @@ export function useQueryTreatmentBatches({
       }))
       .sort((a, b) => b.sentAt.getTime() - a.sentAt.getTime());
   }, [data]);
-  return { ...rest, data: batches, isLoading: rest.isLoading || (enabled && !canQuery) };
+  return { ...rest, data: batches };
 }
 export type TTreatmentBatch = ReturnType<typeof useQueryTreatmentBatches>["data"][number];
 export type TTreatmentBatchShipment = TTreatmentBatch["treatmentShipments"][number];
