@@ -4,12 +4,14 @@ import path from "node:path";
 import { TRPCError } from "@trpc/server";
 import { and, eq, isNotNull } from "drizzle-orm";
 
+import { AdvisoryLock, takeAdvisoryLock } from "@/db/functions/advisory-lock";
 import { getClientById } from "@/db/functions/client";
-import { getCoatingById } from "@/db/functions/coating";
+import { assertCoatingIsNotDeleted, getCoatingById } from "@/db/functions/coating";
 import { getDeliveryNote } from "@/db/functions/delivery-note";
 import { getDeliveryNoteLine } from "@/db/functions/delivery-note-line";
 import { assertMaterialIsActive } from "@/db/functions/material";
-import { getActivePartSetsUsingPart, getPartById } from "@/db/functions/part";
+import { getActivePartSetsUsingPart, getDeletedComponentsOfPart, getPartById } from "@/db/functions/part";
+import { getPartsForCopy } from "@/db/functions/part-copy";
 import { getPartReferenceById } from "@/db/functions/part-reference";
 import { getSellOrderById } from "@/db/functions/sell-order";
 import { getSellOrderLineById } from "@/db/functions/sell-order-line";
@@ -31,10 +33,10 @@ import { getPartTagName, getTagSellOrder, PartTagSource } from "@/lib/part-tag";
 import type { TTagSellOrder } from "@/lib/part-tag";
 import logger from "@/logging/logger";
 import { LogMessages } from "@/logging/types";
-import { PART_IN_ACTIVE_SETS_ERROR_MESSAGE } from "@/messages/part";
+import { PART_IN_ACTIVE_SETS_ERROR_MESSAGE, PART_SET_HOLDS_DELETED_PARTS_ERROR_MESSAGE } from "@/messages/part";
 import { requiredIdObjectSchema } from "@/schemas";
 import { printTagPartSchema } from "@/schemas/delivery-note-line";
-import { createPartFormDataSchema, updatePartSchema } from "@/schemas/part";
+import { createPartFormDataSchema, tablePartStateSchema, updatePartSchema } from "@/schemas/part";
 import { tagPrintIdSchema } from "@/schemas/printer";
 import { sanitizePath } from "@/schemas/utils";
 import { router, adminProcedure, procedure } from "@/trpc";
@@ -53,6 +55,10 @@ function createPartFolder(part: { id: number; description: string }, createdPath
 }
 
 export default router({
+  copy: procedure
+    .meta({ writes: [] })
+    .input(tablePartStateSchema.pick({ filters: true }))
+    .query(async ({ ctx, input }) => getPartsForCopy(input, ctx.db)),
   createWithPartReference: adminProcedure
     .meta({ writes: [dbTableBlueprint, dbTablePart, dbTablePartMaterial, dbTablePartPrice, dbTablePartReference] })
     .input(createPartFormDataSchema)
@@ -62,6 +68,9 @@ export default router({
           try {
             const { blueprint, fileName, clientDescription, clientId, reference, materialIds, prices, ...partData } =
               input;
+            if (partData.coatingId !== null) {
+              await assertCoatingIsNotDeleted(partData.coatingId, tx);
+            }
             const newPart = (await tx.insert(dbTablePart).values(partData).returning()).at(0);
             if (!newPart) {
               throw new TRPCError({ code: "INTERNAL_SERVER_ERROR", message: "Error al crear el Artículo" });
@@ -106,6 +115,9 @@ export default router({
     .mutation(async ({ ctx, input }) =>
       ctx.db.transaction(async (tx) => {
         try {
+          if (input.coatingId != null) {
+            await assertCoatingIsNotDeleted(input.coatingId, tx);
+          }
           const updatedPart = (
             await tx.update(dbTablePart).set(input).where(eq(dbTablePart.id, input.id)).returning()
           ).at(0);
@@ -124,6 +136,8 @@ export default router({
     .mutation(async ({ ctx, input }) =>
       ctx.db.transaction(async (tx) => {
         try {
+          // Otherwise this Artículo could be added to a Conjunto while it is being deleted
+          await takeAdvisoryLock(tx, AdvisoryLock.PartComponent);
           const partSetsUsingPart = await getActivePartSetsUsingPart(input.id, tx);
           if (partSetsUsingPart.length > 0) {
             throw new TRPCError({
@@ -160,6 +174,15 @@ export default router({
     .mutation(async ({ ctx, input }) =>
       ctx.db.transaction(async (tx) => {
         try {
+          // A component deleted at the same time would pass both checks
+          await takeAdvisoryLock(tx, AdvisoryLock.PartComponent);
+          const deletedComponents = await getDeletedComponentsOfPart(input.id, tx);
+          if (deletedComponents.length > 0) {
+            throw new TRPCError({
+              code: "BAD_REQUEST",
+              message: `${PART_SET_HOLDS_DELETED_PARTS_ERROR_MESSAGE} ${deletedComponents.map((component) => `"${component.description}"`).join(", ")}`,
+            });
+          }
           const restoredPart = (
             await tx
               .update(dbTablePart)

@@ -7,6 +7,7 @@ import { handleMutationError } from "@/lib/handlers";
 import { translatedEnums } from "@/lib/translations";
 import { PRODUCTION_ORDER_NOT_FOUND_MESSAGE } from "@/messages/production-order";
 import {
+  DELETED_PART_NOT_SENDABLE_MESSAGE,
   PART_WITHOUT_COATING_MESSAGE,
   PRODUCTION_ORDER_NOT_SENDABLE_MESSAGE,
   PRODUCTION_ORDER_PART_WITHOUT_COATING_MESSAGE,
@@ -42,6 +43,12 @@ export default router({
               throw new TRPCError({
                 code: "NOT_FOUND",
                 message: PRODUCTION_ORDER_NOT_FOUND_MESSAGE(item.productionOrderId),
+              });
+            }
+            if (productionOrder.part.deletedAt !== null) {
+              throw new TRPCError({
+                code: "BAD_REQUEST",
+                message: DELETED_PART_NOT_SENDABLE_MESSAGE(productionOrder.part.description),
               });
             }
             if (productionOrder.part.coatingId === null) {
@@ -90,7 +97,7 @@ export default router({
             throw new TRPCError({ code: "NOT_FOUND", message: `Artículo con ID ${input.partId} no encontrado` });
           }
           if (part.deletedAt !== null) {
-            throw new TRPCError({ code: "BAD_REQUEST", message: `El Artículo "${part.description}" está eliminado` });
+            throw new TRPCError({ code: "BAD_REQUEST", message: DELETED_PART_NOT_SENDABLE_MESSAGE(part.description) });
           }
           if (part.coatingId === null) {
             throw new TRPCError({

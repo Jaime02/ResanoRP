@@ -6,7 +6,7 @@ import PriceInput from "@/components/ui/price-input";
 import { useFormContext } from "@/form";
 import FieldLabel from "@/form/components/field-label";
 import FieldLayoutContainer from "@/form/components/field-layout-container";
-import { getLineTotalInCents } from "@/lib/prices";
+import { centsToDecimal, getLineTotalInCents } from "@/lib/prices";
 import {
   CARD_PART_PRICES_TEST_ID,
   RADIO_TABLE_PART_PRICES_TEST_ID,
@@ -101,7 +101,7 @@ export default function FormPartPriceFields({
           <PriceInput
             id={getPartPriceFieldTotalTestId(idPrefix)}
             min={-Infinity}
-            value={totalInCents === null ? null : String(totalInCents / 100)}
+            value={totalInCents === null ? null : centsToDecimal(totalInCents)}
             readOnly
           />
         </FieldLayoutContainer>

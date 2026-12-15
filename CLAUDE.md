@@ -118,6 +118,6 @@ optimization project.
 - Typecheck each oracle file after you edit it (Vitest strips types without
   checking them).
 - Oracle files: `src/tests/oracles/**/*oracle*.test.ts`. Gap check:
-  `bunx oracle-gaps --package . --source src/lib/sell-order-line.ts,src/db/functions/delivery-note-line.ts --seed 20261212`.
+  `bunx oracle-gaps --package . --source src/db/functions/coating.ts,src/db/functions/configuration.ts,src/db/functions/delivery-note-line.ts,src/db/functions/delivery-note.ts,src/db/functions/invoice.ts,src/db/functions/machine-production-order-queue.ts,src/db/functions/machine.ts,src/db/functions/material.ts,src/db/functions/part.ts,src/db/functions/production-order.ts,src/db/functions/sell-order-line.ts,src/db/functions/table-subset.ts,src/db/schema.ts,src/files/accounting-export.ts,src/form/hooks/use-sell-order.tsx,src/lib/delivery-note.ts,src/lib/machine.ts,src/lib/part-price-estimator.ts,src/lib/part-tag.ts,src/lib/prices.ts,src/lib/production-order.ts,src/lib/sell-order-line.ts,src/queries/production-order.ts,src/queries/sell-order-line.ts,src/queries/sell-order.ts,src/schemas/delivery-note.ts,src/schemas/treatment.ts,src/trpc/coating.ts,src/trpc/delivery-note-line.ts,src/trpc/delivery-note.ts,src/trpc/index.ts,src/trpc/invoice.ts,src/trpc/machine-production-order-queue.ts,src/trpc/machine.ts,src/trpc/material-lot.ts,src/trpc/part-component.ts,src/trpc/part-material.ts,src/trpc/part-price-estimator.ts,src/trpc/part.ts,src/trpc/production-order.ts,src/trpc/treatment.ts --seed 20261212`.
 
 <!-- END @tanstack/oracles -->

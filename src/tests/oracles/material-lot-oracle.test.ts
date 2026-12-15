@@ -1,0 +1,929 @@
+/*
+This oracle owns the stock of a Lote: what src/trpc/material-lot.ts lets the receipts, edits, deletions, takes and
+returns do to it, and which Lotes a new Orden de producción records as used (getPickableMaterialLotIds), checked on the
+rows and certificate files after every request to the real router.
+
+```ts
+materialLot.move({ materialLotId, quantity: -4 }) // → never leaves less than 0 when 3 remain
+materialLot.update({ id, unit: "package" }) // → the unit stays "bar" once stock moved
+materialLot.delete({ id }) // → the Lote stays while it has a movement, also one of quantity 0
+materialLot.move({ materialLotId, quantity: +1 }) // → adds nothing when the Material is deleted
+materialLot.move({ materialLotId, quantity: -1 }) // → still takes from it
+materialLot.move({ materialLotId, quantity: +5 }) // → 15 remain of the 10 received, when nothing was taken
+productionOrder.create({ partId }) // → one 0 movement per Lote with stock of its active Materiales
+materialLot.removeFromProductionOrder({ materialLotId, productionOrderId }) // → removes only those 0 movements
+```
+
+Does a Lote taken to zero and returned still keep its unit? Its movements add up to nothing, but they were counted in it.
+
+What remains of a Lote is never stored: it is the received quantity plus its movements, so an edit of the first and a
+movement can each make it negative. A Material is inactive when it or its Materia prima is deleted. A Colada is a Lote,
+which is one Colada of a Material received at once. A movement of 0 is the record that an Orden used it.
+
+Never negative: for every sequence of receipts, takes, returns and edits, what remains of each Lote is never below 0.
+Fixed by its movements: for every Lote with a movement that moved stock, its unit does not change, and for every Lote
+with any movement, it stays. No stock for the inactive: for every inactive Material, what remains of its Lotes never
+grows and it gets no new one, while a take within the stock is still accepted. Used Coladas: every new Orden records
+with quantity 0, once, each Lote with stock of its active Materiales, no other request takes a movement away, and only
+a removal takes away those of quantity 0, never one of an Orden that took from the Lote. Returns add: every return
+without an Orden to a Lote of an active Material is accepted and grows what remains by all of it, also past what was
+received, as a Lote can hold more than that.
+
+Each law is a relation between the rows before and after a request, so it holds whatever the server answers where the law
+leaves it free. The histories send every request with any quantity, the whole stock included, and delete Órdenes. The
+inactive Materiales are written straight to the database, as the app deletes none with stock. Requests sent at once run
+from an enumerated list, and only whether the law still holds is observed, as either may win.
+
+Limits: the laws leave open whether a take, a return for an Orden or an edit that keeps them is accepted (law 3's takes
+apart), what
+a use of quantity 0 does on a Lote that was not recorded at creation, whether an Orden that is deleted keeps its
+records, and what a certificate file holds after a replaced or refused
+edit: the histories run them, but only a refused deletion's certificate is checked. Whether the certificate file of a
+deleted Lote is removed is run but not checked, as no law states it. A change of unit at once with a take
+is not run, as its end does not tell which came first.
+*/
+import fs from "node:fs";
+import path from "node:path";
+
+import { differs, oracleProperty, pass, violation } from "@tanstack/oracles";
+import type { Observation } from "@tanstack/oracles";
+import { TRPCError } from "@trpc/server";
+import { eq } from "drizzle-orm";
+import fc from "fast-check";
+
+import { MaterialLotUnit } from "@/types/material-lot";
+
+const { db, getCaller, resetDatabase } = await import("./database");
+const schema = await import("@/db/schema");
+
+const UNITS = [MaterialLotUnit.Bar, MaterialLotUnit.Package];
+// Material n is of Materia prima n, and these are the Materiales of each Artículo
+const PART_MATERIALS: Record<number, Array<number>> = { 1: [1, 2], 2: [1] };
+const RECEIVED_AT = "2026-01-01";
+
+type TTable = "material" | "rawMaterial";
+type TAction =
+  | { kind: "receive"; material: number; quantity: number; unit: number; certificate: boolean }
+  | { kind: "edit"; lot: number; quantity: number; unit: number; certificate: boolean }
+  | { kind: "deleteLot"; lot: number }
+  | { kind: "move"; lot: number; quantity: number | "all"; order: number | null }
+  | { kind: "remove"; movement: number }
+  | { kind: "createOrder"; part: number }
+  | { kind: "setOrder"; order: number; deleted: boolean }
+  | { kind: "setMaterial"; table: TTable; id: number; deleted: boolean };
+
+interface TMovement {
+  order: number | null;
+  quantity: number;
+}
+interface TLot {
+  id: number;
+  material: number;
+  unit: MaterialLotUnit;
+  received: number;
+  certificate: string | null;
+  movements: Array<TMovement>;
+}
+interface TState {
+  lots: Array<TLot>;
+  orders: Array<{ id: number; deleted: boolean }>;
+  inactive: Array<number>;
+}
+
+// The action with its positions made into the rows they name
+type TRequest =
+  | Extract<TAction, { kind: "receive" | "createOrder" | "setMaterial" }>
+  | { kind: "edit"; lot: number; quantity: number; unit: number; certificate: boolean }
+  | { kind: "deleteLot"; lot: number }
+  | { kind: "move"; lot: number; quantity: number; order: number | null }
+  | { kind: "remove"; lot: number; order: number }
+  | { kind: "setOrder"; order: number; deleted: boolean };
+
+interface TStep {
+  request: TRequest | null;
+  accepted: boolean;
+  state: TState;
+}
+
+// ---- The driver ----
+
+const pick = <TItem>(items: Array<TItem>, position: number): TItem | undefined => items[position % items.length];
+const remaining = ({ received, movements }: TLot) => movements.reduce((sum, { quantity }) => sum + quantity, received);
+
+function toRequest(state: TState, action: TAction): TRequest | null {
+  switch (action.kind) {
+    case "receive":
+    case "createOrder":
+    case "setMaterial":
+      return action;
+    case "edit":
+    case "deleteLot": {
+      const lot = pick(state.lots, action.lot);
+      return lot ? { ...action, lot: lot.id } : null;
+    }
+    case "move": {
+      const lot = pick(state.lots, action.lot);
+      const order = action.order === null ? null : (pick(state.orders, action.order)?.id ?? null);
+      return lot ? { ...action, lot: lot.id, order, quantity: getQuantity(lot, action.quantity) } : null;
+    }
+    case "remove": {
+      const records = state.lots.flatMap((lot) =>
+        lot.movements.flatMap(({ order }) => (order === null ? [] : [{ lot: lot.id, order }])),
+      );
+      const record = pick(records, action.movement);
+      return record ? { kind: "remove", ...record } : null;
+    }
+    case "setOrder": {
+      const order = pick(state.orders, action.order);
+      return order ? { ...action, order: order.id } : null;
+    }
+  }
+}
+
+const getQuantity = (lot: TLot, quantity: number | "all") => (quantity === "all" ? -remaining(lot) : quantity);
+
+const certificatePath = (lotId: number) => path.join(process.env.MATERIAL_CERTIFICATE_ROOT_PATH!, `${lotId}.pdf`);
+
+function lotForm(values: { quantity: number; unit: number; certificate: boolean }, text: string) {
+  const form = new FormData();
+  form.set("receivedAt", RECEIVED_AT);
+  form.set("receivedQuantity", String(values.quantity));
+  form.set("unit", UNITS[values.unit]);
+  if (values.certificate) form.set("certificate", new File([text], "certificate.pdf"));
+  return form;
+}
+
+async function send(request: TRequest, step: number) {
+  const caller = getCaller(true);
+  switch (request.kind) {
+    case "receive": {
+      const form = lotForm(request, `step ${step}`);
+      form.set("materialId", String(request.material));
+      return caller.materialLot.create(form);
+    }
+    case "edit": {
+      const form = lotForm(request, `step ${step}`);
+      form.set("id", String(request.lot));
+      return caller.materialLot.update(form);
+    }
+    case "deleteLot":
+      return caller.materialLot.delete({ id: request.lot });
+    case "move":
+      return caller.materialLot.move({
+        materialLotId: request.lot,
+        productionOrderId: request.order,
+        quantity: request.quantity,
+      });
+    case "remove":
+      return caller.materialLot.removeFromProductionOrder({
+        materialLotId: request.lot,
+        productionOrderId: request.order,
+      });
+    case "createOrder":
+      return caller.productionOrder.create({
+        partId: request.part,
+        quantity: 1,
+        sellOrderLineId: null,
+        notes: null,
+        qualityControl: false,
+        urgent: false,
+      });
+    case "setOrder":
+      return request.deleted
+        ? caller.productionOrder.delete({ id: request.order })
+        : caller.productionOrder.restore({ id: request.order });
+    case "setMaterial": {
+      const table = request.table === "material" ? schema.dbTableMaterial : schema.dbTableRawMaterial;
+      return db
+        .update(table)
+        .set({ deletedAt: request.deleted ? new Date() : null })
+        .where(eq(table.id, request.id));
+    }
+  }
+}
+
+// Whether the router took the request. A refusal is a TRPCError, and anything else is a fault of the driver
+async function accepts(request: Promise<unknown>) {
+  try {
+    await request;
+    return true;
+  } catch (error) {
+    if (!(error instanceof TRPCError)) throw error;
+    return false;
+  }
+}
+
+async function readState(): Promise<TState> {
+  const lots = await db.query.dbTableMaterialLot.findMany({ orderBy: { id: "asc" } });
+  const movements = await db.query.dbTableMaterialLotMovement.findMany({ orderBy: { id: "asc" } });
+  const orders = await db.query.dbTableProductionOrder.findMany({ orderBy: { id: "asc" } });
+  const materials = await db.query.dbTableMaterial.findMany({ orderBy: { id: "asc" } });
+  const rawMaterials = await db.query.dbTableRawMaterial.findMany();
+  return {
+    lots: lots.map((lot) => ({
+      id: lot.id,
+      material: lot.materialId,
+      unit: lot.unit,
+      received: lot.receivedQuantity,
+      certificate:
+        lot.hasCertificate && fs.existsSync(certificatePath(lot.id))
+          ? fs.readFileSync(certificatePath(lot.id), "utf8")
+          : null,
+      movements: movements
+        .filter(({ materialLotId }) => materialLotId === lot.id)
+        .map(({ productionOrderId, quantity }) => ({ order: productionOrderId, quantity })),
+    })),
+    orders: orders.map(({ id, deletedAt }) => ({ id, deleted: deletedAt !== null })),
+    inactive: materials
+      .filter(
+        ({ deletedAt, rawMaterialId }) =>
+          deletedAt !== null || rawMaterials.find(({ id }) => id === rawMaterialId)!.deletedAt !== null,
+      )
+      .map(({ id }) => id),
+  };
+}
+
+async function createWorld() {
+  await resetDatabase();
+  fs.rmSync(process.env.MATERIAL_CERTIFICATE_ROOT_PATH!, { force: true, recursive: true });
+  await db.insert(schema.dbTableRawMaterial).values([{ name: "a" }, { name: "b" }]);
+  await db.insert(schema.dbTableMaterial).values([
+    { rawMaterialId: 1, width: "1" },
+    { rawMaterialId: 2, width: "2" },
+  ]);
+  await db.insert(schema.dbTablePart).values([{ description: "a" }, { description: "b" }]);
+  await db
+    .insert(schema.dbTablePartMaterial)
+    .values(
+      Object.entries(PART_MATERIALS).flatMap(([part, materials]) =>
+        materials.map((materialId) => ({ partId: Number(part), materialId })),
+      ),
+    );
+}
+
+async function driver(actions: Array<TAction>, observe: (checkpoint: string, value: unknown) => void) {
+  await createWorld();
+  let state = await readState();
+  for (const [index, action] of actions.entries()) {
+    const request = toRequest(state, action);
+    const accepted = request !== null && (await accepts(send(request, index + 1)));
+    state = await readState();
+    observe(`after action ${index + 1} (${action.kind})`, { request, accepted, state } satisfies TStep);
+  }
+}
+
+// ---- The laws, each a relation between the rows before and after a request ----
+
+const EMPTY: TState = { lots: [], orders: [], inactive: [] };
+const getSteps = (observations: ReadonlyArray<Observation>) =>
+  observations.map(({ checkpoint, value }, index) => ({
+    ...(value as TStep),
+    checkpoint,
+    before: index === 0 ? EMPTY : (observations[index - 1].value as TStep).state,
+  }));
+type TJudged = ReturnType<typeof getSteps>[number];
+
+const getLot = (state: TState, id: number) => state.lots.find((lot) => lot.id === id);
+const movedStock = (lot: TLot) => lot.movements.some(({ quantity }) => quantity !== 0);
+const getRecords = (state: TState) =>
+  state.lots.flatMap((lot) => lot.movements.map((movement) => ({ lot: lot.id, ...movement })));
+
+function neverNegative({ state }: TJudged) {
+  const lot = state.lots.find((each) => remaining(each) < 0);
+  return lot ? `Lote ${lot.id} has ${remaining(lot)} left` : null;
+}
+
+function fixedByItsMovements({ before, state }: TJudged) {
+  for (const lot of before.lots) {
+    if (lot.movements.length === 0) continue;
+    const after = getLot(state, lot.id);
+    if (!after) return `Lote ${lot.id} was deleted with movements`;
+    if (movedStock(lot) && after.unit !== lot.unit) return `Lote ${lot.id} changed unit after its stock moved`;
+    if (lot.certificate !== null && after.certificate === null) return `Lote ${lot.id} lost its certificate`;
+  }
+  return null;
+}
+
+function noStockForTheInactive({ request, accepted, before, state }: TJudged) {
+  for (const lot of state.lots) {
+    if (!before.inactive.includes(lot.material)) continue;
+    const was = getLot(before, lot.id);
+    if (!was) return `the inactive Material ${lot.material} got the new Lote ${lot.id}`;
+    if (remaining(lot) > remaining(was)) return `Lote ${lot.id} of an inactive Material got stock`;
+  }
+  if (request?.kind !== "move" || request.quantity >= 0) return null;
+  const lot = getLot(before, request.lot)!;
+  if (!before.inactive.includes(lot.material) || remaining(lot) + request.quantity < 0) return null;
+  const left = remaining(getLot(state, lot.id)!);
+  return accepted && left === remaining(lot) + request.quantity
+    ? null
+    : `the take of ${-request.quantity} of the ${remaining(lot)} of an inactive Material did not happen`;
+}
+
+const isDirectReturn = (step: TJudged) =>
+  isMove(step, (lot, quantity, order) => quantity > 0 && order === null && !isInactive(step, lot));
+
+function returnsAdd(step: TJudged) {
+  const { request, accepted, before, state } = step;
+  if (request?.kind !== "move" || !isDirectReturn(step)) return null;
+  const lot = getLot(before, request.lot)!;
+  return accepted && remaining(getLot(state, lot.id)!) === remaining(lot) + request.quantity
+    ? null
+    : `the return of ${request.quantity} to the ${remaining(lot)} of ${lot.received} received did not happen`;
+}
+
+// The movements of rows that are in first and not in second, one for one
+function without(first: ReturnType<typeof getRecords>, second: ReturnType<typeof getRecords>) {
+  const left = second.map((record) => JSON.stringify(record));
+  return first.filter((record) => {
+    const index = left.indexOf(JSON.stringify(record));
+    if (index >= 0) left.splice(index, 1);
+    return index < 0;
+  });
+}
+
+const getNewOrder = ({ before, state }: TJudged) =>
+  state.orders.find(({ id }) => !before.orders.some((order) => order.id === id))!.id;
+
+function getExpectedUses({ before }: TJudged, part: number, order: number) {
+  return before.lots
+    .filter(
+      (lot) =>
+        remaining(lot) > 0 && PART_MATERIALS[part].includes(lot.material) && !before.inactive.includes(lot.material),
+    )
+    .map((lot) => ({ lot: lot.id, order, quantity: 0 }));
+}
+
+function usedColadas(recorded: Set<string>, step: TJudged) {
+  const { request, accepted, before, state } = step;
+  const [had, has] = [getRecords(before), getRecords(state)];
+  const gone = without(had, has);
+  const isOfRemoval = (record: { lot: number; order: number | null; quantity: number }) =>
+    request?.kind === "remove" && record.lot === request.lot && record.order === request.order && record.quantity === 0;
+  if (!gone.every(isOfRemoval)) return `a movement that no removal of it names was taken away: ${JSON.stringify(gone)}`;
+
+  if (request?.kind === "createOrder") {
+    if (!accepted) return "the Orden was not created";
+    const order = getNewOrder(step);
+    const expected = getExpectedUses(step, request.part, order);
+    const added = without(has, had);
+    if (without(added, expected).length > 0 || without(expected, added).length > 0) {
+      return `Orden ${order} recorded ${JSON.stringify(added)}, not ${JSON.stringify(expected)}`;
+    }
+    for (const use of expected) recorded.add(`${use.lot}:${use.order}`);
+  }
+  if (request?.kind === "remove") {
+    const ofPair = had.filter(({ lot, order }) => lot === request.lot && order === request.order);
+    const isTaken = ofPair.some(({ quantity }) => quantity !== 0);
+    const isDeletedOrder = before.orders.some(({ id, deleted }) => id === request.order && deleted);
+    if (isTaken && gone.length > 0) return "the record of an Orden that took from the Lote was removed";
+    if (!isTaken && !isDeletedOrder && (!accepted || gone.length !== ofPair.length)) {
+      return "the unused record was not removed";
+    }
+  }
+  const twice = [...recorded].find(
+    (pair) => has.filter(({ lot, order, quantity }) => `${lot}:${order}` === pair && quantity === 0).length > 1,
+  );
+  return twice === undefined ? null : `the Lote:Orden ${twice} is recorded twice`;
+}
+
+// ---- The histories ----
+
+const position = fc.nat({ max: 5 });
+const material = fc.constantFrom(1, 2);
+const unit = fc.nat({ max: UNITS.length - 1 });
+const action = <TKind extends TAction["kind"]>(kind: TKind) => ({ kind: fc.constant(kind) });
+const actionArbitrary: fc.Arbitrary<TAction> = fc.oneof(
+  {
+    weight: 4,
+    arbitrary: fc.record({
+      ...action("receive"),
+      material,
+      quantity: fc.integer({ min: -1, max: 4 }),
+      unit,
+      certificate: fc.boolean(),
+    }),
+  },
+  {
+    weight: 2,
+    arbitrary: fc.record({
+      ...action("edit"),
+      lot: position,
+      quantity: fc.integer({ min: -1, max: 5 }),
+      unit,
+      certificate: fc.boolean(),
+    }),
+  },
+  { weight: 1, arbitrary: fc.record({ ...action("deleteLot"), lot: position }) },
+  {
+    weight: 5,
+    arbitrary: fc.record({
+      ...action("move"),
+      lot: position,
+      quantity: fc.oneof(fc.integer({ min: -4, max: 4 }), fc.constant("all" as const)),
+      order: fc.option(position, { nil: null }),
+    }),
+  },
+  { weight: 2, arbitrary: fc.record({ ...action("remove"), movement: position }) },
+  { weight: 2, arbitrary: fc.record({ ...action("createOrder"), part: material }) },
+  { weight: 1, arbitrary: fc.record({ ...action("setOrder"), order: position, deleted: fc.boolean() }) },
+  {
+    weight: 2,
+    arbitrary: fc.record({
+      ...action("setMaterial"),
+      table: fc.constantFrom<TTable>("material", "rawMaterial"),
+      id: material,
+      deleted: fc.boolean(),
+    }),
+  },
+);
+
+const receive = (of: number, quantity = 3, certificate = false): TAction => ({
+  kind: "receive",
+  material: of,
+  quantity,
+  unit: 0,
+  certificate,
+});
+const edit = (lot: number, quantity: number, unitIndex = 0, certificate = false): TAction => ({
+  kind: "edit",
+  lot,
+  quantity,
+  unit: unitIndex,
+  certificate,
+});
+const move = (lot: number, quantity: number | "all", order: number | null = null): TAction => ({
+  kind: "move",
+  lot,
+  quantity,
+  order,
+});
+
+type TStates = Array<[string, (step: TJudged) => boolean]>;
+
+const isMove = (step: TJudged, predicate: (lot: TLot, quantity: number, order: number | null) => boolean) =>
+  step.request?.kind === "move" &&
+  predicate(getLot(step.before, step.request.lot)!, step.request.quantity, step.request.order);
+const isEdit = (step: TJudged, predicate: (lot: TLot, request: Extract<TRequest, { kind: "edit" }>) => boolean) =>
+  step.request?.kind === "edit" && predicate(getLot(step.before, step.request.lot)!, step.request);
+const isInactive = (step: TJudged, lot: TLot) => step.before.inactive.includes(lot.material);
+
+interface TLawProperty {
+  id: string;
+  statement: string;
+  authority: string;
+  states: TStates;
+  history: Array<TAction>;
+  judge: () => (step: TJudged) => string | null;
+  // A wrong answer the law must reject: the rows after one step of the constructed history, changed
+  wrong: { name: string; at: number; change: (state: TState) => void };
+}
+
+const EDGES = "every edge of the law";
+
+const getOptions = (property: TLawProperty, law: string) => ({
+  histories: {
+    arbitrary: fc.array(actionArbitrary, { maxLength: 24, size: "max" }),
+    states: property.states.map(([name]) => name),
+    runs: 4,
+    bases: 1,
+    fixedSeeds: [20261214],
+    constructed: [{ name: EDGES, enters: property.states.map(([name]) => name), build: () => property.history }],
+  },
+  model: () => null,
+  reached: (_actions: Array<TAction>, trace: ReadonlyArray<Observation>) => {
+    const steps = getSteps(trace);
+    return property.states.filter(([, entered]) => steps.some(entered)).map(([name]) => name);
+  },
+  driver,
+  check: (_actions: Array<TAction>, observations: ReadonlyArray<Observation>) => {
+    const judge = property.judge();
+    for (const step of getSteps(observations)) {
+      const broken = judge(step);
+      if (broken !== null) return violation(step.checkpoint, broken, law);
+    }
+    return pass;
+  },
+  calibrations: [
+    {
+      name: property.wrong.name,
+      law,
+      history: { constructed: EDGES },
+      corrupt: (trace: ReadonlyArray<Observation>) => {
+        const copy = structuredClone(trace) as Array<Observation>;
+        property.wrong.change((copy[property.wrong.at].value as TStep).state);
+        return copy;
+      },
+    },
+  ],
+});
+
+const PLAN = "Decision by Jaime Resano (GitHub Jaime02), 2026-12-13 (oracles-plan.md, T8): the law above. ";
+
+const NEVER_NEGATIVE: TLawProperty = {
+  id: "material-lot-never-negative",
+  statement:
+    "For every sequence of receipts, takes, returns and edits, the remaining stock of every Lote is never negative.",
+  authority:
+    PLAN + 'src/messages/material-lot.ts: "El Lote se quedaría con menos de 0" and "no se puede recibir menos".',
+  judge: () => neverNegative,
+  states: [
+    ["the whole stock taken", (step) => isMove(step, (lot, quantity) => quantity < 0 && quantity === -remaining(lot))],
+    ["more than the stock taken", (step) => isMove(step, (lot, quantity) => remaining(lot) + quantity < 0)],
+    ["a take from an empty Lote", (step) => isMove(step, (lot, quantity) => remaining(lot) === 0 && quantity < 0)],
+    ["a return", (step) => isMove(step, (_lot, quantity) => quantity > 0)],
+    [
+      "received lowered below what was taken",
+      (step) =>
+        isEdit(step, (lot, request) => request.quantity > 0 && request.quantity < lot.received - remaining(lot)),
+    ],
+    [
+      "received lowered to what was taken",
+      (step) => isEdit(step, (lot, request) => request.quantity === lot.received - remaining(lot)),
+    ],
+    ["a receipt of nothing", (step) => step.request?.kind === "receive" && step.request.quantity <= 0],
+  ],
+  // Lote 1 holds more than Lote 2, so a check that reads the wrong one shows
+  history: [
+    receive(2, 4),
+    move(0, 4),
+    receive(1, 0),
+    receive(1, 3),
+    { kind: "createOrder", part: 2 },
+    move(1, -4),
+    move(1, -2),
+    edit(1, 1),
+    edit(1, 2),
+    move(1, -1),
+    move(1, 4),
+    move(1, "all"),
+    move(1, -1),
+  ],
+  wrong: {
+    name: "a take that leaves less than nothing",
+    at: 3,
+    change: (state) => state.lots[0].movements.push({ order: null, quantity: -9 }),
+  },
+};
+
+const FIXED_BY_MOVEMENTS: TLawProperty = {
+  id: "material-lot-fixed-by-movements",
+  statement:
+    "For every Lote with a movement that moved stock, its unit cannot change; with any movement it cannot be deleted.",
+  authority:
+    PLAN +
+    'src/messages/material-lot.ts: "No se puede cambiar la unidad de un Lote del que se ha utilizado o devuelto ' +
+    'material" and "No se puede eliminar un Lote con movimientos".',
+  judge: () => fixedByItsMovements,
+  states: [
+    [
+      "a unit change of a Lote taken from",
+      (step) => isEdit(step, (lot, request) => movedStock(lot) && UNITS[request.unit] !== lot.unit),
+    ],
+    [
+      "a unit change of a Lote whose movements add up to nothing",
+      (step) =>
+        isEdit(
+          step,
+          (lot, request) => movedStock(lot) && remaining(lot) === lot.received && UNITS[request.unit] !== lot.unit,
+        ),
+    ],
+    [
+      "a deletion of a Lote only recorded as used",
+      (step) => {
+        if (step.request?.kind !== "deleteLot") return false;
+        const lot = getLot(step.before, step.request.lot)!;
+        return lot.movements.length > 0 && !movedStock(lot) && lot.certificate !== null;
+      },
+    ],
+    [
+      "a certificate replaced",
+      (step) => step.accepted && isEdit(step, (lot, request) => request.certificate && lot.certificate !== null),
+    ],
+    [
+      "a refused edit with a certificate",
+      (step) => !step.accepted && step.request?.kind === "edit" && step.request.certificate,
+    ],
+    [
+      "a deletion of a Lote without movements",
+      (step) => step.accepted && step.request?.kind === "deleteLot" && step.before.lots.length > 0,
+    ],
+  ],
+  history: [
+    receive(1, 3, true),
+    { kind: "createOrder", part: 2 },
+    { kind: "deleteLot", lot: 0 },
+    edit(0, 3, 1),
+    move(0, -1),
+    edit(0, 3, 0, true),
+    edit(0, 3, 1, true),
+    move(0, 1),
+    edit(0, 3, 0),
+    receive(2),
+    { kind: "deleteLot", lot: 1 },
+    receive(2),
+    edit(1, 3),
+    receive(2, 3, true),
+    { kind: "deleteLot", lot: 2 },
+  ],
+  wrong: {
+    name: "the unit changed after a take",
+    at: 5,
+    change: (state) => (state.lots[0].unit = MaterialLotUnit.Bar),
+  },
+};
+
+const NO_STOCK_FOR_INACTIVE: TLawProperty = {
+  id: "material-lot-no-stock-for-inactive",
+  statement: "For every inactive Material, no stock is added; taking is still allowed.",
+  authority:
+    PLAN +
+    'src/tests/e2e/material-lot.test.ts: "a Material in stock is not deleted, and a deleted one gains no stock". ' +
+    'src/db/functions/material.ts: "so the Material or its Materia prima cannot be deleted while it is being used".',
+  judge: () => noStockForTheInactive,
+  states: [
+    [
+      "a receipt for a deleted Material",
+      (step) => step.request?.kind === "receive" && step.before.inactive.includes(step.request.material),
+    ],
+    [
+      "a return to an inactive Material",
+      (step) => isMove(step, (lot, quantity) => quantity > 0 && isInactive(step, lot)),
+    ],
+    [
+      "more received on an inactive Material",
+      (step) => isEdit(step, (lot, request) => request.quantity > lot.received && isInactive(step, lot)),
+    ],
+    [
+      "part of an inactive Material taken",
+      (step) => isMove(step, (lot, quantity) => quantity < 0 && remaining(lot) + quantity > 0 && isInactive(step, lot)),
+    ],
+    [
+      "all of an inactive Material taken",
+      (step) =>
+        isMove(step, (lot, quantity) => quantity < 0 && remaining(lot) + quantity === 0 && isInactive(step, lot)),
+    ],
+    [
+      "a take for an Orden from an inactive Material",
+      (step) => isMove(step, (lot, quantity, order) => quantity < 0 && order !== null && isInactive(step, lot)),
+    ],
+    [
+      "a take for a deleted Orden from an inactive Material",
+      (step) =>
+        isMove(
+          step,
+          (lot, quantity, order) =>
+            quantity < 0 &&
+            isInactive(step, lot) &&
+            step.before.orders.some(({ id, deleted }) => id === order && deleted),
+        ),
+    ],
+  ],
+  history: [
+    receive(1),
+    receive(2),
+    { kind: "createOrder", part: 1 },
+    { kind: "setMaterial", table: "material", id: 1, deleted: true },
+    { kind: "setMaterial", table: "rawMaterial", id: 2, deleted: true },
+    receive(1),
+    receive(2),
+    move(0, 1),
+    move(1, 1),
+    edit(0, 4),
+    move(0, -1),
+    move(1, -1, 0),
+    move(1, "all"),
+    { kind: "setOrder", order: 0, deleted: true },
+    move(0, -1, 0),
+    edit(0, 3, 1),
+  ],
+  wrong: {
+    name: "stock added to a deleted Material",
+    at: 9,
+    change: (state) => (state.lots[0].received += 1),
+  },
+};
+
+const USED_COLADAS: TLawProperty = {
+  id: "material-lot-used-coladas",
+  statement:
+    "For every new Orden, each in-stock Colada of its active Materiales is recorded once with quantity 0; only such a " +
+    "record can be removed.",
+  authority:
+    PLAN +
+    'src/tests/e2e/material-lot.test.ts: "a new Orden de producción records the Lotes with stock of its active ' +
+    'Materiales, which any user removes until it takes from them" and "recording again a Colada the order already ' +
+    'moved stores no new movement".',
+  judge: () => {
+    const recorded = new Set<string>();
+    return (step) => usedColadas(recorded, step);
+  },
+  states: [
+    [
+      "an Orden with a used up Lote and an inactive Material around",
+      (step) =>
+        step.request?.kind === "createOrder" &&
+        step.before.lots.some((lot) => remaining(lot) === 0) &&
+        step.before.lots.some((lot) => remaining(lot) > 0 && isInactive(step, lot)) &&
+        step.before.lots.some((lot) => remaining(lot) > 0 && !isInactive(step, lot)),
+    ],
+    [
+      "an Orden of an Artículo that leaves out a Material",
+      (step) =>
+        step.request?.kind === "createOrder" &&
+        step.before.lots.some((lot) => !PART_MATERIALS[(step.request as { part: number }).part].includes(lot.material)),
+    ],
+    [
+      "a recorded Colada used again with 0",
+      (step) =>
+        isMove(step, (lot, quantity, order) => quantity === 0 && lot.movements.some((each) => each.order === order)),
+    ],
+    [
+      "a use of 0 without an Orden",
+      (step) => isMove(step, (_lot, quantity, order) => quantity === 0 && order === null),
+    ],
+    [
+      "an unused record removed",
+      (step) =>
+        step.accepted &&
+        step.request?.kind === "remove" &&
+        getRecords(step.before).length - getRecords(step.state).length === 1,
+    ],
+    [
+      "a removal of a Lote taken from",
+      (step) => step.request?.kind === "remove" && movedStock(getLot(step.before, step.request.lot)!) && !step.accepted,
+    ],
+    [
+      "a removal for a deleted Orden",
+      (step) =>
+        step.request?.kind === "remove" &&
+        step.before.orders.some(({ id, deleted }) => deleted && id === (step.request as { order: number }).order),
+    ],
+  ],
+  history: [
+    receive(1),
+    receive(1),
+    receive(2),
+    receive(2),
+    move(1, "all"),
+    { kind: "setMaterial", table: "material", id: 2, deleted: true },
+    { kind: "createOrder", part: 1 },
+    { kind: "setMaterial", table: "material", id: 2, deleted: false },
+    { kind: "createOrder", part: 2 },
+    { kind: "createOrder", part: 1 },
+    move(0, 0, 0),
+    move(0, 0),
+    // The records are listed by Lote and then in order: Lote 1 of Órdenes 1, 2 and 3, then Lote 2, 3 and 4
+    { kind: "remove", movement: 1 },
+    move(0, -1, 0),
+    { kind: "remove", movement: 0 },
+    { kind: "setOrder", order: 2, deleted: true },
+    { kind: "remove", movement: 1 },
+    { kind: "setOrder", order: 2, deleted: false },
+    // Removals of one Orden of a Lote while another took from it, and while it took from another Lote
+    { kind: "remove", movement: 1 },
+    move(3, -1, 2),
+    { kind: "remove", movement: 2 },
+    { kind: "setMaterial", table: "rawMaterial", id: 2, deleted: true },
+    { kind: "createOrder", part: 1 },
+  ],
+  wrong: {
+    name: "a Colada recorded twice",
+    at: 8,
+    change: (state) => state.lots[0].movements.push({ order: 2, quantity: 0 }),
+  },
+};
+
+const RETURNS_ADD: TLawProperty = {
+  id: "material-lot-returns-add",
+  statement:
+    "For every return without an Orden to a Lote of an active Material, what remains grows by all of it, also past " +
+    "what was received.",
+  authority:
+    "Decision by Jaime Resano (GitHub Jaime02), 2026-12-15: a Lote can hold more than it was received with. " +
+    'src/tests/e2e/material-lot.test.ts: "A Lote can hold more than it was received with".',
+  judge: () => returnsAdd,
+  states: [
+    [
+      "a return to a Lote without movements",
+      (step) =>
+        isDirectReturn(step) && getLot(step.before, (step.request as { lot: number }).lot)!.movements.length === 0,
+    ],
+    [
+      "a return of what was taken",
+      (step) =>
+        isDirectReturn(step) &&
+        isMove(step, (lot, quantity) => remaining(lot) < lot.received && remaining(lot) + quantity === lot.received),
+    ],
+    [
+      "a return past what was received",
+      (step) => isDirectReturn(step) && isMove(step, (lot, quantity) => remaining(lot) + quantity > lot.received),
+    ],
+  ],
+  history: [receive(1), move(0, 1), move(0, -2), move(0, 1), move(0, 4)],
+  wrong: {
+    name: "a return past what was received that adds nothing",
+    at: 1,
+    change: (state) => state.lots[0].movements.pop(),
+  },
+};
+
+for (const property of [NEVER_NEGATIVE, FIXED_BY_MOVEMENTS, NO_STOCK_FOR_INACTIVE, USED_COLADAS, RETURNS_ADD]) {
+  oracleProperty({
+    id: property.id,
+    owns: [
+      "src/trpc/material-lot.ts",
+      "src/db/functions/material.ts#assertMaterialIsActive",
+      "src/trpc/production-order.ts#getPickableMaterialLotIds",
+      "src/db/functions/material.ts#MATERIAL_LOT_IN_STOCK_CONDITION",
+    ],
+    law: {
+      statement: property.statement,
+      authority: property.authority,
+      limits: "Requests one after another, over two Materiales, two Artículos and small quantities.",
+    },
+    ...getOptions(property, property.id),
+  });
+}
+
+// ---- The same laws for requests sent at once ----
+
+const AT_ONCE = [
+  "two takes of the whole stock",
+  "a take and an edit that lowers the received",
+  "a return while its Material is deleted",
+  "a receipt while its Materia prima is deleted",
+  "a take and the removal of the record of its Orden",
+] as const;
+type TCase = (typeof AT_ONCE)[number];
+
+// Each is repeated, as the requests only collide in some of the runs
+const ATTEMPTS = 6;
+
+async function holdsAtOnce(name: TCase, attempt: number) {
+  await createWorld();
+  const caller = getCaller(true);
+  const take = async (quantity: number, order: number | null = null) =>
+    send({ kind: "move", lot: 1, quantity, order }, 0);
+  await send({ kind: "receive", material: 1, quantity: 3, unit: 0, certificate: false }, 0);
+  if (name === "a take and the removal of the record of its Orden") {
+    await send({ kind: "createOrder", part: 2 }, 0);
+    const removal = async () => {
+      // The removal is the shorter of the two, so it starts later each time to land inside the take
+      await new Promise((resolve) => setTimeout(resolve, attempt * 2));
+      return accepts(send({ kind: "remove", lot: 1, order: 1 }, 0));
+    };
+    const [accepted] = await Promise.all([accepts(take(-1, 1)), removal()]);
+    return !accepted || getRecords(await readState()).some(({ quantity }) => quantity === -1);
+  }
+  if (name === "a return while its Material is deleted") {
+    await take(-3);
+    await Promise.all([accepts(take(1)), accepts(caller.material.delete({ id: 1 }))]);
+  } else if (name === "a receipt while its Materia prima is deleted") {
+    await take(-3);
+    const receipt = send({ kind: "receive", material: 1, quantity: 3, unit: 0, certificate: false }, 0);
+    await Promise.all([accepts(receipt), accepts(caller.rawMaterial.delete({ id: 1 }))]);
+  } else if (name === "two takes of the whole stock") {
+    await Promise.all([accepts(take(-3)), accepts(take(-3))]);
+  } else {
+    await Promise.all([
+      accepts(take(-3)),
+      accepts(send({ kind: "edit", lot: 1, quantity: 1, unit: 0, certificate: false }, 0)),
+    ]);
+  }
+  const { lots, inactive } = await readState();
+  // A deletion only goes through without stock, so stock in a deleted Material was added to it
+  return lots.every((lot) => remaining(lot) >= 0 && !(inactive.includes(lot.material) && remaining(lot) > 0));
+}
+
+const AT_ONCE_LAW = "material-lot-at-once";
+
+oracleProperty({
+  id: AT_ONCE_LAW,
+  law: {
+    statement:
+      "For requests sent at once: what remains of a Lote is never negative, an inactive Material gets no stock, and " +
+      "the record of a take is not removed.",
+    authority:
+      PLAN +
+      'src/trpc/material-lot.ts: "Locked, so two movements of the same Lote at once cannot both pass the stock check".',
+    limits: "Five pairs of requests, each run a few times: a collision that needs a narrower window may not happen.",
+  },
+  histories: [...AT_ONCE],
+  model: () => Array<boolean>(ATTEMPTS).fill(true),
+  driver: async (name: TCase, observe: (checkpoint: string, value: unknown) => void) => {
+    const held: Array<boolean> = [];
+    for (let attempt = 0; attempt < ATTEMPTS; attempt++) held.push(await holdsAtOnce(name, attempt));
+    observe(name, held);
+  },
+  check: (name: TCase, [observation]: ReadonlyArray<Observation>, expected: Array<boolean>) =>
+    differs(name, AT_ONCE_LAW, observation.value, expected, "the law broke when the requests ran at once") ?? pass,
+  calibrations: [
+    {
+      name: "both takes passing the stock check",
+      law: AT_ONCE_LAW,
+      history: { enumerated: 0 },
+      corrupt: (trace: ReadonlyArray<Observation>) => [{ ...trace[0], value: Array<boolean>(ATTEMPTS).fill(false) }],
+    },
+  ],
+});

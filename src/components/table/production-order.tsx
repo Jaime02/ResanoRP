@@ -157,7 +157,6 @@ export default function TableProductionOrder({
     data: productionOrders,
     rowCount,
     isLoading: isLoadingProductionOrders,
-    isPreloaded,
   } = useQueryProductionOrderTable({ ...queryProps, preloaded });
 
   const columns = useMemo(
@@ -373,7 +372,7 @@ export default function TableProductionOrder({
               ? {
                   // A delete needs the row in the collection, which the server's rows are not in until PowerSync
                   // brings them
-                  ...(!isPreloaded &&
+                  ...(!row.original.isPreloaded &&
                     getProductionOrderStatus(row.original) !== ProductionOrderStatus.Deleted && {
                       deleteButton: {
                         dialogTitle: PRODUCTION_ORDER_DELETE_TITLE,
@@ -416,7 +415,6 @@ export default function TableProductionOrder({
     ],
     [
       tableMode,
-      isPreloaded,
       isAdmin,
       machineUserMachine,
       handleOpenEditDialog,

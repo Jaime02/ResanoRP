@@ -170,7 +170,7 @@ export default router({
           if (!sentInvoice) {
             throw new TRPCError({
               code: "NOT_FOUND",
-              message: `Factura no enviada con ID ${input.id} no encontrada`,
+              message: `Factura con ID ${input.id} no encontrada`,
             });
           }
           return { item: sentInvoice };

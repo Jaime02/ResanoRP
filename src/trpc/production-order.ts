@@ -2,6 +2,7 @@ import { TRPCError } from "@trpc/server";
 import { and, eq, isNotNull, isNull } from "drizzle-orm";
 
 import type { TDatabase } from "@/db";
+import { AdvisoryLock, takeAdvisoryLock } from "@/db/functions/advisory-lock";
 import { getClientById } from "@/db/functions/client";
 import { getCoatingById } from "@/db/functions/coating";
 import { removeProductionOrdersFromMachines } from "@/db/functions/machine-production-order-queue";
@@ -170,6 +171,7 @@ export default router({
     .mutation(async ({ ctx, input }) =>
       ctx.db.transaction(async (tx) => {
         try {
+          await takeAdvisoryLock(tx, AdvisoryLock.MachineQueue);
           const deletedProductionOrder = (
             await tx
               .update(dbTableProductionOrder)

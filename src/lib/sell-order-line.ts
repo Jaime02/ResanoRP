@@ -67,14 +67,18 @@ function getSellOrderLineGroupKey(line: TSortablePendingSellOrderLine) {
   return line.partReference?.part ? `part-${line.partReference.part.id}` : `line-${line.id}`;
 }
 
-// Fills the lines in order up to what is pending of each, and the last one takes the rest
-export function splitQuantityFifo(lines: Array<{ id: number; pendingQuantity: number }>, total: number) {
+// Fills the lines in order up to what is pending of each, and the last one takes the rest. A take-back goes against the
+// lines and fills each one up to what it delivered, or the server would refuse the parts a line never delivered
+export function splitQuantityFifo(
+  lines: Array<{ id: number; pendingQuantity: number; quantity: number }>,
+  total: number,
+) {
   let remaining = total;
   return lines.map((line, index) => {
+    const isTakeBack = Math.sign(remaining) !== Math.sign(line.pendingQuantity);
+    const fillable = isTakeBack ? line.quantity - line.pendingQuantity : line.pendingQuantity;
     const quantity =
-      index === lines.length - 1
-        ? remaining
-        : Math.sign(remaining) * Math.min(Math.abs(remaining), Math.abs(line.pendingQuantity));
+      index === lines.length - 1 ? remaining : Math.sign(remaining) * Math.min(Math.abs(remaining), Math.abs(fillable));
     remaining -= quantity;
     return { id: line.id, quantity };
   });

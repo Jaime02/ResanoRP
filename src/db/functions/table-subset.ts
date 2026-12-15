@@ -37,6 +37,11 @@ const refuse = (reason: string): never => {
 const isOrderedValue = (column: PgColumn, value: unknown) =>
   column.columnType === "PgInteger" ? typeof value === "number" : value instanceof Date;
 
+// JavaScript counts a character past the first 65,536 as two and lowercases İ to two, so ilike reads the column the
+// way TanStack DB does. The patterns are ASCII, so only their wildcards can match what stands in for such a character
+const columnAsJavaScriptSql = (column: PgColumn) =>
+  sql`replace(regexp_replace(${column}, ${"[\\U00010000-\\U0010FFFF]"}, ${"§§"}, 'g'), ${"İ"}, ${"İ".toLowerCase()})`;
+
 // A Date has milliseconds, and Postgres keeps microseconds
 const columnSql = (column: PgColumn) =>
   column.columnType === "PgTimestamp" ? sql`date_trunc('milliseconds', ${column})` : sql`${column}`;
@@ -78,8 +83,12 @@ export async function loadTableSubset(request: TSubsetRequest, isAdmin: boolean,
       const column = columnOf(args[0]) ?? refuse("isNull of an expression");
       return sql`(${column} IS NULL)`;
     }
-    // A row of the database has no undefined column
-    if (name === "isUndefined") return sql`FALSE`;
+    // A row of the database has no undefined column, but a client lacks the ones it is not handed
+    if (name === "isUndefined") {
+      const [operand] = args;
+      const isDefined = columnOf(operand) !== undefined || (operand.type === "val" && operand.value !== undefined);
+      return isDefined ? sql`FALSE` : refuse("isUndefined of something that may be undefined");
+    }
     if (name === "eq") {
       const { column, value } = operands(args);
       if (value === null || value === undefined) return sql`NULL`;
@@ -97,7 +106,8 @@ export async function loadTableSubset(request: TSubsetRequest, isAdmin: boolean,
       if (items.some((item) => typeof item !== EQUALITY_TYPES[column.columnType])) {
         return refuse(`in on ${column.columnType}`);
       }
-      return items.length === 0 ? sql`FALSE` : inArray(column, items);
+      // A null is in no list and not out of one either, not even an empty one
+      return items.length === 0 ? sql`(${column} <> ${column})` : inArray(column, items);
     }
     // TanStack DB lowercases with JavaScript and has no escape character. With an ASCII pattern, which the accent
     // insensitive patterns are, only letters JavaScript and Postgres lowercase differently could tell the two apart
@@ -107,7 +117,7 @@ export async function loadTableSubset(request: TSubsetRequest, isAdmin: boolean,
       if (reversed || column.columnType !== "PgText" || typeof value !== "string" || !ASCII_PATTERN.test(value)) {
         return refuse(`ilike on ${column.columnType}`);
       }
-      return sql`(${column} ILIKE ${value} ESCAPE '')`;
+      return sql`(${columnAsJavaScriptSql(column)} ILIKE ${value} ESCAPE '')`;
     }
     const operator = ORDER_OPERATORS[name];
     const [firstColumn, secondColumn] = args.map(columnOf);

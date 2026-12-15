@@ -24,6 +24,7 @@ function treatmentPart(q: InitialQueryBuilder, owner: Ref<{ partId: number }>) {
       .where(({ part }) => eq(part.id, owner.partId))
       .select(({ part }) => ({
         id: part.id,
+        deletedAt: part.deletedAt,
         description: part.description,
         references: materialize(
           q
@@ -116,6 +117,7 @@ export function useQueryTreatmentPendingProductionOrders() {
       data
         .filter(
           (productionOrder) =>
+            productionOrder.part?.deletedAt == null &&
             productionOrder.sellOrderLine?.deletedAt == null &&
             productionOrder.sellOrderLine?.sellOrder?.deletedAt == null,
         )

@@ -174,6 +174,8 @@ swapped pair.
 | `62-machine-combobox-on-open.txt`, `63-…-stacks-swapped.txt` | 12-12 | `39c78b8` (runs 60–61) against `b79f74c`, where the machine combobox queries only once it opens (`docs/query-performance.md` §10), then the images swapped. Only production orders | pair averages: cold 550 → 519 ms, warm 413 → 396, 121 KB less sent; navigation 1488 → 1340 |
 | `64-treatment-stored-totals.txt`, `65-…-stacks-swapped.txt` | 12-12 | `b79f74c` (runs 62–63) against `b3153c3`, where the treatment page filters on columns kept by triggers (`needsTreatment`, `totalSentQuantity`, `totalReceivedQuantity`), no longer waits for PowerSync and has a loader (`docs/query-performance.md` §10), then the images swapped. Both databases got the migration first. Only treatment | pair averages: cold 2007 → 126 ms, warm 1844 → 86, navigation 1787 → 258; hydrated 332 → 419 cold (the rows now arrive with the page), 33 KB less sent |
 
+| `copy-parts.txt` | 12-15 | The parts copy button on the local Prisma stack, with 3,695 rows; not the anonymized benchmark dump | first click 2,241 ms; five warmed copies median 351 ms; 359 ms median main-thread task; all rows copied |
+
 PowerSync with SQLite (`powersync`) was left out after run 6: ~17 s on every first load while it fills SQLite.
 
 ## What the results show about PowerSync
@@ -265,6 +267,18 @@ Rendering:
 - `tools/virtualization.ts`: the production orders table showing every row, with its rows virtualized or all rendered,
   in one build that reads the `bench-virtualized` localStorage key. `PROFILE="<row set>|<mode>"` profiles one cell's
   show all click.
+
+User actions:
+
+- `tools/copy-parts.ts`: times a real copy of the full parts table, including the query, clipboard formatting and
+  browser clipboard write. It reports the first click and the median of warmed clicks. Run it against the same stack
+  before and after a query change:
+
+  ```sh
+  bun --env-file=benchmark/stacks/lite/.env benchmark/tools/copy-parts.ts 5 https://localhost:16443
+  PROFILE_OUT=benchmark/copy-parts.cpuprofile bun --env-file=benchmark/stacks/lite/.env \
+    benchmark/tools/copy-parts.ts 1 https://localhost:16443
+  ```
 
 Same data on every build:
 

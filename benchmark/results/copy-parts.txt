@@ -1,0 +1,9 @@
+Parts table copy benchmark — 2026-12-15
+
+Command: bun --env-file=envs/.env.prisma benchmark/tools/copy-parts.ts 5 https://localhost:12443
+Target: local Prisma app stack; 3,695 table rows (not the anonymized benchmark dump)
+
+First click after table load: 2,241 ms
+Five warmed clicks: 353, 371, 351, 326, 345 ms; median 351 ms
+Median main-thread task duration: 359 ms
+Clipboard: 301,988 characters; all 3,695 rows copied in every sample

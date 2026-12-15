@@ -99,17 +99,23 @@ function buildFilteredSellOrders(q: InitialQueryBuilder, filters?: TSellOrderFil
     .where(({ pendingLine }) => and(isNull(pendingLine.deletedAt), not(eq(pendingLine.pendingQuantity, 0))))
     .groupBy(({ pendingLine }) => pendingLine.sellOrderId)
     .select(({ pendingLine }) => ({ sellOrderId: pendingLine.sellOrderId, pendingLineCount: count(pendingLine.id) }));
+  const lineCounts = q
+    .from({ liveLine: sellOrderLineCollection })
+    .where(({ liveLine }) => isNull(liveLine.deletedAt))
+    .groupBy(({ liveLine }) => liveLine.sellOrderId)
+    .select(({ liveLine }) => ({ sellOrderId: liveLine.sellOrderId, lineCount: count(liveLine.id) }));
   let statusQuery = query
     .leftJoin({ pendingLines: pendingLineCounts }, ({ sellOrder, pendingLines }) =>
       eq(sellOrder.id, pendingLines.sellOrderId),
     )
+    .leftJoin({ lineCounts }, ({ sellOrder, lineCounts }) => eq(sellOrder.id, lineCounts.sellOrderId))
     .leftJoin({ statusClient: clientCollection }, ({ sellOrder, statusClient }) =>
       eq(sellOrder.clientId, statusClient.id),
     );
   if (clientName != null) {
     statusQuery = statusQuery.fn.where(hasClientName);
   }
-  return statusQuery.where(({ sellOrder, pendingLines, statusClient }) => {
+  return statusQuery.where(({ sellOrder, pendingLines, lineCounts, statusClient }) => {
     const isClientDeleted = and(not(isUndefined(statusClient)), not(isNull(statusClient.deletedAt)));
     return statuses
       .map((status) => {
@@ -119,9 +125,18 @@ function buildFilteredSellOrders(q: InitialQueryBuilder, filters?: TSellOrderFil
           case SellOrderStatus.ClientDeleted:
             return and(isNull(sellOrder.deletedAt), isClientDeleted);
           case SellOrderStatus.Completed:
-            return and(isNull(sellOrder.deletedAt), not(isClientDeleted), isUndefined(pendingLines));
+            return and(
+              isNull(sellOrder.deletedAt),
+              not(isClientDeleted),
+              isUndefined(pendingLines),
+              not(isUndefined(lineCounts)),
+            );
           case SellOrderStatus.Pending:
-            return and(isNull(sellOrder.deletedAt), not(isClientDeleted), not(isUndefined(pendingLines)));
+            return and(
+              isNull(sellOrder.deletedAt),
+              not(isClientDeleted),
+              or(not(isUndefined(pendingLines)), isUndefined(lineCounts)),
+            );
         }
       })
       .reduce((combined, predicate) => or(combined, predicate));

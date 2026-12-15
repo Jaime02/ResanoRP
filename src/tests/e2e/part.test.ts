@@ -37,6 +37,7 @@ import {
   BUTTON_ADD_REFERENCE_TEST_ID,
   BUTTON_CLEAR_FILTERS_TEST_ID,
   BUTTON_CLEAR_TEST_ID,
+  BUTTON_COPY_PARTS_TEST_ID,
   BUTTON_CREATE_PART_COMPONENT_TEST_ID,
   BUTTON_CREATE_PART_FEATURE_TEST_ID,
   BUTTON_CREATE_PART_TEST_ID,
@@ -122,6 +123,7 @@ import {
 } from "@/messages/blueprint";
 import {
   ACTIONS_LABEL,
+  COATING_LABEL,
   NEXT_PAGE_LABEL,
   PREVIOUS_PAGE_LABEL,
   DESCRIPTION_LABEL,
@@ -166,6 +168,8 @@ import {
   PART_COMPONENT_EDITED_MESSAGE,
   PART_REFERENCE_TAKEN_MESSAGE,
   PART_FEATURE_NAME_TAKEN_MESSAGE,
+  PARTS_COPIED_MESSAGE,
+  STOCK_LABEL,
 } from "@/messages/part";
 import {
   ADD_PRICE_LABEL,
@@ -253,6 +257,8 @@ import {
   getMockPartReferences,
   getMockPartComponentsOfPart,
   getPartInActiveSetsErrorMessage,
+  getMockDeletedComponentsOfPart,
+  getPartSetHoldsDeletedPartsErrorMessage,
   getMockSellOrderById,
 } from "@/tests/utils/mock-data-utils";
 import { holdRequestWhile } from "@/tests/utils/trpc";
@@ -395,6 +401,24 @@ test("manage the parts", { annotation: TestAnnotations.ResetBlueprints }, async 
 
     await inputDescriptionFilter.clear();
     await expectVisibleParts(activeParts.map((part) => part.id));
+  });
+
+  await test.step("copy the listed parts, with the filters applied, to the clipboard", async () => {
+    await page.context().grantPermissions(["clipboard-read", "clipboard-write"]);
+    const copiedPart = activeParts[0];
+    const inputDescriptionFilter = tablePart.getByTestId(getInputFilterTestId("description"));
+    await inputDescriptionFilter.fill(copiedPart.description);
+    const listedParts = activeParts.filter((part) =>
+      part.description.toLowerCase().includes(copiedPart.description.toLowerCase()),
+    );
+
+    await page.getByTestId(BUTTON_COPY_PARTS_TEST_ID).click();
+    await expect(page.getByText(PARTS_COPIED_MESSAGE)).toBeVisible();
+    const [header, ...rows] = (await page.evaluate(async () => navigator.clipboard.readText())).split("\n");
+    expect(header).toBe([REFERENCE_LABEL, DESCRIPTION_LABEL, MATERIALS_LABEL, COATING_LABEL, STOCK_LABEL].join("\t"));
+    expect(rows.map((row) => row.split("\t")[1]).sort()).toEqual(listedParts.map((part) => part.description).sort());
+
+    await inputDescriptionFilter.clear();
   });
 
   await test.step("show the notes of every part in a tooltip next to its description", async () => {
@@ -1475,7 +1499,26 @@ test(
       "Wrong test set up: Some Artículo should only be a component of deleted Conjuntos",
     ).toBe(true);
 
-    for (const part of activeParts) {
+    const setsHoldingDeletedParts = activeParts.filter((part) => getMockDeletedComponentsOfPart(part.id).length > 0);
+    expect(setsHoldingDeletedParts.length, "Wrong test set up: Some Conjunto should hold a deleted Artículo").toBe(1);
+    const showDeletedParts = async () => {
+      await tablePart.getByTestId(POPOVER_PART_FILTERS_TEST_ID).getByTestId(POPOVER_TRIGGER_TEST_ID).click();
+      const checkboxDeletedParts = getPopoverContent(page).getByTestId(CHECKBOX_FILTER_DELETED_PARTS_TEST_ID);
+      await expect(checkboxDeletedParts).not.toBeChecked();
+      await checkboxDeletedParts.click();
+      // Changing the filter does not close the popover
+      await expect(getPopoverContent(page)).toBeVisible();
+      await page.keyboard.press("Escape");
+      await expect(getPopoverContent(page)).toBeHidden();
+    };
+    const restorePart = async (partId: number) =>
+      openAndConfirmAlertDialog(
+        page,
+        getTableRowByTestId(tablePart, partId).getByTestId(BUTTON_RESTORE_TEST_ID),
+        DIALOG_RESTORE_MODEL_CONTENT_TEST_ID,
+      );
+
+    for (const part of activeParts.filter((activePart) => !setsHoldingDeletedParts.includes(activePart))) {
       const tableRowPart = getTableRowByTestId(tablePart, part.id);
       const blueprints = await getBlueprintsByPartId(part.id);
       const blueprintPaths = await Promise.all(
@@ -1502,28 +1545,40 @@ test(
       }
 
       // Deleted Artículos are only listed when asked for, and restoring one does not bring its Planos back
-      await tablePart.getByTestId(POPOVER_PART_FILTERS_TEST_ID).getByTestId(POPOVER_TRIGGER_TEST_ID).click();
-      const checkboxDeletedParts = getPopoverContent(page).getByTestId(CHECKBOX_FILTER_DELETED_PARTS_TEST_ID);
-      await expect(checkboxDeletedParts).not.toBeChecked();
-      await checkboxDeletedParts.click();
+      await showDeletedParts();
       await expect(tableRowPart).toBeVisible();
-      // Changing the filter does not close the popover
-      await expect(getPopoverContent(page)).toBeVisible();
-      await page.keyboard.press("Escape");
-      await expect(getPopoverContent(page)).toBeHidden();
 
       await expect(tableRowPart.getByTestId(BUTTON_DELETE_TEST_ID)).toHaveCount(0);
-      await openAndConfirmAlertDialog(
-        page,
-        tableRowPart.getByTestId(BUTTON_RESTORE_TEST_ID),
-        DIALOG_RESTORE_MODEL_CONTENT_TEST_ID,
-      );
+      await restorePart(part.id);
 
       await expectSingleSuccessToast(page, PART_RESTORED_MESSAGE);
       await expect(tableRowPart.getByTestId(BUTTON_RESTORE_TEST_ID)).toHaveCount(0);
       await expect(tableRowPart.getByTestId(BUTTON_DELETE_TEST_ID)).toBeVisible();
       expect((await getPartById(part.id))?.deletedAt).toBeNull();
       expect(await getBlueprintsByPartId(part.id)).toHaveLength(0);
+    }
+
+    // A Conjunto holding a deleted Artículo is only restored once that one is
+    for (const partSet of setsHoldingDeletedParts) {
+      if (getMockActivePartSetsOfPart(partSet.id).length > 0) await workflowRemovePartFromActiveSets(page, partSet.id);
+      await workflowDeletePart(page, partSet.id);
+      await showDeletedParts();
+
+      const deletedComponents = getMockDeletedComponentsOfPart(partSet.id);
+      await restorePart(partSet.id);
+      await expectRejectedToast(page, {
+        code: "BAD_REQUEST",
+        message: getPartSetHoldsDeletedPartsErrorMessage(deletedComponents),
+        procedurePath: "part.restore",
+      });
+      expect((await getPartById(partSet.id))?.deletedAt).not.toBeNull();
+
+      for (const part of [...deletedComponents, partSet]) {
+        await restorePart(part.id);
+        await expectSingleSuccessToast(page, PART_RESTORED_MESSAGE);
+        await expect(getTableRowByTestId(tablePart, part.id).getByTestId(BUTTON_RESTORE_TEST_ID)).toHaveCount(0);
+        expect((await getPartById(part.id))?.deletedAt).toBeNull();
+      }
     }
   },
 );

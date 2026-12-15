@@ -81,10 +81,12 @@ export type TUpdateModelWithName = z.infer<typeof updateModelWithNameSchema>;
 
 export const emailSchema = z.email("Introduce una dirección de correo válida");
 
+// The input holds a separator typed before its digits ("0,") as "0.", so it is accepted while typing and dropped on save
 export function decimalSchema(decimals: number) {
   return z
     .string()
-    .regex(new RegExp(`^-?\\d+(\\.\\d{1,${decimals}})?$`), `Introduce un número de hasta ${decimals} decimales`)
+    .regex(new RegExp(`^-?\\d+(\\.\\d{0,${decimals}})?$`), `Introduce un número de hasta ${decimals} decimales`)
+    .transform((value) => value.replace(/\.$/, ""))
     .or(z.literal(""));
 }
 
@@ -105,11 +107,15 @@ export const nonZeroQuantitySchema = quantitySchema.refine((quantity) => quantit
 
 export const priceSchema = decimalSchema(3);
 
+// The Prisma export writes the rate in hundredths in a field of 4 digits, which 100 % does not fit
+export const MAX_VAT_PERCENTAGE = 99;
+export const MAX_VAT_PERCENTAGE_MESSAGE = `El IVA no puede ser mayor que ${MAX_VAT_PERCENTAGE}`;
+
 export const vatPercentageSchema = z
   .number({ error: REQUIRED_FIELD_MESSAGE })
   .int("El IVA debe ser un número entero")
   .gte(0, "El IVA no puede ser negativo")
-  .lte(100, "El IVA no puede ser mayor que 100");
+  .lte(MAX_VAT_PERCENTAGE, MAX_VAT_PERCENTAGE_MESSAGE);
 
 export const dateRangeFilterSchema = z.object({
   startDate: z.coerce.date().optional(),

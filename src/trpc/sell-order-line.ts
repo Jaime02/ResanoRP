@@ -1,7 +1,8 @@
 import { TRPCError } from "@trpc/server";
 import { and, eq, isNotNull } from "drizzle-orm";
 
-import { getSellOrderLineDeliveredQuantity } from "@/db/functions/delivery-note-line";
+import { AdvisoryLock, takeAdvisoryLock } from "@/db/functions/advisory-lock";
+import { assertSellOrderLineKeepsSign, getSellOrderLineDeliveredQuantity } from "@/db/functions/delivery-note-line";
 import { resetSellOrderLineInvoices } from "@/db/functions/invoice";
 import { removeProductionOrdersFromMachines } from "@/db/functions/machine-production-order-queue";
 import { getSellOrderLineForUpdate } from "@/db/functions/sell-order-line";
@@ -13,6 +14,7 @@ import {
   dbTableSellOrderLine,
 } from "@/db/schema";
 import { handleMutationError } from "@/lib/handlers";
+import { isSamePrice } from "@/lib/prices";
 import { getPendingQuantity } from "@/lib/sell-order-line";
 import { requiredIdObjectSchema } from "@/schemas";
 import { createSellOrderLineSchema, updateSellOrderLineSchema } from "@/schemas/sell-order-line";
@@ -61,6 +63,9 @@ export default router({
               message: `Línea del Pedido de venta con ID ${input.id} no encontrada`,
             });
           }
+          if (input.quantity !== undefined) {
+            assertSellOrderLineKeepsSign(previousSellOrderLine, input.quantity);
+          }
           // The pending quantity is not edited by hand: it moves with the quantity, so lowering it to what was delivered
           // completes the Línea
           const changes =
@@ -78,9 +83,7 @@ export default router({
             .set(changes)
             .where(eq(dbTableSellOrderLine.id, input.id))
             .returning();
-          // Compared as numbers, as the same price can be typed with more trailing zeros
-          const toNumber = (price: string | null) => (price === null ? null : Number(price));
-          if (toNumber(previousSellOrderLine.partPrice) !== toNumber(updatedSellOrderLine.partPrice)) {
+          if (!isSamePrice(previousSellOrderLine.partPrice, updatedSellOrderLine.partPrice)) {
             await resetSellOrderLineInvoices(input.id, tx);
           }
           return { item: updatedSellOrderLine };
@@ -120,6 +123,7 @@ export default router({
     .mutation(async ({ ctx, input }) =>
       ctx.db.transaction(async (tx) => {
         try {
+          await takeAdvisoryLock(tx, AdvisoryLock.MachineQueue);
           const deletedSellOrderLine = (
             await tx
               .update(dbTableSellOrderLine)

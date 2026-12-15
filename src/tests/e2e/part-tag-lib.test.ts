@@ -10,8 +10,8 @@ const LATE = new Date("2026-04-02T08:00:00");
 test("the staging and part tag library", async () => {
   await test.step("a part total fills its lines in order, and the last one takes the rest", () => {
     const lines = [
-      { id: 1, pendingQuantity: 32 },
-      { id: 2, pendingQuantity: 40 },
+      { id: 1, pendingQuantity: 32, quantity: 32 },
+      { id: 2, pendingQuantity: 40, quantity: 40 },
     ];
     expect(splitQuantityFifo(lines, 20)).toEqual([
       { id: 1, quantity: 20 },
@@ -34,20 +34,33 @@ test("the staging and part tag library", async () => {
       { id: 2, quantity: 0 },
     ]);
     // A single line is not limited by what is pending of it, in either direction
-    expect(splitQuantityFifo([{ id: 1, pendingQuantity: 32 }], 50)).toEqual([{ id: 1, quantity: 50 }]);
-    expect(splitQuantityFifo([{ id: 1, pendingQuantity: 32 }], 5)).toEqual([{ id: 1, quantity: 5 }]);
+    expect(splitQuantityFifo([{ id: 1, pendingQuantity: 32, quantity: 32 }], 50)).toEqual([{ id: 1, quantity: 50 }]);
+    expect(splitQuantityFifo([{ id: 1, pendingQuantity: 32, quantity: 32 }], 5)).toEqual([{ id: 1, quantity: 5 }]);
     expect(splitQuantityFifo([], 5)).toEqual([]);
     expect(
       splitQuantityFifo(
         [
-          { id: 1, pendingQuantity: -10 },
-          { id: 2, pendingQuantity: -20 },
+          { id: 1, pendingQuantity: -10, quantity: -10 },
+          { id: 2, pendingQuantity: -20, quantity: -20 },
         ],
         -15,
       ),
     ).toEqual([
       { id: 1, quantity: -10 },
       { id: 2, quantity: -5 },
+    ]);
+    // A take-back fills each line up to what it delivered, so a line that delivered nothing takes none
+    expect(
+      splitQuantityFifo(
+        [
+          { id: 1, pendingQuantity: 2, quantity: 10 },
+          { id: 2, pendingQuantity: 10, quantity: 10 },
+        ],
+        -5,
+      ),
+    ).toEqual([
+      { id: 1, quantity: -5 },
+      { id: 2, quantity: 0 },
     ]);
   });
 
@@ -140,6 +153,10 @@ test("the staging and part tag library", async () => {
         { ...sellOrderB, quantity: 40 },
       ],
     ]);
+    // Pedidos without a client reference have no name, so they share one entry
+    const unnamedA = { ...sellOrderA, quantity: 4, reference: null };
+    const unnamedB = { ...sellOrderB, quantity: 6, reference: null };
+    expect(allocateTagSellOrders([10], [unnamedA, unnamedB])).toEqual([[{ ...unnamedA, quantity: 10 }]]);
     // A Pedido without units is skipped instead of holding the tags forever
     expect(allocateTagSellOrders([5], [{ ...sellOrderA, quantity: 0 }, sellOrderB])).toEqual([
       [{ ...sellOrderB, quantity: 5 }],

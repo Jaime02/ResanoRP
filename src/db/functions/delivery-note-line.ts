@@ -10,7 +10,9 @@ import {
   CLIENT_SPLITS_SELL_ORDERS_MESSAGE,
   PENDING_QUANTITY_EXCEEDED_MESSAGE,
   SELL_ORDER_LINE_ALREADY_DELIVERED_MESSAGE,
+  SELL_ORDER_LINE_DELETED_NOT_DELIVERABLE_MESSAGE,
 } from "@/messages/delivery-note";
+import { SELL_ORDER_LINE_QUANTITY_SIGN_CHANGED_MESSAGE } from "@/messages/sell-order";
 import type { BaseDeliveryNoteLine } from "@/types/delivery-note-line";
 
 interface TDeleteDeliveryNoteLineResult {
@@ -58,6 +60,27 @@ export function assertNoUndeliveredTakeBack(
   }
 }
 
+export function assertSellOrderLineKeepsSign(sellOrderLine: { id: number; quantity: number }, quantity: number) {
+  if (Math.sign(quantity) !== Math.sign(sellOrderLine.quantity)) {
+    throw new TRPCError({
+      code: "BAD_REQUEST",
+      message: SELL_ORDER_LINE_QUANTITY_SIGN_CHANGED_MESSAGE(sellOrderLine.id),
+    });
+  }
+}
+
+export function assertSellOrderLineNotDeleted(
+  sellOrderLine: { id: number; deletedAt: Date | null },
+  sellOrder: { deletedAt: Date | null },
+) {
+  if (sellOrderLine.deletedAt !== null || sellOrder.deletedAt !== null) {
+    throw new TRPCError({
+      code: "BAD_REQUEST",
+      message: SELL_ORDER_LINE_DELETED_NOT_DELIVERABLE_MESSAGE(sellOrderLine.id),
+    });
+  }
+}
+
 // Delivering more than ordered is allowed while something is pending, but a Línea that is already delivered must not be
 // delivered again, which is what two Albaranes sent at the same time would do
 export function assertSellOrderLineNotDelivered(sellOrderLine: { id: number; pendingQuantity: number }) {
@@ -95,13 +118,17 @@ export async function assertDeliveryNoteHasNoOtherSellOrder(
 }
 
 // Locked until the transaction ends. Taken before any Línea de pedido is locked, so transactions lock in one order.
-// No key: a plain update lock would also wait for every Línea inserted into the Albarán, whose foreign key shares it
-export async function lockDeliveryNote(deliveryNoteId: number, tx: TDatabase) {
-  await tx
-    .select({ id: dbTableDeliveryNote.id })
-    .from(dbTableDeliveryNote)
-    .where(eq(dbTableDeliveryNote.id, deliveryNoteId))
-    .for("no key update");
+// Adding a line takes "key share", which its foreign key would take later, so it waits for a deletion, which takes
+// "update", and finds no Albarán. "no key update" is for checks that two additions must not pass at once, as "update"
+// would also wait for every line inserted
+export async function lockDeliveryNote(
+  deliveryNoteId: number,
+  tx: TDatabase,
+  strength: "key share" | "no key update" | "update",
+) {
+  return (
+    await tx.select().from(dbTableDeliveryNote).where(eq(dbTableDeliveryNote.id, deliveryNoteId)).for(strength)
+  ).at(0);
 }
 
 export async function getSellOrderLineDeliveredQuantity(

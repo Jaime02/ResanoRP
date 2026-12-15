@@ -21,6 +21,7 @@ getPendingQuantity(quantity, deliveredQuantity); // src/lib/sell-order-line.ts
 ```
 
 - An ordered Línea's pending quantity goes from 0 up to its quantity. A return's goes from its (negative) quantity up to 0.
+- A Línea keeps its sign for good: an order never becomes a return, nor a return an order.
 - An over-delivery owes nothing: ordered 2, delivered 4 → pending 0.
 - Parts taken back beyond what was delivered owe nothing extra: ordered 100, delivered −30 → pending 100.
 - A return's delivered parts count the same way: return −170, delivered −100 → pending −70.
@@ -35,7 +36,7 @@ read after their own write.
 
 ## Guards
 
-Each write that changes the delivered quantity is checked before the pending quantity is stored.
+A delivery, an Albarán line edit and a quantity edit are checked before anything is stored. Deletions never are.
 
 - **No take-back of parts never delivered** (`assertNoUndeliveredTakeBack`). A delivery or an Albarán line edit is refused
   when it increases the parts taken back beyond what was delivered. That is a delivered quantity of the opposite sign
@@ -44,6 +45,12 @@ Each write that changes the delivered quantity is checked before the pending qua
 - **No delivery of a Línea that is already delivered** (`assertSellOrderLineNotDelivered`). A new Albarán line for a Línea
   with pending 0 is refused. Delivering more than ordered is allowed while something is still pending. Message:
   `SELL_ORDER_LINE_ALREADY_DELIVERED_MESSAGE`.
+- **No delivery of a deleted Línea** (`assertSellOrderLineNotDeleted`). A new Albarán line for a deleted Línea, or a Línea
+  of a deleted Pedido, is refused, even if it was staged before the deletion. Message:
+  `SELL_ORDER_LINE_DELETED_NOT_DELIVERABLE_MESSAGE`.
+- **No change of sign** (`assertSellOrderLineKeepsSign`). A quantity edit from positive to negative, or back, is refused,
+  delivered or not. A mistyped sign is fixed by deleting the Línea and creating it again. Message:
+  `SELL_ORDER_LINE_QUANTITY_SIGN_CHANGED_MESSAGE`.
 - **One Pedido per Albarán** when the Cliente has `splitSellOrdersInDeliveryNotes` (`assertDeliveryNoteHasNoOtherSellOrder`).
 
 ## What each action does
@@ -51,10 +58,10 @@ Each write that changes the delivered quantity is checked before the pending qua
 | Action                                            | Router                                                | Pending quantity                             | Guards                           |
 | ------------------------------------------------- | ----------------------------------------------------- | -------------------------------------------- | -------------------------------- |
 | Create a Línea de pedido                          | `sellOrderLine.create`                                | Set to the quantity (nothing delivered yet)  | —                                |
-| Edit the quantity of a Línea                      | `sellOrderLine.update`                                | `getPendingQuantity(newQuantity, delivered)` | —                                |
+| Edit the quantity of a Línea                      | `sellOrderLine.update`                                | `getPendingQuantity(newQuantity, delivered)` | Same sign                        |
 | Edit any other field of a Línea                   | `sellOrderLine.update`                                | Unchanged                                    | —                                |
 | Delete / restore a Línea or its Pedido            | `sellOrderLine.delete`, `sellOrder.delete`, `restore` | Unchanged (soft delete)                      | —                                |
-| Create an Albarán with lines, or add lines to one | `deliveryNote.createWithLines`, `appendLines`         | Recomputed per Línea                         | All three                        |
+| Create an Albarán with lines, or add lines to one | `deliveryNote.createWithLines`, `appendLines`         | Recomputed per Línea                         | All but the sign                 |
 | Edit the quantity of an Albarán line              | `deliveryNoteLine.update`                             | Recomputed                                   | Take-back                        |
 | Delete an Albarán line                            | `deliveryNoteLine.delete`                             | Recomputed                                   | None: deleting never loses parts |
 | Delete an Albarán                                 | `deliveryNote.delete`                                 | Each of its lines is deleted as above        | None                             |
@@ -71,8 +78,7 @@ All of these come from `getPendingQuantity` and the guards above, with the numbe
 
 - Lower it to what was delivered to close a Línea: ordered 10, delivered 6, quantity set to 6 → pending 0 (completed).
 - Lower it below what was delivered: quantity set to 4 → pending 0. The over-delivery stays on the Albaranes.
-- Turn an ordered Línea into a return: ordered 10, delivered 6, quantity set to −5 → pending −5. The whole new quantity
-  is pending, limited to the quantity (decision of 2026-12-12).
+- Turn an ordered Línea into a return, or back: refused, also with nothing delivered.
 
 **Deliveries and take-backs**
 
@@ -96,24 +102,33 @@ All of these come from `getPendingQuantity` and the guards above, with the numbe
 
 **Concurrency**
 
-- Every write locks the Línea de pedido row first (`getSellOrderLineForUpdate`) and reads the delivered sum after its own
-  write. Two Albaranes for the same Línea at the same time run one after the other: the second one sees the first
-  one's lines, and is refused if the Línea is already delivered.
-- Deleting an Albarán takes the numbering lock before any Línea, as creating one does, so both lock in the same order.
+- Every write that changes the delivered quantity locks the Línea de pedido row (`getSellOrderLineForUpdate`) before it
+  reads the delivered sum, and reads it after its own Albarán line write or counts that line in. Two Albaranes for the
+  same Línea at the same time run one after the other: the second one sees the first one's lines, and is refused if the
+  Línea is already delivered.
+- Creating, appending to or deleting an Albarán locks all its Líneas first, in id order (`lockSellOrderLines`), so two
+  Albaranes that share Líneas in a different order can not deadlock.
+- A Pedido or Línea deleted while an Albarán for it is being saved counts as deleted after the delivery.
 
 ## Staging lines for an Albarán
 
 The pending list (`getPendingSellOrderLinesByClientId`, `useQueryPendingSellOrderLines`) shows the Líneas with pending
 ≠ 0 whose Línea and Pedido are not deleted. Staging a Línea suggests its pending quantity.
 
-The Líneas of the same part are grouped, sorted by requested delivery date, and get one total. `splitQuantityFifo` fills
-them in that order, up to what each one has pending, and the last one takes the rest (an over-delivery lands there).
-A return is grouped apart, so it never cancels out a delivery of the same part.
+The Líneas of the same part are grouped, sorted by requested delivery date, and get one total. A Línea without a part has
+its own group. A return is grouped apart, so it never cancels out a delivery of the same part.
+
+`splitQuantityFifo` fills the Líneas in that order, and the last one takes the rest (an over-delivery lands there):
+
+- A delivery (or the return of a return group) fills each one up to what it has pending.
+- A take-back, a total of the opposite sign, fills each one up to what it delivered (quantity − pending). Two Líneas of
+  10, one with 8 delivered and one with none: taking back 5 puts all 5 on the first.
 
 ## Other quantities that read these
 
-- **Stock** (`buildStockLedger`): an Albarán line takes its quantity out of the part's stock. A returned part does not go
-  back into the stock: it is scrapped or reworked.
+- **Stock** (`buildStockLedger`): an Albarán line takes its quantity out of the part's stock. A returned part (a negative
+  line) does not go back into the stock: it is scrapped or reworked. To undo a delivery entered by mistake, edit or delete
+  the Albarán line, not add a negative one.
 - **Status** (`computeSellOrderLineStatus`): a Línea with pending 0 is completed.
 - **Orden de producción**: a new one for a Línea suggests its pending quantity when it is above 0.
 - **Factura**: any change to an Albarán's lines resets the status of its Factura, which is computed from its Albaranes
@@ -128,17 +143,21 @@ handles this:
 - Albarán lines are linked to their Línea by `MOVIMIENTOS.LINEAP`. Matching by Artículo is only a fallback, because it
   can not tell two Líneas of the same Artículo apart.
 - `close_sell_order_lines_to_albaranes` fixes each Línea whose stored pending quantity is not what the app computes:
-  - Prisma pending + delivered keeps the sign of the quantity and does not exceed it: the quantity is lowered to that
-    value. The ordered quantity is kept in the notes ("Cantidad pedida en Prisma").
+  - Prisma pending + delivered keeps the sign of the quantity and does not exceed it, and neither of the two goes against
+    that sign: the quantity is lowered to that value. The ordered quantity is kept in the notes ("Cantidad pedida en
+    Prisma").
   - It would reach 0 or change sign: the Línea is deleted, with the same note.
-  - It would grow past the ordered quantity: the quantity is kept, the pending quantity is set to what the app
-    computes, and Prisma's value goes to the notes ("Pendiente en Prisma").
+  - Otherwise (it would grow past the ordered quantity, or Prisma pending or the delivered sum goes against the sign):
+    the quantity is kept, the pending quantity is set to what the app computes, and Prisma's value goes to the notes
+    ("Pendiente en Prisma").
   - After it runs, every Línea that is not deleted matches the rule, so running it again changes nothing.
 
 ## Tests
 
 - `src/tests/oracles/sell-order-line-pending.oracle.test.ts`: the laws above, checked against random sequences of
-  deliveries, edits, deletions and quantity edits. Run it through the gap check (see `CLAUDE.md`).
+  deliveries, edits, deletions, quantity edits and deletions of the Línea or Pedido. Run it through the gap check (see
+  `CLAUDE.md`).
+- `src/tests/oracles/staging-oracle.test.ts`: grouping and `splitQuantityFifo`.
 - `src/tests/e2e/returns-lib.test.ts`: `getPendingQuantity` examples.
 - `src/tests/e2e/create-delivery-note.test.ts`: returns and take-backs through the UI.
 - `src/tests/e2e/sell-order.test.ts` and `src/tests/workflows/delivery-note.ts`: the pending quantity after editing a

@@ -31,6 +31,23 @@ import { DEFAULT_PAGINATION, type TBaseQueryProps } from "@/types";
 
 export const DEFAULT_PART_SORTING: Array<TSort> = [{ id: "id", desc: false }];
 
+// The Copy button gets its parts in id order and sorts them as the table does: a live query compares text with the
+// browser's locale, which the database cannot reproduce
+export function sortPartsForCopy<TPart extends { id: number; description: string }>(
+  parts: Array<TPart>,
+  sorts: Array<TSort> = DEFAULT_PART_SORTING,
+) {
+  return [...parts].sort((a, b) => {
+    for (const { id, desc } of sorts) {
+      const direction = desc ? -1 : 1;
+      if (id === "id" && a.id !== b.id) return (a.id - b.id) * direction;
+      if (id === "description" && a.description !== b.description)
+        return a.description.localeCompare(b.description) * direction;
+    }
+    return 0;
+  });
+}
+
 // The ids of the parts with a matching reference, so the parts are joined to one row each instead of to every reference
 function referencedPartIds(q: InitialQueryBuilder, filters?: TPartFilters) {
   const reference = getFilterValue(filters, "reference");

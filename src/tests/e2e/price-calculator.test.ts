@@ -25,6 +25,7 @@ import {
   INPUT_ESTIMATOR_PART_LENGTH_TEST_ID,
   INPUT_ESTIMATOR_PRICE_PER_HOUR_TEST_ID,
   INPUT_ESTIMATOR_QUANTITY_TEST_ID,
+  INPUT_ESTIMATOR_SECOND_OPERATION_COST_TEST_ID,
   INPUT_ESTIMATOR_SETUP_TIME_TEST_ID,
   INPUT_ESTIMATOR_TRANSPORT_PERCENTAGE_TEST_ID,
   INPUT_ESTIMATOR_UNEXPECTED_PERCENTAGE_TEST_ID,
@@ -53,7 +54,7 @@ import {
   mockShapes,
 } from "@/tests/mock-data";
 import { assertComboboxValue, selectComboboxOption } from "@/tests/utils/components/combobox";
-import { assertFormLoaded } from "@/tests/utils/components/form";
+import { assertFormLoaded, getInvalidFields } from "@/tests/utils/components/form";
 import {
   assertTableRowCount,
   getTableNoDataRow,
@@ -426,6 +427,16 @@ for (const part of activeParts.filter((activePart) =>
         { ...values, transportPercentage: "5", unexpectedPercentage: "20", wastePercentage: "10" },
         estimatorMaterial,
       );
+    });
+
+    await test.step("a decimal separator typed before its digits is not an error", async () => {
+      const inputSecondOperation = page.locator(`#${INPUT_ESTIMATOR_SECOND_OPERATION_COST_TEST_ID}`);
+      await inputSecondOperation.clear();
+      await inputSecondOperation.pressSequentially("0,");
+      await expect(getInvalidFields(formEstimator)).toHaveCount(0);
+      await inputSecondOperation.pressSequentially("5");
+      await inputSecondOperation.blur();
+      await expect.poll(async () => (await getPartPriceEstimatorByPartId(part.id))?.secondOperationCost).toBe("0.5");
     });
   });
 }

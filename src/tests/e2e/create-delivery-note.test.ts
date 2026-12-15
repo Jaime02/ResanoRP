@@ -81,21 +81,28 @@ import {
 import { TODAY_CHECK_INTERVAL_MS } from "@/lib/use-now";
 import { LogMessages } from "@/logging/types";
 import { CLIENT_EDITED_MESSAGE } from "@/messages/client";
-import { CLOSE_LABEL, NEXT_PAGE_LABEL, STATUS_PENDING_LABEL, TOTAL_LABEL } from "@/messages/common";
+import { CLOSE_LABEL, NEXT_PAGE_LABEL, QUANTITY_LABEL, STATUS_PENDING_LABEL, TOTAL_LABEL } from "@/messages/common";
 import {
   ACCOUNTED_DELIVERY_NOTE_MESSAGE,
   CLIENT_SPLITS_SELL_ORDERS_MESSAGE,
   PENDING_QUANTITY_EXCEEDED_MESSAGE,
   SELL_ORDER_LINE_ALREADY_DELIVERED_MESSAGE,
+  SELL_ORDER_LINE_DELETED_NOT_DELIVERABLE_MESSAGE,
   SELL_ORDER_LINE_NOT_OF_CLIENT_MESSAGE,
   DELIVERY_NOTE_CREATED_MESSAGE,
   DELIVERY_NOTE_LINE_EDITED_MESSAGE,
   DELIVERY_NOTE_LINE_PRICE_EDITED_MESSAGE,
+  DELIVERY_NOTE_NOT_FOUND_MESSAGE,
   LINES_ADDED_TO_DELIVERY_NOTE_MESSAGE,
 } from "@/messages/delivery-note";
 import { INVOICE_CREATE_TITLE } from "@/messages/invoice";
 import { PART_NOTES_LABEL, PART_RETURNED_MESSAGE } from "@/messages/part";
-import { DELIVERY_LABEL, SELL_ORDER_LINE_EDITED_MESSAGE, SHOW_PREPARED_LINES_LABEL } from "@/messages/sell-order";
+import {
+  DELIVERY_LABEL,
+  SELL_ORDER_LABEL,
+  SELL_ORDER_LINE_EDITED_MESSAGE,
+  SHOW_PREPARED_LINES_LABEL,
+} from "@/messages/sell-order";
 import { SellOrderStatus } from "@/schemas/sell-order";
 import {
   MOCK_INITIAL_DATE,
@@ -168,7 +175,11 @@ import {
 } from "@/tests/workflows/delivery-note";
 import { workflowPickInvoiceClient } from "@/tests/workflows/invoice";
 import { assertPartStockConsumption } from "@/tests/workflows/part-stock";
-import { workflowOpenSellOrder, workflowEditSellOrderLineCell } from "@/tests/workflows/sell-order";
+import {
+  workflowDeleteSellOrderLine,
+  workflowEditSellOrderLineCell,
+  workflowOpenSellOrder,
+} from "@/tests/workflows/sell-order";
 import { workflowExpectStatusLegend } from "@/tests/workflows/status-legend";
 import { expectTagField, getTagNamePrefix, getTagSellOrderText, workflowPrintTag } from "@/tests/workflows/tag";
 import { PartTab } from "@/types";
@@ -743,9 +754,9 @@ for (const client of clientsWithPendingLines) {
       await inputUnitPrice.blur();
       await expectSingleSuccessToast(page, DELIVERY_NOTE_LINE_PRICE_EDITED_MESSAGE);
       expect((await getDeliveryNoteLine({ id: returnDeliveryNoteLine.id }))?.unitPrice).toBe("-0.5");
-      await expect(row.getByTestId("total")).toHaveText(formatCents(8500));
+      await expect(row.getByTestId("total")).toHaveText(formatCents(8500n));
       await expect(dialogCreateEditDeliveryNote.getByTestId(SPAN_DELIVERY_NOTE_LINES_TOTAL_TEST_ID)).toContainText(
-        formatCents(8500),
+        formatCents(8500n),
       );
     });
 
@@ -838,7 +849,7 @@ for (const client of clientsWithPendingLines) {
           "date, the first one pending more than the last one, and the ones after the first pending more than 1",
       ).toBe(true);
 
-      // A Pedido without the reference of the Cliente is named by its number
+      // A Pedido without the reference of the Cliente is named by its number on the screen, but not on the tag
       const [noReferenceSellOrder] = await db
         .insert(dbTableSellOrder)
         .values({ clientId: client.id, receptionDate: MOCK_INITIAL_DATE })
@@ -920,7 +931,7 @@ for (const client of clientsWithPendingLines) {
         await assertTableRowCount(tableStagedSellOrderLines, 1);
       });
 
-      await test.step("the tags share the units among the Pedidos, the earliest first, with one entry per Pedido", async () => {
+      await test.step("the tags share the units among the Pedidos, the earliest first, with one entry per Pedido with reference", async () => {
         // The first tag ends a unit before the earliest Pedido does, the second one a unit after the first mock line
         // does, so it holds both Pedidos and every date, and the third one only the lines without date
         const firstTagQuantity = earliestLine.pendingQuantity - 1;
@@ -934,13 +945,13 @@ for (const client of clientsWithPendingLines) {
         expect(otherTags).toEqual([]);
         expect(firstTag).toContain(getTagClientText(client.name));
         expectTagField(firstTag, DELIVERY_LABEL, deliveryDate);
-        expect(firstTag).toContain(getTagSellOrderText(otherReference, firstTagQuantity, 1));
+        expect(firstTag).not.toContain(`${SELL_ORDER_LABEL}: `);
+        expectTagField(firstTag, QUANTITY_LABEL, firstTagQuantity);
         expect(firstTag).not.toContain(mockReference);
 
         expectTagField(secondTag, DELIVERY_LABEL, deliveryDate);
         expect(secondTag).not.toContain(formatDate(laterDeliveryDate)!);
-        expect(secondTag).toContain(getTagSellOrderText(otherReference, 1, 2));
-        expect(secondTag).toContain(getTagSellOrderText(mockReference, secondTagQuantity - 1, 2));
+        expect(secondTag).toContain(getTagSellOrderText(mockReference, secondTagQuantity - 1, 1));
         expect(secondTag.split(mockReference)).toHaveLength(2);
         expectTagField(secondTag, TOTAL_LABEL, secondTagQuantity);
 
@@ -982,8 +993,7 @@ for (const client of clientsWithPendingLines) {
         // The lines left at 0 are left out of the tag, which holds the whole total by default
         const [tag, ...otherTags] = await workflowPrintTag(page, partRow, tagNamePrefix);
         expect(otherTags).toEqual([]);
-        expect(tag).toContain(getTagSellOrderText(otherReference, earliestLine.pendingQuantity, 2));
-        expect(tag).toContain(getTagSellOrderText(mockReference, servedOfMockFirstLine, 2));
+        expect(tag).toContain(getTagSellOrderText(mockReference, servedOfMockFirstLine, 1));
         expectTagField(tag, TOTAL_LABEL, total);
 
         deliveryNoteLines = await createDeliveryNote();
@@ -1003,7 +1013,7 @@ for (const client of clientsWithPendingLines) {
         ).toHaveText(String(mockLastLine.pendingQuantity));
       });
 
-      await test.step("the tag of a served line lists its Pedido", async () => {
+      await test.step("the tag of a served line of a Pedido without reference names no Pedido", async () => {
         const deliveryNoteLine = deliveryNoteLines.find((line) => line.sellOrderLineId === earliestLine.id)!;
         const dialogEditDeliveryNote = await workflowOpenEditDeliveryNote(page, deliveryNoteLine.deliveryNoteId);
         const deliveryNoteLineTagNamePrefix = getTagNamePrefix(PartTagSource.DeliveryNoteLine, deliveryNoteLine.id);
@@ -1018,7 +1028,8 @@ for (const client of clientsWithPendingLines) {
         expect(otherTags).toEqual([]);
         expect(tag).toContain(getTagClientText(client.name));
         expectTagField(tag, DELIVERY_LABEL, deliveryDate);
-        expect(tag).toContain(getTagSellOrderText(otherReference, deliveryNoteLine.quantity, 1));
+        expect(tag).not.toContain(`${SELL_ORDER_LABEL}: `);
+        expectTagField(tag, QUANTITY_LABEL, deliveryNoteLine.quantity);
         expect(tag).not.toContain(mockReference);
       });
 
@@ -1126,6 +1137,34 @@ for (const client of clientsWithPendingLines) {
       (await getDeliveryNoteLinesByDeliveryNoteId(createdDeliveryNotes[0].id)).map((line) => line.quantity),
     ).toEqual([sellOrderLine.pendingQuantity]);
     expect((await getSellOrderLineById(sellOrderLine.id))?.pendingQuantity).toBe(0);
+  });
+}
+
+{
+  const client = clientsWithPendingLines[0];
+  test(`a line of ${client.name} deleted while its delivery note is sent is not delivered`, async ({ page }) => {
+    const sellOrderLine = (await getMockPendingSellOrderLines(client.id))[0];
+    const previousDeliveryNotesCount = (await getDeliveryNotes()).length;
+    await workflowOpenCreateDeliveryNoteForClient(page, client);
+    await workflowStageSingleSellOrderLine(page, sellOrderLine.id);
+
+    await holdRequestWhile({
+      page,
+      procedurePath: "deliveryNote.createWithLines",
+      send: async () => getButtonSubmitFormDeliveryNote(page).click(),
+      meanwhile: async () =>
+        inAnotherTab(page, async (anotherPage) => {
+          await workflowOpenSellOrder(anotherPage, sellOrderLine.sellOrderId);
+          await workflowDeleteSellOrderLine(anotherPage, sellOrderLine.id);
+        }),
+    });
+
+    await expectRejectedToast(page, {
+      code: "BAD_REQUEST",
+      message: SELL_ORDER_LINE_DELETED_NOT_DELIVERABLE_MESSAGE(sellOrderLine.id),
+      procedurePath: "deliveryNote.createWithLines",
+    });
+    expect(await getDeliveryNotes()).toHaveLength(previousDeliveryNotesCount);
   });
 }
 
@@ -1831,7 +1870,7 @@ for (const client of clientsWithPendingLines) {
         .returning();
       await appendWhile(
         newDeliveryNote.id,
-        `Albarán con ID ${newDeliveryNote.id} no encontrado`,
+        DELIVERY_NOTE_NOT_FOUND_MESSAGE(newDeliveryNote.id),
         "NOT_FOUND",
         async () => {
           await db.delete(dbTableDeliveryNote).where(eq(dbTableDeliveryNote.id, newDeliveryNote.id));

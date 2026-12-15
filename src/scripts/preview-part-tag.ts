@@ -11,7 +11,7 @@ execSync("bun run build:css", { stdio: "ignore" });
 const date = (day: number) => new Date(`2026-09-${String(day).padStart(2, "0")}`);
 const CLIENT_NAME = "Talleres de Ejemplo S.L.";
 const LONG_CLIENT_NAME = "Fabricaciones Metálicas y Componentes Industriales del Valle de Ejemplo S.A.";
-const order = (reference: string, quantity: number, day: number | null = 16): TTagSellOrder => ({
+const order = (reference: string | null, quantity: number, day: number | null = 16): TTagSellOrder => ({
   quantity,
   reference,
   requestedDeliveryDate: day === null ? null : date(day),
@@ -108,6 +108,12 @@ const scenarios: Array<TScenario> = [
     name: "long-client-name-no-date",
     clientName: LONG_CLIENT_NAME,
     sellOrders: [order("PED-26-1", 10, null)],
+    tagGroups: [{ partQuantity: 10, tagQuantity: 1 }],
+  },
+  { name: "order-without-reference", sellOrders: [order(null, 10)], tagGroups: [{ partQuantity: 10, tagQuantity: 1 }] },
+  {
+    name: "orders-with-and-without-reference",
+    sellOrders: [order("PED-26-1", 4), order(null, 6)],
     tagGroups: [{ partQuantity: 10, tagQuantity: 1 }],
   },
   // A Línea del Albarán added by hand has a Cliente but no Pedido

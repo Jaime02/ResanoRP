@@ -246,12 +246,10 @@ export function getSellOrderStatus(sellOrder?: TSellOrderForm): SellOrderStatus 
     return SellOrderStatus.ClientDeleted;
   }
 
-  const pendingLines = sellOrder.sellOrderLines.filter((line) => line.pendingQuantity !== 0 && line.deletedAt === null);
-  if (pendingLines.length === 0) {
-    return SellOrderStatus.Completed;
-  }
-
-  return SellOrderStatus.Pending;
+  // A Pedido without Líneas is still to be done
+  const lines = sellOrder.sellOrderLines.filter((line) => line.deletedAt === null);
+  const isCompleted = lines.length > 0 && lines.every((line) => line.pendingQuantity === 0);
+  return isCompleted ? SellOrderStatus.Completed : SellOrderStatus.Pending;
 }
 
 export interface TUseSellOrderStatusProps {

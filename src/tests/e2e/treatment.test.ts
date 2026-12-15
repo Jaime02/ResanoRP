@@ -46,6 +46,7 @@ import { BLUEPRINTS_EMPTY_MESSAGE } from "@/messages/blueprint";
 import { PENDING_LABEL } from "@/messages/common";
 import { PART_EDITED_MESSAGE } from "@/messages/part";
 import {
+  DELETED_PART_NOT_SENDABLE_MESSAGE,
   TREATMENT_HISTORY_EMPTY_MESSAGE,
   TREATMENT_LABEL,
   WITHOUT_ORDER_LABEL,
@@ -765,6 +766,26 @@ test("receiving the parts another tab receives meanwhile is rejected", async ({ 
       treatmentShipmentId,
     })),
   ).toEqual([{ quantity: 1, treatmentShipmentId: shipment.id }]);
+});
+
+test("a production order whose Artículo is deleted meanwhile is not sent to treatment", async ({ page, db }) => {
+  const pending = pendingTreatmentProductionOrder.productionOrder;
+  const pendingPart = mockParts.find((part) => part.id === pending.partId)!;
+  const deletedPartMessage = DELETED_PART_NOT_SENDABLE_MESSAGE(pendingPart.description);
+  await gotoTreatment(page);
+
+  await holdRequestAndExpectRejection({
+    page,
+    procedurePath: "treatment.send",
+    send: async () =>
+      workflowSendToTreatment(page, [{ productionOrderId: pending.id, quantity: 1 }], deletedPartMessage),
+    meanwhile: async () => {
+      await db.update(dbTablePart).set({ deletedAt: new Date() }).where(eq(dbTablePart.id, pendingPart.id));
+    },
+    code: "BAD_REQUEST",
+    message: deletedPartMessage,
+  });
+  expect(await getNewTreatmentShipments()).toHaveLength(0);
 });
 
 test("hovering a row of any table shows the blueprints of its part beside them until one is clicked", async ({

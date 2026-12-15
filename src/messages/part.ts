@@ -1,6 +1,7 @@
 export const PART_FETCH_ERROR_TITLE = "Error al obtener el Artículo";
 export const PART_FETCH_ERROR_MESSAGE = "Error al obtener los datos del Artículo";
 export const PART_CREATE_TITLE = "Crear Artículo";
+export const PARTS_COPIED_MESSAGE = "Artículos copiados";
 export const PART_EDIT_TITLE = "Editar Artículo";
 export const PART_NOTES_LABEL = "Notas del Artículo";
 export const PART_DELETE_TITLE = "Eliminar Artículo";
@@ -83,6 +84,8 @@ export const PART_COMPONENT_DELETED_ERROR_MESSAGE = "El Artículo no existe o es
 export const PART_COMPONENT_SELF_ERROR_MESSAGE = "Un Artículo no puede ser componente de sí mismo";
 export const PART_COMPONENT_CYCLE_ERROR_MESSAGE = "El Artículo contiene al Conjunto y no puede ser su componente";
 export const PART_IN_ACTIVE_SETS_ERROR_MESSAGE = "El Artículo es componente de estos Conjuntos y no se puede eliminar:";
+export const PART_SET_HOLDS_DELETED_PARTS_ERROR_MESSAGE =
+  "El Conjunto no se puede restaurar mientras estos Artículos estén eliminados:";
 export const PART_FEATURE_CHECKED_DELETE_ERROR_MESSAGE =
   "La Característica tiene Controles de calidad y no se puede eliminar";
 export const PART_FEATURE_CHECKED_RANGE_ERROR_MESSAGE =

@@ -15,6 +15,8 @@ import {
 } from "lucide-react";
 import type { ReactElement } from "react";
 
+import DeliveryNoteIcon from "@/components/icons/delivery-note";
+import SellOrderIcon from "@/components/icons/sell-order";
 import { Card, CardHeader, CardTitle } from "@/components/ui/card";
 import Header from "@/components/ui/header";
 import { UserMode, useAppContext } from "@/contexts/app-context";
@@ -102,7 +104,7 @@ export default function NavigationGrid() {
         ),
         new CardData(
           SELL_ORDER_LIST_LABEL,
-          <FileSearchIcon className={iconStyle} /> /* eslint-disable-line react/jsx-key */,
+          <SellOrderIcon className={iconStyle} /> /* eslint-disable-line react/jsx-key */,
           "/sell-order",
         ),
       ],
@@ -118,7 +120,7 @@ export default function NavigationGrid() {
         ),
         new CardData(
           DELIVERY_NOTES_LABEL,
-          <FileSearchIcon className={iconStyle} /> /* eslint-disable-line react/jsx-key */,
+          <DeliveryNoteIcon className={iconStyle} /> /* eslint-disable-line react/jsx-key */,
           "/delivery-note",
           [UserMode.Machine, UserMode.User, UserMode.Admin],
         ),

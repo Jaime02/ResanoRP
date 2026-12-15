@@ -10,8 +10,10 @@ import { formatDate } from "@/lib/formatters";
 import {
   DELIVERY_DATE_AFTER_NEXT_MESSAGE,
   DELIVERY_DATE_BEFORE_PREVIOUS_MESSAGE,
+  DELIVERY_DATE_IN_FUTURE_MESSAGE,
   DELIVERY_NOTE_NOT_A_GAP_MESSAGE,
 } from "@/messages/delivery-note";
+import { newDeliveryDateSchema } from "@/schemas/delivery-note";
 import type { BaseDeliveryNote } from "@/types/delivery-note";
 
 interface GetDeliveryNoteProps {
@@ -60,6 +62,9 @@ export async function assertDeliveryDateInOrder(
   { id, deliveryDate }: { id: number; deliveryDate: Date },
   tx: TDatabase,
 ) {
+  if (!newDeliveryDateSchema.safeParse(deliveryDate).success) {
+    throw new TRPCError({ code: "BAD_REQUEST", message: DELIVERY_DATE_IN_FUTURE_MESSAGE });
+  }
   const day = startOfAppDay(deliveryDate);
   const [previousDeliveryNote, nextDeliveryNote] = await Promise.all([
     getPreviousDeliveryNote(id, tx),

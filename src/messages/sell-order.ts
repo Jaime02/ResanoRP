@@ -33,6 +33,8 @@ export const SELL_ORDER_LINE_RESTORE_MESSAGE = "¿Estás seguro que quieres rest
 export const SELL_ORDER_LINE_RESTORED_MESSAGE = "Línea restaurada";
 export const SELL_ORDER_LINE_VALIDATION_ERROR_MESSAGE = "Error al validar la línea del Pedido de venta a editar";
 export const SELL_ORDER_LINE_EDITED_MESSAGE = "Línea del Pedido de venta editada";
+export const SELL_ORDER_LINE_QUANTITY_SIGN_CHANGED_MESSAGE = (sellOrderLineId: number) =>
+  `La Línea de pedido de venta ${sellOrderLineId} no puede pasar de pedido a devolución ni al revés`;
 export const REQUESTED_DELIVERY_DATE_LABEL = "Fecha de entrega solicitada";
 export const SELL_ORDER_LINE_PENDING_SHIPMENT_TOOLTIP_MESSAGE = "La línea está pendiente de ser enviada al Cliente";
 export const SELL_ORDER_LINE_PENDING_PRODUCTION_LABEL = "Pendiente de producción";

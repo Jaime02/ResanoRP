@@ -91,6 +91,7 @@ export function getMockTreatmentPendingProductionOrders() {
   return mockProductionOrders
     .filter((productionOrder) => isMockCoatedProductionOrder(productionOrder))
     .filter((productionOrder) => !isMockProductionOrderDeleted(productionOrder))
+    .filter((productionOrder) => mockParts.find((part) => part.id === productionOrder.partId)?.deletedAt === null)
     .map((productionOrder) => {
       const producedQuantity = getMockProducedQuantity(productionOrder.id);
       const { sentQuantity } = getMockTreatmentQuantities(productionOrder.id);

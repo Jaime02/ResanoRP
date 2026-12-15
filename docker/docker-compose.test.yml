@@ -21,15 +21,15 @@ services:
     volumes:
       - ./envs/test:/env
     command: sh -c "umask 0000 && bun run ./src/scripts/run-reset-env.ts && bunx vite dev"
-  # Stands in for the network printers, see src/tests/mock-printer.ts. It only needs the sources it imports, so it runs
+  # Stands in for the network printers, see src/tests/mock-printer/mock-printer.ts. It only needs the sources it imports, so it runs
   # them from the host instead of the app image, and a change to the mock needs no rebuild
   mock-printer:
-    image: oven/bun:1.4.3
+    image: oven/bun:1.4.5-slim
     profiles: ["test"]
     restart: unless-stopped
     init: true
     working_dir: /app
-    command: bun ./src/tests/mock-printer.ts
+    command: bun ./src/tests/mock-printer/mock-printer.ts
     environment:
       - PRINTER_JOBS_PATH=/jobs
     volumes:
@@ -42,7 +42,7 @@ services:
         aliases:
           - mock-printer
           - mock-printer-rejecting
-  # Stands in for a Windows computer sharing its USB printers, see src/tests/mock-printer-share/. It saves every job
+  # Stands in for a Windows computer sharing its USB printers, see src/tests/mock-printer/. It saves every job
   # it gets in PRINTER_JOBS_PATH, as Windows passes them to a RAW printer
   mock-printer-share:
     build:
@@ -58,8 +58,8 @@ services:
       - SHARE_USERNAME=${MOCK_PRINTER_SHARE_USERNAME}
       - SHARE_PASSWORD=${MOCK_PRINTER_SHARE_PASSWORD}
     volumes:
-      - ./src/tests/mock-printer-share/smb.conf:/etc/samba/mock-printer-share.conf:ro
-      - ./src/tests/mock-printer-share/start.sh:/start.sh:ro
+      - ./src/tests/mock-printer/smb.conf:/etc/samba/mock-printer-share.conf:ro
+      - ./src/tests/mock-printer/start.sh:/start.sh:ro
       - ${PRINTER_JOBS_PATH}:/jobs
     networks:
       frontend:

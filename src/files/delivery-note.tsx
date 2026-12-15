@@ -33,7 +33,7 @@ function DocumentFooter({
   totalInCents,
   withPrices,
 }: Pick<DeliveryNoteDocumentProps, "deliveryMethodName" | "withPrices"> & {
-  totalInCents: number | null;
+  totalInCents: bigint | null;
 }) {
   return (
     <div className="flex flex-col gap-2" style={{ breakInside: "avoid" }}>
@@ -63,7 +63,7 @@ function DeliveryNoteDocument({
   withPrices,
   totalInCents,
   isLast,
-}: DeliveryNoteDocumentProps & { totalInCents: number | null; isLast: boolean }) {
+}: DeliveryNoteDocumentProps & { totalInCents: bigint | null; isLast: boolean }) {
   return (
     <div className="flex flex-col gap-3 p-1" style={{ breakAfter: isLast ? undefined : "page" }}>
       <SalesDocumentHeader

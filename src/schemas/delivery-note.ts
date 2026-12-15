@@ -12,12 +12,13 @@ import {
   tableStateSchema,
 } from "@/schemas";
 
-// A later Albarán must not be dated before it, so a date after today would block the ones created until then
 const baseDeliveryNoteSchema = z.object({
-  deliveryDate: requiredDateSchema.refine((date) => date <= endOfAppDay(new Date()), {
-    error: DELIVERY_DATE_IN_FUTURE_MESSAGE,
-  }),
+  deliveryDate: requiredDateSchema,
   deliveryMethodId: nullableIdSchema,
+});
+// A later Albarán must not be dated before it, so a date after today would block the ones created until then
+export const newDeliveryDateSchema = requiredDateSchema.refine((date) => date <= endOfAppDay(new Date()), {
+  error: DELIVERY_DATE_IN_FUTURE_MESSAGE,
 });
 // The id is only sent to fill a gap of the numbering, otherwise the Albarán takes the next number
 const deliveryNoteCreateFieldsSchema = z.object({
@@ -37,9 +38,12 @@ export const deliveryNoteSchema = baseDeliveryNoteSchema
     createdAt: z.coerce.date(),
   });
 
-export const createDeliveryNoteSchema = baseDeliveryNoteSchema.extend(deliveryNoteCreateFieldsSchema.shape);
+export const createDeliveryNoteSchema = baseDeliveryNoteSchema
+  .extend(deliveryNoteCreateFieldsSchema.shape)
+  .extend({ deliveryDate: newDeliveryDateSchema });
 export type TCreateDeliveryNote = z.infer<typeof createDeliveryNoteSchema>;
 
+// The server checks a new day, as only it knows whether the day changed
 export const updateDeliveryNoteSchema = baseDeliveryNoteSchema.extend(deliveryNoteUpdateFieldsSchema.shape);
 export type TUpdateDeliveryNote = z.infer<typeof updateDeliveryNoteSchema>;
 

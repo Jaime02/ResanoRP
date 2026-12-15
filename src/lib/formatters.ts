@@ -1,3 +1,4 @@
+/// <reference lib="es2023.intl" />
 import { APP_TIME_ZONE } from "@/lib/dates";
 import log from "@/logging/log";
 import { LogMessages, LoggerLevels } from "@/logging/types";
@@ -59,7 +60,8 @@ export function formatPrice(
   if (price === null) {
     return "";
   }
-  const formatted = getPriceFormatter(decimals).format(Number(price));
+  // Intl formats a numeric string in full, while a number loses the cents of a large amount
+  const formatted = getPriceFormatter(decimals).format(price as Intl.StringNumericLiteral);
   return replaceNBSP ? formatted.replace(/\s/g, " ") : formatted;
 }
 

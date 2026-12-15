@@ -9,6 +9,7 @@ import {
 } from "@tanstack/react-router";
 import { createIsomorphicFn } from "@tanstack/react-start";
 import { getCookie, setCookie } from "@tanstack/react-start/server";
+import { LucideProvider } from "lucide-react";
 import type { ReactNode } from "react";
 
 import Login from "@/components/home/Login";
@@ -101,16 +102,18 @@ export const Route = createRootRouteWithContext<RouteContext>()({
 
 function RootComponent() {
   return (
-    <AppContextProvider>
-      <Navbar />
-      <div id="main" className="mx-auto flex w-full max-w-full grow flex-col gap-3 overflow-auto px-4 py-3">
-        <Login>
-          <Outlet />
-        </Login>
-      </div>
-      <ToastList />
-      <OnScreenKeyboard />
-    </AppContextProvider>
+    <LucideProvider size={26}>
+      <AppContextProvider>
+        <Navbar />
+        <div id="main" className="mx-auto flex w-full max-w-full grow flex-col gap-3 overflow-auto px-4 py-3">
+          <Login>
+            <Outlet />
+          </Login>
+        </div>
+        <ToastList />
+        <OnScreenKeyboard />
+      </AppContextProvider>
+    </LucideProvider>
   );
 }
 

@@ -5,6 +5,7 @@ import { TRPCError } from "@trpc/server";
 import { and, eq, isNotNull } from "drizzle-orm";
 
 import type { TDatabase } from "@/db";
+import { AdvisoryLock, takeAdvisoryLock } from "@/db/functions/advisory-lock";
 import { removeProductionOrdersFromMachines } from "@/db/functions/machine-production-order-queue";
 import {
   SELL_ORDER_REFERENCE_CONSTRAINT,
@@ -135,6 +136,7 @@ export default router({
     .mutation(async ({ ctx, input }) =>
       ctx.db.transaction(async (tx) => {
         try {
+          await takeAdvisoryLock(tx, AdvisoryLock.MachineQueue);
           const deletedSellOrder = (
             await tx
               .update(dbTableSellOrder)

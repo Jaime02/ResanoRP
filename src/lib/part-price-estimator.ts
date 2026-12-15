@@ -133,7 +133,9 @@ export function getEstimation(values: EstimatorValues, material: EstimatorMateri
     partsPerHour === null ||
     partsPerHour <= 0 ||
     machinePricePerHour === null ||
-    quantity <= 0
+    quantity <= 0 ||
+    // The cost is divided by what is left of 100 %, and the form shows it before the schema refuses the value
+    Number(values.unexpectedPercentage) >= 100
       ? null
       : getProductionCostPerPart(
           { machinePricePerHour, machineSetupTimeMinutes, partsPerHour, transportPercentage, unexpectedPercentage },

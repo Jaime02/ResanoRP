@@ -10,8 +10,8 @@ const OUTPUT_VAT_ACCOUNT = "4770000";
 const CLIENT_ACCOUNT_GROUP = "430";
 const SERVICES_INCOME_ACCOUNT_GROUP = "705";
 const VAT_LEDGER_CONSTANT = "0500";
-const AMOUNT_DIGITS = 10;
-export const MAX_AMOUNT_IN_CENTS = 10 ** AMOUNT_DIGITS - 1;
+const AMOUNT_DIGITS = 10n;
+export const MAX_AMOUNT_IN_CENTS = 10n ** AMOUNT_DIGITS - 1n;
 
 export interface TAccountingExportInvoice {
   id: number;
@@ -29,17 +29,27 @@ export interface TAccountingExportInvoice {
   };
 }
 
-function text(value: string, width: number, maxWidth = width) {
-  return `"${value.replaceAll('"', "'").slice(0, maxWidth).padEnd(width)}"`;
+// Prisma reads the file as ISO-8859-1, so the characters it cannot hold are replaced instead of being written
+// as other characters, and line breaks would split a record. Before any cut, because one character can be two
+// UTF-16 units. A letter with its accent apart is composed first, or the accent would become a "?"
+function toFileText(value: string) {
+  return value
+    .normalize("NFC")
+    .replace(/\r\n|[\r\n]/g, " ")
+    .replace(/[\u{100}-\u{10ffff}]/gu, "?");
 }
 
-function amount(cents: number) {
-  return (cents < 0 ? "-" : "") + String(Math.abs(cents)).padStart(AMOUNT_DIGITS, "0");
+function text(value: string, width: number, maxWidth = width) {
+  return `"${toFileText(value).replaceAll('"', "'").slice(0, maxWidth).padEnd(width)}"`;
+}
+
+function amount(cents: bigint) {
+  return (cents < 0n ? "-" : "") + String(cents).replace("-", "").padStart(Number(AMOUNT_DIGITS), "0");
 }
 
 function getTotalsInCents(vatBreakdown: Array<TVatBreakdownItem>) {
-  const taxableBaseInCents = vatBreakdown.reduce((total, item) => total + item.taxableBaseInCents, 0);
-  const vatInCents = vatBreakdown.reduce((total, item) => total + item.vatInCents, 0);
+  const taxableBaseInCents = vatBreakdown.reduce((total, item) => total + item.taxableBaseInCents, 0n);
+  const vatInCents = vatBreakdown.reduce((total, item) => total + item.vatInCents, 0n);
   return { taxableBaseInCents, totalInCents: taxableBaseInCents + vatInCents };
 }
 
@@ -55,7 +65,7 @@ export function hasAmountTooLarge(invoice: TAccountingExportInvoice): boolean {
       item.vatInCents,
       item.taxableBaseInCents + item.vatInCents,
     ]),
-  ].some((cents) => Math.abs(cents) > MAX_AMOUNT_IN_CENTS);
+  ].some((cents) => cents > MAX_AMOUNT_IN_CENTS || cents < -MAX_AMOUNT_IN_CENTS);
 }
 
 function date(value: Date) {
@@ -64,6 +74,7 @@ function date(value: Date) {
 
 function getInvoiceRecords(invoice: TAccountingExportInvoice): Array<string> {
   const { client } = invoice;
+  const legalName = toFileText(client.legalName);
   const invoiceNumber = text(String(invoice.id).padStart(6, "0"), 15);
   const invoiceDate = date(invoice.createdAt);
   const clientAccount = text(client.accountingAccountId, 9);
@@ -83,23 +94,23 @@ function getInvoiceRecords(invoice: TAccountingExportInvoice): Array<string> {
 
   const { taxableBaseInCents, totalInCents } = getTotalsInCents(invoice.vatBreakdown);
 
-  const journalLine = (account: string, side: "D" | "H", cents: number, name: string) =>
+  const journalLine = (account: string, side: "D" | "H", cents: bigint, name: string) =>
     ['"1"', invoiceDate, account, concept, invoiceNumber, `"${side}"`, amount(cents), name, ...clientFields].join(",");
 
   return [
-    journalLine(clientAccount, "D", totalInCents, text(client.legalName, 30)),
+    journalLine(clientAccount, "D", totalInCents, text(legalName, 30)),
     ...invoice.vatBreakdown.map((item) =>
       [
         '"2"',
         invoiceDate,
         clientAccount,
-        text(client.legalName, 30),
+        text(legalName, 30),
         text(client.taxId, 15),
         String(item.vatPercentage * 100).padStart(4, "0"),
         VAT_LEDGER_CONSTANT,
         amount(item.taxableBaseInCents),
         amount(item.vatInCents),
-        amount(0),
+        amount(0n),
         amount(item.taxableBaseInCents + item.vatInCents),
         invoiceNumber,
         '" "',
@@ -121,13 +132,13 @@ function getInvoiceRecords(invoice: TAccountingExportInvoice): Array<string> {
         ]
       : []),
     ...invoice.vatBreakdown
-      .filter((item) => item.vatInCents !== 0)
-      .map((item) => journalLine(text(OUTPUT_VAT_ACCOUNT, 9), "H", item.vatInCents, text(client.legalName, 30))),
+      .filter((item) => item.vatInCents !== 0n)
+      .map((item) => journalLine(text(OUTPUT_VAT_ACCOUNT, 9), "H", item.vatInCents, text(legalName, 30))),
     journalLine(
       servicesIncomeAccount,
       "H",
       taxableBaseInCents,
-      text(`PRES SERV ${client.legalName.slice(0, 30).trimEnd()}`, 30, 38),
+      text(`PRES SERV ${legalName.slice(0, 30).trimEnd()}`, 30, 38),
     ),
   ];
 }
@@ -136,8 +147,6 @@ export function getAccountingExportCsv(invoices: Array<TAccountingExportInvoice>
   return invoices.flatMap(getInvoiceRecords).join("\r\n") + "\r\n";
 }
 
-// Prisma reads the file as ISO-8859-1, so the characters it cannot hold are replaced instead of being written
-// as other characters
 export function encodeAccountingExportCsv(csv: string): Buffer {
-  return Buffer.from(csv.replace(/[\u{100}-\u{10ffff}]/gu, "?"), "latin1");
+  return Buffer.from(csv, "latin1");
 }

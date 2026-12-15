@@ -85,7 +85,7 @@ const MOCK_INVOICES: Array<TAccountingExportInvoice> = [
     dueDate: new Date("2027-01-25T10:00:00Z"),
     generatesReceipt: true,
     id: 4600,
-    vatBreakdown: [{ taxableBaseInCents: 12000, vatInCents: 2520, vatPercentage: 21 }],
+    vatBreakdown: [{ taxableBaseInCents: 12000n, vatInCents: 2520n, vatPercentage: 21 }],
   },
   {
     client: {
@@ -100,7 +100,7 @@ const MOCK_INVOICES: Array<TAccountingExportInvoice> = [
     dueDate: new Date("2026-09-30T10:00:00Z"),
     generatesReceipt: false,
     id: 4601,
-    vatBreakdown: [{ taxableBaseInCents: 1234567, vatInCents: 259259, vatPercentage: 21 }],
+    vatBreakdown: [{ taxableBaseInCents: 1234567n, vatInCents: 259259n, vatPercentage: 21 }],
   },
   {
     client: {
@@ -115,7 +115,7 @@ const MOCK_INVOICES: Array<TAccountingExportInvoice> = [
     dueDate: new Date("2026-11-30T10:00:00Z"),
     generatesReceipt: true,
     id: 4605,
-    vatBreakdown: [{ taxableBaseInCents: 12345, vatInCents: 2592, vatPercentage: 21 }],
+    vatBreakdown: [{ taxableBaseInCents: 12345n, vatInCents: 2592n, vatPercentage: 21 }],
   },
   {
     client: {
@@ -130,7 +130,7 @@ const MOCK_INVOICES: Array<TAccountingExportInvoice> = [
     dueDate: new Date("2026-10-15T10:00:00Z"),
     generatesReceipt: true,
     id: 4606,
-    vatBreakdown: [{ taxableBaseInCents: 5875, vatInCents: 1234, vatPercentage: 21 }],
+    vatBreakdown: [{ taxableBaseInCents: 5875n, vatInCents: 1234n, vatPercentage: 21 }],
   },
   // A credit note, which the old program exported with the same records and negative amounts
   {
@@ -146,7 +146,7 @@ const MOCK_INVOICES: Array<TAccountingExportInvoice> = [
     dueDate: new Date("2026-12-30T10:00:00Z"),
     generatesReceipt: true,
     id: 4607,
-    vatBreakdown: [{ taxableBaseInCents: -196842, vatInCents: -41337, vatPercentage: 21 }],
+    vatBreakdown: [{ taxableBaseInCents: -196842n, vatInCents: -41337n, vatPercentage: 21 }],
   },
 ];
 
@@ -237,9 +237,9 @@ test("account the invoices into the file for Prisma", async ({ page, db }) => {
     // It holds the records of every VAT rate of an invoice
     const [invoice] = MOCK_INVOICES;
     const vatBreakdown = [
-      { taxableBaseInCents: 10000, vatInCents: 2100, vatPercentage: 21 },
-      { taxableBaseInCents: 5000, vatInCents: 500, vatPercentage: 10 },
-      { taxableBaseInCents: 3000, vatInCents: 0, vatPercentage: 0 },
+      { taxableBaseInCents: 10000n, vatInCents: 2100n, vatPercentage: 21 },
+      { taxableBaseInCents: 5000n, vatInCents: 500n, vatPercentage: 10 },
+      { taxableBaseInCents: 3000n, vatInCents: 0n, vatPercentage: 0 },
     ];
     const records = parseRecords(getAccountingExportCsv([{ ...invoice, vatBreakdown }]));
 
@@ -264,10 +264,10 @@ test("account the invoices into the file for Prisma", async ({ page, db }) => {
     expect(records.filter((record) => record[0] === "3").map((record) => Number(record[4]))).toEqual([20600]);
 
     // It is encoded in ISO-8859-1: Prisma cannot read the characters out of it, and the quotes inside a field
-    // would end it
+    // would end it. An accent written apart is joined to its letter first
     const encoded = encodeAccountingExportCsv(
       getAccountingExportCsv([
-        { ...invoice, client: { ...invoice.client, address: 'C/ ESPAÑA, Nº 5 "€"', legalName: "PEÑA Ⅳ, S.L." } },
+        { ...invoice, client: { ...invoice.client, address: 'C/ ESPAÑA, Nº 5 "€"', legalName: "PEN\u0303A Ⅳ, S.L." } },
       ]),
     );
     expect(encoded.toString("latin1")).toContain(`"C/ ESPAÑA, Nº 5 '?'`);
@@ -278,14 +278,14 @@ test("account the invoices into the file for Prisma", async ({ page, db }) => {
     expect(MOCK_INVOICES.some(hasAmountTooLarge)).toBe(false);
     const largestInvoice = {
       ...invoice,
-      vatBreakdown: [{ taxableBaseInCents: 8_264_462_809, vatInCents: 1_735_537_190, vatPercentage: 21 }],
+      vatBreakdown: [{ taxableBaseInCents: 8_264_462_809n, vatInCents: 1_735_537_190n, vatPercentage: 21 }],
     };
     expect(hasAmountTooLarge(largestInvoice)).toBe(false);
     expect(parseRecords(getAccountingExportCsv([largestInvoice]))[0][6]).toBe(String(MAX_AMOUNT_IN_CENTS));
     expect(
       hasAmountTooLarge({
         ...invoice,
-        vatBreakdown: [{ taxableBaseInCents: 8_264_462_810, vatInCents: 1_735_537_190, vatPercentage: 21 }],
+        vatBreakdown: [{ taxableBaseInCents: 8_264_462_810n, vatInCents: 1_735_537_190n, vatPercentage: 21 }],
       }),
     ).toBe(true);
     // The total fits, but a negative line hides a VAT rate that does not
@@ -293,8 +293,8 @@ test("account the invoices into the file for Prisma", async ({ page, db }) => {
       hasAmountTooLarge({
         ...invoice,
         vatBreakdown: [
-          { taxableBaseInCents: -100, vatInCents: -21, vatPercentage: 21 },
-          { taxableBaseInCents: MAX_AMOUNT_IN_CENTS + 1, vatInCents: 0, vatPercentage: 0 },
+          { taxableBaseInCents: -100n, vatInCents: -21n, vatPercentage: 21 },
+          { taxableBaseInCents: MAX_AMOUNT_IN_CENTS + 1n, vatInCents: 0n, vatPercentage: 0 },
         ],
       }),
     ).toBe(true);
@@ -444,8 +444,8 @@ test("account the invoices into the file for Prisma", async ({ page, db }) => {
       const client = getMockClientById(invoice.clientId)!;
       const clientAccount = client.prismaAccountingAccountId!;
       const vatBreakdown = await getExpectedVatBreakdown(invoice.id);
-      const taxableBaseInCents = vatBreakdown.reduce((total, item) => total + item.taxableBaseInCents, 0);
-      const vatInCents = vatBreakdown.reduce((total, item) => total + item.vatInCents, 0);
+      const taxableBaseInCents = vatBreakdown.reduce((total, item) => total + item.taxableBaseInCents, 0n);
+      const vatInCents = vatBreakdown.reduce((total, item) => total + item.vatInCents, 0n);
 
       const journalLines = invoiceRecords.filter((record) => record[0] === "1");
       for (const record of journalLines) {
@@ -458,16 +458,16 @@ test("account the invoices into the file for Prisma", async ({ page, db }) => {
           client.city.padEnd(34),
         ]);
       }
-      expect(journalLines.map((record) => [record[2].trim(), record[5], Number(record[6])])).toEqual([
+      expect(journalLines.map((record) => [record[2].trim(), record[5], BigInt(record[6])])).toEqual([
         [clientAccount, "D", taxableBaseInCents + vatInCents],
-        ...vatBreakdown.filter((item) => item.vatInCents !== 0).map((item) => ["4770000", "H", item.vatInCents]),
+        ...vatBreakdown.filter((item) => item.vatInCents !== 0n).map((item) => ["4770000", "H", item.vatInCents]),
         [`705${clientAccount.slice(3, 7)}`, "H", taxableBaseInCents],
       ]);
 
       expect(
         invoiceRecords
           .filter((record) => record[0] === "2")
-          .map((record) => [record[5], Number(record[7]), Number(record[8])]),
+          .map((record) => [record[5], BigInt(record[7]), BigInt(record[8])]),
       ).toEqual(
         vatBreakdown.map((item) => [
           String(item.vatPercentage * 100).padStart(4, "0"),
@@ -478,7 +478,7 @@ test("account the invoices into the file for Prisma", async ({ page, db }) => {
 
       const receiptRecords = invoiceRecords.filter((record) => record[0] === "3");
       if (getMockPaymentMethodById(invoice.paymentMethodId!)!.generatesReceipt) {
-        expect(receiptRecords.map((record) => [record[2], record[3].trim(), Number(record[4])])).toEqual([
+        expect(receiptRecords.map((record) => [record[2], record[3].trim(), BigInt(record[4])])).toEqual([
           [toExportDate(invoice.dueDate), clientAccount, taxableBaseInCents + vatInCents],
         ]);
       } else {
@@ -608,30 +608,30 @@ test("every kind of delivery note line is invoiced and accounted with its price"
     // Takes the price of its Línea del Pedido de venta
     {
       line: { partReferenceId, quantity: 2, sellOrderLineId: partSellOrderLine.id, unitPrice: null, vatPercentage: 21 },
-      totalInCents: 5150,
+      totalInCents: 5150n,
     },
     // Its own price wins over the one of its Línea del Pedido de venta
     {
       line: { partReferenceId, quantity: 1, sellOrderLineId: partSellOrderLine.id, unitPrice: "20", vatPercentage: 21 },
-      totalInCents: 2000,
+      totalInCents: 2000n,
     },
     // Without Artículo, from a Línea del Pedido de venta without Artículo. 7.035 is rounded half up
     {
       line: { quantity: 3, sellOrderLineId: customSellOrderLine.id, unitPrice: null, vatPercentage: 10 },
-      totalInCents: 704,
+      totalInCents: 704n,
     },
     {
       line: { quantity: 2, sellOrderLineId: customSellOrderLine.id, unitPrice: "1.5", vatPercentage: 10 },
-      totalInCents: 300,
+      totalInCents: 300n,
     },
     // Without Artículo nor Pedido de venta
-    { line: { quantity: 4, unitPrice: "0.125", vatPercentage: 4 }, totalInCents: 50 },
+    { line: { quantity: 4, unitPrice: "0.125", vatPercentage: 4 }, totalInCents: 50n },
     // With Artículo but without Pedido de venta. 9.999 is rounded up
-    { line: { partReferenceId, quantity: 3, unitPrice: "3.333", vatPercentage: 0 }, totalInCents: 1000 },
+    { line: { partReferenceId, quantity: 3, unitPrice: "3.333", vatPercentage: 0 }, totalInCents: 1000n },
   ];
-  const taxableBaseInCents = 9204;
-  const totalInCents = 10808;
-  expect(expectedLines.reduce((total, expectedLine) => total + expectedLine.totalInCents, 0)).toBe(taxableBaseInCents);
+  const taxableBaseInCents = 9204n;
+  const totalInCents = 10808n;
+  expect(expectedLines.reduce((total, expectedLine) => total + expectedLine.totalInCents, 0n)).toBe(taxableBaseInCents);
 
   const deliveryNoteLines = await db
     .insert(dbTableDeliveryNoteLine)
@@ -679,7 +679,7 @@ test("every kind of delivery note line is invoiced and accounted with its price"
     ["0400", 50, 2],
     ["0000", 1000, 0],
   ]);
-  expect(records.filter((record) => record[0] === "1" && record[5] === "D").map((record) => Number(record[6]))).toEqual(
+  expect(records.filter((record) => record[0] === "1" && record[5] === "D").map((record) => BigInt(record[6]))).toEqual(
     [totalInCents],
   );
 });

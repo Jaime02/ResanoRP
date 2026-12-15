@@ -23,17 +23,18 @@ export function getPartTagFileUrl(tagName: string) {
 }
 
 export interface TTagSellOrder {
-  reference: string;
+  // Without a client reference a Pedido has no name on the tag, never its number
+  reference: string | null;
   requestedDeliveryDate: Date | null;
   quantity: number;
 }
 
 export function getTagSellOrder(
-  sellOrder: { id: number; clientReference: string | null },
+  sellOrder: { clientReference: string | null },
   requestedDeliveryDate: Date | null,
   quantity: number,
 ): TTagSellOrder {
-  return { quantity, reference: sellOrder.clientReference ?? String(sellOrder.id), requestedDeliveryDate };
+  return { quantity, reference: sellOrder.clientReference, requestedDeliveryDate };
 }
 
 // The tags take their units from the Pedidos in order, so a box holds the earliest Pedidos first, and the last Pedido

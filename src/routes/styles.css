@@ -4,7 +4,7 @@
 
 @theme inline {
   --size-icon-sm: calc(var(--spacing) * 6);
-  --size-icon: calc(var(--spacing) * 10);
+  --size-icon: 42px;
   --width-base-input: 280px;
   --min-width-base-input: min(var(--width-base-input), 100%);
   --width-base-number-input: 140px;

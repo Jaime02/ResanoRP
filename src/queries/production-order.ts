@@ -1062,12 +1062,19 @@ export function useQueryProductionOrderTable({
   // The server's rows stay on screen until PowerSync brings the tables the query waits for and it has run over them
   const shownPreloaded = canQuery && rest.isReady && isCountReady ? undefined : preloaded;
 
-  const rows = useMemo(() => shownPreloaded?.productionOrders ?? data ?? [], [shownPreloaded, data]);
+  // Marked on each row, not passed to the columns: new columns when the browser's rows replace the server's would
+  // remount every cell and close a dialog opened from one
+  const rows = useMemo(
+    () =>
+      shownPreloaded !== undefined
+        ? shownPreloaded.productionOrders.map((row) => ({ ...row, isPreloaded: true }))
+        : (data ?? []).map((row) => ({ ...row, isPreloaded: false })),
+    [shownPreloaded, data],
+  );
   return {
     ...rest,
     data: rows,
     isLoading: shownPreloaded === undefined && (rest.isLoading || !canQuery),
-    isPreloaded: shownPreloaded !== undefined,
     rowCount:
       shownPreloaded !== undefined
         ? (shownPreloaded.count[0]?.count ?? 0)

@@ -73,7 +73,6 @@ import {
 import { LogMessages } from "@/logging/types";
 import { SELECT_PART_PLACEHOLDER } from "@/messages/combobox";
 import {
-  STATUS_COMPLETED_LABEL,
   STATUS_DELETED_LABEL,
   STATUS_PENDING_LABEL,
   CLIENT_LABEL,
@@ -100,6 +99,7 @@ import {
   SELL_ORDER_EDITED_MESSAGE,
   SELL_ORDER_LINE_CREATED_MESSAGE,
   SELL_ORDER_LINE_EDITED_MESSAGE,
+  SELL_ORDER_LINE_QUANTITY_SIGN_CHANGED_MESSAGE,
   SELL_ORDER_LINE_RESTORED_MESSAGE,
   SELL_ORDER_LINE_VALIDATION_ERROR_MESSAGE,
   getSellOrderFileUploadedAtLabel,
@@ -165,6 +165,7 @@ import {
   clientErrorEvent,
   errorStack,
   escapeRegExp,
+  expectRejectedToast,
   expectUniqueViolationRejected,
   httpRequestFailedEvent,
   mutationErrorEvent,
@@ -260,6 +261,8 @@ test("manage the sell orders", { annotation: TestAnnotations.ResetSellOrders }, 
     await expect(page).toHaveURL(`/sell-order/${newSellOrder.id}`);
 
     await expectSingleSuccessToast(page, SELL_ORDER_CREATED_MESSAGE);
+    // Without Líneas it is still to be done
+    await expect(page.getByTestId(BADGE_SELL_ORDER_STATUS_TEST_ID)).toContainText(STATUS_PENDING_LABEL);
 
     const dbSellOrder = await getSellOrderById(newSellOrder.id);
     expect(dbSellOrder).toBeDefined();
@@ -812,7 +815,7 @@ test("manage the sell orders", { annotation: TestAnnotations.ResetSellOrders }, 
     await expect(actionsCell.getByTestId(BUTTON_RESTORE_TEST_ID)).toBeEnabled();
   });
 
-  await test.step("deleting the last pending line of a sell order completes it and stops its production", async () => {
+  await test.step("deleting the only line of a sell order keeps it pending and stops its production", async () => {
     // A Línea whose Orden de producción is the one a Máquina is working on
     const machine = mockMachines.find((mockMachine) => mockMachine.activeProductionOrderId !== null)!;
     const productionOrder = mockProductionOrders.find(
@@ -845,7 +848,7 @@ test("manage the sell orders", { annotation: TestAnnotations.ResetSellOrders }, 
     const rowSellOrderLine = await workflowDeleteSellOrderLine(page, sellOrderLine.id);
 
     await expect(rowSellOrderLine.getByTestId("status")).toHaveText(STATUS_DELETED_LABEL);
-    await expect(badgeSellOrderStatus).toContainText(STATUS_COMPLETED_LABEL);
+    await expect(badgeSellOrderStatus).toContainText(STATUS_PENDING_LABEL);
     await expect(deliveryDate).not.toHaveAttribute("data-urgency");
 
     // Its Orden de producción is deleted along with it, so it is taken off the Máquinas
@@ -1255,9 +1258,10 @@ test("manage the returns of a sell order", async ({ page }) => {
 
   await test.step("create a return, which is pending for its whole negative quantity", async () => {
     const existingDbSellOrderLines = await getSellOrderLinesBySellOrderId(sellOrder.id);
-    await retypeInput(inputQuantity, String(returnLine.quantity));
+    // The price goes first, so the total is recalculated while the quantity is only a "-"
     await inputPartPrice.pressSequentially("0.82");
-    await inputPartPrice.blur();
+    await retypeInput(inputQuantity, String(returnLine.quantity));
+    await inputQuantity.blur();
     // The read-only total keeps the sign of a negative amount
     await expect(inputTotal).toHaveValue(/^-139,40\s€$/);
     await buttonSubmit.click();
@@ -1288,12 +1292,23 @@ test("manage the returns of a sell order", async ({ page }) => {
       await workflowEditSellOrderLineCell(page, inputRowQuantity, String(quantity));
     };
 
-    // Nothing of it was delivered, so all of the new quantity is pending, also once it is an ordered line
-    for (const quantity of [100, 30, -30]) {
+    // Nothing of it was delivered, so all of the new quantity is pending
+    for (const quantity of [-100, -30]) {
       await editQuantity(quantity);
       expect(await getSellOrderLineById(returnSellOrderLineId)).toMatchObject({ pendingQuantity: quantity, quantity });
     }
     await expect(rowSellOrderLine.getByTestId("status")).toHaveText(STATUS_PENDING_LABEL);
+
+    // A return can not become an order
+    await inputRowQuantity.clear();
+    await inputRowQuantity.pressSequentially("30");
+    await inputRowQuantity.press("Enter");
+    await expectRejectedToast(page, {
+      code: "BAD_REQUEST",
+      message: SELL_ORDER_LINE_QUANTITY_SIGN_CHANGED_MESSAGE(returnSellOrderLineId),
+      procedurePath: "sellOrderLine.update",
+    });
+    await expect(inputRowQuantity).toHaveValue("-30");
 
     // 0 is rejected, keeping the line as it was
     await inputRowQuantity.clear();

@@ -4,7 +4,13 @@ import { eq } from "drizzle-orm";
 
 import { UserMode } from "@/contexts/app-context";
 import { getMachineById } from "@/db/functions/machine";
-import { MACHINE_NAME_CONSTRAINT, dbTableMachine, dbTablePartProduction } from "@/db/schema";
+import {
+  MACHINE_NAME_CONSTRAINT,
+  dbTableMachine,
+  dbTableMachineProductionOrderQueue,
+  dbTablePartProduction,
+  dbTableProductionOrder,
+} from "@/db/schema";
 import {
   BUTTON_DELETE_TEST_ID,
   BUTTON_RESTORE_TEST_ID,
@@ -639,4 +645,23 @@ test("list the deleted machines only when asked for and restore them from the ta
     deletedToastTitle: MACHINE_DELETED_MESSAGE,
     restoredToastTitle: MACHINE_RESTORED_MESSAGE,
   });
+});
+
+test("deleting a Máquina takes the Orden it finishes out of the other queues", async ({ page, db }) => {
+  const machine = activeMachines.find((activeMachine) => activeMachine.activeProductionOrderId !== null)!;
+  const productionOrderId = machine.activeProductionOrderId!;
+  const otherMachine = activeMachines.find((activeMachine) => activeMachine.activeProductionOrderId === null)!;
+  // Without quantity, it is finished once it produced something and no Máquina runs it
+  await db
+    .update(dbTableProductionOrder)
+    .set({ quantity: null })
+    .where(eq(dbTableProductionOrder.id, productionOrderId));
+  await db
+    .insert(dbTableMachineProductionOrderQueue)
+    .values({ machineId: otherMachine.id, productionOrderId, timestamp: new Date() })
+    .onConflictDoNothing();
+
+  await workflowDeleteMachine(page, machine.id, machine.name);
+
+  expect(await db.query.dbTableMachineProductionOrderQueue.findMany({ where: { productionOrderId } })).toEqual([]);
 });

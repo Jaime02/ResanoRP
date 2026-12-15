@@ -50,8 +50,13 @@ export default function useCreateInvoiceForm({ onSubmit }: UseCreateInvoiceFormP
   const startDate = useSelector(form.store, (state) => state.values.startDate);
   const endDate = useSelector(form.store, (state) => state.values.endDate);
 
-  const { data: clientPendingDeliveryNotes, isLoading: isLoadingPendingDeliveryNotes } =
+  const { data: uninvoicedDeliveryNotes, isLoading: isLoadingPendingDeliveryNotes } =
     useQueryPendingDeliveryNotes(clientId);
+  // An Albarán without lines is not invoiced, as in getDeliveryNotesToInvoice
+  const clientPendingDeliveryNotes = useMemo(
+    () => uninvoicedDeliveryNotes.filter((deliveryNote) => deliveryNote.deliveryNoteLines.length > 0),
+    [uninvoicedDeliveryNotes],
+  );
 
   const deliveryTimes = clientPendingDeliveryNotes.map((deliveryNote) => new Date(deliveryNote.deliveryDate).getTime());
   const firstDeliveryTime = deliveryTimes.length > 0 ? Math.min(...deliveryTimes) : null;
@@ -98,7 +103,7 @@ export default function useCreateInvoiceForm({ onSubmit }: UseCreateInvoiceFormP
 
   const pendingDeliveryNotesTotalInCents = pendingDeliveryNotes.reduce(
     (accumulated, deliveryNote) => accumulated + deliveryNote.totalInCents,
-    0,
+    0n,
   );
 
   const isLoading = useSelector(form.store, (state) => state.isSubmitting);

@@ -1,11 +1,13 @@
 import { TRPCError } from "@trpc/server";
 import { and, eq } from "drizzle-orm";
 
-import { getMachineById, getMachineForUpdate } from "@/db/functions/machine";
+import { AdvisoryLock, takeAdvisoryLock } from "@/db/functions/advisory-lock";
+import { getMachineById } from "@/db/functions/machine";
 import { dbGetProductionOrderStatus, getProductionOrderById } from "@/db/functions/production-order";
 import { MACHINE_PRODUCTION_ORDER_QUEUE_CONSTRAINT, dbTableMachineProductionOrderQueue } from "@/db/schema";
 import { handleMutationError } from "@/lib/handlers";
 import { translatedEnums } from "@/lib/translations";
+import { MACHINE_DELETED_MESSAGE } from "@/messages/machine";
 import {
   ACTIVE_PRODUCTION_ORDER_NOT_REMOVED_FROM_QUEUE_MESSAGE,
   PRODUCTION_ORDER_NOT_ASSIGNABLE_MESSAGE,
@@ -33,12 +35,17 @@ export default router({
     .mutation(async ({ ctx, input }) =>
       ctx.db.transaction(async (tx) => {
         try {
+          await takeAdvisoryLock(tx, AdvisoryLock.MachineQueue);
           const machine = await getMachineById(input.machineId, tx);
           if (!machine) {
             throw new TRPCError({
               code: "NOT_FOUND",
               message: "La Máquina no existe",
             });
+          }
+
+          if (machine.deletedAt !== null) {
+            throw new TRPCError({ code: "BAD_REQUEST", message: MACHINE_DELETED_MESSAGE });
           }
 
           const productionOrder = await getProductionOrderById(input.productionOrderId, tx);
@@ -132,8 +139,8 @@ export default router({
     .mutation(async ({ ctx, input }) =>
       ctx.db.transaction(async (tx) => {
         try {
-          // Locked, as a screen that missed the start of the Orden on the Máquina would otherwise remove it while running
-          const machine = await getMachineForUpdate(input.machineId, tx);
+          await takeAdvisoryLock(tx, AdvisoryLock.MachineQueue);
+          const machine = await getMachineById(input.machineId, tx);
           if (machine === undefined) {
             throw new TRPCError({
               code: "NOT_FOUND",

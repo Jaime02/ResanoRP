@@ -1,4 +1,4 @@
-// Shared by the mock printer container (src/tests/mock-printer.ts) and the tests, so it only imports Node modules and
+// Shared by the mock printer container (src/tests/mock-printer/mock-printer.ts) and the tests, so it only imports Node modules and
 // app code that does not need node_modules: the container only mounts src/
 import fs from "node:fs";
 import path from "node:path";
@@ -93,7 +93,7 @@ export function clearPrintJobs() {
   }
 }
 
-// The mock Windows printer share, see src/tests/mock-printer-share/
+// The mock Windows printer share, see src/tests/mock-printer/
 export const MOCK_PRINTER_SHARE_HOST = "mock-printer-share";
 export const MOCK_LABELS_SHARE_NAME = "labels";
 export const MOCK_LASER_SHARE_NAME = "laser";

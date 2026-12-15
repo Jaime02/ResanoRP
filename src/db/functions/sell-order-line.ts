@@ -1,4 +1,4 @@
-import { eq } from "drizzle-orm";
+import { eq, inArray } from "drizzle-orm";
 
 import type { TDatabase } from "@/db";
 import db from "@/db";
@@ -42,6 +42,16 @@ export async function getSellOrderLineForUpdate(
   return (
     await tx.select().from(dbTableSellOrderLine).where(eq(dbTableSellOrderLine.id, sellOrderLineId)).for("update")
   ).at(0);
+}
+
+// Transactions that lock several Líneas take them all here first, in id order, so they can not deadlock
+export async function lockSellOrderLines(sellOrderLineIds: Array<number>, tx: TDatabase) {
+  await tx
+    .select({ id: dbTableSellOrderLine.id })
+    .from(dbTableSellOrderLine)
+    .where(inArray(dbTableSellOrderLine.id, sellOrderLineIds))
+    .orderBy(dbTableSellOrderLine.id)
+    .for("update");
 }
 
 // One query per table instead of about seven per Orden de producción, which would fill the connection pool for a

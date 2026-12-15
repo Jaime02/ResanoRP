@@ -319,9 +319,15 @@ test("create, change and delete invoices", async ({ page, db }) => {
     await assertTableInvoiceTotals(tableInvoices, accountedInvoice.id);
   });
 
+  let emptyDeliveryNote!: typeof dbTableDeliveryNote.$inferSelect;
   await test.step("the create invoice dialog displays the pending delivery notes of the picked client", async () => {
     expect(clientDeliveryNotes.length).toBeGreaterThan(1);
     expect(clientDeliveryNotes.length).toBeLessThan(mockPendingDeliveryNotes.length);
+    // Without lines it is neither listed nor invoiced. Its day has no other Albarán, so it would also widen the range
+    [emptyDeliveryNote] = await db
+      .insert(dbTableDeliveryNote)
+      .values({ clientId: client.id, createdAt: MOCK_INITIAL_DATE, deliveryDate: MOCK_INITIAL_DATE })
+      .returning();
 
     await page.goto("/invoicing");
     await page.getByRole("button", { name: INVOICE_CREATE_TITLE }).click();
@@ -478,7 +484,7 @@ test("create, change and delete invoices", async ({ page, db }) => {
       );
     }
 
-    for (const deliveryNote of pendingDeliveryNotes) {
+    for (const deliveryNote of [...pendingDeliveryNotes, emptyDeliveryNote]) {
       const dbDeliveryNote = await getDeliveryNote({ id: deliveryNote.id });
       expect(dbDeliveryNote).toBeDefined();
       expect(dbDeliveryNote!.invoiceId).toBeNull();

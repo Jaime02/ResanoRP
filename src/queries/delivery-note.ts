@@ -1,5 +1,5 @@
 import type { InitialQueryBuilder } from "@tanstack/react-db";
-import { count, eq, gt, useLiveQuery, max, materialize } from "@tanstack/react-db";
+import { count, eq, gt, lte, useLiveQuery, max, materialize } from "@tanstack/react-db";
 import { useMemo } from "react";
 
 import clientCollection from "@/collections/client";
@@ -13,6 +13,7 @@ import sellOrderLineCollection from "@/collections/sell-order-line";
 import { getDeliveryNoteGaps } from "@/lib/delivery-note";
 import type { TDeliveryNoteGap } from "@/lib/delivery-note";
 import { optionalLiveQuery } from "@/lib/preload-live-queries";
+import { useToday } from "@/lib/use-now";
 import { useQueryConfiguration } from "@/queries/configuration";
 import type { TSort } from "@/schemas";
 import type { TDeliveryNoteFilters } from "@/schemas/delivery-note";
@@ -44,11 +45,22 @@ export function useQueryDeliveryNoteGaps(): { data: Array<TDeliveryNoteGap>; isL
         : query.where(({ deliveryNote }) => gt(deliveryNote.id, lastImportedDeliveryNoteId))
     ).select(({ deliveryNote }) => ({ deliveryDate: deliveryNote.deliveryDate, id: deliveryNote.id }));
   });
+  // The first gaps need a day from the one of the Albarán before them on, and that one is up to the last imported
+  const { data: previousData, isLoading: isLoadingPrevious } = useLiveQuery((q) => {
+    if (lastImportedDeliveryNoteId === null) return undefined;
+    return q
+      .from({ deliveryNote: deliveryNoteCollection })
+      .where(({ deliveryNote }) => lte(deliveryNote.id, lastImportedDeliveryNoteId))
+      .orderBy(({ deliveryNote }) => deliveryNote.id, "desc")
+      .limit(1)
+      .select(({ deliveryNote }) => ({ deliveryDate: deliveryNote.deliveryDate, id: deliveryNote.id }));
+  });
+  const today = useToday();
   const deliveryNoteGaps = useMemo(
-    () => getDeliveryNoteGaps(data ?? [], lastImportedDeliveryNoteId),
-    [data, lastImportedDeliveryNoteId],
+    () => getDeliveryNoteGaps([...(previousData ?? []), ...(data ?? [])], lastImportedDeliveryNoteId, today),
+    [data, previousData, lastImportedDeliveryNoteId, today],
   );
-  return { data: deliveryNoteGaps, isLoading: isLoadingConfiguration || isLoading };
+  return { data: deliveryNoteGaps, isLoading: isLoadingConfiguration || isLoading || isLoadingPrevious };
 }
 
 const DEFAULT_SORTING: Array<TSort> = [{ id: "id", desc: true }];

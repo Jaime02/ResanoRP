@@ -72,7 +72,7 @@ function InvoiceFooter({
 }) {
   const vatBreakdown = getVatBreakdown(lines);
   const taxableBaseInCents = getLinesTotalInCents(lines);
-  const totalVatInCents = vatBreakdown.reduce((accumulated, item) => accumulated + item.vatInCents, 0);
+  const totalVatInCents = vatBreakdown.reduce((accumulated, item) => accumulated + item.vatInCents, 0n);
 
   return (
     <div className="flex flex-col gap-3" style={{ breakInside: "avoid" }}>

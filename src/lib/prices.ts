@@ -14,6 +14,11 @@ export function getDeliveryNoteLineUnitPrice(deliveryNoteLine: {
   return deliveryNoteLine.unitPrice ?? deliveryNoteLine.sellOrderLine?.partPrice ?? null;
 }
 
+// Compared as numbers, as the same price can be typed with more trailing zeros
+export function isSamePrice(price: string | null, otherPrice: string | null): boolean {
+  return price === null || otherPrice === null ? price === otherPrice : Number(price) === Number(otherPrice);
+}
+
 export function getUnpricedDeliveryNoteIds(
   deliveryNotes: Array<{
     id: number;
@@ -30,27 +35,25 @@ export function getUnpricedDeliveryNoteIds(
     .sort((a, b) => a - b);
 }
 
+// BigInt division truncates toward zero, so an odd number of halves is taken one further from zero
+function divideRoundingHalvesAway(dividend: bigint, divisor: bigint): bigint {
+  const halves = (dividend * 2n) / divisor;
+  return (halves + (halves % 2n)) / 2n;
+}
+
 // Amounts are added up as whole cents. Prices are stored with any number of decimals, and multiplying them as
 // floating point numbers lands just below the halves (1.005 becomes 1.00), so the displayed totals would not match
-// the sum of the displayed amounts.
-export function getLineTotalInCents({ unitPrice, quantity }: TPricedLine): number | null {
-  if (unitPrice === null) return null;
+// the sum of the displayed amounts. They are BigInt so that no size of amount loses cents
+export function getLineTotalInCents({ unitPrice, quantity }: TPricedLine): bigint | null {
+  // A form passes a number still being typed, like "-" or ",", and a lone "-" as the quantity is NaN
+  if (unitPrice === null || !/\d/.test(unitPrice) || !Number.isInteger(quantity)) return null;
   const [integerDigits, fractionDigits = ""] = unitPrice.split(".");
   const scale = 10n ** BigInt(fractionDigits.length);
-  const scaledTotalInCents = BigInt(integerDigits + fractionDigits) * BigInt(quantity) * 100n;
-  // BigInt division truncates toward zero, so the half is added to the size of the amount and its sign put back after
-  const sign = scaledTotalInCents < 0n ? -1n : 1n;
-  return Number(sign * ((sign * scaledTotalInCents * 2n + scale) / (scale * 2n)));
+  return divideRoundingHalvesAway(BigInt(integerDigits + fractionDigits) * BigInt(quantity) * 100n, scale);
 }
 
-export function getLinesTotalInCents(lines: Array<TPricedLine>): number {
-  return lines.reduce((accumulated, line) => accumulated + (getLineTotalInCents(line) ?? 0), 0);
-}
-
-// Math.round takes the halves up, so a negative base is rounded by its size like a positive one
-function getVatInCents(taxableBaseInCents: number, vatPercentage: number): number {
-  const vatInCents = Math.round((Math.abs(taxableBaseInCents) * vatPercentage) / 100);
-  return taxableBaseInCents < 0 && vatInCents !== 0 ? -vatInCents : vatInCents;
+export function getLinesTotalInCents(lines: Array<TPricedLine>): bigint {
+  return lines.reduce((accumulated, line) => accumulated + (getLineTotalInCents(line) ?? 0n), 0n);
 }
 
 interface TVatLine extends TPricedLine {
@@ -59,33 +62,38 @@ interface TVatLine extends TPricedLine {
 
 export interface TVatBreakdownItem {
   vatPercentage: number;
-  taxableBaseInCents: number;
-  vatInCents: number;
+  taxableBaseInCents: bigint;
+  vatInCents: bigint;
 }
 
 // The VAT is rounded once for each rate, which is how the invoices state it, instead of once for each line
 export function getVatBreakdown(lines: Array<TVatLine>): Array<TVatBreakdownItem> {
-  const taxableBaseByVatPercentage = new Map<number, number>();
+  const taxableBaseByVatPercentage = new Map<number, bigint>();
   for (const line of lines) {
-    const taxableBaseInCents = taxableBaseByVatPercentage.get(line.vatPercentage) ?? 0;
-    taxableBaseByVatPercentage.set(line.vatPercentage, taxableBaseInCents + (getLineTotalInCents(line) ?? 0));
+    const taxableBaseInCents = taxableBaseByVatPercentage.get(line.vatPercentage) ?? 0n;
+    taxableBaseByVatPercentage.set(line.vatPercentage, taxableBaseInCents + (getLineTotalInCents(line) ?? 0n));
   }
   return [...taxableBaseByVatPercentage]
     .map(([vatPercentage, taxableBaseInCents]) => ({
       taxableBaseInCents,
-      vatInCents: getVatInCents(taxableBaseInCents, vatPercentage),
+      vatInCents: divideRoundingHalvesAway(taxableBaseInCents * BigInt(vatPercentage), 100n),
       vatPercentage,
     }))
     .sort((a, b) => b.vatPercentage - a.vatPercentage);
 }
 
-export function getTotalWithVatInCents(lines: Array<TVatLine>): number {
+export function getTotalWithVatInCents(lines: Array<TVatLine>): bigint {
   return getVatBreakdown(lines).reduce(
     (accumulated, item) => accumulated + item.taxableBaseInCents + item.vatInCents,
-    0,
+    0n,
   );
 }
 
-export function formatCents(cents: number | null): string {
-  return formatPrice(cents === null ? null : cents / 100, { decimals: 2 });
+export function centsToDecimal(cents: bigint): string {
+  const digits = String(cents).replace("-", "").padStart(3, "0");
+  return `${cents < 0n ? "-" : ""}${digits.slice(0, -2)}.${digits.slice(-2)}`;
+}
+
+export function formatCents(cents: bigint | null): string {
+  return formatPrice(cents === null ? null : centsToDecimal(cents), { decimals: 2 });
 }

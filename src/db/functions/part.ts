@@ -1,4 +1,4 @@
-import { and, eq, isNull, sql } from "drizzle-orm";
+import { and, eq, isNotNull, isNull, sql } from "drizzle-orm";
 
 import type { TDatabase } from "@/db";
 import db from "@/db";
@@ -23,6 +23,15 @@ export async function isPartInComponentTree(
     SELECT 1 FROM tree WHERE id = ${partId} LIMIT 1
   `)) as { rows: Array<unknown> };
   return result.rows.length > 0;
+}
+
+export function getDeletedComponentsOfPart(partId: number, dbConnection: TDatabase = db) {
+  return dbConnection
+    .select({ description: dbTablePart.description })
+    .from(dbTablePartComponent)
+    .innerJoin(dbTablePart, eq(dbTablePart.id, dbTablePartComponent.componentPartId))
+    .where(and(eq(dbTablePartComponent.parentPartId, partId), isNotNull(dbTablePart.deletedAt)))
+    .orderBy(dbTablePart.description);
 }
 
 export function getActivePartSetsUsingPart(partId: number, dbConnection: TDatabase = db) {

@@ -8,6 +8,7 @@ export const DELIVERY_NOTE_EDIT_ERROR_TITLE = "Error al editar el Albarán";
 export const DELIVERY_NOTE_FETCH_ERROR_TITLE = "Error al obtener el Albarán";
 export const DELIVERY_NOTE_FETCH_ERROR_MESSAGE = "Error al obtener los datos del Albarán";
 export const DELIVERY_NOTE_DELETE_TITLE = "Eliminar Albarán";
+export const DELIVERY_NOTE_NOT_FOUND_MESSAGE = (id: number) => `Albarán con ID ${id} no encontrado`;
 export const DELIVERY_NOTE_DELETE_MESSAGE = "¿Estás seguro que quieres eliminar el Albarán?";
 export const DELIVERY_NOTE_DELETED_MESSAGE = "Albarán eliminado";
 export const DELIVERY_NOTE_DELETED_DESCRIPTION = (id: number) => `El albarán ${id} ha sido eliminado correctamente`;
@@ -54,6 +55,8 @@ export const PENDING_QUANTITY_EXCEEDED_MESSAGE = (sellOrderLineId: number) =>
   `No se puede devolver lo que no se ha entregado en la Línea de pedido de venta ${sellOrderLineId}`;
 export const SELL_ORDER_LINE_ALREADY_DELIVERED_MESSAGE = (sellOrderLineId: number) =>
   `La Línea de pedido de venta ${sellOrderLineId} ya está entregada por completo`;
+export const SELL_ORDER_LINE_DELETED_NOT_DELIVERABLE_MESSAGE = (sellOrderLineId: number) =>
+  `La Línea de pedido de venta ${sellOrderLineId} o su Pedido de venta están eliminados`;
 export const ACCOUNTED_DELIVERY_NOTE_MESSAGE = (deliveryNoteId: number) =>
   `El Albarán ${deliveryNoteId} pertenece a una Factura contabilizada, solo el Administrador puede cambiar sus líneas`;
 export const DELIVERY_NOTE_LINE_PRICE_ADMIN_ONLY_MESSAGE =

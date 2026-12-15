@@ -1,7 +1,8 @@
-import { FileIcon, LayersIcon, TriangleAlertIcon } from "lucide-react";
+import { LayersIcon, TriangleAlertIcon } from "lucide-react";
 import { useState } from "react";
 
 import DialogBlueprintViewer from "@/components/dialog/blueprint-viewer";
+import BlueprintIcon from "@/components/icons/blueprint";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import ButtonLink from "@/components/ui/button-link";
@@ -123,7 +124,7 @@ function PartComponentTree({
               disabled={component.blueprints.length === 0}
               onClick={() => onOpenBlueprints(component)}
             >
-              <FileIcon />
+              <BlueprintIcon />
             </Button>
             {component.part.deletedAt !== null && (
               <Badge variant="destructive" testId={BADGE_PART_SET_NODE_DELETED_TEST_ID}>

@@ -65,10 +65,15 @@ export async function assertDateRangeOfDeliveryNotes(dialog: Locator, deliveryNo
   await expect(inputEndDate).toHaveAttribute("data-value", startOfAppDay(endDate).toISOString());
 }
 
+// The ones the create invoice dialog lists, as an Albarán without lines is not invoiced
 async function getPendingDeliveryNotes(clientId?: number) {
-  return (await getDeliveryNotes()).filter(
+  const pendingDeliveryNotes = (await getDeliveryNotes()).filter(
     (deliveryNote) => deliveryNote.invoiceId === null && (clientId === undefined || deliveryNote.clientId === clientId),
   );
+  const documents = await Promise.all(
+    pendingDeliveryNotes.map(async ({ id }) => getDeliveryNoteWithLinesForDocument(id)),
+  );
+  return pendingDeliveryNotes.filter((_deliveryNote, index) => documents[index]!.deliveryNoteLines.length > 0);
 }
 
 export async function getDeliveryNoteTotalInCents(deliveryNoteId: number) {
@@ -108,7 +113,7 @@ export async function assertTablePendingDeliveryNotes(dialog: Locator, deliveryN
   const tablePendingDeliveryNotes = dialog.getByTestId(TABLE_PENDING_DELIVERY_NOTE_TEST_ID);
   await assertTableDeliveryNotes(tablePendingDeliveryNotes, deliveryNotes);
 
-  let totalInCents = 0;
+  let totalInCents = 0n;
   for (const deliveryNote of deliveryNotes) {
     const deliveryNoteTotalInCents = await getDeliveryNoteTotalInCents(deliveryNote.id);
     totalInCents += deliveryNoteTotalInCents;

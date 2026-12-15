@@ -2,7 +2,7 @@ import path from "node:path";
 
 import { Fragment } from "react";
 
-import ResanoLogo from "@/components/images/ResanoLogo";
+import ResanoLogo from "@/components/icons/resano";
 import { Separator } from "@/components/ui/separator";
 import { renderPdf, AutoFitText } from "@/files";
 import { formatDate, formatPartUnits } from "@/lib/formatters";
@@ -91,6 +91,8 @@ function TagPart({ reference, partDescription, coatingName }: TagPartProps) {
 
 interface TagSellOrdersProps {
   sellOrders: Array<{ reference: string; quantity: number }>;
+  // Units of the box that are of Pedidos without a name, so no row lists them
+  hasUnnamed: boolean;
   partQuantity: number;
 }
 
@@ -106,14 +108,15 @@ const TAG_SELL_ORDER_ROWS = TAG_SELL_ORDER_SIZES.length;
 // Bigger than the rows of the Pedidos it adds up, yet not so tall that it stretches them
 const TAG_TOTAL_SIZE = { idealChars: 6, maxPt: 24, minPt: 18 };
 
-// One row per Pedido in the box, and a mixed box shows the total of its units at the right
-function TagSellOrders({ sellOrders, partQuantity }: TagSellOrdersProps) {
+// One row per named Pedido in the box, and a mixed box shows the total of its units at the right
+function TagSellOrders({ sellOrders, hasUnnamed, partQuantity }: TagSellOrdersProps) {
   const size = TAG_SELL_ORDER_SIZES[Math.min(sellOrders.length, TAG_SELL_ORDER_ROWS) - 1];
   const columns = Array.from({ length: Math.ceil(sellOrders.length / TAG_SELL_ORDER_ROWS) }, (_, index) =>
     sellOrders.slice(index * TAG_SELL_ORDER_ROWS, (index + 1) * TAG_SELL_ORDER_ROWS),
   );
   // Every reference and quantity is sized by the longest reference, so the Pedidos share one font size
   const isSingle = sellOrders.length === 1;
+  const isMixed = !isSingle || hasUnnamed;
   const getReferenceText = (reference: string) => (isSingle ? `${SELL_ORDER_LABEL}: ${reference}` : reference);
   const longestReference = sellOrders.reduce((longest, { reference }) => {
     const text = getReferenceText(reference);
@@ -137,7 +140,7 @@ function TagSellOrders({ sellOrders, partQuantity }: TagSellOrdersProps) {
                 >
                   {getReferenceText(sellOrder.reference)}
                 </AutoFitText>
-                {sellOrders.length > 1 && (
+                {isMixed && (
                   <>
                     <Separator className="bg-black" orientation="vertical" thickness="thin" />
                     <AutoFitText
@@ -155,15 +158,15 @@ function TagSellOrders({ sellOrders, partQuantity }: TagSellOrdersProps) {
           </div>
         ))}
       </div>
-      {sellOrders.length === 1 ? (
-        <AutoFitText className="ml-auto leading-tight font-bold" wrap={false} value={longestReference} {...size}>
-          {formatPartUnits(sellOrders[0].quantity)}
-        </AutoFitText>
-      ) : (
+      {isMixed ? (
         <div className="ml-auto flex shrink-0 flex-col items-end">
           <TagLabel className="text-[16pt]"> {TOTAL_LABEL}</TagLabel>
           <AutoFitText className="leading-none font-extrabold" value={partQuantity} wrap={false} {...TAG_TOTAL_SIZE} />
         </div>
+      ) : (
+        <AutoFitText className="ml-auto leading-tight font-bold" wrap={false} value={longestReference} {...size}>
+          {formatPartUnits(sellOrders[0].quantity)}
+        </AutoFitText>
       )}
     </div>
   );
@@ -211,6 +214,9 @@ function getEarliestDeliveryDate(sellOrders: Array<TTagSellOrder>) {
 
 function PartTagTemplate({ clientName, sellOrders, partQuantity, isLast, page, ...partProps }: PartTagTemplateProps) {
   const requestedDeliveryDate = getEarliestDeliveryDate(sellOrders);
+  const namedSellOrders = sellOrders.flatMap(({ reference, quantity }) =>
+    reference === null ? [] : [{ reference, quantity }],
+  );
   return (
     <div
       className="flex flex-col gap-2 overflow-hidden text-black"
@@ -241,8 +247,12 @@ function PartTagTemplate({ clientName, sellOrders, partQuantity, isLast, page, .
       )}
       <TagPart {...partProps} />
       <Separator className="bg-black" orientation="horizontal" thickness="thin" />
-      {sellOrders.length > 0 ? (
-        <TagSellOrders sellOrders={sellOrders} partQuantity={partQuantity} />
+      {namedSellOrders.length > 0 ? (
+        <TagSellOrders
+          sellOrders={namedSellOrders}
+          hasUnnamed={namedSellOrders.length < sellOrders.length}
+          partQuantity={partQuantity}
+        />
       ) : (
         <div className="flex shrink-0 flex-col gap-1">
           <TagLabel>{QUANTITY_LABEL}</TagLabel>

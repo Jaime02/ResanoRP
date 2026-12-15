@@ -6,13 +6,15 @@ import {
   assertNoUndeliveredTakeBack,
   deleteDeliveryNoteLine,
   getSellOrderLineDeliveredQuantity,
+  lockDeliveryNote,
   updateSellOrderLinePendingQuantity,
 } from "@/db/functions/delivery-note-line";
 import { resetChangedDeliveryNoteInvoice } from "@/db/functions/invoice";
 import { getSellOrderLineForUpdate } from "@/db/functions/sell-order-line";
 import { dbTableDeliveryNoteLine, dbTableInvoice, dbTableSellOrderLine } from "@/db/schema";
 import { handleMutationError } from "@/lib/handlers";
-import { DELIVERY_NOTE_LINE_PRICE_ADMIN_ONLY_MESSAGE } from "@/messages/delivery-note";
+import { getDeliveryNoteLineUnitPrice, isSamePrice } from "@/lib/prices";
+import { DELIVERY_NOTE_LINE_PRICE_ADMIN_ONLY_MESSAGE, DELIVERY_NOTE_NOT_FOUND_MESSAGE } from "@/messages/delivery-note";
 import { requiredIdObjectSchema } from "@/schemas";
 import {
   createDeliveryNoteLineSchema,
@@ -32,6 +34,12 @@ export default router({
             throw new TRPCError({
               code: "FORBIDDEN",
               message: DELIVERY_NOTE_LINE_PRICE_ADMIN_ONLY_MESSAGE,
+            });
+          }
+          if (!(await lockDeliveryNote(input.deliveryNoteId, tx, "key share"))) {
+            throw new TRPCError({
+              code: "NOT_FOUND",
+              message: DELIVERY_NOTE_NOT_FOUND_MESSAGE(input.deliveryNoteId),
             });
           }
           await resetChangedDeliveryNoteInvoice({ deliveryNoteId: input.deliveryNoteId, isAdmin: ctx.isAdmin }, tx);
@@ -93,7 +101,11 @@ export default router({
             await updateSellOrderLinePendingQuantity(sellOrderLine, deliveredQuantity, tx);
           }
           await resetChangedDeliveryNoteInvoice(
-            { deliveryNoteId: updatedDeliveryNoteLine.deliveryNoteId, isAdmin: ctx.isAdmin },
+            {
+              deliveryNoteId: updatedDeliveryNoteLine.deliveryNoteId,
+              isAdmin: ctx.isAdmin,
+              isStatementChanged: addedPendingQuantity !== 0,
+            },
             tx,
           );
           return { item: updatedDeliveryNoteLine };
@@ -108,6 +120,12 @@ export default router({
     .mutation(async ({ ctx, input }) =>
       ctx.db.transaction(async (tx) => {
         try {
+          // Locked, or two price changes at the same time would both compare against the same previous price
+          await tx.select().from(dbTableDeliveryNoteLine).where(eq(dbTableDeliveryNoteLine.id, input.id)).for("update");
+          const previousDeliveryNoteLine = await tx.query.dbTableDeliveryNoteLine.findFirst({
+            where: { id: input.id },
+            with: { sellOrderLine: true },
+          });
           const updatedDeliveryNoteLine = (
             await tx
               .update(dbTableDeliveryNoteLine)
@@ -115,16 +133,18 @@ export default router({
               .where(eq(dbTableDeliveryNoteLine.id, input.id))
               .returning()
           ).at(0);
-          if (!updatedDeliveryNoteLine) {
+          if (!previousDeliveryNoteLine || !updatedDeliveryNoteLine) {
             throw new TRPCError({
               code: "NOT_FOUND",
               message: `Línea del Albarán con ID ${input.id} no encontrada`,
             });
           }
-          await resetChangedDeliveryNoteInvoice(
-            { deliveryNoteId: updatedDeliveryNoteLine.deliveryNoteId, isAdmin: ctx.isAdmin },
-            tx,
-          );
+          if (!isSamePrice(getDeliveryNoteLineUnitPrice(previousDeliveryNoteLine), updatedDeliveryNoteLine.unitPrice)) {
+            await resetChangedDeliveryNoteInvoice(
+              { deliveryNoteId: updatedDeliveryNoteLine.deliveryNoteId, isAdmin: ctx.isAdmin },
+              tx,
+            );
+          }
           return { item: updatedDeliveryNoteLine };
         } catch (error) {
           handleMutationError({ error });

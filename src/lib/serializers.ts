@@ -87,8 +87,8 @@ export function serializeInvoice(invoice: {
   createdAt: string | Date;
   dueDate: string | Date;
   deliveryNotes: Array<unknown>;
-  taxableBaseInCents: number;
-  totalInCents: number;
+  taxableBaseInCents: bigint;
+  totalInCents: bigint;
 }): TSerializeOutput {
   return serialize({
     [NUMBER_LABEL]: String(invoice.id),

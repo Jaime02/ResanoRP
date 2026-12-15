@@ -12,3 +12,4 @@ export const SHOW_DELETED_COATINGS_LABEL = "Ver Tratamientos eliminados";
 export const COATING_CREATED_MESSAGE = "Tratamiento creado";
 export const COATING_EDITED_MESSAGE = "Tratamiento editado";
 export const COATING_NAME_TAKEN_MESSAGE = "Existe un Tratamiento con el mismo nombre";
+export const DELETED_COATING_NOT_ASSIGNABLE_MESSAGE = (name: string) => `El Tratamiento "${name}" está eliminado`;

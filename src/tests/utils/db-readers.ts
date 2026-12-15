@@ -483,7 +483,7 @@ function sellOrderStatusesFilter(statuses: Array<SellOrderStatus>, dbConnection:
       .from(dbTableClient)
       .where(and(eq(dbTableClient.id, dbTableSellOrder.clientId), isNotNull(dbTableClient.deletedAt))),
   );
-  const isCompleted = notExists(
+  const selectLines = (...conditions: Array<SQL>) =>
     dbConnection
       .select()
       .from(dbTableSellOrderLine)
@@ -491,10 +491,10 @@ function sellOrderStatusesFilter(statuses: Array<SellOrderStatus>, dbConnection:
         and(
           eq(dbTableSellOrderLine.sellOrderId, dbTableSellOrder.id),
           isNull(dbTableSellOrderLine.deletedAt),
-          ne(dbTableSellOrderLine.pendingQuantity, 0),
+          ...conditions,
         ),
-      ),
-  );
+      );
+  const isCompleted = and(exists(selectLines()), notExists(selectLines(ne(dbTableSellOrderLine.pendingQuantity, 0))))!;
 
   const filters = statuses
     .map((status) => {

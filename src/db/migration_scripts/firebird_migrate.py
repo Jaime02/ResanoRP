@@ -348,20 +348,23 @@ def close_sell_order_lines_to_albaranes(postgres_cursor):
     # The app computes a Línea's pending quantity from its quantity minus its Albaranes, so the next change to a Línea
     # that Prisma closed without delivering it in full (a served Pedido de venta) would reopen it. Each one is closed as
     # in the app: its quantity lowered to what its Albaranes delivered plus what is still pending, or deleted when that
-    # leaves nothing. The ordered quantity is kept in its notes. A Línea whose PENDIENTES were not lowered by its
-    # Albaranes would grow past what was ordered, so it keeps its quantity and gets the pending quantity the app computes,
-    # with the one of Prisma in its notes. Deleted Líneas are skipped, so a re-run changes nothing
+    # leaves nothing. The ordered quantity is kept in its notes. A Línea that lowering would not fix keeps its quantity
+    # and gets the pending quantity the app computes, with the one of Prisma in its notes: one whose PENDIENTES were not
+    # lowered by its Albaranes, which would grow past what was ordered, or whose PENDIENTES or Albaranes go against the
+    # sign of its quantity. Deleted Líneas are skipped, so a re-run changes nothing
     postgres_cursor.execute(
         "UPDATE sell_order_line SOL SET "
         "notes = CONCAT_WS(%s, SOL.notes, "
-        'CASE WHEN C.grows THEN %s || SOL."pendingQuantity" ELSE %s || SOL.quantity END), '
-        '"pendingQuantity" = CASE WHEN C.grows THEN C."pendingQuantity" ELSE SOL."pendingQuantity" END, '
-        "quantity = CASE WHEN NOT C.grows AND SIGN(C.quantity) = SIGN(SOL.quantity) "
+        'CASE WHEN C.keeps THEN %s || SOL."pendingQuantity" ELSE %s || SOL.quantity END), '
+        '"pendingQuantity" = CASE WHEN C.keeps THEN C."pendingQuantity" ELSE SOL."pendingQuantity" END, '
+        "quantity = CASE WHEN NOT C.keeps AND SIGN(C.quantity) = SIGN(SOL.quantity) "
         "THEN C.quantity ELSE SOL.quantity END, "
-        '"deletedAt" = CASE WHEN C.grows OR SIGN(C.quantity) = SIGN(SOL.quantity) THEN NULL ELSE NOW() END '
+        '"deletedAt" = CASE WHEN C.keeps OR SIGN(C.quantity) = SIGN(SOL.quantity) THEN NULL ELSE NOW() END '
         "FROM ("
         'SELECT id, "pendingQuantity" + delivered AS quantity, computed AS "pendingQuantity", '
-        '("pendingQuantity" + delivered) * SIGN(quantity) > ABS(quantity) AS grows FROM ('
+        '("pendingQuantity" + delivered) * SIGN(quantity) > ABS(quantity) '
+        'OR (("pendingQuantity" + delivered) * SIGN(quantity) > 0 '
+        'AND LEAST("pendingQuantity" * SIGN(quantity), delivered * SIGN(quantity)) < 0) AS keeps FROM ('
         'SELECT L.id, L.quantity, L."pendingQuantity", COALESCE(SUM(DNL.quantity), 0) AS delivered, '
         "LEAST(GREATEST(L.quantity - COALESCE(SUM(DNL.quantity), 0), LEAST(L.quantity, 0)), "
         "GREATEST(L.quantity, 0)) AS computed "

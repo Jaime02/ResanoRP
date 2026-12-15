@@ -163,7 +163,10 @@ export function useStageSellOrderLinesForm({ defaultClientId, onSubmit }: UseSta
       const partRow = groupStagedSellOrderLines(pendingSellOrderLines, updatedLines).find((row) =>
         row.lines.some((line) => line.id === stagedSellOrderLineId),
       );
-      const splitQuantities = partRow ? splitQuantityFifo(partRow.lines, partRow.quantity) : [];
+      // The row holds the staged quantities, and the split reads the ordered ones
+      const partLineIds = new Set(partRow?.lines.map((line) => line.id));
+      const partLines = (pendingSellOrderLines ?? []).filter((line) => partLineIds.has(line.id));
+      const splitQuantities = partRow ? splitQuantityFifo(partLines, partRow.quantity) : [];
       form.setFieldValue(
         "stagedSellOrderLines",
         updatedLines.map((line) => splitQuantities.find((split) => split.id === line.id) ?? line),

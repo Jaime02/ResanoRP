@@ -34,10 +34,22 @@ test("the gaps of the numbering are the numbers missing after the lowest or the 
     "The Albaranes are left as they are",
   ).toEqual([9, 0, 6, 2, 3]);
 
-  // The query only brings the ones after the last imported Albarán, which may itself be gone
+  // The last imported Albarán may itself be gone
   const afterThree = deliveryNotes.filter((deliveryNote) => deliveryNote.id > 3);
   expect(getDeliveryNoteGaps(afterThree, 3)).toEqual(gapsAfterThree);
   expect(getDeliveryNoteGaps(deliveryNotes, 3)).toEqual(gapsAfterThree);
+
+  const reversedDays = [
+    { deliveryDate: secondDate, id: 1 },
+    { deliveryDate: firstDate, id: 3 },
+  ];
+  expect(getDeliveryNoteGaps(reversedDays, null), "No day fits between reversed days").toEqual([]);
+
+  const today = addAppDays(firstDate, 1);
+  expect(
+    getDeliveryNoteGaps(deliveryNotes, 3, today),
+    "A gap after an Albarán dated in the future waits for that day",
+  ).toEqual(gapsAfterThree.slice(0, 2).map(({ id }) => ({ id, nextDeliveryDate: today })));
 
   const casesWithoutGaps: Array<[typeof deliveryNotes, number | null]> = [
     [[], null],
@@ -59,10 +71,22 @@ test("an Albarán is dated today at the latest, and only a new one may ask for i
 
   expect(parseDate(addAppDays(now, -400))).toBeUndefined();
   expect(parseDate(endOfAppDay(now))).toBeUndefined();
-  expect(parseDate(addAppDays(startOfAppDay(now), 1))).toEqual([DELIVERY_DATE_IN_FUTURE_MESSAGE]);
+  const today = startOfAppDay(now);
+  const futureDate = addAppDays(today, 1);
+  expect(parseDate(futureDate)).toEqual([DELIVERY_DATE_IN_FUTURE_MESSAGE]);
   expect(parseDate(null)).toEqual([REQUIRED_FIELD_MESSAGE]);
+  const gapDefaultDate = getDeliveryNoteGaps(
+    [
+      { deliveryDate: addAppDays(today, -1), id: 1 },
+      { deliveryDate: futureDate, id: 3 },
+    ],
+    1,
+    today,
+  )[0]?.nextDeliveryDate;
+  expect(parseDate(gapDefaultDate ?? null), "A gap's default date is valid for a new Albarán").toBeUndefined();
+  // An edit may keep a future day of a migrated Albarán, so the server checks the new ones
   expect(updateDeliveryNoteSchema.safeParse({ ...deliveryNote, deliveryDate: addAppDays(now, 1), id: 1 }).success).toBe(
-    false,
+    true,
   );
 
   for (const schema of [createDeliveryNoteSchema, createDeliveryNoteWithLinesSchema]) {

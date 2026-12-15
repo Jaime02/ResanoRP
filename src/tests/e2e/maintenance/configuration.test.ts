@@ -4,6 +4,7 @@ import { getConfiguration } from "@/db/functions/configuration";
 import { BUTTON_SUBMIT_TEST_ID, FORM_CONFIGURATION_TEST_ID } from "@/lib/test-ids";
 import { LEGAL_NAME_LABEL } from "@/messages/common";
 import { CONFIGURATION_EDITED_MESSAGE, INVOICE_FOOTNOTE_LABEL, VAT_PERCENTAGE_LABEL } from "@/messages/configuration";
+import { MAX_VAT_PERCENTAGE, MAX_VAT_PERCENTAGE_MESSAGE } from "@/schemas";
 import { mockConfigurations } from "@/tests/mock-data";
 import { InputElementType, assertFormLoaded, getFormInputByLabel } from "@/tests/utils/components/form";
 import { expectSingleSuccessToast } from "@/tests/utils/components/toast";
@@ -28,6 +29,9 @@ test("edit the Configuración", async ({ page }) => {
   await expect(inputLegalName).toHaveValue(mockConfiguration.legalName);
   await expect(inputVatPercentage).toHaveValue(String(mockConfiguration.vatPercentage));
   await expect(inputInvoiceFootnote).toHaveValue(mockConfiguration.invoiceFootnote ?? "");
+
+  await inputVatPercentage.fill(String(MAX_VAT_PERCENTAGE + 1));
+  await expect(formConfiguration.getByText(MAX_VAT_PERCENTAGE_MESSAGE)).toBeVisible();
 
   const edited = { invoiceFootnote: "Pie de factura editado", legalName: "Empresa Editada S.L.", vatPercentage: 10 };
   await inputLegalName.fill(edited.legalName);

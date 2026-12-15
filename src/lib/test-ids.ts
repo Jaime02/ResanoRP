@@ -29,6 +29,7 @@ export const BUTTON_CONFIRM_QUALITY_CHECK_TEST_ID = "button-confirm-quality-chec
 export const BUTTON_CONFIRM_SEND_PART_TREATMENT_TEST_ID = "button-confirm-send-part-treatment";
 export const BUTTON_CONFIRM_STOP_PRODUCTION_ORDER_TEST_ID = "button-confirm-stop-production-order";
 export const BUTTON_COPY_PENDING_SELL_ORDERS_TEST_ID = "button-copy-pending-sell-orders";
+export const BUTTON_COPY_PARTS_TEST_ID = "button-copy-parts";
 export const BUTTON_COPY_TEST_ID = "button-copy";
 export const BUTTON_CREATE_MATERIAL_LOT_TEST_ID = "button-create-material-lot";
 export const BUTTON_CREATE_PART_COMPONENT_TEST_ID = "button-create-part-component";

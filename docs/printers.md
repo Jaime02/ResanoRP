@@ -123,6 +123,6 @@ The printer tests pass against the final code (they need `bun run test:restart`,
 - `src/tests/e2e/maintenance/printer.test.ts`: maintenance CRUD, ping, password hiding and keeping, kind switching.
 - `src/tests/e2e/printing.test.ts`: the combobox and every document, on every kind, and a tag on a printer for tags.
 - Mocks (`docker/docker-compose.test.yml`):
-  - `mock-printer` (`src/tests/mock-printer.ts`): IPP server with the hosts `mock-printer` and `mock-printer-rejecting`, and a raw port 9100 that saves each job as `.raw`. An offline printer uses a `.invalid` host.
-  - `mock-printer-share` (`src/tests/mock-printer-share/`): Samba with the print shares `labels` and `laser`.
+  - `mock-printer` (`src/tests/mock-printer/mock-printer.ts`): IPP server with the hosts `mock-printer` and `mock-printer-rejecting`, and a raw port 9100 that saves each job as `.raw`. An offline printer uses a `.invalid` host.
+  - `mock-printer-share` (`src/tests/mock-printer/`): Samba with the print shares `labels` and `laser`.
   - Jobs are saved in `PRINTER_JOBS_PATH` (`envs/test/PRINTER_JOBS`) and parsed by `src/tests/utils/mock-printer.ts`.

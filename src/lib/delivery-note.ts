@@ -1,18 +1,28 @@
+import { startOfAppDay } from "@/lib/dates";
+
 export type TDeliveryNoteGap = { id: number; nextDeliveryDate: Date };
 
 // The numbers missing after the last imported Albarán, or after the lowest one if none was imported, up to the highest
-// one, with the date of the Albarán after each one
+// one, with the date of the Albarán after each one. A number is no gap when no day fits it: none from the day of the
+// Albarán before it on is up to the one of the Albarán after it, as the imported ones are not always in order, or up to
+// today. Today is left out until the page knows it
 export function getDeliveryNoteGaps(
   deliveryNotes: Array<{ id: number; deliveryDate: Date }>,
   lastImportedDeliveryNoteId: number | null,
+  today: Date | null = null,
 ): Array<TDeliveryNoteGap> {
   const sortedDeliveryNotes = [...deliveryNotes].sort((a, b) => a.id - b.id);
   const gaps: Array<TDeliveryNoteGap> = [];
   let previousId = lastImportedDeliveryNoteId ?? sortedDeliveryNotes.at(0)?.id ?? 0;
+  let previousDeliveryDate: Date | undefined;
   for (const deliveryNote of sortedDeliveryNotes) {
-    for (let id = previousId + 1; id < deliveryNote.id; id++) {
-      gaps.push({ id, nextDeliveryDate: deliveryNote.deliveryDate });
+    const latestDate = today !== null && today < deliveryNote.deliveryDate ? today : deliveryNote.deliveryDate;
+    const hasDay =
+      previousDeliveryDate === undefined || startOfAppDay(previousDeliveryDate) <= startOfAppDay(latestDate);
+    for (let id = previousId + 1; hasDay && id < deliveryNote.id; id++) {
+      gaps.push({ id, nextDeliveryDate: latestDate });
     }
+    previousDeliveryDate = deliveryNote.deliveryDate;
     previousId = Math.max(previousId, deliveryNote.id);
   }
   return gaps;

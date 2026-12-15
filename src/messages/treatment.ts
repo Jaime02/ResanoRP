@@ -27,6 +27,7 @@ export const PRODUCTION_ORDER_PART_WITHOUT_COATING_MESSAGE = (productionOrderId:
   `El Artículo de la Orden de producción ${productionOrderId} no lleva Tratamiento`;
 export const PRODUCTION_ORDER_NOT_SENDABLE_MESSAGE = (productionOrderId: number, status: string) =>
   `La Orden de producción ${productionOrderId} no se puede enviar al Tratamiento, su estado es "${status}"`;
+export const DELETED_PART_NOT_SENDABLE_MESSAGE = (description: string) => `El Artículo "${description}" está eliminado`;
 export const PART_WITHOUT_COATING_MESSAGE = (partDescription: string) =>
   `El Artículo "${partDescription}" no lleva Tratamiento`;
 export const SHIPMENT_PENDING_QUANTITY_EXCEEDED_MESSAGE = (treatmentShipmentId: number, pendingQuantity: number) =>

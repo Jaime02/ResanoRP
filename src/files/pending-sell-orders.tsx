@@ -1,6 +1,6 @@
 import { Fragment } from "react";
 
-import ResanoLogo from "@/components/images/ResanoLogo";
+import ResanoLogo from "@/components/icons/resano";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { renderPdf, WRAPPING_CELL_CLASS_NAME } from "@/files";
 import { formatPendingQuantity } from "@/lib/formatters";

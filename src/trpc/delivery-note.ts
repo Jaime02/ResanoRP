@@ -14,6 +14,7 @@ import {
 import {
   assertDeliveryNoteHasNoOtherSellOrder,
   assertNoUndeliveredTakeBack,
+  assertSellOrderLineNotDeleted,
   assertSellOrderLineNotDelivered,
   deleteDeliveryNoteLine,
   getSellOrderLineDeliveredQuantity,
@@ -22,7 +23,7 @@ import {
 } from "@/db/functions/delivery-note-line";
 import { resetChangedDeliveryNoteInvoice, resetInvoiceStatus } from "@/db/functions/invoice";
 import { getSellOrderById } from "@/db/functions/sell-order";
-import { getSellOrderLineForUpdate } from "@/db/functions/sell-order-line";
+import { getSellOrderLineForUpdate, lockSellOrderLines } from "@/db/functions/sell-order-line";
 import { dbTableDeliveryNote, dbTableDeliveryNoteLine, dbTableInvoice, dbTableSellOrderLine } from "@/db/schema";
 import { printDeliveryNote } from "@/files/delivery-note";
 import { getSalesDocumentLineWithNotes, getSalesDocumentSellOrderNotes } from "@/files/sales-document";
@@ -30,7 +31,8 @@ import { isSameAppDay } from "@/lib/dates";
 import { sortDeliveryNoteLinesBySellOrder } from "@/lib/delivery-note-line";
 import { formatDate } from "@/lib/formatters";
 import { handleMutationError } from "@/lib/handlers";
-import { SELL_ORDER_LINE_NOT_OF_CLIENT_MESSAGE } from "@/messages/delivery-note";
+import { ADMIN_ONLY_MESSAGE } from "@/messages/common";
+import { DELIVERY_NOTE_NOT_FOUND_MESSAGE, SELL_ORDER_LINE_NOT_OF_CLIENT_MESSAGE } from "@/messages/delivery-note";
 import { requiredIdObjectSchema } from "@/schemas";
 import {
   appendLinesToDeliveryNoteSchema,
@@ -55,8 +57,10 @@ async function insertDeliveryNote(
   await takeAdvisoryLock(tx, AdvisoryLock.DeliveryNoteNumbering);
   const nextDeliveryNote = gapId === undefined ? undefined : await assertDeliveryNoteGap(gapId, tx);
   const id = gapId ?? (await getNextDeliveryNoteId(tx));
-  // Without a date, a gap takes the one of the next Albarán, the latest day it can have
-  const deliveryDate = requestedDeliveryDate ?? nextDeliveryNote?.deliveryDate ?? new Date();
+  // Without a date, a gap takes the one of the next Albarán, the latest day it can have, unless that is still to come
+  const now = new Date();
+  const nextDeliveryDate = nextDeliveryNote?.deliveryDate ?? now;
+  const deliveryDate = requestedDeliveryDate ?? (nextDeliveryDate < now ? nextDeliveryDate : now);
   await assertDeliveryDateInOrder({ id, deliveryDate }, tx);
 
   const deliveryNote = (
@@ -83,8 +87,12 @@ async function insertStagedSellOrderLines(
   const vatPercentage = await getConfigurationVatPercentage(tx);
   const client = await tx.query.dbTableClient.findFirst({ where: { id: deliveryNote.clientId } });
   if (client?.splitSellOrdersInDeliveryNotes === true) {
-    await lockDeliveryNote(deliveryNote.id, tx);
+    await lockDeliveryNote(deliveryNote.id, tx, "no key update");
   }
+  await lockSellOrderLines(
+    stagedSellOrderLines.map((line) => line.id),
+    tx,
+  );
 
   for (const stagedSellOrderLine of stagedSellOrderLines) {
     const sellOrderLine = await getSellOrderLineForUpdate(stagedSellOrderLine.id, tx);
@@ -94,7 +102,8 @@ async function insertStagedSellOrderLines(
         message: `Línea de pedido de venta ${stagedSellOrderLine.id} no encontrada`,
       });
     }
-    if ((await getSellOrderById(sellOrderLine.sellOrderId, tx))?.clientId !== deliveryNote.clientId) {
+    const sellOrder = await getSellOrderById(sellOrderLine.sellOrderId, tx);
+    if (sellOrder?.clientId !== deliveryNote.clientId) {
       throw new TRPCError({
         code: "BAD_REQUEST",
         message: SELL_ORDER_LINE_NOT_OF_CLIENT_MESSAGE(stagedSellOrderLine.id),
@@ -104,6 +113,7 @@ async function insertStagedSellOrderLines(
     const newDeliveredQuantity = deliveredQuantity + stagedSellOrderLine.quantity;
     assertNoUndeliveredTakeBack(sellOrderLine, deliveredQuantity, newDeliveredQuantity);
     assertSellOrderLineNotDelivered(sellOrderLine);
+    assertSellOrderLineNotDeleted(sellOrderLine, sellOrder);
     if (client?.splitSellOrdersInDeliveryNotes === true) {
       await assertDeliveryNoteHasNoOtherSellOrder(deliveryNote.id, sellOrderLine.sellOrderId, tx);
     }
@@ -171,13 +181,11 @@ export default router({
     .mutation(async ({ ctx, input }) =>
       ctx.db.transaction(async (tx) => {
         try {
-          const deliveryNote = await tx.query.dbTableDeliveryNote.findFirst({
-            where: { id: input.deliveryNoteId },
-          });
+          const deliveryNote = await lockDeliveryNote(input.deliveryNoteId, tx, "key share");
           if (!deliveryNote) {
             throw new TRPCError({
               code: "NOT_FOUND",
-              message: `Albarán con ID ${input.deliveryNoteId} no encontrado`,
+              message: DELIVERY_NOTE_NOT_FOUND_MESSAGE(input.deliveryNoteId),
             });
           }
           await resetChangedDeliveryNoteInvoice({ deliveryNoteId: deliveryNote.id, isAdmin: ctx.isAdmin }, tx);
@@ -189,7 +197,7 @@ export default router({
         }
       }),
     ),
-  update: adminProcedure
+  update: procedure
     .meta({ writes: [dbTableDeliveryNote, dbTableInvoice] })
     .input(updateDeliveryNoteSchema)
     .mutation(async ({ ctx, input }) =>
@@ -203,19 +211,33 @@ export default router({
           ) {
             await assertDeliveryDateInOrder(input, tx);
           }
+          // The Administrador alone moves the day of an Albarán, and changes one whose Factura is accounted
+          if (!ctx.isAdmin && previousDeliveryNote) {
+            if (!isSameAppDay(previousDeliveryNote.deliveryDate, input.deliveryDate)) {
+              throw new TRPCError({ code: "FORBIDDEN", message: ADMIN_ONLY_MESSAGE });
+            }
+            await resetChangedDeliveryNoteInvoice(
+              { deliveryNoteId: input.id, isAdmin: false, isStatementChanged: false },
+              tx,
+            );
+          }
           const updatedDeliveryNote = (
-            await tx.update(dbTableDeliveryNote).set(input).where(eq(dbTableDeliveryNote.id, input.id)).returning()
+            await tx
+              .update(dbTableDeliveryNote)
+              .set(ctx.isAdmin ? input : { deliveryMethodId: input.deliveryMethodId })
+              .where(eq(dbTableDeliveryNote.id, input.id))
+              .returning()
           ).at(0);
           if (!previousDeliveryNote || !updatedDeliveryNote) {
             throw new TRPCError({
               code: "NOT_FOUND",
-              message: `Albarán con ID ${input.id} no encontrado`,
+              message: DELIVERY_NOTE_NOT_FOUND_MESSAGE(input.id),
             });
           }
           // The Factura lists the delivery date of its Albaranes, so the one the Cliente got no longer matches it
           if (
             updatedDeliveryNote.invoiceId !== null &&
-            previousDeliveryNote.deliveryDate.getTime() !== updatedDeliveryNote.deliveryDate.getTime()
+            !isSameAppDay(previousDeliveryNote.deliveryDate, updatedDeliveryNote.deliveryDate)
           ) {
             await tx
               .update(dbTableInvoice)
@@ -237,9 +259,18 @@ export default router({
           // An Albarán created meanwhile would still see this one as the last and leave its number as a gap. Taken
           // first, as creating does, so both wait for the Líneas de pedido in the same order
           await takeAdvisoryLock(tx, AdvisoryLock.DeliveryNoteNumbering);
-          const deliveryNoteLines = await tx.query.dbTableDeliveryNoteLine.findMany({
-            where: { deliveryNoteId: input.id },
-          });
+          // A line added from now on waits, and finds no Albarán
+          await lockDeliveryNote(input.id, tx, "update");
+          // Its lines are locked before their Líneas de pedido, the order an edit of one of them locks in
+          const deliveryNoteLines = await tx
+            .select()
+            .from(dbTableDeliveryNoteLine)
+            .where(eq(dbTableDeliveryNoteLine.deliveryNoteId, input.id))
+            .for("update");
+          await lockSellOrderLines(
+            deliveryNoteLines.map((line) => line.sellOrderLineId).filter((id) => id !== null),
+            tx,
+          );
 
           for (const deliveryNoteLine of deliveryNoteLines) {
             await deleteDeliveryNoteLine(deliveryNoteLine.id, tx);
@@ -251,7 +282,7 @@ export default router({
           if (!deletedDeliveryNote) {
             throw new TRPCError({
               code: "NOT_FOUND",
-              message: `Albarán con ID ${input.id} no encontrado`,
+              message: DELIVERY_NOTE_NOT_FOUND_MESSAGE(input.id),
             });
           }
           // The Factura is computed from its Albaranes, so it has to be accounted and sent again without this one
@@ -272,7 +303,7 @@ export default router({
       if (!deliveryNote) {
         throw new TRPCError({
           code: "NOT_FOUND",
-          message: `Albarán con ID ${input.id} no encontrado`,
+          message: DELIVERY_NOTE_NOT_FOUND_MESSAGE(input.id),
         });
       }
 

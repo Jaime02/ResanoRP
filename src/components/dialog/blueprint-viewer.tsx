@@ -1,6 +1,6 @@
-import { FileIcon } from "lucide-react";
 import { useState } from "react";
 
+import BlueprintIcon from "@/components/icons/blueprint";
 import type { LayoutBlueprintViewerProps } from "@/components/pdf/layout-blueprint-viewer";
 import LayoutBlueprintViewer from "@/components/pdf/layout-blueprint-viewer";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
@@ -35,7 +35,7 @@ export default function DialogBlueprintViewer({
           disabled={blueprints === undefined || blueprints.length === 0}
           onClick={() => setIsOpen(true)}
         >
-          <FileIcon />
+          <BlueprintIcon />
         </DialogTrigger>
       )}
       <DialogContent data-testid={testId}>

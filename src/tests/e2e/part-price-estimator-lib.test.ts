@@ -122,6 +122,13 @@ test("the part price estimator library", async () => {
     expect(estimationWithoutPercentages.productionCost).toBeCloseTo(7);
     expect(estimationWithoutPercentages.basePrice).toBeCloseTo(8);
 
+    // There is no price from 100 % of unexpected on, as nothing is left to divide by
+    for (const unexpectedPercentage of ["100", "150"]) {
+      const estimationWithoutRest = getEstimation({ ...baseValues, unexpectedPercentage }, undefined, 10);
+      expect(estimationWithoutRest.productionCost).toBeNull();
+      expect(estimationWithoutRest.basePrice).toBeNull();
+    }
+
     // There is no base price without a material cost
     const estimationWithoutMaterialCost = getEstimation({ ...baseValues, materialCost: null }, undefined, 10);
     expect(estimationWithoutMaterialCost.materialCost).toBeNull();

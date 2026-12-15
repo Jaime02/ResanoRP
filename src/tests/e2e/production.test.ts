@@ -322,9 +322,7 @@ test(
         expect(otherTags).toEqual([]);
         expect(tag).toContain(getTagClientText(await getProductionOrderClientName(dbProductionOrder)));
         expectTagField(tag, DELIVERY_LABEL, formatDate(sellOrderLine.requestedDeliveryDate));
-        expect(tag).toContain(
-          getTagSellOrderText(sellOrder.clientReference ?? String(sellOrder.id), producedQuantity, 1),
-        );
+        expect(tag).toContain(getTagSellOrderText(sellOrder.clientReference!, producedQuantity, 1));
 
         const confirmStopButton = dialogContentStopProductionOrder.getByTestId(
           BUTTON_CONFIRM_STOP_PRODUCTION_ORDER_TEST_ID,

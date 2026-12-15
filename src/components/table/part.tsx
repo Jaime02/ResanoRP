@@ -16,22 +16,27 @@ import CellVerticalList from "@/components/table/cell-vertical-list";
 import { DEFAULT_DESCRIPTION_COLUMN_SIZE, createTableColumnHelper } from "@/components/table/column-helper";
 import TooltipInactiveMaterial from "@/components/tooltip/inactive-material";
 import TooltipPartSet from "@/components/tooltip/part-set";
+import ButtonCopy from "@/components/ui/button-copy";
 import ButtonLink from "@/components/ui/button-link";
 import { InfoPopoverTrigger } from "@/components/ui/info-popover";
 import { ModelActions } from "@/components/ui/model-actions";
 import { Popover, PopoverContent } from "@/components/ui/popover";
 import { useAppContext } from "@/contexts/app-context";
+import { tableToClipboard } from "@/lib/clipboard";
 import { formatMaterial } from "@/lib/formatters";
 import { serializePart } from "@/lib/serializers";
 import {
+  BUTTON_COPY_PARTS_TEST_ID,
   COMBOBOX_FILTER_COATING_TEST_ID,
   DIV_PART_REFERENCE_ROW_TEST_ID,
   TABLE_PART_TEST_ID,
   TOOLTIP_PART_NOTES_TEST_ID,
 } from "@/lib/test-ids";
-import { ACTIONS_LABEL, COATING_LABEL, DESCRIPTION_LABEL } from "@/messages/common";
+import { ACTIONS_LABEL, COATING_LABEL, COPY_LABEL, DESCRIPTION_LABEL, REFERENCE_LABEL } from "@/messages/common";
 import { MATERIALS_LABEL } from "@/messages/material";
 import {
+  PARTS_COPIED_MESSAGE,
+  PART_CREATE_TITLE,
   PART_DELETE_MESSAGE,
   PART_DELETE_TITLE,
   PART_DELETED_MESSAGE,
@@ -39,10 +44,9 @@ import {
   PART_RESTORE_TITLE,
   PART_REFERENCES_TITLE,
   PART_RESTORED_MESSAGE,
-  PART_CREATE_TITLE,
   STOCK_LABEL,
 } from "@/messages/part";
-import { DEFAULT_PART_SORTING, useQueryPartTable, type TPartForm } from "@/queries/part";
+import { DEFAULT_PART_SORTING, sortPartsForCopy, useQueryPartTable, type TPartForm } from "@/queries/part";
 import { PART_POPOVER_FILTER_IDS, type TTablePartState } from "@/schemas/part";
 import trpc from "@/trpc/trpc-client";
 import { CellDataType, TableMode, TablePartPickerMode } from "@/types";
@@ -121,11 +125,30 @@ export default function TablePart({
     data: parts,
     rowCount,
     isLoading: isLoadingParts,
+    isReady: isPartsReady,
   } = useQueryPartTable({
     filters,
     pagination: state?.pagination ?? props.defaultState?.pagination,
     sorts: state?.sorts ?? props.defaultState?.sorts,
   });
+  const getAllPartsClipboardContent = useCallback(async () => {
+    const allParts = sortPartsForCopy(await trpc.part.copy.query({ filters }), state?.sorts);
+    const clipboardContent = tableToClipboard(
+      [REFERENCE_LABEL, DESCRIPTION_LABEL, MATERIALS_LABEL, COATING_LABEL, STOCK_LABEL],
+      allParts.map((part) => [
+        part.references
+          .map((reference) => `${reference.reference}${reference.client ? ` | ${reference.client.name}` : ""}`)
+          .join(", "),
+        part.description,
+        part.materials
+          .map((material) => formatMaterial({ rawMaterialName: material.rawMaterial.name, width: material.width }))
+          .join(", "),
+        part.coating?.name,
+        part.stockQuantity,
+      ]),
+    );
+    return clipboardContent;
+  }, [filters, state?.sorts]);
 
   const columns = useMemo(
     () => [
@@ -355,10 +378,21 @@ export default function TablePart({
         />
       }
       headerEndContent={
-        tableMode === TableMode.Editable ? (
-          <ButtonLink variant="success" to="." search={(prev) => ({ ...prev, createPart: true })}>
-            <PlusIcon /> {PART_CREATE_TITLE}
-          </ButtonLink>
+        tableMode !== TableMode.Picker ? (
+          <>
+            <ButtonCopy
+              testId={BUTTON_COPY_PARTS_TEST_ID}
+              title={COPY_LABEL}
+              disabled={isLoadingParts || !isPartsReady}
+              getClipboardContent={async () => getAllPartsClipboardContent()}
+              copiedTitle={PARTS_COPIED_MESSAGE}
+            />
+            {tableMode === TableMode.Editable && (
+              <ButtonLink variant="success" to="." search={(prev) => ({ ...prev, createPart: true })}>
+                <PlusIcon /> {PART_CREATE_TITLE}
+              </ButtonLink>
+            )}
+          </>
         ) : undefined
       }
       title={({ rowCount }) => <>{rowCount} Artículos</>}

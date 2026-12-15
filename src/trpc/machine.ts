@@ -1,9 +1,11 @@
 import { TRPCError } from "@trpc/server";
-import { and, eq, isNotNull, notExists } from "drizzle-orm";
+import { and, eq, isNotNull } from "drizzle-orm";
 
 import type { TDatabase } from "@/db";
-import { getMachineForUpdate } from "@/db/functions/machine";
-import { dbGetProductionOrderStatus, getProductionOrderById } from "@/db/functions/production-order";
+import { AdvisoryLock, takeAdvisoryLock } from "@/db/functions/advisory-lock";
+import { getMachineById } from "@/db/functions/machine";
+import { removeFinishedProductionOrderFromQueues } from "@/db/functions/machine-production-order-queue";
+import { getProductionOrderById } from "@/db/functions/production-order";
 import {
   MACHINE_NAME_CONSTRAINT,
   dbTableMachine,
@@ -12,7 +14,6 @@ import {
   dbTableProductionOrder,
 } from "@/db/schema";
 import { handleMutationError } from "@/lib/handlers";
-import { isProductionFinished } from "@/lib/production-order";
 import { MACHINE_NAME_TAKEN_MESSAGE } from "@/messages/machine";
 import {
   ASSIGN_PRODUCTION_ORDER_REQUIRES_STOP_MESSAGE,
@@ -102,6 +103,10 @@ export default router({
     .mutation(async ({ ctx, input }) =>
       ctx.db.transaction(async (tx) => {
         try {
+          await takeAdvisoryLock(tx, AdvisoryLock.MachineQueue);
+          const runningProductionOrderId = (await getMachineById(input.id, tx))?.activeProductionOrderId;
+          const runningProductionOrder =
+            runningProductionOrderId == null ? undefined : await getProductionOrderById(runningProductionOrderId, tx);
           // The active Production Order always belongs to the queue, so it is cleared along with the queue
           const deletedMachine = (
             await tx
@@ -119,6 +124,10 @@ export default router({
           await tx
             .delete(dbTableMachineProductionOrderQueue)
             .where(eq(dbTableMachineProductionOrderQueue.machineId, input.id));
+          // An Orden without quantity is finished once no Máquina runs it
+          if (runningProductionOrder !== undefined) {
+            await removeFinishedProductionOrderFromQueues(runningProductionOrder, tx);
+          }
           return { item: deletedMachine };
         } catch (error) {
           handleMutationError({ error });
@@ -159,8 +168,8 @@ export default router({
     .mutation(async ({ ctx, input }) =>
       ctx.db.transaction(async (tx) => {
         try {
-          // A second stop at the same time waits and then finds the Máquina already stopped
-          const machine = await getMachineForUpdate(input.machineId, tx);
+          await takeAdvisoryLock(tx, AdvisoryLock.MachineQueue);
+          const machine = await getMachineById(input.machineId, tx);
           if (machine === undefined) {
             throw new TRPCError({
               code: "NOT_FOUND",
@@ -209,25 +218,7 @@ export default router({
             .set({ activeProductionOrderId: null })
             .where(eq(dbTableMachine.id, input.machineId));
 
-          // Machines still running a produced order keep it queued so their production can still be reported
-          if (isProductionFinished(await dbGetProductionOrderStatus(activeProductionOrder, tx))) {
-            await tx.delete(dbTableMachineProductionOrderQueue).where(
-              and(
-                eq(dbTableMachineProductionOrderQueue.productionOrderId, activeProductionOrderId),
-                notExists(
-                  tx
-                    .select()
-                    .from(dbTableMachine)
-                    .where(
-                      and(
-                        eq(dbTableMachine.id, dbTableMachineProductionOrderQueue.machineId),
-                        eq(dbTableMachine.activeProductionOrderId, activeProductionOrderId),
-                      ),
-                    ),
-                ),
-              ),
-            );
-          }
+          await removeFinishedProductionOrderFromQueues(activeProductionOrder, tx);
 
           // An Orden that left the queue meanwhile is not started, but the stop and its produced quantity are kept
           if (input.nextProductionOrderId !== undefined) {
@@ -246,6 +237,7 @@ export default router({
     .mutation(async ({ ctx, input }) =>
       ctx.db.transaction(async (tx) => {
         try {
+          await takeAdvisoryLock(tx, AdvisoryLock.MachineQueue);
           if (!(await getProductionOrderById(input.productionOrderId, tx))) {
             throw new TRPCError({
               code: "NOT_FOUND",
@@ -254,7 +246,7 @@ export default router({
           }
 
           // A screen that missed the start of another Orden cannot replace it and lose its produced quantity
-          const machine = await getMachineForUpdate(input.machineId, tx);
+          const machine = await getMachineById(input.machineId, tx);
           if (machine === undefined) {
             throw new TRPCError({
               code: "NOT_FOUND",

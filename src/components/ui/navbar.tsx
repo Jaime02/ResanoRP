@@ -2,7 +2,7 @@ import { ClientOnly, useCanGoBack, useLocation, useMatches, useRouter } from "@t
 import { ArrowLeftIcon, HomeIcon, LogOutIcon, Maximize2Icon, Minimize2Icon } from "lucide-react";
 import { useSyncExternalStore } from "react";
 
-import Logo from "@/components/images/ResanoLogo";
+import ResanoLogo from "@/components/icons/resano";
 import { Button } from "@/components/ui/button";
 import ButtonLink from "@/components/ui/button-link";
 import Header from "@/components/ui/header";
@@ -84,7 +84,7 @@ export default function Navbar() {
       </ButtonLink>
       <ClientOnly fallback={renderBackButton(false)}>{renderBackButton(!canGoBack)}</ClientOnly>
       <div className="max-w-24 md:max-w-34">
-        <Logo className="h-full w-full" />
+        <ResanoLogo className="h-full w-full" />
       </div>
       <Header className="text-2xl text-white lg:text-3xl">{title}</Header>
       <div className="ml-auto flex flex-row items-center gap-3">

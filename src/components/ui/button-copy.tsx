@@ -12,11 +12,13 @@ interface ButtonCopyProps extends React.ComponentProps<typeof Button> {
   value?: string;
   html?: string;
   copiedTitle?: string;
+  getClipboardContent?: () => Promise<{ value: string; html?: string }>;
 }
 
-export default function ButtonCopy({ value, html, copiedTitle, ...props }: ButtonCopyProps) {
+export default function ButtonCopy({ value, html, copiedTitle, getClipboardContent, ...props }: ButtonCopyProps) {
   const { toaster } = useAppContext();
   const [hasCopied, setHasCopied] = useState(false);
+  const [isCopying, setIsCopying] = useState(false);
 
   useEffect(() => {
     if (hasCopied) {
@@ -30,26 +32,43 @@ export default function ButtonCopy({ value, html, copiedTitle, ...props }: Butto
   }, [hasCopied]);
 
   const handleCopy = useCallback(async () => {
-    if (value === undefined) {
-      return;
-    }
+    setIsCopying(true);
     try {
-      await (html === undefined
-        ? navigator.clipboard.writeText(value)
-        : navigator.clipboard.write([
-            new ClipboardItem({
-              "text/html": new Blob([html], { type: "text/html" }),
-              "text/plain": new Blob([value], { type: "text/plain" }),
-            }),
-          ]));
-      toaster.info({ timeout: 2000, title: copiedTitle ?? `Copiado "${value}"` });
+      let content: { value: string; html?: string };
+      if (getClipboardContent === undefined) {
+        if (value === undefined) {
+          return;
+        }
+        content = { value, html };
+        await (content.html === undefined
+          ? navigator.clipboard.writeText(content.value)
+          : navigator.clipboard.write([
+              new ClipboardItem({
+                "text/html": new Blob([content.html], { type: "text/html" }),
+                "text/plain": new Blob([content.value], { type: "text/plain" }),
+              }),
+            ]));
+      } else {
+        const contentPromise = getClipboardContent();
+        const writePromise = navigator.clipboard.write([
+          new ClipboardItem({
+            "text/html": contentPromise.then(({ html }) => new Blob([html ?? ""], { type: "text/html" })),
+            "text/plain": contentPromise.then(({ value }) => new Blob([value], { type: "text/plain" })),
+          }),
+        ]);
+        content = await contentPromise;
+        await writePromise;
+      }
+      toaster.info({ timeout: 2000, title: copiedTitle ?? `Copiado "${content.value}"` });
       setHasCopied(true);
     } catch (err) {
       await log(LoggerLevels.error, LogMessages.clipboardCopyFailed, {
         error: err instanceof Error ? err.message : String(err),
       });
+    } finally {
+      setIsCopying(false);
     }
-  }, [copiedTitle, html, toaster, value]);
+  }, [copiedTitle, getClipboardContent, html, toaster, value]);
 
   return (
     <Button
@@ -59,6 +78,7 @@ export default function ButtonCopy({ value, html, copiedTitle, ...props }: Butto
       title={COPY_LABEL}
       onClick={async () => handleCopy()}
       {...props}
+      disabled={props.disabled === true || isCopying}
     >
       {hasCopied ? <CheckIcon /> : <CopyIcon />}
     </Button>

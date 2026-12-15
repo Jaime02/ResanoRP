@@ -594,6 +594,27 @@ test("manage the delivery notes", { annotation: TestAnnotations.ResetTags }, asy
       });
     }
 
+    const editedDeliveryNote = pendingDeliveryNotes[0];
+    const otherDeliveryMethod = mockDeliveryMethods.find(
+      (mockDeliveryMethod) =>
+        mockDeliveryMethod.deletedAt === null && mockDeliveryMethod.id !== editedDeliveryNote.deliveryMethodId,
+    )!;
+    await workflowOpenEditDeliveryNote(page, editedDeliveryNote.id);
+    await expect(
+      getFormInputByLabel(dialogCreateEditDeliveryNote, DATE_LABEL, InputElementType.Date).getByTestId(
+        POPOVER_TRIGGER_TEST_ID,
+      ),
+    ).toBeDisabled();
+    await selectComboboxOption(
+      page,
+      getFormInputByLabel(dialogCreateEditDeliveryNote, DELIVERY_METHOD_LABEL, InputElementType.Combobox),
+      otherDeliveryMethod.name,
+      String(otherDeliveryMethod.id),
+    );
+    await dialogCreateEditDeliveryNote.getByTestId(BUTTON_SUBMIT_TEST_ID).click();
+    await expectSingleSuccessToast(page, DELIVERY_NOTE_EDITED_MESSAGE);
+    expect((await getDeliveryNote({ id: editedDeliveryNote.id }))!.deliveryMethodId).toBe(otherDeliveryMethod.id);
+
     await setUserMode(page, UserMode.Admin);
   });
 
@@ -1397,20 +1418,20 @@ test("manage the delivery notes", { annotation: TestAnnotations.ResetTags }, asy
       (mockSellOrder) =>
         mockSellOrder.clientId === deliveryNoteWithCustomLines.clientId && mockSellOrder.deletedAt === null,
     )!;
-    const [customSellOrderLine, almostPendingCustomSellOrderLine] = await db
+    const [customSellOrderLine, overDeliveredCustomSellOrderLine] = await db
       .insert(dbTableSellOrderLine)
       .values([
         {
           description: "Línea sin Referencia",
           partPrice: "2.5",
-          pendingQuantity: 4,
+          pendingQuantity: 7,
           quantity: 10,
           sellOrderId: sellOrder.id,
         },
         {
           description: "Otra línea sin Referencia",
           partPrice: "1",
-          pendingQuantity: 9,
+          pendingQuantity: 0,
           quantity: 10,
           sellOrderId: sellOrder.id,
         },
@@ -1426,9 +1447,9 @@ test("manage the delivery notes", { annotation: TestAnnotations.ResetTags }, asy
       },
       {
         deliveryNoteId: deliveryNoteWithCustomLines.id,
-        description: almostPendingCustomSellOrderLine.description!,
-        quantity: 5,
-        sellOrderLineId: almostPendingCustomSellOrderLine.id,
+        description: overDeliveredCustomSellOrderLine.description!,
+        quantity: 12,
+        sellOrderLineId: overDeliveredCustomSellOrderLine.id,
         vatPercentage: 21,
       },
     ]);
@@ -1456,9 +1477,10 @@ test("manage the delivery notes", { annotation: TestAnnotations.ResetTags }, asy
       );
     }
 
-    // The delivered quantity is pending again, up to the ordered quantity
-    expect((await getSellOrderLineById(customSellOrderLine.id))?.pendingQuantity).toBe(7);
-    expect((await getSellOrderLineById(almostPendingCustomSellOrderLine.id))?.pendingQuantity).toBe(10);
+    // Nothing of them is delivered any more, so their whole quantity is pending again, also after an over-delivery
+    for (const sellOrderLine of [customSellOrderLine, overDeliveredCustomSellOrderLine]) {
+      expect((await getSellOrderLineById(sellOrderLine.id))?.pendingQuantity).toBe(sellOrderLine.quantity);
+    }
   });
 });
 

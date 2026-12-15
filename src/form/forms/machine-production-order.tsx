@@ -3,7 +3,7 @@ import { LoaderIcon, PrinterIcon } from "lucide-react";
 import { useCallback, useState } from "react";
 
 import DialogMachineProductionOrderQueue from "@/components/dialog/machine-queue";
-import StopIcon from "@/components/images/StopIcon";
+import StopIcon from "@/components/icons/stop";
 import LayoutBlueprintViewer from "@/components/pdf/layout-blueprint-viewer";
 import { ComboboxPrinter } from "@/components/print/print-controls";
 import { usePrintControls } from "@/components/print/use-print-controls";

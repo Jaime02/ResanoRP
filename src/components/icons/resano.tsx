@@ -1,4 +1,4 @@
-export default function Logo(props: React.SVGProps<SVGSVGElement>) {
+export default function ResanoLogo(props: React.SVGProps<SVGSVGElement>) {
   return (
     <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 785 212" preserveAspectRatio="xMidYMid meet" {...props}>
       <g fill="#da2a1e">

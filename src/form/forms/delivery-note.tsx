@@ -2,6 +2,7 @@ import { useSelector } from "@tanstack/react-store";
 
 import TableDeliveryNoteLine from "@/components/table/delivery-note-line";
 import { Card } from "@/components/ui/card";
+import { useAppContext } from "@/contexts/app-context";
 import { useFormContext } from "@/form";
 import type useDeliveryNoteForm from "@/form/hooks/use-delivery-note";
 import {
@@ -32,6 +33,7 @@ export default function FormDeliveryNote({
   printTagDeliveryNoteLineId,
 }: FormDeliveryNoteProps) {
   const { form, formMode } = useFormContext();
+  const { isAdmin } = useAppContext();
 
   const clientId = useSelector(form.store, (state) => state.values.clientId);
 
@@ -46,7 +48,12 @@ export default function FormDeliveryNote({
         />
         <form.AppField
           name="deliveryDate"
-          children={(field) => <field.DateInput id={INPUT_DELIVERY_DATE_FORM_DELIVERY_NOTE_TEST_ID} />}
+          children={(field) => (
+            <field.DateInput
+              id={INPUT_DELIVERY_DATE_FORM_DELIVERY_NOTE_TEST_ID}
+              disabled={formMode === FormMode.Update && !isAdmin}
+            />
+          )}
         />
         <form.AppField
           name="clientId"

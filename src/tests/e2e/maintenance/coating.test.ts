@@ -2,6 +2,7 @@ import { expect } from "@playwright/test";
 import { eq } from "drizzle-orm";
 
 import { getCoatingById } from "@/db/functions/coating";
+import { getPartById } from "@/db/functions/part";
 import { COATING_NAME_CONSTRAINT, dbTableCoating } from "@/db/schema";
 import {
   BUTTON_DELETE_TEST_ID,
@@ -21,8 +22,9 @@ import {
   COATING_RESTORED_MESSAGE,
   SHOW_DELETED_COATINGS_LABEL,
   COATING_NAME_TAKEN_MESSAGE,
+  DELETED_COATING_NOT_ASSIGNABLE_MESSAGE,
 } from "@/messages/coating";
-import { COATING_LABEL, NAME_LABEL } from "@/messages/common";
+import { COATING_LABEL, DESCRIPTION_LABEL, NAME_LABEL } from "@/messages/common";
 import { mockCoatings, mockParts, mockProductionOrders } from "@/tests/mock-data";
 import { closeDialog, openAndConfirmAlertDialog } from "@/tests/utils/components/alert-dialog";
 import { assertComboboxValue } from "@/tests/utils/components/combobox";
@@ -34,8 +36,9 @@ import {
   getTableRows,
 } from "@/tests/utils/components/table";
 import { expectSingleSuccessToast } from "@/tests/utils/components/toast";
-import { uniqueNameViolation } from "@/tests/utils/errors-log";
+import { expectRejectedToast, uniqueNameViolation } from "@/tests/utils/errors-log";
 import { test } from "@/tests/utils/fixtures";
+import { holdRequestWhile } from "@/tests/utils/trpc";
 import {
   EditButtonVisibility,
   workflowDeletedFilterAndRestore,
@@ -213,6 +216,34 @@ const DELETED_COATING_FILTER_PARAMS = {
   filterLabel: SHOW_DELETED_COATINGS_LABEL,
   getDeletedAt: async (id: number) => (await getCoatingById(id))?.deletedAt,
 };
+
+test("a Tratamiento deleted meanwhile cannot be given to the Artículo saved", async ({ page, db }) => {
+  const coating = mockCoatings.find(
+    (mockCoating) =>
+      mockCoating.deletedAt === null &&
+      mockParts.some((part) => part.deletedAt === null && part.coatingId === mockCoating.id),
+  )!;
+  const part = mockParts.find((mockPart) => mockPart.deletedAt === null && mockPart.coatingId === coating.id)!;
+  const formPart = page.getByTestId(FORM_PART_TEST_ID);
+  await page.goto(`/part/${part.id}`);
+  await assertFormLoaded(formPart);
+  await getFormInputByLabel(formPart, DESCRIPTION_LABEL).fill(`${part.description} editado`);
+
+  await holdRequestWhile({
+    page,
+    procedurePath: "part.update",
+    send: async () => formPart.getByTestId(BUTTON_SUBMIT_TEST_ID).click(),
+    meanwhile: async () => {
+      await db.update(dbTableCoating).set({ deletedAt: new Date() }).where(eq(dbTableCoating.id, coating.id));
+    },
+  });
+  await expectRejectedToast(page, {
+    procedurePath: "part.update",
+    code: "BAD_REQUEST",
+    message: DELETED_COATING_NOT_ASSIGNABLE_MESSAGE(coating.name),
+  });
+  expect((await getPartById(part.id))?.coatingId).toBe(coating.id);
+});
 
 test("list the deleted Tratamientos only when asked for and restore them from the table", async ({ page }) => {
   await workflowDeletedFilterAndRestore({

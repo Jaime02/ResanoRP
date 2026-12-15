@@ -1,5 +1,5 @@
 import { dbGetProductionOrderStatus } from "@/db/functions/production-order";
-import { PART_IN_ACTIVE_SETS_ERROR_MESSAGE } from "@/messages/part";
+import { PART_IN_ACTIVE_SETS_ERROR_MESSAGE, PART_SET_HOLDS_DELETED_PARTS_ERROR_MESSAGE } from "@/messages/part";
 import { ProductionOrderStatus } from "@/schemas/production-order";
 import type { TProductionOrderFilters } from "@/schemas/production-order";
 import { SellOrderLineStatus } from "@/schemas/sell-order-line";
@@ -69,12 +69,29 @@ export function getMockActivePartSetsOfPart(partId: number): Array<BasePart> {
   );
 }
 
-export function getPartInActiveSetsErrorMessage(partSets: Array<BasePart>) {
-  return `${PART_IN_ACTIVE_SETS_ERROR_MESSAGE} ${partSets
-    .map((partSet) => partSet.description)
+const appendPartDescriptions = (message: string, parts: Array<BasePart>) =>
+  `${message} ${parts
+    .map((part) => part.description)
     .sort()
     .map((description) => `"${description}"`)
     .join(", ")}`;
+
+export function getPartInActiveSetsErrorMessage(partSets: Array<BasePart>) {
+  return appendPartDescriptions(PART_IN_ACTIVE_SETS_ERROR_MESSAGE, partSets);
+}
+
+export function getMockDeletedComponentsOfPart(partId: number): Array<BasePart> {
+  return mockParts.filter(
+    (part) =>
+      part.deletedAt !== null &&
+      mockPartComponents.some(
+        (partComponent) => partComponent.parentPartId === partId && partComponent.componentPartId === part.id,
+      ),
+  );
+}
+
+export function getPartSetHoldsDeletedPartsErrorMessage(deletedParts: Array<BasePart>) {
+  return appendPartDescriptions(PART_SET_HOLDS_DELETED_PARTS_ERROR_MESSAGE, deletedParts);
 }
 
 export function getMockSellOrderLines(sellOrderId: number): Array<BaseSellOrderLine> {
