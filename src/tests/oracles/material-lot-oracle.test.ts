@@ -22,7 +22,7 @@ which is one Colada of a Material received at once. A movement of 0 is the recor
 
 Never negative: for every sequence of receipts, takes, returns and edits, what remains of each Lote is never below 0.
 Fixed by its movements: for every Lote with a movement that moved stock, its unit does not change, and for every Lote
-with any movement, it stays. No stock for the inactive: for every inactive Material, what remains of its Lotes never
+with any movement, it stays. A Lote with only uses of 0 recorded may change its unit (decided, existing behavior). No stock for the inactive: for every inactive Material, what remains of its Lotes never
 grows and it gets no new one, while a take within the stock is still accepted. Used Coladas: every new Orden records
 with quantity 0, once, each Lote with stock of its active Materiales, no other request takes a movement away, and only
 a removal takes away those of quantity 0, never one of an Orden that took from the Lote. Returns add: every return
@@ -102,6 +102,8 @@ type TRequest =
 interface TStep {
   request: TRequest | null;
   accepted: boolean;
+  // The item the router returned, or null when it returned none
+  returned: unknown;
   state: TState;
 }
 
@@ -261,14 +263,49 @@ async function createWorld() {
     );
 }
 
+// The fields of the row a request returns that the laws read, as plain data
+function plainItem(request: TRequest, value: unknown): unknown {
+  if (typeof value !== "object" || value === null || !("item" in value)) return null;
+  const { item } = value;
+  if (request.kind === "receive" || request.kind === "edit") {
+    const { id, materialId, unit, receivedQuantity, hasCertificate } = item as {
+      id: number;
+      materialId: number;
+      unit: MaterialLotUnit;
+      receivedQuantity: number;
+      hasCertificate: boolean;
+    };
+    return { id, materialId, unit, receivedQuantity, hasCertificate };
+  }
+  if (request.kind === "move" || request.kind === "remove") {
+    const { materialLotId, productionOrderId, quantity } = item as {
+      materialLotId: number;
+      productionOrderId: number | null;
+      quantity: number;
+    };
+    return { materialLotId, productionOrderId, quantity };
+  }
+  return null;
+}
+
+async function settle(request: TRequest, step: number) {
+  try {
+    return { accepted: true, returned: plainItem(request, await send(request, step)) };
+  } catch (error) {
+    if (!(error instanceof TRPCError)) throw error;
+    return { accepted: false, returned: null };
+  }
+}
+
 async function driver(actions: Array<TAction>, observe: (checkpoint: string, value: unknown) => void) {
   await createWorld();
   let state = await readState();
   for (const [index, action] of actions.entries()) {
     const request = toRequest(state, action);
-    const accepted = request !== null && (await accepts(send(request, index + 1)));
+    const { accepted, returned } =
+      request === null ? { accepted: false, returned: null } : await settle(request, index + 1);
     state = await readState();
-    observe(`after action ${index + 1} (${action.kind})`, { request, accepted, state } satisfies TStep);
+    observe(`after action ${index + 1} (${action.kind})`, { request, accepted, returned, state } satisfies TStep);
   }
 }
 
@@ -828,7 +865,71 @@ const RETURNS_ADD: TLawProperty = {
   },
 };
 
-for (const property of [NEVER_NEGATIVE, FIXED_BY_MOVEMENTS, NO_STOCK_FOR_INACTIVE, USED_COLADAS, RETURNS_ADD]) {
+function returnedWritten({ request, accepted, returned, before, state }: TJudged): string | null {
+  if (!accepted || request === null || !["receive", "edit", "move", "remove"].includes(request.kind)) return null;
+  if (returned === null) return "an accepted request returned no row";
+  if (request.kind === "receive" || request.kind === "edit") {
+    const row = returned as {
+      id: number;
+      materialId: number;
+      unit: MaterialLotUnit;
+      receivedQuantity: number;
+      hasCertificate: boolean;
+    };
+    const lot = getLot(state, row.id);
+    const holds =
+      lot !== undefined &&
+      lot.material === row.materialId &&
+      lot.unit === row.unit &&
+      lot.received === row.receivedQuantity &&
+      (lot.certificate !== null) === row.hasCertificate;
+    return holds ? null : `returned ${JSON.stringify(returned)} but the Lote is ${JSON.stringify(lot)}`;
+  }
+  const row = returned as { materialLotId: number; productionOrderId: number | null; quantity: number };
+  const lot = getLot(request.kind === "move" ? state : before, row.materialLotId);
+  const holds = lot?.movements.some(
+    ({ order, quantity }) => order === row.productionOrderId && quantity === row.quantity,
+  );
+  return holds ? null : `returned ${JSON.stringify(returned)} which its Lote does not hold`;
+}
+
+const RETURNS_WRITTEN: TLawProperty = {
+  id: "material-lot-returns-written",
+  statement:
+    "For every accepted receipt, edit, movement or removal, the item it returns is the row the database holds after it: " +
+    "the Lote's Material, unit, received quantity and certificate, or the movement's Lote, Orden and quantity.",
+  authority:
+    "Decision by Jaime Resano (GitHub Jaime02), 2026-12-16: the returns are promised. src/trpc/material-lot.ts returns the " +
+    "row it writes as its item.",
+  judge: () => returnedWritten,
+  states: [
+    [
+      "an accepted receipt or edit",
+      (step) => step.accepted && (step.request?.kind === "receive" || step.request?.kind === "edit"),
+    ],
+    [
+      "an accepted movement",
+      (step) => step.accepted && (step.request?.kind === "move" || step.request?.kind === "remove"),
+    ],
+  ],
+  history: [receive(1), edit(0, 2), move(0, 1), move(0, -1)],
+  wrong: {
+    name: "a returned unit the Lote does not hold",
+    at: 0,
+    change: (state) => {
+      state.lots[0].unit = MaterialLotUnit.Package;
+    },
+  },
+};
+
+for (const property of [
+  NEVER_NEGATIVE,
+  FIXED_BY_MOVEMENTS,
+  NO_STOCK_FOR_INACTIVE,
+  USED_COLADAS,
+  RETURNS_ADD,
+  RETURNS_WRITTEN,
+]) {
   oracleProperty({
     id: property.id,
     owns: [

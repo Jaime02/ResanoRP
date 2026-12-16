@@ -11,7 +11,7 @@ export function getDeliveryNoteLineUnitPrice(deliveryNoteLine: {
   unitPrice: string | null;
   sellOrderLine?: { partPrice: string | null } | null;
 }): string | null {
-  return deliveryNoteLine.unitPrice ?? deliveryNoteLine.sellOrderLine?.partPrice ?? null;
+  return deliveryNoteLine.unitPrice || deliveryNoteLine.sellOrderLine?.partPrice || null;
 }
 
 // Compared as numbers, as the same price can be typed with more trailing zeros
@@ -95,5 +95,5 @@ export function centsToDecimal(cents: bigint): string {
 }
 
 export function formatCents(cents: bigint | null): string {
-  return formatPrice(cents === null ? null : centsToDecimal(cents), { decimals: 2 });
+  return formatPrice(cents === null ? null : centsToDecimal(cents));
 }

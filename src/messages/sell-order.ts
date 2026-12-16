@@ -37,7 +37,7 @@ export const SELL_ORDER_LINE_QUANTITY_SIGN_CHANGED_MESSAGE = (sellOrderLineId: n
   `La Línea de pedido de venta ${sellOrderLineId} no puede pasar de pedido a devolución ni al revés`;
 export const REQUESTED_DELIVERY_DATE_LABEL = "Fecha de entrega solicitada";
 export const SELL_ORDER_LINE_PENDING_SHIPMENT_TOOLTIP_MESSAGE = "La línea está pendiente de ser enviada al Cliente";
-export const SELL_ORDER_LINE_PENDING_PRODUCTION_LABEL = "Pendiente de producción";
+export const SELL_ORDER_LINE_PENDING_PRODUCTION_LABEL = "En cola";
 export const SELL_ORDER_LINE_DELETED_TOOLTIP_MESSAGE = "La línea ha sido eliminada";
 export const SELL_ORDER_LINE_PENDING_PRODUCTION_TOOLTIP_MESSAGE =
   "El Artículo está pendiente de comenzar su producción";

@@ -6,13 +6,13 @@ src/lib/part-price-estimator.ts.
 ```ts
 getEstimation(values, material, 10).basePrice // → materialCost + productionCost + othersCost
 getEstimation(values, undefined, 10) // → materialCost null and basePrice null, when no material cost is typed
-getEstimation({ ...values, coatingCost: "9".repeat(400) }, material, 10).basePrice // → a finite number
-getEstimation({ ...values, partLength: "1" + "0".repeat(308) }, material, 10).basePrice // → a finite number
+getEstimation({ ...values, coatingCost: "9".repeat(15) }, material, 10).basePrice // → a finite number
+getEstimation({ ...values, partLength: "1" + "0".repeat(14) }, material, 10).basePrice // → a finite number
 getEstimation({ ...values, unexpectedPercentage: "100" }, material, 10).basePrice // → null
 ```
 
-The schema takes decimal texts of any length, and `Number` turns a long enough one into Infinity. One such text is one
-the estimate can ignore; a product or a sum of two that still fit is not.
+The schema takes decimal texts of at most `MAX_DECIMAL_LENGTH` characters, which keep every product of the estimate's
+fields inside the range of a number. Without that cap, `Number` turns a long enough text into Infinity.
 
 Adds up: for every estimate with the inputs the schema accepts, the base price is material plus production plus others,
 or missing when the material cost is. A break shows and saves a sale price that is not what its rows add up to.
@@ -32,7 +32,8 @@ also asks the form's schema, so that no history leaves its domain.
 
 Limits: values the schema refuses are not run, such as a missing part length or quantity while the form is being typed,
 or a percentage above 99, but for a contingency of 100 % or more. Negative percentages, lengths and costs are accepted by the schema and by this law. The
-saved, rounded price (`roundPrice`) is not owned.
+saved, rounded price (`roundPrice`) is not owned, and `getEstimation` called directly with a longer text can still return
+Infinity.
 */
 import { differs, oracleProperty, pass, violation } from "@tanstack/oracles";
 import type { Verdict } from "@tanstack/oracles";
@@ -40,6 +41,7 @@ import fc from "fast-check";
 
 import { getEstimation, getEstimatorCalculatedMaterialCost } from "@/lib/part-price-estimator";
 import type { EstimatorMaterial, EstimatorValues } from "@/lib/part-price-estimator";
+import { MAX_DECIMAL_LENGTH } from "@/schemas";
 import { partPriceEstimationFormSchema } from "@/schemas/part-price-estimator";
 
 const ADDS_UP_LAW = "adds up";
@@ -483,29 +485,47 @@ const toInfinity = (trace: ReadonlyArray<{ checkpoint: string; value: unknown }>
     value: { ...(observation.value as TObservedEstimate), basePrice: Infinity },
   }));
 
-const MAX_DIGITS = 400;
+const MAX_DIGITS = MAX_DECIMAL_LENGTH - 1;
 
-const digitsArbitrary = fc.array(fc.integer({ min: 0, max: 9 }), { minLength: 1, maxLength: MAX_DIGITS });
+const digitsOf = (maxLength: number) => fc.array(fc.integer({ min: 0, max: 9 }), { minLength: 1, maxLength });
 
 const nines = (count: number) => Array<number>(count).fill(9);
 
-const typedLongArbitrary: fc.Arbitrary<TLongHistory> = fc.record({
-  field: fc.constantFrom(...COST_FIELDS, ...PERCENTAGE_FIELDS),
-  digits: digitsArbitrary,
-  isNegative: fc.boolean(),
-});
+const typedLongArbitrary: fc.Arbitrary<TLongHistory> = fc.oneof(
+  fc.record({
+    field: fc.constantFrom(...COST_FIELDS),
+    digits: digitsOf(MAX_DECIMAL_LENGTH),
+    isNegative: fc.constant(false),
+  }),
+  fc.record({
+    field: fc.constantFrom(...COST_FIELDS, ...PERCENTAGE_FIELDS),
+    digits: digitsOf(MAX_DIGITS),
+    isNegative: fc.boolean(),
+  }),
+);
 
 const partsAndCostsArbitrary: fc.Arbitrary<TLongHistory> = fc.oneof(
   fc.record({
     field: fc.constant("partLength" as const),
-    digits: digitsArbitrary,
-    isNegative: fc.boolean(),
+    digits: digitsOf(MAX_DECIMAL_LENGTH),
+    isNegative: fc.constant(false),
+  }),
+  fc.record({
+    field: fc.constant("partLength" as const),
+    digits: digitsOf(MAX_DIGITS),
+    isNegative: fc.constant(true),
   }),
   fc.record({
     field: fc.constantFrom(...COST_FIELDS),
     secondField: fc.constantFrom(...COST_FIELDS),
-    digits: digitsArbitrary,
-    isNegative: fc.boolean(),
+    digits: digitsOf(MAX_DECIMAL_LENGTH),
+    isNegative: fc.constant(false),
+  }),
+  fc.record({
+    field: fc.constantFrom(...COST_FIELDS),
+    secondField: fc.constantFrom(...COST_FIELDS),
+    digits: digitsOf(MAX_DIGITS),
+    isNegative: fc.constant(true),
   }),
 );
 
@@ -526,32 +546,36 @@ oracleProperty({
   ],
   histories: {
     arbitrary: typedLongArbitrary,
-    states: ["beyond the number range"],
+    states: ["at the length cap"],
     runs: 50,
     fixedSeeds: [20261212],
     constructed: [
-      ...[...COST_FIELDS, ...PERCENTAGE_FIELDS].map((field) => ({
-        name: `${field} of 400 digits`,
-        enters: ["beyond the number range"],
+      ...COST_FIELDS.map((field) => ({
+        name: `${field} of ${MAX_DECIMAL_LENGTH} digits`,
+        enters: ["at the length cap"],
+        build: (): TLongHistory => ({ field, digits: nines(MAX_DECIMAL_LENGTH), isNegative: false }),
+      })),
+      ...PERCENTAGE_FIELDS.map((field) => ({
+        name: `${field} of ${MAX_DIGITS} digits`,
+        enters: ["at the length cap"],
         build: (): TLongHistory => ({ field, digits: nines(MAX_DIGITS), isNegative: false }),
       })),
       {
-        name: "coatingCost of -400 digits",
-        enters: ["beyond the number range"],
+        name: `coatingCost of -${MAX_DIGITS} digits`,
+        enters: ["at the length cap"],
         build: (): TLongHistory => ({ field: "coatingCost", digits: nines(MAX_DIGITS), isNegative: true }),
       },
     ],
   },
   model: () => null,
-  reached: (history) =>
-    Number.isFinite(Number(getLongText(history.field, history))) ? [] : ["beyond the number range"],
+  reached: (history) => (getLongText(history.field, history).length >= MAX_DECIMAL_LENGTH ? ["at the length cap"] : []),
   driver: driveLong,
   check: checkFinite,
   calibrations: [
     {
       name: "an infinite base price",
       law: FINITE_LAW,
-      history: { constructed: "coatingCost of 400 digits" },
+      history: { constructed: `coatingCost of ${MAX_DECIMAL_LENGTH} digits` },
       corrupt: toInfinity,
     },
   ],
@@ -579,27 +603,22 @@ oracleProperty({
     fixedSeeds: [20261212],
     constructed: [
       {
-        name: "a part length of 20 digits",
+        name: `a part length of ${MAX_DECIMAL_LENGTH} digits`,
         enters: ["a long part length"],
-        build: (): TLongHistory => ({ field: "partLength", digits: nines(20), isNegative: false }),
+        build: (): TLongHistory => ({ field: "partLength", digits: nines(MAX_DECIMAL_LENGTH), isNegative: false }),
       },
       {
-        name: "a part length of 308 digits",
+        name: `a part length of -${MAX_DIGITS} digits`,
         enters: ["a long part length"],
-        build: (): TLongHistory => ({ field: "partLength", digits: nines(308), isNegative: false }),
+        build: (): TLongHistory => ({ field: "partLength", digits: nines(MAX_DIGITS), isNegative: true }),
       },
       {
-        name: "a part length of -308 digits",
-        enters: ["a long part length"],
-        build: (): TLongHistory => ({ field: "partLength", digits: nines(308), isNegative: true }),
-      },
-      {
-        name: "two costs of 308 digits",
+        name: `two costs of ${MAX_DECIMAL_LENGTH} digits`,
         enters: ["two long costs"],
         build: (): TLongHistory => ({
           field: "coatingCost",
           secondField: "otherCost",
-          digits: nines(308),
+          digits: nines(MAX_DECIMAL_LENGTH),
           isNegative: false,
         }),
       },
@@ -614,7 +633,7 @@ oracleProperty({
     {
       name: "an infinite base price",
       law: FINITE_LAW,
-      history: { constructed: "a part length of 20 digits" },
+      history: { constructed: `a part length of ${MAX_DECIMAL_LENGTH} digits` },
       corrupt: toInfinity,
     },
   ],

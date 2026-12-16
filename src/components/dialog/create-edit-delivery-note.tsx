@@ -104,6 +104,7 @@ export default function CreateEditDeliveryNoteDialog({
       onClose={onClose}
       isLoading={isLoading}
       validationSchema={validationSchema}
+      layoutClassName="flex-col"
     >
       <FormDeliveryNote
         deliveryNote={deliveryNote}

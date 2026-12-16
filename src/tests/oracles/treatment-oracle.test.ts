@@ -29,10 +29,12 @@ the Tratamiento away with parts out, and delete and restore Órdenes, Líneas, P
 straight to the database as they are only the state a request meets. Requests sent at once run from an enumerated list,
 and only whether the law still holds is observed, as either may win.
 
-Limits: the laws leave open whether a request that keeps them is accepted, the message of a refusal except the one a
+Limits: the laws leave open whether a request that keeps them is accepted, but a reception of exactly the rest is, the message of a refusal except the one a
 shipment with receptions gets, how much of an Orden may be sent, whether a batch may name an Orden twice, and what a refused reception batch or deletion writes. A send
 at once with a deletion is not run: no deletion reads the shipments, so its end is the same as that of the send first.
 */
+import { isDeepStrictEqual } from "node:util";
+
 import { differs, oracleProperty, pass, violation } from "@tanstack/oracles";
 import type { Observation } from "@tanstack/oracles";
 import { TRPCError } from "@trpc/server";
@@ -100,6 +102,8 @@ interface TStep {
   request: TRequest;
   accepted: boolean;
   refusal: TRefusal | null;
+  // The ids and quantities of the rows the router returned, or null when it returned none
+  returned: Array<{ id: number; quantity: number }> | null;
   state: TState;
 }
 
@@ -190,6 +194,27 @@ async function accepts(request: Promise<unknown>) {
   return (await refusalOf(request)) === null;
 }
 
+async function outcomeOf(request: Promise<unknown>): Promise<{ refusal: TRefusal | null; value: unknown }> {
+  try {
+    return { refusal: null, value: await request };
+  } catch (error) {
+    if (!(error instanceof TRPCError)) throw error;
+    return { refusal: { code: error.code, message: error.message }, value: null };
+  }
+}
+
+// The rows of the item a router returns, as their ids and quantities
+function returnedRows(value: unknown): Array<{ id: number; quantity: number }> | null {
+  if (typeof value !== "object" || value === null || !("item" in value)) return null;
+  const item = value.item as Record<string, unknown>;
+  const values = Object.values(item);
+  const rows = values.some(Array.isArray) ? values.flat() : [item];
+  return rows.map((row) => {
+    const { id, quantity } = row as { id: number; quantity: number };
+    return { id, quantity };
+  });
+}
+
 async function readState(): Promise<TState> {
   const parts = await db.query.dbTablePart.findMany({ orderBy: { id: "asc" } });
   const orders = await db.query.dbTableProductionOrder.findMany({ orderBy: { id: "asc" } });
@@ -245,12 +270,13 @@ async function driver(actions: Array<TAction>, observe: (checkpoint: string, val
   let state = await readState();
   for (const [index, action] of actions.entries()) {
     const request = toRequest(state, action);
-    const refusal = await refusalOf(send(request));
+    const { refusal, value } = await outcomeOf(send(request));
     state = await readState();
     observe(`after action ${index + 1} (${action.kind})`, {
       request,
       accepted: refusal === null,
       refusal,
+      returned: refusal === null ? returnedRows(value) : null,
       state,
     } satisfies TStep);
   }
@@ -430,8 +456,12 @@ const onEdges = (states: TStates, actions: Array<TAction>) => [
   { name: EDGES, enters: states.map(([name]) => name), actions },
 ];
 
+const EXACT_REST_STATE: TStates[number] = [
+  "exactly the rest received",
+  (step) => receives(step, (row, n) => n > 0 && n === row.quantity - getReceived(row)),
+];
 const RECEIVED_STATES: TStates = [
-  ["exactly the rest received", (step) => receives(step, (row, n) => n > 0 && n === row.quantity - getReceived(row))],
+  EXACT_REST_STATE,
   ["more than the rest received", (step) => receives(step, (row, n) => n > row.quantity - getReceived(row))],
   [
     "a shipment twice in one batch, each within the rest",
@@ -536,6 +566,77 @@ const BATCH_STATES: TStates = [
   ["a send without Orden", (step) => step.accepted && step.request.kind === "sendPart"],
 ];
 
+const RECEIVED_ACTIONS: Array<TAction> = [
+  sendPart(1),
+  receive([0, "over"]),
+  receive([0, 2], [0, 1], [0, 1]),
+  receive([0, 2], [0, 2]),
+  receive([0, "rest"]),
+  deleteReception(0),
+  receive([0, 1]),
+  sendPart(3),
+  receive([0, 1], [1, "over"]),
+  uncoat(1),
+  receive([0, "rest"]),
+  receive([0, 1]),
+];
+
+function exactRestAccepted({ before, request, refusal }: TJudged) {
+  if (request.kind !== "receive" || request.items.length !== 1 || refusal === null) return null;
+  const [{ shipment, quantity }] = request.items;
+  const row = before?.shipments.find(({ id }) => id === shipment);
+  return row !== undefined && quantity > 0 && quantity === row.quantity - getReceived(row)
+    ? `reception of the rest of shipment ${shipment} was refused`
+    : null;
+}
+
+const RETURNS_ACTIONS: Array<TAction> = [
+  sendPart(1),
+  receive([0, 1], [0, 1]),
+  receive([0, 1]),
+  deleteReception(0),
+  deleteShipment(0),
+  sendOrders(1),
+  sendPart(2),
+  receive([1, "rest"]),
+];
+
+// The rows a request wrote, as the state shows them after it
+function writtenBy(step: TJudged): Array<{ id: number; quantity: number }> | null {
+  const receptionsOf = (shipments: Array<TShipment>) => shipments.flatMap(({ receptions }) => receptions);
+  const rowsOf = (rows: Array<{ id: number; quantity: number }>) => rows.map(({ id, quantity }) => ({ id, quantity }));
+  const earlier = step.before?.shipments ?? [];
+  const { request } = step;
+  switch (request.kind) {
+    case "send":
+    case "sendPart":
+      return rowsOf(getNewShipments(step));
+    case "receive": {
+      const earlierIds = new Set(receptionsOf(earlier).map(({ id }) => id));
+      return rowsOf(receptionsOf(step.state.shipments).filter(({ id }) => !earlierIds.has(id)));
+    }
+    case "deleteShipment":
+      return rowsOf(earlier.filter(({ id }) => id === request.shipment));
+    case "deleteReception":
+      return rowsOf(receptionsOf(earlier).filter(({ id }) => id === request.reception));
+    default:
+      return null;
+  }
+}
+
+const sortById = (rows: Array<{ id: number; quantity: number }>) => [...rows].sort((a, b) => a.id - b.id);
+
+function returnsWritten(step: TJudged) {
+  const written = writtenBy(step);
+  if (!step.accepted || written === null) return null;
+  if (step.returned === null) return "an accepted request returned no rows";
+  return isDeepStrictEqual(sortById(step.returned), sortById(written))
+    ? null
+    : `returned ${JSON.stringify(step.returned)} but wrote ${JSON.stringify(written)}`;
+}
+
+const RETURNS_STATES: TStates = [["an accepted request that writes rows", (step) => writtenBy(step) !== null]];
+
 const PROPERTIES: Array<TLawProperty> = [
   {
     id: "treatment-received-within-sent",
@@ -545,26 +646,54 @@ const PROPERTIES: Array<TLawProperty> = [
       PLAN +
       '"received never exceeds sent". src/messages/treatment.ts: "El envío solo tiene N Artículos pendientes de recibir".',
     states: RECEIVED_STATES,
-    histories: onEdges(RECEIVED_STATES, [
-      sendPart(1),
-      receive([0, "over"]),
-      receive([0, 2], [0, 1], [0, 1]),
-      receive([0, 2], [0, 2]),
-      receive([0, "rest"]),
-      deleteReception(0),
-      receive([0, 1]),
-      sendPart(3),
-      receive([0, 1], [1, "over"]),
-      uncoat(1),
-      receive([0, "rest"]),
-      receive([0, 1]),
-    ]),
+    histories: onEdges(RECEIVED_STATES, RECEIVED_ACTIONS),
     judge: receivedWithinSent,
     wrong: [
       {
         name: "a reception of more than was sent",
         at: 4,
         change: ({ state }) => state.shipments[0].receptions.push({ id: NO_SUCH_ID, quantity: 9 }),
+      },
+    ],
+  },
+  {
+    id: "treatment-returns-written",
+    statement:
+      "For every accepted request that writes rows, what it returns holds those rows: the shipments sent, the receptions " +
+      "made, or the shipment or reception deleted, with their ids and quantities.",
+    authority:
+      "Decision by Jaime Resano (GitHub Jaime02), 2026-12-16: the returns are promised. src/trpc/treatment.ts returns " +
+      "each row it writes as its item.",
+    states: RETURNS_STATES,
+    histories: onEdges(RETURNS_STATES, RETURNS_ACTIONS),
+    judge: returnsWritten,
+    wrong: [
+      {
+        name: "a returned quantity that was not written",
+        at: 0,
+        change: (step) => {
+          step.returned = [{ id: 1, quantity: 99 }];
+        },
+      },
+    ],
+  },
+  {
+    id: "treatment-exact-rest-accepted",
+    statement: "For every shipment with a rest, a reception of exactly that rest is accepted.",
+    authority:
+      PLAN +
+      '"a reception of exactly the rest is accepted". src/trpc/treatment.ts refuses only a reception of more than the rest.',
+    states: [EXACT_REST_STATE],
+    histories: onEdges([EXACT_REST_STATE], RECEIVED_ACTIONS),
+    judge: exactRestAccepted,
+    wrong: [
+      {
+        name: "a reception of exactly the rest refused",
+        at: 4,
+        change: (step) => {
+          step.accepted = false;
+          step.refusal = { code: "BAD_REQUEST", message: "refused" };
+        },
       },
     ],
   },

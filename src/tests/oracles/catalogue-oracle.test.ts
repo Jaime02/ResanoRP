@@ -74,9 +74,16 @@ interface TState {
   links: Array<{ part: number; material: number }>;
   estimators: Array<{ part: number; material: number | null }>;
 }
+interface TReturnedPart {
+  id: number;
+  coating: number | null;
+  deleted: boolean;
+}
 interface TStep {
   request: TAction | null;
   accepted: boolean;
+  // The Artículo a write returned, or null when it returned none
+  returned: TReturnedPart | null;
   state: TState;
 }
 interface TJudged extends TStep {
@@ -193,13 +200,40 @@ async function createWorld() {
 }
 
 // The world before any request is the first observation, so the state of action n is observation n
+const partWriteOf = (action: TAction | null): number | null =>
+  action?.kind === "setCoating"
+    ? action.part
+    : action?.kind === "setDeleted" && action.table === "part"
+      ? action.id
+      : null;
+
+function partReturnedBy(action: TAction, value: unknown): TReturnedPart | null {
+  if (partWriteOf(action) === null || typeof value !== "object" || value === null || !("item" in value)) return null;
+  const { id, coatingId, deletedAt } = value.item as { id: number; coatingId: number | null; deletedAt: Date | null };
+  return { id, coating: coatingId, deleted: deletedAt !== null };
+}
+
+async function settle(action: TAction, request: Promise<unknown>) {
+  try {
+    return { accepted: true, returned: partReturnedBy(action, await request) };
+  } catch (error) {
+    if (!(error instanceof TRPCError)) throw error;
+    return { accepted: false, returned: null };
+  }
+}
+
 async function driver(actions: Array<TAction>, observe: (checkpoint: string, value: unknown) => void) {
   await createWorld();
-  observe("the world", { request: null, accepted: true, state: await readState() } satisfies TStep);
+  observe("the world", { request: null, accepted: true, returned: null, state: await readState() } satisfies TStep);
   for (const [index, action] of actions.entries()) {
-    const accepted = await accepts(send(action));
+    const { accepted, returned } = await settle(action, send(action));
     const state = await readState();
-    observe(`after action ${index + 1} (${action.kind})`, { request: action, accepted, state } satisfies TStep);
+    observe(`after action ${index + 1} (${action.kind})`, {
+      request: action,
+      accepted,
+      returned,
+      state,
+    } satisfies TStep);
   }
 }
 
@@ -581,6 +615,30 @@ interface TLawProperty {
   wrong: { name: string; history: string; at: number; change: (state: TState) => void };
 }
 
+const RETURNED_PART_STATES: TStates = [
+  ["an accepted write of an Artículo", (step) => step.accepted && partWriteOf(step.request) !== null],
+];
+
+const RETURNED_PART_HISTORY: Array<TAction> = [
+  setCoating(1, 1),
+  setDeleted("part", 1, true),
+  setDeleted("part", 1, false),
+  setCoating(1, null),
+];
+
+function returnedPartMatches(step: TJudged) {
+  const id = partWriteOf(step.request);
+  if (!step.accepted || id === null) return null;
+  if (step.returned === null) return "an accepted write returned no Artículo";
+  const row = step.state.parts.find((part) => part.id === id);
+  return row !== undefined &&
+    step.returned.id === id &&
+    step.returned.coating === row.coating &&
+    step.returned.deleted === row.deleted
+    ? null
+    : `returned ${JSON.stringify(step.returned)} but the Artículo is ${JSON.stringify(row)}`;
+}
+
 const PROPERTIES: Array<TLawProperty> = [
   {
     id: "catalogue-conjunto-tree",
@@ -619,7 +677,7 @@ const PROPERTIES: Array<TLawProperty> = [
     statement: "For every Artículo used in a live Conjunto, deletion is refused.",
     authority: PLAN + 'src/messages/part.ts: "El Artículo es componente de estos Conjuntos y no se puede eliminar:".',
     limits:
-      '"Used in" is read as a direct component of a live Conjunto. A component of a deleted Conjunto that sits under a live one is not counted, and a deletion and an addition at once are run below.',
+      '"Used in" is read as a direct component of a live Conjunto. A component of a deleted Conjunto that sits under a live one is not counted, and a deletion and an addition at once are run below. An Artículo used only by deleted Conjuntos may be deleted (decided, existing behavior).',
     states: STATES_2,
     constructed: [{ name: EDGES, enters: names(STATES_2), history: LAW_2_HISTORY }],
     judge: (step) => {
@@ -721,6 +779,27 @@ const PROPERTIES: Array<TLawProperty> = [
       },
     },
   },
+  {
+    id: "catalogue-returned-part",
+    statement:
+      "For every accepted write of an Artículo, the Artículo it returns is the row the database holds after it: its id, " +
+      "its tratamiento and whether it is deleted.",
+    authority:
+      "Decision by Jaime Resano (GitHub Jaime02), 2026-12-16: the returns are promised. src/trpc/part.ts returns the " +
+      "Artículo it writes as its item.",
+    limits: "Only the Artículo's tratamiento and deletion are compared, not its other fields.",
+    states: RETURNED_PART_STATES,
+    constructed: [{ name: EDGES, enters: names(RETURNED_PART_STATES), history: RETURNED_PART_HISTORY }],
+    judge: returnedPartMatches,
+    wrong: {
+      name: "a returned tratamiento the Artículo does not hold",
+      history: EDGES,
+      at: 1,
+      change: (state) => {
+        state.parts.find(({ id }) => id === 1)!.coating = 2;
+      },
+    },
+  },
 ];
 
 const getOptions = (property: TLawProperty) => ({
@@ -759,13 +838,24 @@ const getOptions = (property: TLawProperty) => ({
   ],
 });
 
-const [conjunctoTree, usedPart, deletedTratamiento, deletedMaterial, restoredSet] = PROPERTIES;
+const [conjunctoTree, usedPart, deletedTratamiento, deletedMaterial, restoredSet, returnedPartLaw] = PROPERTIES;
 
 oracleProperty({
   id: restoredSet.id,
   owns: ["src/trpc/part.ts", "src/db/functions/part.ts#getDeletedComponentsOfPart"],
   law: { statement: restoredSet.statement, authority: restoredSet.authority, limits: restoredSet.limits },
   ...getOptions(restoredSet),
+});
+
+oracleProperty({
+  id: returnedPartLaw.id,
+  owns: ["src/trpc/part.ts"],
+  law: {
+    statement: returnedPartLaw.statement,
+    authority: returnedPartLaw.authority,
+    limits: returnedPartLaw.limits,
+  },
+  ...getOptions(returnedPartLaw),
 });
 
 oracleProperty({

@@ -54,7 +54,7 @@ export function allocateTagSellOrders(partQuantities: Array<number>, sellOrders:
       else if (taken > 0) tagSellOrders.push({ ...sellOrders[index], quantity: taken });
       remaining[index] -= taken;
       unallocated -= taken;
-      if (!isLast && remaining[index] <= 0) index++;
+      if (!isLast && !(remaining[index] > 0)) index++;
     }
     return tagSellOrders;
   });

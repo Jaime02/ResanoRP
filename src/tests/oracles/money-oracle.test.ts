@@ -1,6 +1,7 @@
 /*
-This oracle owns the money rules of src/lib/prices.ts: what a line comes to, the VAT and total of a set of lines, and
-which price an Albarán line takes, checked on what its exported functions return.
+This oracle owns the money rules of src/lib/prices.ts: what a line comes to, the VAT and total of a set of lines, which
+price an Albarán line takes, how an amount is written, and when two prices are the same, checked on what its exported
+functions return.
 
 ```ts
 getLineTotalInCents({ unitPrice: "1.005", quantity: 1 }) // → 101: the exact product, halves away from zero
@@ -23,7 +24,9 @@ rounded to cents, halves away from zero. VAT: for every set of lines, VAT is rou
 base, and the total is the sum of bases and VATs. Price: for every Albarán line, its price is its own if it has one, else
 the Línea's, else none; an Albarán is unpriced exactly when one of its lines has none. An own price of "0" is a price.
 A line with no price has no total and adds nothing to a base. A break shows, prints or exports an amount a cent off, or
-invoices an Albarán at the wrong price.
+invoices an Albarán at the wrong price. Amount text: for every amount of cents, its text reads back to the same cents,
+with a sign only when negative, and its shown form is the same amount in the Spanish format. Same price: two prices are
+the same exactly when their values are equal, however many trailing zeros they are written with.
 
 While typed: for anything the price and quantity fields of a form hold while they are being typed, the line total does
 not throw, and there is none until both are numbers. The price is then a sign or a separator without digits, and the
@@ -33,9 +36,8 @@ The model adds in BigInt from the digits of each price, never through a float, a
 are compared as their decimal writing, so that -0, which is printed "-0,00 €", is not taken for 0.
 
 Limits: the order of the VAT breakdown and of the unpriced Albarán ids is not checked, as the laws state none.
-`centsToDecimal` and `formatCents` are not owned: they write amounts for people to read, and no law states what they
-write. `isSamePrice` is not owned: it compares prices as numbers, and no law states when two prices are the same. Unit
-prices are written as `priceSchema` and Postgres write them, with up to 100 decimals, and half typed only in the "while
+`isSamePrice` is exact only for the prices priceSchema accepts, up to 15 characters: beyond that it compares as floats.
+Unit prices are written as `priceSchema` and Postgres write them, with up to 100 decimals, and half typed only in the "while
 typed" law. VAT percentages are the integers from 0 to `MAX_VAT_PERCENTAGE` that `vatPercentageSchema` accepts.
 */
 import { differs, oracleProperty, pass } from "@tanstack/oracles";
@@ -44,12 +46,15 @@ import fc from "fast-check";
 import { vi } from "vitest";
 
 import {
+  centsToDecimal,
+  formatCents,
   getDeliveryNoteLineUnitPrice,
   getLinesTotalInCents,
   getLineTotalInCents,
   getTotalWithVatInCents,
   getUnpricedDeliveryNoteIds,
   getVatBreakdown,
+  isSamePrice,
 } from "@/lib/prices";
 import { MAX_VAT_PERCENTAGE } from "@/schemas";
 
@@ -656,7 +661,7 @@ interface TAlbaranes {
 }
 
 const getPrice = (deliveryNoteLine: TAlbaranLine): string | null => {
-  if (deliveryNoteLine.unitPrice !== null) return deliveryNoteLine.unitPrice;
+  if (deliveryNoteLine.unitPrice !== null && deliveryNoteLine.unitPrice !== "") return deliveryNoteLine.unitPrice;
   const partPrice = deliveryNoteLine.sellOrderLine ? deliveryNoteLine.sellOrderLine.partPrice : null;
   return partPrice;
 };
@@ -725,8 +730,10 @@ function priceStates({ deliveryNotes }: TAlbaranes): Array<string> {
 
 const optionalPriceArbitrary = fc.option(fc.constantFrom("0", "0.00", "1.5", "-2.005", "12"), { freq: 2 });
 
+const ownPriceArbitrary = fc.option(fc.constantFrom("", "0", "0.00", "1.5", "-2.005", "12"), { freq: 2 });
+
 const albaranLineArbitrary: fc.Arbitrary<TAlbaranLine> = fc.record({
-  unitPrice: optionalPriceArbitrary,
+  unitPrice: ownPriceArbitrary,
   sellOrderLine: fc.oneof(fc.constantFrom(null, undefined), fc.record({ partPrice: optionalPriceArbitrary })),
   quantity: quantityArbitrary(1_000),
 });
@@ -806,6 +813,244 @@ oracleProperty({
       law: PRICE_LAW,
       history: { constructed: 'own "0" over 12' },
       corrupt: corruptAt("Albarán 1, line 1", ["12", true]),
+    },
+  ],
+});
+
+// ---- Amounts written for people to read, and the same price
+
+const CENTS_NEGATIVE = "a negative amount";
+const CENTS_NONE = "no amount";
+const CENTS_BEYOND_NUMBER = "an amount no number holds";
+const SAME_VALUE = "two prices of equal value";
+const DIFFERENT_VALUE = "two prices of different value";
+const ONE_BLANK = "a price against no price";
+const AMOUNT_LAW = "amount text";
+const SAME_PRICE_LAW = "same price";
+const M5_APPROVAL = "Decision by Jaime Resano (GitHub Jaime02), 2026-12-16: the laws as stated.";
+
+const typedPriceArbitrary = fc.option(
+  fc.record({
+    negative: fc.boolean(),
+    units: fc.integer({ min: 0, max: 99_999_999 }),
+    decimals: fc.array(digitArbitrary, { maxLength: 3 }),
+  }),
+  { nil: null, freq: 4 },
+);
+
+// Two prices as they are typed. A twin is the left one with trailing zeros, which keep its value
+interface TPricePair {
+  left: TPrice | null;
+  right: TPrice | null;
+  twin: boolean;
+  zeros: number;
+}
+
+const pairOf = (left: TPrice | null, right: TPrice | null, twin = false, zeros = 0): TPricePair => ({
+  left,
+  right,
+  twin,
+  zeros,
+});
+
+const textOf = (price: TPrice | null) => (price === null ? null : writePrice(price));
+
+// Trailing zeros after the digits, which keep the value
+const withZeros = (text: string, zeros: number) => {
+  if (zeros === 0) return text;
+  return `${text.includes(".") ? text : `${text}.`}${"0".repeat(zeros)}`;
+};
+
+const pairTexts = ({ left, right, twin, zeros }: TPricePair): [string | null, string | null] => {
+  const leftText = textOf(left);
+  return [leftText, twin && leftText !== null ? withZeros(leftText, zeros) : textOf(right)];
+};
+
+// Compared exactly, as the digits over their powers of ten
+function isSameValue(left: string | null, right: string | null): boolean {
+  if (left === null || right === null) return left === right;
+  const [leftDigits, leftUnit] = scaled(left);
+  const [rightDigits, rightUnit] = scaled(right);
+  return leftDigits * rightUnit === rightDigits * leftUnit;
+}
+
+function scaled(text: string): [bigint, bigint] {
+  const [whole, fraction = ""] = text.split(".");
+  return [BigInt(whole + fraction), 10n ** BigInt(fraction.length)];
+}
+
+const TEXT_SHAPE = /^-?\d+\.\d{2}$/;
+const SHOWN_SHAPE = /^-?\d{1,3}(\.\d{3})*,\d{2}\s€$/;
+
+interface TAmountView {
+  text: string | null;
+  shown: string;
+}
+
+// Each text reads back to the same cents, with a sign only when negative, and a null amount shows nothing
+function holdsFor(amount: bigint | null, value: unknown): boolean {
+  const { text, shown } = value as TAmountView;
+  if (amount === null) return shown === "";
+  const negative = amount < 0n;
+  return (
+    text !== null &&
+    TEXT_SHAPE.test(text) &&
+    text.startsWith("-") === negative &&
+    BigInt(text.replace(".", "")) === amount &&
+    SHOWN_SHAPE.test(shown) &&
+    shown.startsWith("-") === negative &&
+    BigInt(shown.replace(/\s€$/, "").replace(/\./g, "").replace(",", "")) === amount
+  );
+}
+
+const amountArbitrary = fc.option(
+  fc.oneof(
+    { weight: 3, arbitrary: fc.bigInt({ min: -1000n, max: 1000n }) },
+    { weight: 1, arbitrary: fc.bigInt({ min: -(10n ** 21n), max: 10n ** 21n }) },
+  ),
+  { nil: null, freq: 4 },
+);
+
+const amountStates = (amounts: Array<bigint | null>) => {
+  const states = new Set<string>();
+  for (const amount of amounts) {
+    if (amount === null) states.add(CENTS_NONE);
+    else if (amount < 0n) states.add(CENTS_NEGATIVE);
+    if (amount !== null && (amount > 2n ** 53n || amount < -(2n ** 53n))) states.add(CENTS_BEYOND_NUMBER);
+  }
+  return [...states];
+};
+
+oracleProperty({
+  id: "money-amount-text",
+  law: {
+    statement:
+      "For every amount of cents, its text is a sign when negative, whole euros, a dot and exactly two digits, and reads " +
+      "back to the same cents; its shown form is the same amount in the Spanish format with €, and no amount shows nothing.",
+    authority: 'src/lib/prices.ts: "Amounts are added up as whole cents". ' + M5_APPROVAL,
+    limits: "The shown form is checked for the thousands groups and the decimal comma, not for its spacing.",
+  },
+  owns: ["src/lib/prices.ts#centsToDecimal", "src/lib/prices.ts#formatCents"],
+  histories: {
+    arbitrary: fc.array(amountArbitrary, { minLength: 1, maxLength: 4 }),
+    states: [CENTS_NEGATIVE, CENTS_NONE, CENTS_BEYOND_NUMBER],
+    runs: 100,
+    fixedSeeds: [20261212],
+    constructed: [
+      { name: "minus 5 cents", enters: [CENTS_NEGATIVE], build: () => [-5n] },
+      { name: "no amount", enters: [CENTS_NONE], build: () => [null] },
+      { name: "an amount of 21 digits", enters: [CENTS_BEYOND_NUMBER], build: () => [10n ** 20n + 1n] },
+    ],
+  },
+  model: (amounts: Array<bigint | null>) => amounts.map((_amount, index) => [`amount ${index}`, true] as const),
+  reached: amountStates,
+  driver: (amounts: Array<bigint | null>, observe: (checkpoint: string, value: unknown) => void) => {
+    amounts.forEach((amount, index) => {
+      observe(`amount ${index}`, {
+        text: amount === null ? null : attempt(() => centsToDecimal(amount)),
+        shown: attempt(() => formatCents(amount)),
+      } satisfies TAmountView);
+    });
+  },
+  check: (amounts: Array<bigint | null>, observations, expected) => {
+    for (const [index, [checkpoint, holds]] of expected.entries()) {
+      const verdict = differs(checkpoint, AMOUNT_LAW, holdsFor(amounts[index], observations[index]?.value), holds);
+      if (verdict) return verdict;
+    }
+    return pass;
+  },
+  calibrations: [
+    {
+      name: "minus sign dropped",
+      law: AMOUNT_LAW,
+      history: { constructed: "minus 5 cents" },
+      corrupt: corruptAt("amount 0", { text: "5.00", shown: "-0,05 €" } satisfies TAmountView),
+    },
+  ],
+});
+
+oracleProperty({
+  id: "money-same-price",
+  law: {
+    statement:
+      "For every two prices, they are the same exactly when their values are equal, however many trailing zeros they " +
+      "are written with; a price is the same as another only when both are blank or both hold a value.",
+    authority:
+      'src/lib/prices.ts: "Compared as numbers, as the same price can be typed with more trailing zeros". ' +
+      M5_APPROVAL,
+    limits:
+      "Prices are generated up to 15 characters, the length priceSchema accepts. Beyond that, isSamePrice compares them as " +
+      "floats, and 9007199254740993 is taken for 9007199254740992.",
+  },
+  owns: ["src/lib/prices.ts#isSamePrice"],
+  histories: {
+    arbitrary: fc.array(
+      fc.record({
+        left: typedPriceArbitrary,
+        right: typedPriceArbitrary,
+        twin: fc.boolean(),
+        zeros: fc.nat({ max: 2 }),
+      }),
+      { minLength: 1, maxLength: 4 },
+    ),
+    states: [SAME_VALUE, DIFFERENT_VALUE, ONE_BLANK],
+    runs: 100,
+    fixedSeeds: [20261212],
+    constructed: [
+      {
+        name: "1.5 and 1.500",
+        enters: [SAME_VALUE],
+        build: () => [pairOf({ negative: false, units: 1, decimals: [5] }, null, true, 2)],
+      },
+      {
+        name: "-0 and 0",
+        enters: [SAME_VALUE],
+        build: () => [pairOf({ negative: true, units: 0, decimals: [] }, { negative: false, units: 0, decimals: [] })],
+      },
+      {
+        name: "1.5 and 1.6",
+        enters: [DIFFERENT_VALUE],
+        build: () => [
+          pairOf({ negative: false, units: 1, decimals: [5] }, { negative: false, units: 1, decimals: [6] }),
+        ],
+      },
+      {
+        name: "a blank against 0",
+        enters: [ONE_BLANK],
+        build: () => [pairOf(null, { negative: false, units: 0, decimals: [] })],
+      },
+    ],
+  },
+  model: (pairs: Array<TPricePair>) =>
+    pairs.map((pair, index) => {
+      const [left, right] = pairTexts(pair);
+      return [`pair ${index}`, isSameValue(left, right)] as const;
+    }),
+  reached: (pairs: Array<TPricePair>) => {
+    const states = new Set<string>();
+    for (const pair of pairs) {
+      const [left, right] = pairTexts(pair);
+      if ((left === null) !== (right === null)) states.add(ONE_BLANK);
+      else if (left !== null && right !== null) states.add(isSameValue(left, right) ? SAME_VALUE : DIFFERENT_VALUE);
+    }
+    return [...states];
+  },
+  driver: (pairs: Array<TPricePair>, observe: (checkpoint: string, value: unknown) => void) => {
+    pairs.forEach((pair, index) => {
+      const [left, right] = pairTexts(pair);
+      observe(
+        `pair ${index}`,
+        attempt(() => isSamePrice(left, right)),
+      );
+    });
+  },
+  check: (_history, observations, expected) => compare(observations, expected, SAME_PRICE_LAW),
+  calibrations: [
+    {
+      name: "equal prices told apart",
+      law: SAME_PRICE_LAW,
+      history: { constructed: "1.5 and 1.500" },
+      corrupt: corruptAt("pair 0", false),
     },
   ],
 });

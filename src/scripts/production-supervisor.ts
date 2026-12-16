@@ -11,6 +11,7 @@ const RESTART_DELAY_MS = 3000;
 const DATABASE_POLL_MS = 2000;
 const DATABASE_ATTEMPTS = 60;
 const DATABASE_SERVICE = "ResanoRP-db";
+const STORAGE_DATABASE = "powersync_storage";
 const DATABASE_SERVICE_CHECK_MS = 30_000;
 const APP_PORT = "5173";
 const POWERSYNC_PORT = "8080";
@@ -47,7 +48,7 @@ const powerSyncEntry = path.join(
 const powerSyncEnv = {
   POWERSYNC_CONFIG_PATH: path.join(root, "powersync", "service.yaml"),
   PS_DATA_SOURCE_URI: `postgresql://powersync_role:${encodedPassword}@${databaseHost}/${databaseName}`,
-  PS_STORAGE_SOURCE_URI: `postgresql://${databaseUser}:${encodedPassword}@${databaseHost}/powersync_storage`,
+  PS_STORAGE_SOURCE_URI: `postgresql://${databaseUser}:${encodedPassword}@${databaseHost}/${STORAGE_DATABASE}`,
   PS_JWT_SECRET: requireEnv("POWERSYNC_JWT_SECRET"),
 };
 
@@ -99,18 +100,33 @@ const services: Array<TService> = [
   },
 ];
 
+const databaseEnv = { ...process.env, PGPASSWORD: databasePassword, POSTGRES_PASSWORD: databasePassword };
+const psqlArgs = ["-h", "localhost", "-p", databasePort, "-U", databaseUser];
+
+// The service creates its storage tables when it starts, and a refresh drops them, so compacting before it has them fails
+async function waitForStorage() {
+  for (let attempt = 0; attempt < DATABASE_ATTEMPTS; attempt++) {
+    const ready = spawnSync(
+      path.join(postgresBin, "psql.exe"),
+      [...psqlArgs, "-d", STORAGE_DATABASE, "-tAc", "SELECT to_regclass('sync_rules') IS NOT NULL"],
+      { env: databaseEnv, encoding: "utf8" },
+    );
+    if (ready.stdout.trim() === "t") return;
+    await new Promise((resolve) => setTimeout(resolve, DATABASE_POLL_MS));
+  }
+  throw new Error("PowerSync's storage did not get its tables in time");
+}
+
 // PowerSync never compacts its storage on its own, and every change keeps the operations it replaced, which every new
 // browser downloads. backup.cmd, start.cmd and refresh.cmd run this next to the running service
 if (process.argv[2] === "compact") {
+  await waitForStorage();
   const result = spawnSync(path.join(bin, "node.exe"), [powerSyncEntry, "compact"], {
     env: { ...process.env, ...powerSyncEnv },
     stdio: "inherit",
   });
   process.exit(result.status ?? 1);
 }
-
-const databaseEnv = { ...process.env, PGPASSWORD: databasePassword, POSTGRES_PASSWORD: databasePassword };
-const psqlArgs = ["-h", "localhost", "-p", databasePort, "-U", databaseUser];
 
 async function waitForDatabase() {
   for (let attempt = 0; attempt < DATABASE_ATTEMPTS; attempt++) {

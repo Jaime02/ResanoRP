@@ -82,6 +82,7 @@ interface TRequest {
 interface TCall {
   isAdmin: boolean;
   request: TRequest;
+  bulk?: boolean;
 }
 interface TSubsetObservation {
   rows: Array<TPlainRow>;
@@ -91,6 +92,7 @@ interface TSubsetObservation {
 interface TSubsetExpectation {
   rows: Array<TPlainRow>;
   nullAllowed: boolean;
+  nullRequired: boolean;
 }
 interface TProcedureCall {
   path: string;
@@ -127,11 +129,15 @@ const SUBSET_TABLES = {
 const TABLE_NAMES = Object.keys(SUBSET_TABLES) as Array<TTable>;
 
 const TEXT_VALUES = ["ES", "FR", "x", "😀x", "İstanbul", "Café", "a_b", "%", ""];
-const PATTERNS = ["%_x%", "_x", "%_%", "%__%", "%_ _%", "%_stanbul%", "%__stanbul%", "%e%", "_", "%"];
+const PATTERNS = ["%_x%", "_x", "%_%", "%__%", "%_ _%", "%_stanbul%", "%__stanbul%", "%e%", "_", "%", "%é%"];
 const DATES = ["2026-05-01T10:00:00.123Z", "2026-05-01T10:00:00.122Z", "2026-05-01T10:00:00.000Z"];
 // Postgres keeps microseconds past this millisecond in the row, so only this date tells a truncated timestamp from a whole one
 const MICROSECOND_DATE = DATES[0];
-const LOOKUP_KEYS = Array.from({ length: 101 }, (_, index) => index + 1);
+const LOOKUP_KEY_LIMIT = 100;
+const LOOKUP_KEYS = Array.from({ length: LOOKUP_KEY_LIMIT + 1 }, (_, index) => index + 1);
+const KEYS_AT_LIMIT = LOOKUP_KEYS.slice(0, LOOKUP_KEY_LIMIT);
+const KEYS_WITH_NULL = [...KEYS_AT_LIMIT, null];
+const ROW_LIMIT = 20_000;
 
 const plainRow = (row: Record<string, unknown>): TPlainRow =>
   Object.fromEntries(
@@ -213,6 +219,10 @@ const isIdOrder = (item: TOrderItem) => item.expression.type === "ref" && item.e
 const typeOf = (table: TTable, expression: TExpression): TColumnType | undefined =>
   expression.type === "ref" ? COLUMN_TYPES[table][expression.path[0]] : undefined;
 const isExactType = (type: TColumnType | undefined) => type === "integer" || type === "timestamp";
+const isExactOrder = (table: TTable, orderBy: Array<TOrderItem> | undefined) =>
+  orderBy !== undefined &&
+  orderBy.some(isIdOrder) &&
+  orderBy.every((item) => isExactType(typeOf(table, item.expression)));
 
 function windowRows({ isAdmin, request }: TCall, rows: ReadonlyArray<TPlainRow>): Array<TPlainRow> {
   const { table, where, orderBy, limit, offset, cursor } = request;
@@ -241,11 +251,7 @@ function windowRows({ isAdmin, request }: TCall, rows: ReadonlyArray<TPlainRow>)
     list.slice(offset ?? 0, limit === undefined ? undefined : (offset ?? 0) + limit);
   // The collection orders integers and timestamps as Postgres does, and text with its own comparison, so a window
   // is only exact when the order is by the unique id with integer and timestamp keys
-  const exact =
-    orderBy !== undefined &&
-    orderBy.some(isIdOrder) &&
-    orderBy.every((item) => isExactType(typeOf(table, item.expression)));
-  if (!exact) return keep(where).map(({ plain }) => plain);
+  if (!isExactOrder(table, orderBy)) return keep(where).map(({ plain }) => plain);
   if (cursor !== undefined) {
     const current = keep(conjunction(where, cursor.whereCurrent));
     const from = window(sortBy(keep(conjunction(where, cursor.whereFrom))));
@@ -265,11 +271,110 @@ function isPlainEquality({ request }: TCall): boolean {
   return !hidden && type !== undefined && typeof value.value === JS_TYPES[type];
 }
 
-const expectedSubset = (call: TCall, rows: ReadonlyArray<TPlainRow>): TSubsetExpectation => ({
-  rows: windowRows(call, rows),
-  // Every row in this fixed world is below the subset limit, so an absent filter is always answerable exactly.
-  nullAllowed: call.request.where !== undefined && !isPlainEquality(call),
-});
+const TRANSLATED_EQUALITY = new Set<TColumnType>(["text", "integer", "boolean"]);
+const ASCII_PATTERN = /^[ -~]*$/;
+
+// Whether Postgres returns exactly the rows the filter keeps, so that null would be a wrong answer. A comparison is only
+// translated where Postgres and TanStack DB compare the same values the same way: equality of text, integers and
+// booleans, order of integers and timestamps, ILIKE of an ASCII pattern on text, and membership of keys up to the limit
+function translatesExactly({ isAdmin, request }: TCall): boolean {
+  const { table, where, orderBy, cursor } = request;
+  if (!isAdmin && ADMIN_ONLY_TABLES.includes(table)) return true;
+  const hidden = keptBack(table, Object.keys(COLUMN_TYPES[table]));
+  const columnType = (expression: TExpression): TColumnType | undefined =>
+    expression.type === "ref" && !hidden.includes(expression.path[0])
+      ? COLUMN_TYPES[table][expression.path[0]]
+      : undefined;
+  const operandsOf = ([first, second]: Array<TExpression>) => {
+    const reversed = columnType(first) === undefined;
+    const type = columnType(reversed ? second : first);
+    const operand = reversed ? first : second;
+    return type !== undefined && (operand.type === "val" || operand.type === "date")
+      ? { type, reversed, operand }
+      : undefined;
+  };
+  const isNullValue = (operand: TExpression) =>
+    operand.type === "val" && (operand.value === null || operand.value === undefined);
+  const exactNode = (node: TExpression): boolean => {
+    if (node.type !== "func") return false;
+    const [first, second] = node.args;
+    switch (node.name) {
+      case "and":
+      case "or":
+        return node.args.every(exactNode);
+      case "not":
+        return exactNode(first);
+      case "isNull":
+        return columnType(first) !== undefined;
+      case "isUndefined":
+        return columnType(first) !== undefined || (first.type === "val" && first.value !== undefined);
+      case "eq": {
+        const pair = operandsOf(node.args);
+        if (pair === undefined) return false;
+        return (
+          isNullValue(pair.operand) ||
+          (pair.operand.type === "val" &&
+            TRANSLATED_EQUALITY.has(pair.type) &&
+            typeof pair.operand.value === JS_TYPES[pair.type])
+        );
+      }
+      case "in": {
+        const column = columnType(first);
+        if (column === undefined || second?.type !== "val" || !Array.isArray(second.value)) return false;
+        const items = second.value.filter((item) => item !== null && item !== undefined);
+        if (items.length > LOOKUP_KEY_LIMIT) return false;
+        return (
+          items.length === 0 ||
+          (TRANSLATED_EQUALITY.has(column) && items.every((item) => typeof item === JS_TYPES[column]))
+        );
+      }
+      case "ilike": {
+        const pair = operandsOf(node.args);
+        if (pair === undefined) return false;
+        if (isNullValue(pair.operand)) return true;
+        return (
+          !pair.reversed &&
+          pair.type === "text" &&
+          pair.operand.type === "val" &&
+          typeof pair.operand.value === "string" &&
+          ASCII_PATTERN.test(pair.operand.value)
+        );
+      }
+      case "gt":
+      case "gte":
+      case "lt":
+      case "lte": {
+        const firstType = columnType(first);
+        const secondType = columnType(second);
+        if (firstType !== undefined && secondType !== undefined) {
+          return firstType === "integer" && secondType === "integer";
+        }
+        const pair = operandsOf(node.args);
+        if (pair === undefined) return false;
+        if (isNullValue(pair.operand)) return true;
+        if (pair.type === "integer") return pair.operand.type === "val" && typeof pair.operand.value === "number";
+        return pair.type === "timestamp" && pair.operand.type === "date";
+      }
+      default:
+        return false;
+    }
+  };
+  const cursorExact =
+    cursor === undefined ||
+    !isExactOrder(table, orderBy) ||
+    (exactNode(cursor.whereCurrent) && exactNode(cursor.whereFrom));
+  return (where === undefined || exactNode(where)) && cursorExact;
+}
+
+const expectedSubset = (call: TCall, rows: ReadonlyArray<TPlainRow>): TSubsetExpectation => {
+  const subset = windowRows(call, rows);
+  const overRowLimit = subset.length > ROW_LIMIT;
+  const overLookupLimit =
+    (call.isAdmin || !ADMIN_ONLY_TABLES.includes(call.request.table)) &&
+    someNode(call.request, (node) => listLength(node) > LOOKUP_KEY_LIMIT);
+  const nullRequired = overRowLimit || overLookupLimit;
+  return { rows: subset, nullAllowed: nullRequired || !translatesExactly(call), nullRequired };
+};
 
 function omitSecrets(table: TTable, row: TPlainRow): TPlainRow {
   const secrets = keptBack(table, Object.keys(row));
@@ -338,6 +443,12 @@ async function readRows(table: TTable): Promise<Array<TPlainRow>> {
   return byId((await db.select().from(SUBSET_TABLES[table])).map(plainRow));
 }
 
+async function addBulkRows() {
+  await db.execute(
+    sql`INSERT INTO delivery_note ("clientId", "createdAt", "deliveryDate") SELECT 1, ${new Date(DATES[2])}, ${new Date(DATES[2])} FROM generate_series(1, ${ROW_LIMIT})`,
+  );
+}
+
 async function observeSubset(call: TCall) {
   try {
     const result = await loadTableSubset(call.request, call.isAdmin);
@@ -365,46 +476,74 @@ const dateArb = () => fc.record({ type: fc.constant("date" as const), value: fc.
 const func = <TArgs extends Array<TExpression>>(name: string, args: fc.Arbitrary<TArgs>) =>
   fc.record({ type: fc.constant("func" as const), name: fc.constant(name), args });
 
-function leafFor(table: TTable, column: string, type: TColumnType): fc.Arbitrary<TExpression> {
+const ORDERINGS = ["gt", "gte", "lt", "lte"];
+const orderings = (left: fc.Arbitrary<TExpression>, right: fc.Arbitrary<TExpression>) =>
+  ORDERINGS.map((name) => func(name, fc.tuple(left, right)));
+const keyListArb = fc.record({
+  type: fc.constant("val" as const),
+  value: fc.constantFrom(KEYS_AT_LIMIT, KEYS_WITH_NULL),
+});
+
+function leafFor(column: string, type: TColumnType): fc.Arbitrary<TExpression> {
   const ref = refTo([column]);
   const isNull = func("isNull", fc.tuple(ref));
   const isUndefined = func("isUndefined", fc.tuple(ref));
   if (type === "text") {
     return fc.oneof(
-      func("eq", fc.tuple(ref, valueArb([...TEXT_VALUES, null]))),
-      func("in", fc.tuple(ref, listArb(TEXT_VALUES))),
-      func("ilike", fc.tuple(ref, valueArb(PATTERNS))),
+      func("eq", fc.tuple(ref, valueArb([...TEXT_VALUES, null, 1, undefined]))),
+      func("in", fc.tuple(ref, listArb([...TEXT_VALUES, 1, undefined]))),
+      func("ilike", fc.tuple(ref, valueArb([...PATTERNS, null, 1, undefined]))),
+      func("ilike", fc.tuple(valueArb(PATTERNS), ref)),
+      func("lower", fc.tuple(ref)),
+      ...orderings(ref, valueArb([...TEXT_VALUES, null, undefined])),
       isNull,
       isUndefined,
     );
   }
   if (type === "integer") {
-    const intColumns = Object.keys(COLUMN_TYPES[table]).filter((name) => COLUMN_TYPES[table][name] === "integer");
     return fc.oneof(
-      func("eq", fc.tuple(ref, valueArb([1, 2, 3, null]))),
-      func("in", fc.tuple(ref, listArb([1, 2, 3, null]))),
-      func("gt", fc.tuple(valueArb([1, 2]), ref)),
-      func("lte", fc.tuple(ref, valueArb([1, 2, null]))),
-      func("gte", fc.tuple(ref, refTo(intColumns))),
+      func("eq", fc.tuple(ref, valueArb([1, 2, 3, null, "x", undefined]))),
+      func("in", fc.tuple(ref, listArb([1, 2, 3, null, "x", undefined]))),
+      func("in", fc.tuple(ref, keyListArb)),
+      ...orderings(ref, valueArb([1, 2, ROW_LIMIT, null, "x", undefined])),
+      ...orderings(valueArb([1, 2]), ref),
       isNull,
       isUndefined,
     );
   }
   if (type === "boolean") {
-    return fc.oneof(func("eq", fc.tuple(ref, valueArb([true, false, null]))), isNull, isUndefined);
+    return fc.oneof(
+      func("eq", fc.tuple(ref, valueArb([true, false, null, 1, undefined]))),
+      func("in", fc.tuple(ref, listArb([true, false, null]))),
+      isNull,
+      isUndefined,
+    );
   }
   return fc.oneof(
-    func("gt", fc.tuple(ref, dateArb())),
-    func("gte", fc.tuple(dateArb(), ref)),
-    func("lt", fc.tuple(ref, dateArb())),
+    ...orderings(ref, dateArb()),
+    ...orderings(dateArb(), ref),
+    ...orderings(ref, valueArb([null, undefined])),
+    func("eq", fc.tuple(ref, dateArb())),
+    func("in", fc.tuple(ref, listArb(DATES))),
     isNull,
     isUndefined,
   );
 }
 
 function expressionOfTable(table: TTable): fc.Arbitrary<TExpression> {
-  const leaves = Object.entries(COLUMN_TYPES[table]).map(([column, type]) => leafFor(table, column, type));
-  const leaf = fc.oneof(...leaves);
+  const names = Object.keys(COLUMN_TYPES[table]);
+  const integers = names.filter((name) => COLUMN_TYPES[table][name] === "integer");
+  const booleans = names.filter((name) => COLUMN_TYPES[table][name] === "boolean");
+  const leaves = Object.entries(COLUMN_TYPES[table]).map(([column, type]) => leafFor(column, type));
+  const leaf = fc.oneof(
+    ...leaves,
+    ...booleans.map((name) => refTo([name])),
+    func("isNull", fc.tuple(valueArb([null, 1]))),
+    func("isUndefined", fc.tuple(valueArb([1, null, undefined]))),
+    func("eq", fc.tuple(refTo(names), refTo(names))),
+    ...orderings(refTo(integers), refTo(names)),
+    ...orderings(refTo(names), refTo(names)),
+  );
   return fc.oneof(
     leaf,
     func("and", fc.array(leaf, { minLength: 1, maxLength: 2 })),
@@ -437,7 +576,13 @@ const requestOf = (table: TTable): fc.Arbitrary<TRequest> =>
   });
 
 const callArbitrary: fc.Arbitrary<TCall> = fc.oneof(
-  ...TABLE_NAMES.map((table) => fc.record({ isAdmin: fc.boolean(), request: requestOf(table) })),
+  ...TABLE_NAMES.map((table) =>
+    fc.record({
+      isAdmin: fc.boolean(),
+      request: requestOf(table),
+      bulk: fc.oneof({ weight: 49, arbitrary: fc.constant(false) }, { weight: 1, arbitrary: fc.constant(true) }),
+    }),
+  ),
 );
 
 // ---- The law that the subset must keep ----
@@ -453,7 +598,7 @@ const isFunc = (node: TExpression, name: string): node is Extract<TExpression, {
   node.type === "func" && node.name === name;
 const listLength = (node: TExpression) =>
   node.type === "func" && node.args[1]?.type === "val" && Array.isArray(node.args[1].value)
-    ? node.args[1].value.length
+    ? node.args[1].value.filter((item) => item !== null && item !== undefined).length
     : -1;
 const hasUnderscore = (node: TExpression) =>
   isFunc(node, "ilike") &&
@@ -482,8 +627,27 @@ const SUBSET_STATES: Array<[string, (call: TCall) => boolean]> = [
       request.limit !== undefined &&
       request.orderBy?.some((item) => typeOf(request.table, item.expression) === "text") === true,
   ],
+  [
+    "a window ordered by the id and a text",
+    ({ request }) =>
+      request.limit !== undefined &&
+      request.orderBy?.some(isIdOrder) === true &&
+      request.orderBy.some((item) => typeOf(request.table, item.expression) === "text"),
+  ],
+  [
+    "a window ordered without the id",
+    ({ request }) => request.limit !== undefined && request.orderBy !== undefined && !request.orderBy.some(isIdOrder),
+  ],
+  [
+    "an integer ordered against text",
+    ({ request }) =>
+      someNode(request, (node) => isFunc(node, "gt") && node.args[1]?.type === "val" && node.args[1].value === "x"),
+  ],
   ["a cursor", ({ request }) => request.cursor !== undefined],
-  ["more keys than the lookup limit", ({ request }) => someNode(request, (node) => listLength(node) > 100)],
+  [
+    "more keys than the lookup limit",
+    ({ request }) => someNode(request, (node) => listLength(node) > LOOKUP_KEY_LIMIT),
+  ],
   [
     "a secret column filtered",
     ({ request }) =>
@@ -501,6 +665,16 @@ const SUBSET_STATES: Array<[string, (call: TCall) => boolean]> = [
     "an admin table asked by a non-admin",
     ({ isAdmin, request }) => !isAdmin && ADMIN_ONLY_TABLES.includes(request.table),
   ],
+  ["a request over the row limit", ({ bulk, request }) => bulk === true && request.where === undefined],
+  [
+    "a request keeping the row limit",
+    ({ bulk, request }) =>
+      bulk === true &&
+      someNode(
+        request,
+        (node) => isFunc(node, "lte") && node.args[1]?.type === "val" && node.args[1].value === ROW_LIMIT,
+      ),
+  ],
 ];
 
 const subsetCall = (
@@ -510,6 +684,7 @@ const subsetCall = (
   isAdmin = true,
 ): TCall => ({
   isAdmin,
+  bulk: false,
   request: { table, where, orderBy: undefined, limit: undefined, offset: undefined, cursor: undefined, ...extra },
 });
 const idOrder: Array<TOrderItem> = [{ expression: { type: "ref", path: ["id"] }, direction: "asc", nulls: "last" }];
@@ -538,6 +713,26 @@ const SUBSET_CONSTRUCTED = [
     name: "a window ordered by text",
     enters: ["a window ordered by text"],
     build: (): Array<TCall> => [subsetCall("client", undefined, { orderBy: nameOrder, limit: 2 })],
+  },
+  {
+    name: "a window ordered by the id and a text",
+    enters: ["a window ordered by the id and a text"],
+    build: (): Array<TCall> => [subsetCall("client", undefined, { orderBy: [...idOrder, ...nameOrder], limit: 2 })],
+  },
+  {
+    name: "a window ordered without the id",
+    enters: ["a window ordered without the id"],
+    build: (): Array<TCall> => [
+      subsetCall("client", undefined, {
+        orderBy: [{ expression: ref("defaultPaymentMethodId"), direction: "asc", nulls: "last" }],
+        limit: 1,
+      }),
+    ],
+  },
+  {
+    name: "an integer ordered against text",
+    enters: ["an integer ordered against text"],
+    build: (): Array<TCall> => [subsetCall("client", fn("gt", ref("id"), val("x")))],
   },
   {
     name: "a cursor",
@@ -573,9 +768,24 @@ const SUBSET_CONSTRUCTED = [
     build: (): Array<TCall> => [subsetCall("client", fn("eq", ref("name"), val("x")))],
   },
   {
+    name: "an unfiltered request",
+    enters: ["an unfiltered request"],
+    build: (): Array<TCall> => [subsetCall("client", undefined)],
+  },
+  {
     name: "an admin table asked by a non-admin",
     enters: ["an admin table asked by a non-admin"],
     build: (): Array<TCall> => [subsetCall("audit_log", undefined, {}, false)],
+  },
+  {
+    name: "a request over the row limit",
+    enters: ["a request over the row limit"],
+    build: (): Array<TCall> => [{ ...subsetCall("delivery_note", undefined), bulk: true }],
+  },
+  {
+    name: "a request keeping the row limit",
+    enters: ["a request keeping the row limit"],
+    build: (): Array<TCall> => [{ ...subsetCall("delivery_note", fn("lte", ref("id"), val(ROW_LIMIT))), bulk: true }],
   },
 ];
 
@@ -589,19 +799,24 @@ oracleProperty({
     statement:
       "For every subset request, the rows are exactly the visible rows that the collection's own filter keeps, in the " +
       "requested window when the order is by the id with integer and timestamp keys, or null when Postgres would not " +
-      "return exactly those rows or more than the subset's row limit.",
+      "return exactly those rows, when there are more than the subset's row limit, or when an `in` has more keys than " +
+      "the lookup limit.",
     authority:
       "Decision by Jaime Resano (GitHub Jaime02), 2026-12-13 (oracles-plan.md, T12): the law above. Its reason is written " +
       'in src/db/functions/table-subset.ts: "An extra row is as wrong as a missing one". Decision by Jaime Resano ' +
       "(GitHub Jaime02), 2026-12-15: null is given only where Postgres would not return exactly the rows, or more than the " +
       "row limit, as the doc comment of that file states, so an equality of a visible column with a value of its type is " +
-      "never null.",
+      "never null. Decision by Jaime Resano (GitHub Jaime02), 2026-12-16: null above the lookup limit is kept, as a " +
+      "performance limit, because PowerSync brings those rows.",
     limits:
       "Requests of up to four calls on a fixed world of four clients, two delivery notes, two printers and one audit " +
-      "entry, all below MAX_SUBSET_ROWS. An unfiltered request and an equality of a visible column with a value of its " +
+      "entry. A call marked bulk first adds 20,000 delivery notes, the only way the row limit of 20,000 is reached. An " +
+      "unfiltered request and an equality of a visible column with a value of its " +
       "type must not be null. A null for other filters is accepted when this model does not independently establish " +
       "that Postgres can return the exact rows. A text order gets every visible row, as the code documents. The flag " +
-      "comes from the driver. The secret columns are the ones the sync config keeps back.",
+      "comes from the driver. The secret columns are the ones the sync config keeps back. A table name the app does not " +
+      "have is not in the law: loadTableSubset throws for it before any filter, and the decision of 2026-12-16 leaves " +
+      "that error out, so its two lines in table-subset.ts stay open with that reason.",
   },
   histories: {
     arbitrary: fc.array(callArbitrary, { maxLength: 4 }),
@@ -616,7 +831,12 @@ oracleProperty({
   reached: (calls: Array<TCall>) => SUBSET_STATES.filter(([, entered]) => calls.some(entered)).map(([name]) => name),
   driver: async (calls: Array<TCall>, observe: (checkpoint: string, value: unknown) => void) => {
     await createSubsetWorld();
+    let bulked = false;
     for (const [index, call] of calls.entries()) {
+      if (call.bulk === true && !bulked) {
+        await addBulkRows();
+        bulked = true;
+      }
       const rows = await readRows(call.request.table);
       const { result, failure } = await observeSubset(call);
       observe(`request ${index + 1}`, { rows, result, failure } satisfies TSubsetObservation);
@@ -631,6 +851,13 @@ oracleProperty({
       if (observed.result === null) {
         if (expected[index].nullAllowed) continue;
         return violation(checkpoint, "the subset gave null for a request this model predicts is exact", LAW_SUBSET);
+      }
+      if (expected[index].nullRequired) {
+        return violation(
+          checkpoint,
+          "the subset gave rows for a request over the row limit or the lookup limit, which need null",
+          LAW_SUBSET,
+        );
       }
       const verdict = differs(
         checkpoint,
@@ -665,6 +892,23 @@ oracleProperty({
       name: "null for an unfiltered request",
       law: LAW_SUBSET,
       history: { constructed: SUBSET_CALIBRATION },
+      corrupt: (trace: ReadonlyArray<Observation>) =>
+        trace.map(({ checkpoint, value }) => ({ checkpoint, value: { ...(value as object), result: null } })),
+    },
+    {
+      name: "rows for a request over the row limit",
+      law: LAW_SUBSET,
+      history: { constructed: "a request over the row limit" },
+      corrupt: (trace: ReadonlyArray<Observation>) =>
+        trace.map(({ checkpoint, value }) => {
+          const observed = value as TSubsetObservation;
+          return { checkpoint, value: { ...observed, result: observed.rows } };
+        }),
+    },
+    {
+      name: "null for a request keeping exactly the row limit",
+      law: LAW_SUBSET,
+      history: { constructed: "a request keeping the row limit" },
       corrupt: (trace: ReadonlyArray<Observation>) =>
         trace.map(({ checkpoint, value }) => ({ checkpoint, value: { ...(value as object), result: null } })),
     },

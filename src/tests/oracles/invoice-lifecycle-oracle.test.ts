@@ -26,7 +26,7 @@ due the payment method's days after its day. For every unaccounting of a Factura
 a Factura is sent as often as the user asks. For every change to what a Factura states, it is no longer accounted nor sent, except that
 a date change only clears sent, and a change to nothing it states leaves both. For every non-admin, a change to the
 Albaranes of an accounted Factura is refused and nothing changes. For every export, exactly the unaccounted Facturas are
-marked and written, or nothing is, when a Cliente has no account, a line has no price or an amount does not fit. The
+marked and written, in ascending number, or nothing is, when a Cliente has no account, a line has no price or an amount does not fit. The
 same holds for two calls at once, except that of two creations taking one Albarán, the second is refused.
 
 How the oracle knows. The model keeps the Albaranes, the Líneas de pedido and the Facturas, and clears the flags by
@@ -1760,11 +1760,12 @@ const exporting = oracle({
   id: "invoice-export",
   law: "export all or nothing",
   statement:
-    "For every export, exactly the unaccounted Facturas are marked and written, or nothing is (missing account, " +
-    "unpriced line, amount too large).",
+    "For every export, exactly the unaccounted Facturas are marked and written, in ascending number, or nothing is " +
+    "(missing account, unpriced line, amount too large).",
   authority:
     `${AUTHORITY} src/trpc/invoice.ts: "The Facturas are marked before being read, so an export running at the same time ` +
-    'waits".',
+    'waits". The order of Facturas: decided by Jaime Resano (GitHub Jaime02), 2026-12-16, "Promise order"; ' +
+    "src/db/functions/invoice.ts orders the query by id.",
   histories: {
     arbitrary: historiesOf(
       {
@@ -1838,6 +1839,11 @@ const exporting = oracle({
   },
   calibrations: [
     ["a Factura left out of the file", "every refusal", (observed) => (observed.exported = observed.exported.slice(1))],
+    [
+      "Facturas written in descending number",
+      "every refusal",
+      (observed) => (observed.exported = [...observed.exported].reverse()),
+    ],
     [
       "an export with nothing pending reported as a bad request",
       "every refusal",

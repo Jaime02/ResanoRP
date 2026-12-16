@@ -22,8 +22,8 @@ Resano (GitHub Jaime02), 2026-12-13: these laws.
 The model reads the width from the tenths the text is written from. The blank widths have their own property, so that
 their verdict stands apart from the other texts'.
 
-Limits: whether "12,5" or "12 mm" is a numeric width is open: they may rule out none or be read as their number. Widths
-in other notations ("1e3", "0x10", "Infinity") are not generated.
+Limits: whether "12 mm" is a numeric width is open: it may rule out none or be read as its number. "12,5" reads as no
+number. Widths in other notations ("1e3", "0x10", "Infinity") are not generated.
 */
 import { differs, oracleProperty, pass } from "@tanstack/oracles";
 import fc from "fast-check";
@@ -130,7 +130,7 @@ oracleProperty({
 // ---- None ruled out
 
 // Texts that hold a number but are not one: the number they may be read as
-const BORDERLINE_WIDTHS: Partial<Record<string, number>> = { "12,5": 12.5, "12 mm": 12 };
+const BORDERLINE_WIDTHS: Partial<Record<string, number>> = { "12 mm": 12 };
 
 interface TTextHistory {
   machine: TMachine;
@@ -165,7 +165,7 @@ oracleProperty({
   law: {
     statement: `For every Máquina and every missing width or non-blank text that is not a number, ${NONE_STATEMENT}`,
     authority: `${COMMENT}. ${DECISION}`,
-    limits: '"12,5" and "12 mm" may also be read as their number.',
+    limits: '"12 mm" may also be read as its number.',
   },
   owns: ["src/lib/machine.ts#getNumericPartWidth", "src/lib/machine.ts#isMachineCompatible"],
   histories: {
@@ -180,7 +180,8 @@ oracleProperty({
       { name: "no width", enters: ["no width"], build: text(null, 10, 20) },
       { name: "an absent width", enters: ["no width"], build: text(undefined, 10, 20) },
       { name: "letters", enters: ["a text"], build: text("abc", 10, 20) },
-      { name: "a comma", enters: ["a text holding a number"], build: text("12,5", 13, 20) },
+      { name: "a comma", enters: ["a text"], build: text("12,5", 13, 20) },
+      { name: "a unit", enters: ["a text holding a number"], build: text("12 mm", 13, 20) },
     ],
   },
   model: allowed,

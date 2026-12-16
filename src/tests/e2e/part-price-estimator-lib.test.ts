@@ -9,6 +9,7 @@ import {
   roundPrice,
 } from "@/lib/part-price-estimator";
 import type { EstimatorMaterial, EstimatorValues } from "@/lib/part-price-estimator";
+import { MAX_DECIMAL_LENGTH } from "@/schemas";
 import { partPriceEstimatorSchema } from "@/schemas/part-price-estimator";
 
 const baseValues: EstimatorValues = {
@@ -181,5 +182,12 @@ test("the part price estimator library", async () => {
     expect(partPriceEstimatorSchema.safeParse({ ...validEstimator, machinePricePerHour: "" }).success).toBe(false);
     expect(partPriceEstimatorSchema.safeParse({ ...validEstimator, partLength: "" }).success).toBe(false);
     expect(partPriceEstimatorSchema.safeParse({ ...validEstimator, partsPerHour: 0 }).success).toBe(false);
+    // Numbers are limited to a length that keeps the estimate finite
+    expect(
+      partPriceEstimatorSchema.safeParse({ ...validEstimator, partLength: "1".repeat(MAX_DECIMAL_LENGTH) }).success,
+    ).toBe(true);
+    expect(
+      partPriceEstimatorSchema.safeParse({ ...validEstimator, partLength: "1".repeat(MAX_DECIMAL_LENGTH + 1) }).success,
+    ).toBe(false);
   });
 });

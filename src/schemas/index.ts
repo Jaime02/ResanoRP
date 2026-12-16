@@ -81,10 +81,15 @@ export type TUpdateModelWithName = z.infer<typeof updateModelWithNameSchema>;
 
 export const emailSchema = z.email("Introduce una dirección de correo válida");
 
+// Keeps every product of the estimator's fields inside the range of a double, so an estimate never becomes Infinity
+export const MAX_DECIMAL_LENGTH = 15;
+export const MAX_DECIMAL_LENGTH_MESSAGE = `Introduce un número de hasta ${MAX_DECIMAL_LENGTH} caracteres`;
+
 // The input holds a separator typed before its digits ("0,") as "0.", so it is accepted while typing and dropped on save
 export function decimalSchema(decimals: number) {
   return z
     .string()
+    .max(MAX_DECIMAL_LENGTH, MAX_DECIMAL_LENGTH_MESSAGE)
     .regex(new RegExp(`^-?\\d+(\\.\\d{0,${decimals}})?$`), `Introduce un número de hasta ${decimals} decimales`)
     .transform((value) => value.replace(/\.$/, ""))
     .or(z.literal(""));

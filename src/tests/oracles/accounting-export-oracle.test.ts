@@ -41,7 +41,8 @@ reads the file as ISO-8859-1 and splits it into records and fields.
 
 Limits: the sign of a negative amount is one more character, as in the old program's file, and the widths are judged
 without it. Which of its two dates a date field holds is not judged. No law judges the accounts other than the Cliente's,
-the concept, the constant fields, or the order of the records.
+the concept, the constant fields, or the order of the records within a Factura. The order of Facturas is judged by
+invoice-lifecycle-oracle.
 VAT rates are those the app accepts, up to `MAX_VAT_PERCENTAGE`. A decomposed accent is composed before the characters the file can not hold are replaced. Lone surrogates are not generated.
 */
 import { differs, oracleProperty, pass, violation } from "@tanstack/oracles";
@@ -563,6 +564,49 @@ function readAmounts(records: Array<TRecord>): Array<Array<string | number>> {
     ]),
   );
 }
+
+const VAT_LEDGER_LAW = "VAT ledger constant";
+const VAT_LEDGER_CONSTANT = "0500";
+
+oracleProperty({
+  id: "accounting-export-vat-ledger",
+  law: {
+    statement: `For every Factura, every VAT record ("2") of the export holds the ledger constant ${VAT_LEDGER_CONSTANT} in its sixth field.`,
+    authority:
+      'src/files/accounting-export.ts: "const VAT_LEDGER_CONSTANT = "0500"". Approved by Jaime Resano (GitHub Jaime02), ' +
+      "2026-12-16: the VAT constant is promised, and the flags, concept, accounts and the order of records within a Factura are not.",
+    limits:
+      "Only the VAT constant is read. The flags, concept, accounts and the order of records within a Factura are not promised, so " +
+      "they are not checked. The order of Facturas is checked by invoice-lifecycle-oracle.",
+  },
+  owns: ["src/files/accounting-export.ts"],
+  histories: historiesOf(historyArbitrary(anyText, wideAmount), balanceCases),
+  model: (history) => history.facturas.map((factura) => factura.vatBreakdown.map(() => VAT_LEDGER_CONSTANT)),
+  reached: reachedBy(balanceCases),
+  driver,
+  check: (history, observations, expected) =>
+    checkFacturas(VAT_LEDGER_LAW, history, observations, (factura, records) =>
+      differs(
+        `Factura ${factura.id}`,
+        VAT_LEDGER_LAW,
+        records.filter((record) => record.kind === '"2"').map((record) => record.fields[6]),
+        expected[history.facturas.indexOf(factura)],
+        "a VAT record does not hold the ledger constant",
+      ),
+    ),
+  calibrations: [
+    {
+      name: "a VAT record with another ledger constant",
+      law: VAT_LEDGER_LAW,
+      history: { constructed: "several rates, one of them 0 %" },
+      corrupt: (trace) =>
+        trace.map((observation) => {
+          const value = observation.value as TExport;
+          return { ...observation, value: { ...value, file: value.file.replace(",0500,", ",0400,") } };
+        }),
+    },
+  ],
+});
 
 oracleProperty({
   id: "accounting-export-amounts",

@@ -31,7 +31,9 @@ finished or waits on a lock, and the outcome must be the one of either order.
 
 Limits. The accepted numbers are tried with the date of the next Albarán, the one the UI offers. Invoiced Albaranes, the
 Líneas and their quantities, the printed PDF and the number the create form shows are not observed. A refusal is not
-told apart by its message. The sequence behind the id, which only inserts without a number use, is not observed.
+told apart by its message. The sequence behind the id, which only inserts without a number use, is not observed: the
+router passes an id to every insert, so restartDeliveryNoteIdSequence, which a gap fill calls, changes no number it
+returns (decided, 2026-12-16).
 */
 import { isDeepStrictEqual } from "node:util";
 
@@ -781,7 +783,9 @@ const dates = oracle({
   authority:
     'src/db/functions/delivery-note.ts: "Only new dates are checked, the migrated Albaranes are not always in order", ' +
     'src/messages/delivery-note.ts: "La fecha no puede ser anterior a la del Albarán".',
-  limits: "No imported Albarán is dated after today.",
+  limits:
+    "An imported Albarán dated after today blocks new Albaranes until its day comes or an admin changes its day, " +
+    "as it does today (existing behavior).",
   imports: "any order",
   fields: ["outcomes", "notes"],
   histories: {
