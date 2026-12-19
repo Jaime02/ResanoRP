@@ -13,7 +13,7 @@ const percentageSchema = requiredDecimalSchema(2).refine((value) => Number(value
 export const partPriceEstimatorSchema = z.object({
   coatingCost: priceSchema.nullable(),
   machinePricePerHour: positiveQuantitySchema,
-  machineSetupTimeMinutes: positiveQuantitySchema,
+  machineSetupTimeMinutes: positiveQuantitySchema.nullable(),
   materialCost: priceSchema.nullable(),
   materialId: nullableIdSchema,
   partId: requiredIdSchema,

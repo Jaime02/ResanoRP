@@ -38,6 +38,7 @@ import {
 } from "@/lib/test-ids";
 import { INACTIVE_MATERIAL_DELETED_MESSAGE } from "@/messages/material";
 import {
+  ESTIMATOR_MACHINE_SETUP_LABEL,
   SAVE_NEW_PRICE_LABEL,
   SAVE_PENDING_PRICE_LABEL,
   SELECT_MATERIAL_MESSAGE,
@@ -243,9 +244,10 @@ for (const part of activeParts.filter((activePart) =>
       await expect(formEstimator.locator("label:text-is('Recubrimiento')")).toBeVisible();
     });
 
-    await test.step("unexpected and transport percentages are not required", async () => {
+    await test.step("unexpected, transport and machine setup times are not required", async () => {
       await expect(formEstimator.locator("label:text-is('Imprevistos') svg")).toHaveCount(0);
       await expect(formEstimator.locator("label:text-is('Transporte') svg")).toHaveCount(0);
+      await expect(formEstimator.locator(`label:text-is('${ESTIMATOR_MACHINE_SETUP_LABEL}') svg`)).toHaveCount(0);
       await expect(formEstimator.locator("label:text-is('Desperdicio') svg")).toHaveCount(1);
     });
 
@@ -414,6 +416,25 @@ for (const part of activeParts.filter((activePart) =>
       await (basePrice === null
         ? expect(formEstimator.getByTestId(BUTTON_SUBMIT_TEST_ID)).toBeDisabled()
         : expect(formEstimator.getByTestId(BUTTON_SUBMIT_TEST_ID)).toBeEnabled());
+    });
+
+    await test.step("an empty machine setup time is saved as empty, and the setup is not counted", async () => {
+      const inputSetupTime = page.locator(`#${INPUT_ESTIMATOR_SETUP_TIME_TEST_ID}`);
+      await inputSetupTime.clear();
+      await inputSetupTime.blur();
+      await expect.poll(async () => (await getPartPriceEstimatorByPartId(part.id))?.machineSetupTimeMinutes).toBeNull();
+      await expectSalePriceRow(
+        "10",
+        10,
+        { ...values, machineSetupTimeMinutes: null, transportPercentage: null, unexpectedPercentage: null },
+        estimatorMaterial,
+      );
+
+      await inputSetupTime.pressSequentially(String(estimator.machineSetupTimeMinutes));
+      await inputSetupTime.blur();
+      await expect
+        .poll(async () => (await getPartPriceEstimatorByPartId(part.id))?.machineSetupTimeMinutes)
+        .toBe(estimator.machineSetupTimeMinutes);
     });
 
     await test.step("the sale prices are recalculated when the percentages change", async () => {

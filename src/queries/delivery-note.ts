@@ -32,6 +32,23 @@ export function useQueryNextDeliveryNoteId({ skip = false }: { skip?: boolean } 
   return (maxIdData?.at(0)?.maxId ?? 0) + 1;
 }
 
+// The day of the Albarán after a number, also of the numbers no day fits, which the gaps leave out
+export function useQueryDeliveryDateAfter({ id, skip = false }: { id: number | undefined; skip?: boolean }): {
+  data: Date | undefined;
+  isLoading: boolean;
+} {
+  const { data, isLoading } = useLiveQuery((q) => {
+    if (skip || id === undefined) return undefined;
+    return q
+      .from({ deliveryNote: deliveryNoteCollection })
+      .where(({ deliveryNote }) => gt(deliveryNote.id, id))
+      .orderBy(({ deliveryNote }) => deliveryNote.id, "asc")
+      .limit(1)
+      .select(({ deliveryNote }) => ({ deliveryDate: deliveryNote.deliveryDate }));
+  });
+  return { data: data?.at(0)?.deliveryDate, isLoading };
+}
+
 export function useQueryDeliveryNoteGaps(): { data: Array<TDeliveryNoteGap>; isLoading: boolean } {
   const { data: configuration, isLoading: isLoadingConfiguration } = useQueryConfiguration();
   const lastImportedDeliveryNoteId = configuration?.lastImportedDeliveryNoteId ?? null;

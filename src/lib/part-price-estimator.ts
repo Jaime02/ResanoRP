@@ -123,13 +123,12 @@ function getEstimatorOthersCost(values: EstimatorValues) {
 
 export function getEstimation(values: EstimatorValues, material: EstimatorMaterial | undefined, quantity: number) {
   const materialCost = getEstimatorMaterialCost(values, material);
-  const machineSetupTimeMinutes = toNumber(values.machineSetupTimeMinutes);
+  const machineSetupTimeMinutes = toNumber(values.machineSetupTimeMinutes) ?? 0;
   const partsPerHour = toNumber(values.partsPerHour);
   const machinePricePerHour = toNumber(values.machinePricePerHour);
   const unexpectedPercentage = toNumber(values.unexpectedPercentage) ?? 0;
   const transportPercentage = toNumber(values.transportPercentage) ?? 0;
   const productionCost =
-    machineSetupTimeMinutes === null ||
     partsPerHour === null ||
     partsPerHour <= 0 ||
     machinePricePerHour === null ||

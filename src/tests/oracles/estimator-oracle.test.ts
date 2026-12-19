@@ -9,6 +9,8 @@ getEstimation(values, undefined, 10) // → materialCost null and basePrice null
 getEstimation({ ...values, coatingCost: "9".repeat(15) }, material, 10).basePrice // → a finite number
 getEstimation({ ...values, partLength: "1" + "0".repeat(14) }, material, 10).basePrice // → a finite number
 getEstimation({ ...values, unexpectedPercentage: "100" }, material, 10).basePrice // → null
+getEstimation({ ...values, partsPerHour: 0 }, material, 10).basePrice // → null
+getEstimation(values, material, 0).basePrice // → null
 ```
 
 The schema takes decimal texts of at most `MAX_DECIMAL_LENGTH` characters, which keep every product of the estimate's
@@ -27,11 +29,19 @@ part length, or two costs, every amount is finite. The two finite properties bel
 No price without contingency left: from 100 % of contingency on, there is no production cost or base price, while the
 material and other costs stay. The form shows the estimate while it is typed, before the schema refuses the value.
 
+No price without a machine: with the parts per hour or the machine price missing, or with parts per hour or a quantity
+of zero or less, there is no production cost or base price, while the material and other costs stay. The form shows the
+estimate while these are typed, before the schema refuses them.
+
+An empty setup time is no setup: with the machine setup time emptied, the production cost and base price are those of
+the estimate with zero setup minutes, while the material and other costs stay.
+
 The model computes the three terms from the history's numbers; the shape of each name is written beside it. The driver
 also asks the form's schema, so that no history leaves its domain.
 
-Limits: values the schema refuses are not run, such as a missing part length or quantity while the form is being typed,
-or a percentage above 99, but for a contingency of 100 % or more. Negative percentages, lengths and costs are accepted by the schema and by this law. The
+Limits: values the schema refuses are not run, such as a missing part length while the form is being typed, or a
+percentage above 99, but for a contingency of 100 % or more and for the machine fields above. A setup time or machine
+price of zero or less is not owned, nor is a quantity that is not a number. Negative percentages, lengths and costs are accepted by the schema and by this law. The
 saved, rounded price (`roundPrice`) is not owned, and `getEstimation` called directly with a longer text can still return
 Infinity.
 */
@@ -220,6 +230,35 @@ const observeEstimate = (
   ...getEstimation(values, material, quantity),
 });
 
+// The estimate must hold the model's amounts, which have no production cost or base price
+function checkEstimate(
+  [{ value }]: ReadonlyArray<{ value: unknown }>,
+  expected: Record<Exclude<keyof TObservedEstimate, "isAccepted">, number | null>,
+  law: string,
+  reason: string,
+): Verdict {
+  if (typeof value === "string") return violation("estimate", value, law);
+  const { isAccepted: _isAccepted, ...estimate } = value as TObservedEstimate;
+  const wrong = (Object.keys(expected) as Array<keyof typeof expected>).find(
+    (amount) => !isSameAmount(estimate[amount], expected[amount]),
+  );
+  return wrong === undefined
+    ? pass
+    : violation("estimate", `${wrong} is not what is ${reason}`, law, { actual: estimate, expected });
+}
+
+const showPrice = (trace: ReadonlyArray<{ checkpoint: string; value: unknown }>) =>
+  trace.map((observation) => ({
+    ...observation,
+    value: { ...(observation.value as TObservedEstimate), basePrice: 1 },
+  }));
+
+const noPrice = (trace: ReadonlyArray<{ checkpoint: string; value: unknown }>) =>
+  trace.map((observation) => ({
+    ...observation,
+    value: { ...(observation.value as TObservedEstimate), basePrice: null, productionCost: null },
+  }));
+
 const BASE: THistory = {
   quantity: 10,
   partsPerHour: 60,
@@ -406,29 +445,169 @@ oracleProperty({
         observeEstimate(getValues(withContingency(history)), getMaterial(history.base), history.base.quantity),
       ),
     ),
-  check: (_history, [{ value }], expected): Verdict => {
-    if (typeof value === "string") return violation("estimate", value, OVER_LAW);
-    const { isAccepted: _isAccepted, ...estimate } = value as TObservedEstimate;
-    const wrong = (Object.keys(expected) as Array<keyof typeof expected>).find(
-      (amount) => !isSameAmount(estimate[amount], expected[amount]),
-    );
-    return wrong === undefined
-      ? pass
-      : violation("estimate", `${wrong} is not what is left without contingency`, OVER_LAW, {
-          actual: estimate,
-          expected,
-        });
-  },
+  check: (_history, trace, expected) => checkEstimate(trace, expected, OVER_LAW, "left without contingency"),
   calibrations: [
     {
       name: "a price shown",
       law: OVER_LAW,
       history: { constructed: "100 %" },
-      corrupt: (trace) =>
-        trace.map((observation) => ({
-          ...observation,
-          value: { ...(observation.value as TObservedEstimate), basePrice: 1 },
-        })),
+      corrupt: showPrice,
+    },
+  ],
+});
+
+// ---- No price without a machine
+
+type TMachineFault =
+  | "parts per hour missing"
+  | "machine price missing"
+  | "parts per hour not above zero"
+  | "quantity not above zero";
+
+interface TMachineHistory {
+  base: THistory;
+  fault: TMachineFault;
+  // Zero or less, for the two faults that are a number
+  notAboveZero: number;
+}
+
+const MACHINE_LAW = "estimator-no-price-without-machine";
+
+const getMachineEstimate = ({ base, fault, notAboveZero }: TMachineHistory) => {
+  const values = getValues(base);
+  const faulted: Record<TMachineFault, { values: EstimatorValues; quantity: number }> = {
+    "parts per hour missing": { values: { ...values, partsPerHour: null }, quantity: base.quantity },
+    "machine price missing": { values: { ...values, machinePricePerHour: null }, quantity: base.quantity },
+    "parts per hour not above zero": { values: { ...values, partsPerHour: notAboveZero }, quantity: base.quantity },
+    "quantity not above zero": { values, quantity: notAboveZero },
+  };
+  return observeEstimate(faulted[fault].values, getMaterial(base), faulted[fault].quantity);
+};
+
+oracleProperty({
+  id: MACHINE_LAW,
+  law: {
+    statement:
+      "For every estimate with the parts per hour or the machine price missing, or with parts per hour or a quantity of " +
+      "zero or less, there is no production cost or base price, and the material and other costs stay.",
+    authority: "Decision by Jaime Resano (GitHub Jaime02), 2026-12-19: the price stays empty.",
+    limits:
+      "One machine field at a time, with the other fields ordinary. Zero or less goes down to -1000 and includes 0. A " +
+      "machine price of zero or less, and a quantity that is not a number, are not owned.",
+  },
+  owns: ["src/lib/part-price-estimator.ts#getEstimation"],
+  histories: {
+    arbitrary: fc.record({
+      base: historyArbitrary,
+      fault: fc.constantFrom<TMachineFault>(
+        "parts per hour missing",
+        "machine price missing",
+        "parts per hour not above zero",
+        "quantity not above zero",
+      ),
+      notAboveZero: fc.integer({ min: -1000, max: 0 }),
+    }),
+    states: [
+      "parts per hour missing",
+      "machine price missing",
+      "parts per hour not above zero",
+      "quantity not above zero",
+    ],
+    runs: 50,
+    fixedSeeds: [20261212],
+    constructed: [
+      {
+        name: "no parts per hour",
+        enters: ["parts per hour missing"],
+        build: (): TMachineHistory => ({ base: BASE, fault: "parts per hour missing", notAboveZero: 0 }),
+      },
+      {
+        name: "no machine price",
+        enters: ["machine price missing"],
+        build: (): TMachineHistory => ({ base: BASE, fault: "machine price missing", notAboveZero: 0 }),
+      },
+      {
+        name: "0 parts per hour",
+        enters: ["parts per hour not above zero"],
+        build: (): TMachineHistory => ({ base: BASE, fault: "parts per hour not above zero", notAboveZero: 0 }),
+      },
+      {
+        name: "-1 parts per hour",
+        enters: ["parts per hour not above zero"],
+        build: (): TMachineHistory => ({ base: BASE, fault: "parts per hour not above zero", notAboveZero: -1 }),
+      },
+      {
+        name: "a quantity of 0",
+        enters: ["quantity not above zero"],
+        build: (): TMachineHistory => ({ base: BASE, fault: "quantity not above zero", notAboveZero: 0 }),
+      },
+      {
+        name: "a quantity of -1",
+        enters: ["quantity not above zero"],
+        build: (): TMachineHistory => ({ base: BASE, fault: "quantity not above zero", notAboveZero: -1 }),
+      },
+    ],
+  },
+  model: ({ base }: TMachineHistory) => ({ ...model(base), productionCost: null, basePrice: null }),
+  reached: ({ fault }) => [fault],
+  driver: (history: TMachineHistory, observe: (checkpoint: string, value: unknown) => void) =>
+    observe(
+      "estimate",
+      attempt(() => getMachineEstimate(history)),
+    ),
+  check: (_history, trace, expected) => checkEstimate(trace, expected, MACHINE_LAW, "left without a machine"),
+  calibrations: [
+    {
+      name: "a price shown",
+      law: MACHINE_LAW,
+      history: { constructed: "0 parts per hour" },
+      corrupt: showPrice,
+    },
+  ],
+});
+
+// ---- Empty setup time
+
+const SETUP_LAW = "estimator-empty-setup-is-zero";
+
+oracleProperty({
+  id: SETUP_LAW,
+  law: {
+    statement:
+      "For every estimate with the machine setup time emptied, the production cost and base price are those of the same " +
+      "estimate with zero setup minutes, and the material and other costs stay.",
+    authority:
+      "Decision by Jaime Resano (GitHub Jaime02), 2026-12-19: an empty machine setup time counts as zero minutes.",
+    limits: "Only the setup time is emptied. A setup time of zero or less is not owned.",
+  },
+  owns: ["src/lib/part-price-estimator.ts#getEstimation"],
+  histories: {
+    arbitrary: historyArbitrary,
+    states: ["setup time emptied"],
+    runs: 50,
+    fixedSeeds: [20261212],
+    constructed: [{ name: "no setup time", enters: ["setup time emptied"], build: based({}) }],
+  },
+  model: (history: THistory) => model({ ...history, machineSetupTimeMinutes: 0 }),
+  reached: () => ["setup time emptied"],
+  driver: (history: THistory, observe: (checkpoint: string, value: unknown) => void) =>
+    observe(
+      "estimate",
+      attempt(() =>
+        observeEstimate(
+          { ...getValues(history), machineSetupTimeMinutes: null },
+          getMaterial(history),
+          history.quantity,
+        ),
+      ),
+    ),
+  check: (_history, trace, expected) => checkEstimate(trace, expected, SETUP_LAW, "left with an empty setup time"),
+  calibrations: [
+    {
+      name: "an empty setup time with no price",
+      law: SETUP_LAW,
+      history: { constructed: "no setup time" },
+      corrupt: noPrice,
     },
   ],
 });

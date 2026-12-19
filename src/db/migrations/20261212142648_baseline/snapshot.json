@@ -4641,7 +4641,7 @@
       "name": "machineSetupTimeMinutes",
       "type": "integer",
       "typeSchema": null,
-      "notNull": true,
+      "notNull": false,
       "dimensions": 0,
       "default": null,
       "generated": null,

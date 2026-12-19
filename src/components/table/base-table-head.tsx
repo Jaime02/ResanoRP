@@ -40,7 +40,7 @@ export default function BaseTableHead<TRow extends TBaseModel = TBaseModel>({
   };
 
   return (
-    <TableHead className="sticky top-0 z-20 bg-background shadow-[0_1px_0_var(--color-border)]">
+    <TableHead className="sticky top-0 z-20 bg-background shadow-[0_1px_0_var(--color-border)] [&_tr]:border-b-0">
       {table.getHeaderGroups().map((headerGroup) => (
         <TableRow key={headerGroup.id}>
           {headerGroup.headers.map((header, i: number) => {

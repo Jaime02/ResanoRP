@@ -8,8 +8,8 @@ import { useToday } from "@/lib/use-now";
 import { DELIVERY_NOTE_CREATED_MESSAGE, DELIVERY_NOTE_EDITED_MESSAGE } from "@/messages/delivery-note";
 import type { TDeliveryNote } from "@/queries/delivery-note";
 import {
+  useQueryDeliveryDateAfter,
   useQueryDeliveryNoteById,
-  useQueryDeliveryNoteGaps,
   useQueryNextDeliveryNoteId,
 } from "@/queries/delivery-note";
 import { createDeliveryNoteSchema, updateDeliveryNoteSchema } from "@/schemas/delivery-note";
@@ -70,11 +70,13 @@ export default function useDeliveryNoteForm({
 
   const isFillingGap = formMode === FormMode.Create && fillDeliveryNoteGapId !== undefined;
   const nextDeliveryNoteId = useQueryNextDeliveryNoteId({ skip: formMode !== FormMode.Create || isFillingGap });
-  const { data: deliveryNoteGaps, isLoading: isLoadingDeliveryNoteGaps } = useQueryDeliveryNoteGaps();
-  // The latest day the Albarán of the gap can have
-  const gapNextDeliveryDate = deliveryNoteGaps.find(
-    (deliveryNoteGap) => deliveryNoteGap.id === fillDeliveryNoteGapId,
-  )?.nextDeliveryDate;
+  // The latest day the Albarán of the gap can have, as getDeliveryNoteGaps caps it
+  const { data: nextDeliveryNoteDate, isLoading: isLoadingNextDeliveryNoteDate } = useQueryDeliveryDateAfter({
+    id: fillDeliveryNoteGapId,
+    skip: !isFillingGap,
+  });
+  const gapNextDeliveryDate =
+    today !== null && nextDeliveryNoteDate !== undefined && today < nextDeliveryNoteDate ? today : nextDeliveryNoteDate;
 
   const defaultValues = {
     clientId: formMode === FormMode.Create ? defaultDeliveryNoteFormData.clientId : (deliveryNote?.clientId ?? null),
@@ -132,8 +134,8 @@ export default function useDeliveryNoteForm({
   }, [form, nextDeliveryNoteId, isIdEmpty]);
 
   const isSubmitting = useSelector(form.store, (state) => state.isSubmitting);
-  // The date of a gap arrives with the gaps, and resetting the form to it would wipe what the user already filled in
-  const isLoading = isLoadingDeliveryNote || isSubmitting || (isFillingGap && isLoadingDeliveryNoteGaps);
+  // The date of a gap arrives later, and resetting the form to it would wipe what the user already filled in
+  const isLoading = isLoadingDeliveryNote || isSubmitting || (isFillingGap && isLoadingNextDeliveryNoteDate);
 
   return {
     deliveryNote,

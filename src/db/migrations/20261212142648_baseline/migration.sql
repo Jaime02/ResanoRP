@@ -195,7 +195,7 @@ CREATE TABLE "part_price" (
 CREATE TABLE "part_price_estimator" (
 	"coatingCost" numeric,
 	"machinePricePerHour" integer NOT NULL,
-	"machineSetupTimeMinutes" integer NOT NULL,
+	"machineSetupTimeMinutes" integer,
 	"materialCost" numeric,
 	"materialId" integer,
 	"partId" integer PRIMARY KEY,

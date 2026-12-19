@@ -189,9 +189,9 @@ tests cover parts of these.
 
 ## TODO
 
-- [ ] Cap the maximum length of every field (decided by Jaime Resano, 2026-12-14). Until then
-      `estimator-finite-combined` in `estimator-oracle.test.ts` stays red: a number about 300 digits long makes the
-      price estimate infinite.
+- [x] Cap the maximum length of every field (decided by Jaime Resano, 2026-12-14). Decimal texts are capped at
+      `MAX_DECIMAL_LENGTH` (15) in `src/schemas/index.ts`, and `estimator-finite-combined` passes. Free-text fields are
+      not capped.
 - [ ] Open items from the review of 2026-12-14, moved here from the review ledger on 2026-12-15. Each finding's
       ledger status is in brackets only where it differs.
 

@@ -532,7 +532,7 @@ export const dbTablePartPrice = pgTable(
 export const dbTablePartPriceEstimator = pgTable("part_price_estimator", {
   coatingCost: numeric("coatingCost"),
   machinePricePerHour: integer("machinePricePerHour").notNull(),
-  machineSetupTimeMinutes: integer("machineSetupTimeMinutes").notNull(),
+  machineSetupTimeMinutes: integer("machineSetupTimeMinutes"),
   materialCost: numeric("materialCost"),
   materialId: integer("materialId").references(() => dbTableMaterial.id),
   partId: integer("partId")

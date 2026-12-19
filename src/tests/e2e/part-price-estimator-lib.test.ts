@@ -139,8 +139,12 @@ test("the part price estimator library", async () => {
     expect(getEstimation({ ...baseValues, partsPerHour: 0 }, undefined, 10).basePrice).toBeNull();
     expect(getEstimation({ ...baseValues, partsPerHour: null }, undefined, 10).basePrice).toBeNull();
     expect(getEstimation({ ...baseValues, machinePricePerHour: null }, undefined, 10).basePrice).toBeNull();
-    expect(getEstimation({ ...baseValues, machineSetupTimeMinutes: null }, undefined, 10).basePrice).toBeNull();
     expect(getEstimation(baseValues, undefined, 0).basePrice).toBeNull();
+
+    // An empty machine setup time is a setup of no time
+    expect(getEstimation({ ...baseValues, machineSetupTimeMinutes: null }, undefined, 10)).toEqual(
+      getEstimation({ ...baseValues, machineSetupTimeMinutes: 0 }, undefined, 10),
+    );
   });
 
   await test.step("roundPrice keeps three decimals", () => {
@@ -166,10 +170,14 @@ test("the part price estimator library", async () => {
     };
 
     expect(partPriceEstimatorSchema.safeParse(validEstimator).success).toBe(true);
-    // The unexpected and transport percentages are not required
+    // The unexpected and transport percentages and the machine setup time are not required
     expect(
-      partPriceEstimatorSchema.safeParse({ ...validEstimator, transportPercentage: null, unexpectedPercentage: null })
-        .success,
+      partPriceEstimatorSchema.safeParse({
+        ...validEstimator,
+        machineSetupTimeMinutes: null,
+        transportPercentage: null,
+        unexpectedPercentage: null,
+      }).success,
     ).toBe(true);
     // ...but the waste percentage is
     expect(partPriceEstimatorSchema.safeParse({ ...validEstimator, wastePercentage: "" }).success).toBe(false);
