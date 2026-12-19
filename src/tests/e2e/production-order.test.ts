@@ -1001,6 +1001,9 @@ test("filter production orders by the reference, dimension and raw material of t
         overflows: element.scrollWidth > element.clientWidth,
         fadeLeft: getComputedStyle(element, "::before").getPropertyValue("--fade-left"),
       }));
+    // The headers of the empty table fit with no spare width, which fonts that are a few pixels wider take away
+    const viewport = page.viewportSize()!;
+    await page.setViewportSize({ ...viewport, width: viewport.width + 200 });
     await getTableRows(tableProductionOrders).first().hover();
     await page.mouse.wheel(10_000, 0);
     await popoverMaterialFilters.getByTestId(POPOVER_TRIGGER_TEST_ID).click();
@@ -1008,6 +1011,7 @@ test("filter production orders by the reference, dimension and raw material of t
     await inputWidth.pressSequentially("0");
     await expect(getTableNoDataRow(tableProductionOrders)).toBeVisible();
     await expect.poll(getScroll).toEqual({ overflows: false, fadeLeft: "0px" });
+    await page.setViewportSize(viewport);
     await clearMaterialFilters();
   });
 
