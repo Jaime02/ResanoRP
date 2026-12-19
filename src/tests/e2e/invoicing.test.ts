@@ -663,6 +663,15 @@ test("the pending delivery notes are paged without keeping the page in the url",
       })),
     )
     .returning();
+  // Only the Albaranes with lines are listed, as the ones without any are not invoiced
+  await db.insert(dbTableDeliveryNoteLine).values(
+    newDeliveryNotes.map((deliveryNote) => ({
+      deliveryNoteId: deliveryNote.id,
+      description: "Línea de prueba",
+      quantity: 1,
+      vatPercentage: 21,
+    })),
+  );
   const pendingDeliveryNotes = [
     ...[...mockPendingDeliveryNotes].sort((a, b) => a.deliveryDate.getTime() - b.deliveryDate.getTime()),
     ...newDeliveryNotes,

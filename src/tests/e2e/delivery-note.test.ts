@@ -106,14 +106,7 @@ import {
   closeDialogKeepingItsContents,
   openAndConfirmAlertDialog,
 } from "@/tests/utils/components/alert-dialog";
-import {
-  assertComboboxOptionTexts,
-  assertComboboxValue,
-  closeCombobox,
-  getClearComboboxButton,
-  openCombobox,
-  selectComboboxOption,
-} from "@/tests/utils/components/combobox";
+import { assertComboboxValue, getClearComboboxButton, selectComboboxOption } from "@/tests/utils/components/combobox";
 import { getDateInputValue, selectDateInputDate } from "@/tests/utils/components/date-input";
 import {
   InputElementType,
@@ -599,22 +592,28 @@ test("manage the delivery notes", { annotation: TestAnnotations.ResetTags }, asy
       (mockDeliveryMethod) =>
         mockDeliveryMethod.deletedAt === null && mockDeliveryMethod.id !== editedDeliveryNote.deliveryMethodId,
     )!;
-    await workflowOpenEditDeliveryNote(page, editedDeliveryNote.id);
-    await expect(
-      getFormInputByLabel(dialogCreateEditDeliveryNote, DATE_LABEL, InputElementType.Date).getByTestId(
-        POPOVER_TRIGGER_TEST_ID,
-      ),
-    ).toBeDisabled();
-    await selectComboboxOption(
-      page,
-      getFormInputByLabel(dialogCreateEditDeliveryNote, DELIVERY_METHOD_LABEL, InputElementType.Combobox),
-      otherDeliveryMethod.name,
-      String(otherDeliveryMethod.id),
+    const editDeliveryMethod = async (deliveryMethod: typeof otherDeliveryMethod) => {
+      await workflowOpenEditDeliveryNote(page, editedDeliveryNote.id);
+      await expect(
+        getFormInputByLabel(dialogCreateEditDeliveryNote, DATE_LABEL, InputElementType.Date).getByTestId(
+          POPOVER_TRIGGER_TEST_ID,
+        ),
+      ).toBeDisabled();
+      await selectComboboxOption(
+        page,
+        getFormInputByLabel(dialogCreateEditDeliveryNote, DELIVERY_METHOD_LABEL, InputElementType.Combobox),
+        deliveryMethod.name,
+        String(deliveryMethod.id),
+      );
+      await dialogCreateEditDeliveryNote.getByTestId(BUTTON_SUBMIT_TEST_ID).click();
+      await expectSingleSuccessToast(page, DELIVERY_NOTE_EDITED_MESSAGE);
+      expect((await getDeliveryNote({ id: editedDeliveryNote.id }))!.deliveryMethodId).toBe(deliveryMethod.id);
+    };
+    await editDeliveryMethod(otherDeliveryMethod);
+    // The next steps expect the Albarán as it is in the mock data
+    await editDeliveryMethod(
+      mockDeliveryMethods.find((mockDeliveryMethod) => mockDeliveryMethod.id === editedDeliveryNote.deliveryMethodId)!,
     );
-    await dialogCreateEditDeliveryNote.getByTestId(BUTTON_SUBMIT_TEST_ID).click();
-    await expectSingleSuccessToast(page, DELIVERY_NOTE_EDITED_MESSAGE);
-    expect((await getDeliveryNote({ id: editedDeliveryNote.id }))!.deliveryMethodId).toBe(otherDeliveryMethod.id);
-
     await setUserMode(page, UserMode.Admin);
   });
 
@@ -1794,14 +1793,11 @@ test("the numbering of the Albaranes shows its gaps, which are filled keeping th
     await workflowDeleteDeliveryNote(page, nextDeliveryNote.id);
     const followingDeliveryNote = mockDeliveryNotes.find((current) => current.id === nextDeliveryNote.id + 1)!;
     expect(startOfAppDay(followingDeliveryNote.deliveryDate) < startOfAppDay(previousDeliveryDate)).toBe(true);
-    const gapLabels = [DELIVERY_NOTE_GAP_LABEL(gapDeliveryNote.id), DELIVERY_NOTE_GAP_LABEL(nextDeliveryNote.id)];
-    await expect(linksGap).toHaveText(gapLabels);
+    await expect(cardGapsWarning).toHaveCount(0);
 
     await workflowOpenCreateDeliveryNoteForClient(page, gapClient);
-    await expect(linksGap).toHaveText(gapLabels);
-    await openCombobox(comboboxDeliveryNoteGap);
-    await assertComboboxOptionTexts(page, gapLabels);
-    await closeCombobox(page);
+    await expect(comboboxDeliveryNoteGap).toHaveCount(0);
+    await expect(cardGapsWarning).toHaveCount(0);
 
     for (const deliveryNoteId of [gapDeliveryNote.id, nextDeliveryNote.id]) {
       await page.goto(getFillGapUrl(deliveryNoteId));
@@ -1854,10 +1850,7 @@ test("the numbering of the Albaranes shows its gaps, which are filled keeping th
     await expectSingleSuccessToast(page, DELIVERY_NOTE_CREATED_MESSAGE);
     expect(isSameAppDay((await getDeliveryNote({ id: sameDayGapId }))!.deliveryDate, lastDeliveryDate)).toBe(true);
     await closeDialog(dialogCreateEditDeliveryNote);
-    await expect(linksGap).toHaveText([
-      DELIVERY_NOTE_GAP_LABEL(gapDeliveryNote.id),
-      DELIVERY_NOTE_GAP_LABEL(nextDeliveryNote.id),
-    ]);
+    await expect(cardGapsWarning).toHaveCount(0);
   });
 
   await test.step("the numbers before the first Albarán are not gaps, and can not be filled", async () => {

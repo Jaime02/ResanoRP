@@ -51,8 +51,12 @@ class PartPrice:
 
 
 @dataclass
-class Material:
-    id: int
+class BaseMaterial:
     width: int
     shapeId: int
     rawMaterialId: int
+
+
+@dataclass(kw_only=True)
+class Material(BaseMaterial):
+    id: int

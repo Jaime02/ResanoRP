@@ -1,7 +1,16 @@
 from . import OldRefToNewId
 from .connections import fetch_id, get_postgres_cursor
 from .models import Material
-from .secrets import CONFIGURATION, DELIVERY_METHODS, MATERIAL_WIDTHS, PRINTERS, RENAMED_RAW_MATERIALS, SHAPES, USERS
+from .secrets import (
+    CONFIGURATION,
+    DELIVERY_METHODS,
+    PRINTERS,
+    RENAMED_RAW_MATERIALS,
+    SEED_OTHER_MATERIALS,
+    SEED_ROUND_MATERIAL_WIDTHS,
+    SHAPES,
+    USERS,
+)
 
 
 def seed_configuration():
@@ -68,16 +77,21 @@ def seed_materials(migrated_raw_materials: OldRefToNewId) -> list[Material]:
             for quality, raw_material_id in migrated_raw_materials.items()
         }
         for name, raw_material_id in raw_material_ids_by_name.items():
-            for width in MATERIAL_WIDTHS.get(name, []):
-                cursor.execute(
-                    'INSERT INTO material ("width", "shapeId", "rawMaterialId") VALUES (%s, %s, %s) RETURNING id',
-                    (width, 1, raw_material_id),
-                )
-                material = Material(
-                    id=fetch_id(cursor),
-                    width=width,
-                    shapeId=1,
-                    rawMaterialId=raw_material_id,
-                )
-                materials.append(material)
+            for width in SEED_ROUND_MATERIAL_WIDTHS.get(name, []):
+                materials.append(insert_material(cursor, width, 1, raw_material_id))
+        for material in SEED_OTHER_MATERIALS:
+            materials.append(insert_material(cursor, material.width, material.shapeId, material.rawMaterialId))
     return materials
+
+
+def insert_material(cursor, width: int, shape_id: int, raw_material_id: int) -> Material:
+    cursor.execute(
+        'INSERT INTO material ("width", "shapeId", "rawMaterialId") VALUES (%s, %s, %s) RETURNING id',
+        (width, shape_id, raw_material_id),
+    )
+    return Material(
+        id=fetch_id(cursor),
+        width=width,
+        shapeId=shape_id,
+        rawMaterialId=raw_material_id,
+    )

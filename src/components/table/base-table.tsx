@@ -9,10 +9,11 @@ import { baseTableFeatures, isCellEditable } from "@/components/table/column-hel
 import { CustomFiltersContext } from "@/components/table/custom-filters-context";
 import EditableCell from "@/components/table/editable-cell";
 import expanderCustomFiltersColumn, { EXPANDER_COLUMN_ID } from "@/components/table/expander-custom-filters-column";
+import { getHeaderControls } from "@/components/table/header-controls";
 import NoDataRow from "@/components/table/no-data-row";
 import type { TOnRadioSelectedRowChange } from "@/components/table/radio-column";
 import radioColumn from "@/components/table/radio-column";
-import { TABLE_HEADER_HEIGHT_PX, TABLE_ROW_HEIGHT_PX } from "@/components/table/row-height";
+import { TABLE_ROW_HEIGHT_PX } from "@/components/table/row-height";
 import SkeletonRow from "@/components/table/skeleton-row";
 import VirtualizedRows from "@/components/table/virtualized-rows";
 import { Button } from "@/components/ui/button";
@@ -257,11 +258,15 @@ export default function BaseTable<TRow extends TBaseModel, TState extends TTable
   );
   const scrollRowsCount = state?.pagination?.pageSize ?? 10;
   const loadingRowsCount = skeletonRowsCount ?? scrollRowsCount;
+  const hasHeaderControls = table.getAllLeafColumns().some((column) => {
+    const { canBeFiltered, canBeSorted } = getHeaderControls(column);
+    return canBeFiltered || canBeSorted;
+  });
   // Leaves the subrows out, unlike a page, so that the height stays the same however many rows have one
   const unpaginatedMaxHeight =
     visibleRowsCount === undefined
       ? "none"
-      : `calc(var(--header-height, ${TABLE_HEADER_HEIGHT_PX}px) + var(--row-height) * ${visibleRowsCount})`;
+      : `calc(var(--header-height, var(--header-height-fallback)) + var(--row-height) * ${visibleRowsCount})`;
 
   useLayoutEffect(() => {
     // Centered tables re-center as they resize, so the left edge is held in place during the drag to keep the
@@ -452,6 +457,10 @@ export default function BaseTable<TRow extends TBaseModel, TState extends TTable
       className={cn("flex w-fit max-w-full flex-col items-stretch gap-2", className)}
       style={Object.fromEntries([
         ["--row-height", `${TABLE_ROW_HEIGHT_PX}px`],
+        [
+          "--header-height-fallback",
+          hasHeaderControls ? "var(--header-height-with-controls)" : "var(--header-height-plain)",
+        ],
         ["--scroll-rows", String(scrollRowsCount)],
         ...(state?.pagination === null ? [["--scroll-max-height", unpaginatedMaxHeight]] : []),
       ])}

@@ -18,6 +18,7 @@ import { Button } from "@/components/ui/button";
 import ButtonLink from "@/components/ui/button-link";
 import { ModelActions } from "@/components/ui/model-actions";
 import type { useStageSellOrderLinesForm } from "@/form/hooks/use-stage-sell-order-lines";
+import { getSellOrderLineDescription } from "@/lib/sell-order-line";
 import {
   BUTTON_PRINT_TAG_TEST_ID,
   BUTTON_UNSTAGE_TEST_ID,
@@ -112,14 +113,10 @@ export function TableStagedOrderLine({
         id: PART_REFERENCE_TEST_ID,
         size: DEFAULT_REFERENCE_COLUMN_SIZE,
       }),
-      columnHelper.accessor(
-        (stagedPartRow) =>
-          stagedPartRow.lines[0].partReference?.part?.description ?? stagedPartRow.lines[0].description,
-        {
-          header: DESCRIPTION_LABEL,
-          size: DEFAULT_DESCRIPTION_COLUMN_SIZE,
-        },
-      ),
+      columnHelper.accessor((stagedPartRow) => getSellOrderLineDescription(stagedPartRow.lines[0]), {
+        header: DESCRIPTION_LABEL,
+        size: DEFAULT_DESCRIPTION_COLUMN_SIZE,
+      }),
       columnHelper.accessor("quantity", {
         header: QUANTITY_LABEL,
         id: "quantity",

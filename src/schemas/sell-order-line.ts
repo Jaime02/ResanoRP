@@ -71,3 +71,22 @@ const sellOrderLineFiltersSchema = z.array(
 
 const tableSellOrderLineStateSchema = tableStateSchema({ filtersSchema: sellOrderLineFiltersSchema });
 export type TTableSellOrderLineState = z.infer<typeof tableSellOrderLineStateSchema>;
+
+export enum PendingSellOrderLineFilter {
+  Description = "description",
+  Reference = "reference",
+  SellOrder = "clientReference",
+}
+
+const pendingSellOrderLineFiltersSchema = z.array(
+  z.discriminatedUnion("id", [
+    z.object({ id: z.literal(PendingSellOrderLineFilter.Description), value: z.string().nullable() }),
+    z.object({ id: z.literal(PendingSellOrderLineFilter.Reference), value: z.string().nullable() }),
+    z.object({ id: z.literal(PendingSellOrderLineFilter.SellOrder), value: z.string().nullable() }),
+  ]),
+);
+
+export const tablePendingSellOrderLineStateSchema = tableStateSchema({
+  filtersSchema: pendingSellOrderLineFiltersSchema,
+});
+export type TTablePendingSellOrderLineState = z.infer<typeof tablePendingSellOrderLineStateSchema>;

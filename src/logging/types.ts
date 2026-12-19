@@ -58,7 +58,7 @@ export const LogMessages = {
   liveQueriesPreloadFailed: "Failed to preload the live queries of a server render",
   materialCertificateReadFailed: "Error reading Material Certificate file",
   mutationError: "Error en la mutación",
-  notFoundRendered: "NotFound component rendered. This should not happen in production.",
+  notFoundRendered: "NotFound component rendered",
   partFolderNotFound: "Part folder does not exist",
   partTagReadFailed: "Error reading Part Tag file",
   partTagRendered: "Rendered a Part Tag",

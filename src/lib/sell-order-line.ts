@@ -24,6 +24,18 @@ import {
 import { ProductionOrderStatus } from "@/schemas/production-order";
 import { SellOrderLineStatus } from "@/schemas/sell-order-line";
 import type { TStatusDisplay } from "@/types";
+import type { BaseSellOrder } from "@/types/sell-order";
+
+export function getSellOrderReference(sellOrder: Pick<BaseSellOrder, "id" | "clientReference">) {
+  return sellOrder.clientReference ?? String(sellOrder.id);
+}
+
+export function getSellOrderLineDescription(line: {
+  description: string | null;
+  partReference?: { part?: { description: string } | null } | null;
+}) {
+  return line.partReference?.part?.description ?? line.description;
+}
 
 export enum DeliveryDateUrgency {
   Due = "DUE",

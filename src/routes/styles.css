@@ -137,6 +137,12 @@
   }
 }
 
+/* The height of a table header before the browser measures it: its padding and text line, plus the gap and row of controls when it has any. A server render cannot measure it */
+:root {
+  --header-height-plain: calc(var(--spacing) * 10);
+  --header-height-with-controls: calc(var(--header-height-plain) + var(--spacing) + --theme(--size-icon));
+}
+
 /* Fades the edges of the scroll container only where there is more to scroll, with overlays so that the header and the scrollbar stay untouched */
 @utility table-scroll {
   --fade-start: 0px;
@@ -146,7 +152,8 @@
   --fade-size: calc(var(--row-height) / 2);
   --fade-color: color-mix(in srgb, black 15%, transparent);
   --scroll-height: calc(
-    var(--header-height, 0px) + var(--row-height) * var(--scroll-rows) + var(--rows-extra-height, 0px)
+    var(--header-height, var(--header-height-fallback)) + var(--row-height) * var(--scroll-rows) +
+      var(--rows-extra-height, 0px)
   );
   max-height: var(--scroll-max-height, var(--scroll-height));
   overflow-y: auto;

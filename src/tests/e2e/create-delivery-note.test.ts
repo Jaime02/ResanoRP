@@ -27,6 +27,8 @@ import {
   DELIVERY_DATE_URGENCY_DISPLAY,
   PENDING_SELL_ORDER_LINE_STATUSES,
   getSellOrderLineStatusDisplay,
+  getSellOrderLineDescription,
+  getSellOrderReference,
   DeliveryDateUrgency,
   groupStagedSellOrderLines,
   sortPendingSellOrderLines,
@@ -77,8 +79,10 @@ import {
   TABLE_STAGED_SELL_ORDER_LINES_TEST_ID,
   TOOLTIP_SELL_ORDER_NOTES_TEST_ID,
   TOOLTIP_SPLIT_SELL_ORDERS_TEST_ID,
+  getInputFilterTestId,
 } from "@/lib/test-ids";
 import { TODAY_CHECK_INTERVAL_MS } from "@/lib/use-now";
+import { includesIgnoringAccents } from "@/lib/utils";
 import { LogMessages } from "@/logging/types";
 import { CLIENT_EDITED_MESSAGE } from "@/messages/client";
 import { CLOSE_LABEL, NEXT_PAGE_LABEL, QUANTITY_LABEL, STATUS_PENDING_LABEL, TOTAL_LABEL } from "@/messages/common";
@@ -104,6 +108,7 @@ import {
   SHOW_PREPARED_LINES_LABEL,
 } from "@/messages/sell-order";
 import { SellOrderStatus } from "@/schemas/sell-order";
+import { PendingSellOrderLineFilter } from "@/schemas/sell-order-line";
 import {
   MOCK_INITIAL_DATE,
   mockClients,
@@ -406,6 +411,44 @@ for (const selectedClient of clientsWithPendingLines) {
         await expect(
           getTableRowByTestId(tablePendingSellOrderLines, nullClientReferenceSellOrderLine.id).getByTestId("reference"),
         ).toHaveText(nullClientPartReference.reference);
+
+        // Each filter narrows the rows to the lines it matches, and the staging keeps every line
+        const pendingFilters: Array<{
+          id: PendingSellOrderLineFilter;
+          text: string;
+          getValue: (line: (typeof pendingSellOrderLines)[number]) => string | null;
+        }> = [
+          {
+            id: PendingSellOrderLineFilter.SellOrder,
+            text: getSellOrderReference(getMockSellOrderById(nullClientReferenceSellOrderLine.sellOrderId)!),
+            getValue: (line) => getSellOrderReference(getMockSellOrderById(line.sellOrderId)!),
+          },
+          {
+            id: PendingSellOrderLineFilter.Reference,
+            text: nullClientPartReference.reference,
+            getValue: (line) => getMockPartReferenceById(line.partReferenceId)?.reference ?? null,
+          },
+          {
+            id: PendingSellOrderLineFilter.Description,
+            text: getMockPartByPartReferenceId(nullClientReferenceSellOrderLine.partReferenceId)!.description,
+            getValue: (line) =>
+              getSellOrderLineDescription({
+                description: line.description,
+                partReference: { part: getMockPartByPartReferenceId(line.partReferenceId) },
+              }),
+          },
+        ];
+        for (const { id, text, getValue } of pendingFilters) {
+          const inputFilter = tablePendingSellOrderLines.getByTestId(getInputFilterTestId(id));
+          await inputFilter.fill(text);
+          await expect(tablePendingSellOrderLinesRows).toHaveCount(
+            pendingSellOrderLines.filter((line) => includesIgnoringAccents(getValue(line), text)).length,
+          );
+          await expect.poll(() => new URL(page.url()).searchParams.has(TABLE_PENDING_SELL_ORDERS_TEST_ID)).toBe(true);
+          await inputFilter.clear();
+          await expect.poll(() => new URL(page.url()).searchParams.has(TABLE_PENDING_SELL_ORDERS_TEST_ID)).toBe(false);
+        }
+        await expect(tablePendingSellOrderLinesRows).toHaveCount(pendingSellOrderLines.length);
 
         // Stage all pending sell order lines
         for (const sellOrderLine of pendingSellOrderLines) {

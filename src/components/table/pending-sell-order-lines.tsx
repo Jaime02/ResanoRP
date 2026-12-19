@@ -34,7 +34,9 @@ import { formatDate } from "@/lib/formatters";
 import {
   PENDING_SELL_ORDER_LINE_STATUSES,
   computeSellOrderLineStatus,
+  getSellOrderLineDescription,
   getSellOrderLineStatusDisplay,
+  getSellOrderReference,
 } from "@/lib/sell-order-line";
 import {
   BUTTON_COPY_PENDING_SELL_ORDERS_TEST_ID,
@@ -45,6 +47,7 @@ import {
   TABLE_PENDING_SELL_ORDERS_TEST_ID,
 } from "@/lib/test-ids";
 import { useToday } from "@/lib/use-now";
+import { includesIgnoringAccents } from "@/lib/utils";
 import {
   DESCRIPTION_LABEL,
   NOTES_LABEL,
@@ -70,6 +73,9 @@ import {
 import { getLineProductionOrderStatus } from "@/queries/production-order";
 import type { TPendingSellOrderLine } from "@/queries/sell-order-line";
 import type { TTableState } from "@/schemas";
+import { PendingSellOrderLineFilter } from "@/schemas/sell-order-line";
+import type { TTablePendingSellOrderLineState } from "@/schemas/sell-order-line";
+import { CellDataType } from "@/types";
 import { PENDING_SELL_ORDER_LINES_VISIBLE_ROWS_COUNT } from "@/types/sell-order-line";
 
 const STATE: TTableState = {
@@ -79,7 +85,7 @@ const STATE: TTableState = {
 
 interface TablePendingSellOrderLinesProps
   extends
-    PublicBaseTableProps<TPendingSellOrderLine>,
+    PublicBaseTableProps<TPendingSellOrderLine, TTablePendingSellOrderLineState>,
     Pick<
       ReturnType<typeof useStageSellOrderLinesForm>,
       "pendingSellOrderLines" | "stagedSellOrderLines" | "stageSellOrderLine" | "canStageSellOrderLine"
@@ -91,6 +97,16 @@ const columnHelper = createTableColumnHelper<TPendingSellOrderLine>();
 
 function hasLineNotes(lines?: Array<TPendingSellOrderLine>) {
   return (lines ?? []).some((line) => line.notes !== null && line.notes !== "");
+}
+
+const FILTER_LINE_TEXTS: Record<PendingSellOrderLineFilter, (line: TPendingSellOrderLine) => string | null> = {
+  [PendingSellOrderLineFilter.Description]: getSellOrderLineDescription,
+  [PendingSellOrderLineFilter.Reference]: (line) => line.partReference?.reference ?? null,
+  [PendingSellOrderLineFilter.SellOrder]: (line) => getSellOrderReference(line.sellOrder),
+};
+
+function getTextFilters(filters: TTablePendingSellOrderLineState["filters"]) {
+  return (filters ?? []).flatMap(({ id, value }) => (typeof value === "string" ? [{ id, value }] : []));
 }
 
 function PartNotesHeaderRow({
@@ -142,10 +158,10 @@ function ButtonCopyPendingSellOrderLines({ lines }: { lines?: Array<TPendingSell
       ],
       (lines ?? []).map((line, index) => [
         index + 1,
-        line.sellOrder.clientReference ?? String(line.sellOrder.id),
+        getSellOrderReference(line.sellOrder),
         getSellOrderLineStatusDisplay(getPendingSellOrderLineStatus(line)).statusText,
         line.partReference?.reference,
-        line.partReference?.part?.description ?? line.description,
+        getSellOrderLineDescription(line),
         line.quantity,
         line.pendingQuantity,
         formatDate(line.requestedDeliveryDate),
@@ -174,6 +190,7 @@ export function TablePendingSellOrderLines({
   stageSellOrderLine,
   canStageSellOrderLine,
   headerEndContent,
+  state,
   ...props
 }: TablePendingSellOrderLinesProps) {
   const { isAdmin } = useAppContext();
@@ -189,13 +206,21 @@ export function TablePendingSellOrderLines({
           ),
     [pendingSellOrderLines, showStagedLines, stagedSellOrderLines],
   );
-  const hasNotes = hasLineNotes(visibleSellOrderLines);
+  const filteredSellOrderLines = useMemo(() => {
+    const textFilters = getTextFilters(state?.filters);
+    return visibleSellOrderLines?.filter((line) =>
+      textFilters.every(({ id, value }) => includesIgnoringAccents(FILTER_LINE_TEXTS[id](line), value)),
+    );
+  }, [visibleSellOrderLines, state?.filters]);
+  const hasNotes = hasLineNotes(filteredSellOrderLines);
   const columns = useMemo(
     () => [
-      columnHelper.display({
+      columnHelper.accessor((line) => getSellOrderReference(line.sellOrder), {
         cell: ({ row }) => <SellOrderLink sellOrder={row.original.sellOrder} />,
         header: SELL_ORDER_LABEL,
-        id: "clientReference",
+        id: PendingSellOrderLineFilter.SellOrder,
+        enableColumnFilter: true,
+        meta: { dataType: CellDataType.String },
         size: DEFAULT_SELL_ORDER_COLUMN_SIZE,
       }),
       columnHelper.display({
@@ -208,7 +233,7 @@ export function TablePendingSellOrderLines({
         id: "status",
         size: DEFAULT_STATUS_COLUMN_SIZE,
       }),
-      columnHelper.display({
+      columnHelper.accessor((line) => line.partReference?.reference, {
         cell: ({ row }) =>
           row.original.partReference && (
             <ButtonLink to="/part/$id" params={{ id: row.original.partReference.part?.id }} target="_blank">
@@ -216,20 +241,18 @@ export function TablePendingSellOrderLines({
             </ButtonLink>
           ),
         header: REFERENCE_LABEL,
-        id: "reference",
-        meta: { mergeRowGroup: true },
+        id: PendingSellOrderLineFilter.Reference,
+        enableColumnFilter: true,
+        meta: { dataType: CellDataType.String, mergeRowGroup: true },
         size: DEFAULT_REFERENCE_COLUMN_SIZE,
       }),
-      columnHelper.accessor(
-        (pendingSellOrderLine) =>
-          pendingSellOrderLine.partReference?.part?.description ?? pendingSellOrderLine.description,
-        {
-          header: DESCRIPTION_LABEL,
-          id: "description",
-          meta: { mergeRowGroup: true },
-          size: DEFAULT_DESCRIPTION_COLUMN_SIZE,
-        },
-      ),
+      columnHelper.accessor(getSellOrderLineDescription, {
+        header: DESCRIPTION_LABEL,
+        id: PendingSellOrderLineFilter.Description,
+        enableColumnFilter: true,
+        meta: { dataType: CellDataType.String, mergeRowGroup: true },
+        size: DEFAULT_DESCRIPTION_COLUMN_SIZE,
+      }),
       ...(showQuantity
         ? [
             columnHelper.accessor("quantity", {
@@ -300,10 +323,11 @@ export function TablePendingSellOrderLines({
     <BaseTable
       testId={TABLE_PENDING_SELL_ORDERS_TEST_ID}
       columns={columns}
-      rows={visibleSellOrderLines}
+      rows={filteredSellOrderLines}
       renderRowHeader={PartNotesHeaderRow}
       getRowGroupKey={getPartReferenceId}
-      state={STATE}
+      state={{ ...STATE, filters: state?.filters }}
+      defaultState={STATE}
       visibleRowsCount={PENDING_SELL_ORDER_LINES_VISIBLE_ROWS_COUNT}
       disabledMessage={clientId === null ? SELECT_CLIENT_FOR_PENDING_SELL_ORDERS_MESSAGE : undefined}
       noDataMessage={NO_PENDING_SELL_ORDERS_MESSAGE}

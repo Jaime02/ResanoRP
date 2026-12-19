@@ -231,7 +231,7 @@ Partly done:
 Work not done in app code:
 
 - [ ] Q9: a dead early return in `removeFromQueues`. The function is now `removeFinishedProductionOrderFromQueues`, so check whether its guard is still dead.
-- [ ] R10: a mutant of the tag loop in `src/lib/part-tag.ts` hangs. The loop does not advance when a quantity is NaN. Add a guard.
+- [x] R10: a mutant of the tag loop in `src/lib/part-tag.ts` hangs. The real loop ends on NaN (`unallocated` becomes NaN and `unallocated > 0` is false), so no guard is added. A mutant that loops forever synchronously is a known CLI limitation.
 - [ ] Q10: `trpc/machine.ts` has one owner with 101 gaps. Split the ownership or add laws.
 
 Framework:

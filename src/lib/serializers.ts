@@ -1,6 +1,7 @@
 import type { TSellOrderForm, TSellOrderLineForm } from "@/form/hooks/use-sell-order";
 import { formatDate, formatPrice, formatPricePerKilo, formatPrinterAddress } from "@/lib/formatters";
 import { formatCents } from "@/lib/prices";
+import { getSellOrderLineDescription } from "@/lib/sell-order-line";
 import { IP_LABEL } from "@/messages/backoffice";
 import { BLUEPRINT_CREATION_DATE_LABEL } from "@/messages/blueprint";
 import { INVOICE_EMAIL_LABEL } from "@/messages/client";
@@ -105,7 +106,7 @@ export function serializeSellOrderLine(sellOrderLine: TSellOrderLineForm): TSeri
   return serialize({
     [QUANTITY_LABEL]: String(sellOrderLine.quantity),
     [QUANTITY_TO_PRODUCE_LABEL]: String(sellOrderLine.pendingQuantity),
-    [DESCRIPTION_LABEL]: sellOrderLine.partReference?.part?.description ?? sellOrderLine.description,
+    [DESCRIPTION_LABEL]: getSellOrderLineDescription(sellOrderLine),
     [REQUESTED_DELIVERY_DATE_LABEL]: formatDate(sellOrderLine.requestedDeliveryDate),
     [NOTES_LABEL]: sellOrderLine.notes,
     [REFERENCE_LABEL]: sellOrderLine.partReference?.reference,

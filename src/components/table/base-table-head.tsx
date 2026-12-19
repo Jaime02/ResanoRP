@@ -5,6 +5,7 @@ import type { CSSProperties } from "react";
 
 import type { TBaseTableFeatures } from "@/components/table/base-table";
 import { TableHeadFilter } from "@/components/table/head-filter";
+import { getHeaderControls } from "@/components/table/header-controls";
 import { Button } from "@/components/ui/button";
 import { TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { getButtonResizeTestId, getButtonSortTestId, getInputFilterTestId } from "@/lib/test-ids";
@@ -45,16 +46,15 @@ export default function BaseTableHead<TRow extends TBaseModel = TBaseModel>({
           {headerGroup.headers.map((header, i: number) => {
             const isLastColumn = i === headerGroup.headers.length - 1;
             const canBeResized = hasRows && header.column.getCanResize() && !isLastColumn;
-            const canBeSorted = header.column.getCanSort();
-            const canBeFiltered = header.column.getCanFilter() && header.column.columnDef.meta?.dataType !== undefined;
+            const { canBeFiltered, canBeSorted } = getHeaderControls(header.column);
             return (
               <TableHeader key={header.id} style={thStyle?.(header)} canBeResized={canBeResized}>
-                <div className="flex flex-col items-start gap-2 overflow-clip whitespace-nowrap [overflow-clip-margin:4px]">
+                <div className="flex flex-col items-start gap-1 overflow-clip whitespace-nowrap [overflow-clip-margin:4px]">
                   <span className="font-semibold">
                     {flexRender(header.column.columnDef.header, header.getContext())}
                   </span>
                   {(canBeSorted || canBeFiltered) && (
-                    <div className="flex w-full items-center gap-1">
+                    <div className="flex h-[calc(--theme(--size-icon))] w-full items-center gap-1">
                       {canBeSorted && (
                         <Button
                           testId={getButtonSortTestId(String(header.column.id))}

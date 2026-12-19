@@ -411,6 +411,7 @@ test("manage the parts", { annotation: TestAnnotations.ResetBlueprints }, async 
     const listedParts = activeParts.filter((part) =>
       part.description.toLowerCase().includes(copiedPart.description.toLowerCase()),
     );
+    await expectVisibleParts(listedParts.map((part) => part.id));
 
     await page.getByTestId(BUTTON_COPY_PARTS_TEST_ID).click();
     await expect(page.getByText(PARTS_COPIED_MESSAGE)).toBeVisible();
@@ -1700,6 +1701,17 @@ for (const part of activeParts) {
       formPart.getByTestId(BUTTON_RESTORE_TEST_ID),
       DIALOG_RESTORE_MODEL_CONTENT_TEST_ID,
     );
+
+    const deletedComponents = getMockDeletedComponentsOfPart(part.id);
+    if (deletedComponents.length > 0) {
+      await expectRejectedToast(page, {
+        code: "BAD_REQUEST",
+        message: getPartSetHoldsDeletedPartsErrorMessage(deletedComponents),
+        procedurePath: "part.restore",
+      });
+      await expect(formPart.getByTestId(BADGE_PART_DELETED_TEST_ID)).toBeVisible();
+      return;
+    }
 
     await expect(formPart.getByTestId(BADGE_PART_DELETED_TEST_ID)).not.toBeVisible();
     await expect(formPart.getByTestId(BUTTON_SUBMIT_TEST_ID)).toBeVisible();

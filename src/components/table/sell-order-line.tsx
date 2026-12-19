@@ -27,6 +27,7 @@ import {
   PENDING_SELL_ORDER_LINE_STATUSES,
   SELL_ORDER_LINE_STATUSES,
   computeSellOrderLineStatus,
+  getSellOrderLineDescription,
   getSellOrderLineStatusDisplay,
 } from "@/lib/sell-order-line";
 import { serializeSellOrderLine } from "@/lib/serializers";
@@ -183,7 +184,7 @@ export default function TableSellOrderLine({
         header: PART_LABEL,
         id: "part",
       }),
-      columnHelper.accessor((row) => row.partReference?.part?.description ?? row.description, {
+      columnHelper.accessor((row) => getSellOrderLineDescription(row), {
         header: DESCRIPTION_LABEL,
         id: "description",
         enableResizing: true,

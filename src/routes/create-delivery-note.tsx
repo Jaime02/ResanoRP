@@ -45,6 +45,7 @@ import {
   COMBOBOX_DELIVERY_NOTE_TEST_ID,
   DIALOG_ADD_LINES_TO_EXISTING_DELIVERY_NOTE_CONTENT_TEST_ID,
   DIALOG_ERROR_GET_PENDING_SELL_ORDERS_QUERY_TEST_ID,
+  TABLE_PENDING_SELL_ORDERS_TEST_ID,
   TOOLTIP_SPLIT_SELL_ORDERS_TEST_ID,
 } from "@/lib/test-ids";
 import { useDropPrintTagSearchOnLoad } from "@/lib/use-drop-print-tag-search";
@@ -74,6 +75,7 @@ import { pendingSellOrderLinesQuery } from "@/queries/sell-order-line";
 import { optionalIdSchema } from "@/schemas";
 import type { TTableState } from "@/schemas";
 import { dropOrphanCreateDeliveryNoteLine, tableDeliveryNoteStateSchema } from "@/schemas/delivery-note";
+import { tablePendingSellOrderLineStateSchema } from "@/schemas/sell-order-line";
 import { TableMode } from "@/types";
 
 const routeSearchSchema = z
@@ -83,6 +85,7 @@ const routeSearchSchema = z
     editDeliveryNoteId: optionalIdSchema.catch(undefined),
     printTagDeliveryNoteLineId: optionalIdSchema.catch(undefined),
     printTagSellOrderLineId: optionalIdSchema.catch(undefined),
+    [TABLE_PENDING_SELL_ORDERS_TEST_ID]: tablePendingSellOrderLineStateSchema.optional().catch(undefined),
   })
   .transform(dropOrphanCreateDeliveryNoteLine);
 
@@ -111,8 +114,14 @@ export const Route = createFileRoute("/create-delivery-note")({
 });
 
 function RouteComponent() {
-  const { clientId, createDeliveryNoteLine, editDeliveryNoteId, printTagDeliveryNoteLineId, printTagSellOrderLineId } =
-    Route.useSearch();
+  const {
+    clientId,
+    createDeliveryNoteLine,
+    editDeliveryNoteId,
+    printTagDeliveryNoteLineId,
+    printTagSellOrderLineId,
+    [TABLE_PENDING_SELL_ORDERS_TEST_ID]: tablePendingSellOrderLineState,
+  } = Route.useSearch();
   const navigate = useNavigate();
 
   const [tableState, setTableState] = useState<TTableState | undefined>(LATEST_DELIVERY_NOTES_TABLE_STATE);
@@ -200,6 +209,7 @@ function RouteComponent() {
           title={PENDING_SELL_ORDERS_TITLE}
           clientId={currentClientId}
           pendingSellOrderLines={pendingSellOrderLines}
+          state={tablePendingSellOrderLineState}
           stagedSellOrderLines={stagedSellOrderLines}
           stageSellOrderLine={stageSellOrderLine}
           canStageSellOrderLine={canStageSellOrderLine}
