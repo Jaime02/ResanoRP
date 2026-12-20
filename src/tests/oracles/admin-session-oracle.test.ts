@@ -93,8 +93,9 @@ const reached = (history: Array<TStep>) => {
   return [...states];
 };
 
-// The first digit of the expiry changes, so the signature no longer matches
-const tamper = (token: string) => (token.startsWith("1") ? "2" : "1") + token.slice(1);
+// The first digit of the expiry becomes 9, which no real expiry starts with, so the signature no longer matches and a
+// second tamper leaves the token as tampered as the first
+const tamper = (token: string) => "9" + token.slice(1);
 
 // A throw is an observation like any other, which no law owes
 function attempt<T>(call: () => T): T | string {

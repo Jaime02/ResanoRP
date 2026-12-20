@@ -36,3 +36,7 @@ export const SHIPMENT_WITH_RECEPTIONS_MESSAGE =
   "El envío ya tiene Artículos recibidos, elimina primero sus recepciones";
 export const SEND_ALL_PENDING_LABEL = "Enviar todas las pendientes";
 export const RECEIVE_ALL_PENDING_LABEL = "Recibir todas las pendientes";
+export const TREATMENT_SHIPMENT_NOT_FOUND_MESSAGE = (treatmentShipmentId: number) =>
+  `Envío al tratamiento con ID ${treatmentShipmentId} no encontrado`;
+export const TREATMENT_RECEPTION_NOT_FOUND_MESSAGE = (treatmentReceptionId: number) =>
+  `Recepción del tratamiento con ID ${treatmentReceptionId} no encontrada`;

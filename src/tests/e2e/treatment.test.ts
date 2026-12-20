@@ -57,6 +57,8 @@ import {
   RECEPTIONS_LABEL,
   SHIPMENT_PENDING_QUANTITY_EXCEEDED_MESSAGE,
   SHIPMENT_WITH_RECEPTIONS_MESSAGE,
+  TREATMENT_RECEPTION_NOT_FOUND_MESSAGE,
+  TREATMENT_SHIPMENT_NOT_FOUND_MESSAGE,
 } from "@/messages/treatment";
 import { ProductionOrderStatus } from "@/schemas/production-order";
 import { SellOrderLineStatus } from "@/schemas/sell-order-line";
@@ -684,13 +686,13 @@ test("the server rejects what changed since the page was loaded and receiving mo
           page,
           batchOut.sentAt,
           reception.id,
-          `Recepción del tratamiento con ID ${reception.id} no encontrada`,
+          TREATMENT_RECEPTION_NOT_FOUND_MESSAGE(reception.id),
         ),
       meanwhile: async () => {
         await db.delete(dbTableTreatmentReception).where(eq(dbTableTreatmentReception.id, reception.id));
       },
       code: "NOT_FOUND",
-      message: `Recepción del tratamiento con ID ${reception.id} no encontrada`,
+      message: TREATMENT_RECEPTION_NOT_FOUND_MESSAGE(reception.id),
     });
 
     await gotoTreatment(page);
@@ -702,13 +704,13 @@ test("the server rejects what changed since the page was loaded and receiving mo
           page,
           batchOut.sentAt,
           shipmentWithoutReceptions.id,
-          `Envío al tratamiento con ID ${shipmentWithoutReceptions.id} no encontrado`,
+          TREATMENT_SHIPMENT_NOT_FOUND_MESSAGE(shipmentWithoutReceptions.id),
         ),
       meanwhile: async () => {
         await db.delete(dbTableTreatmentShipment).where(eq(dbTableTreatmentShipment.id, shipmentWithoutReceptions.id));
       },
       code: "NOT_FOUND",
-      message: `Envío al tratamiento con ID ${shipmentWithoutReceptions.id} no encontrado`,
+      message: TREATMENT_SHIPMENT_NOT_FOUND_MESSAGE(shipmentWithoutReceptions.id),
     });
   });
 
@@ -723,13 +725,13 @@ test("the server rejects what changed since the page was loaded and receiving mo
           page,
           shipment.sentAt,
           [{ quantity: 1, treatmentShipmentId: shipment.id }],
-          `Envío al tratamiento con ID ${shipment.id} no encontrado`,
+          TREATMENT_SHIPMENT_NOT_FOUND_MESSAGE(shipment.id),
         ),
       meanwhile: async () => {
         await db.delete(dbTableTreatmentShipment).where(eq(dbTableTreatmentShipment.id, shipment.id));
       },
       code: "NOT_FOUND",
-      message: `Envío al tratamiento con ID ${shipment.id} no encontrado`,
+      message: TREATMENT_SHIPMENT_NOT_FOUND_MESSAGE(shipment.id),
     });
     expect(await getNewTreatmentReceptions()).toHaveLength(0);
   });

@@ -1,12 +1,15 @@
 /*
-This oracle owns the Tratamiento: what src/trpc/treatment.ts lets a send, a reception and their deletions write, checked
-on the shipments and receptions after every request to the real router, over a real Postgres.
+This oracle owns the Tratamiento: what src/trpc/treatment.ts lets a send, a reception and their deletions write, which
+requests it accepts and how it refuses the others, checked on the shipments and receptions after every request to the
+real router, over a real Postgres.
 
 ```ts
 treatment.receive([{ treatmentShipmentId, quantity: 2 }]) // → never more than was sent, also twice at once
 treatment.deleteShipment({ id }) // → the shipment stays while it has a reception
 treatment.send([{ productionOrderId, quantity: 1 }]) // → nothing when the Artículo has no Tratamiento or is deleted
 treatment.send([sendable, notSendable]) // → writes no shipment at all
+treatment.send([{ productionOrderId: 99, quantity: 1 }]) // → NOT_FOUND with the message of that Orden
+treatment.send([]) // → BAD_REQUEST: a batch names each Orden once, with a positive quantity
 ```
 
 Why is receiving 2 and 2 of 3 wrong when each is within what is out? What is still out is read once per request, before
@@ -23,27 +26,54 @@ or without an Orden its Artículo is not deleted. All or nothing: for every send
 each item asked, of the Artículo of its Orden, and a refused one writes none. No deleted Artículo: for every shipment a
 send of an Orden writes, its Artículo is not deleted.
 
+A valid request is taken: for every request inside the schema that no refusal reason applies to, it is accepted, a
+reception writes the receptions it was asked for, and a deletion removes the row it names and no other. A refusal names
+its reason: for every request inside the schema that a refusal reason applies to, it is refused, with NOT_FOUND for an
+Orden, Artículo, shipment or reception that is not there, and otherwise BAD_REQUEST with the message of a reason that
+applies, whichever of several the server names first. Outside the schema: a batch that is empty, has a quantity of zero or less, or names an Orden or a shipment twice
+is refused as a bad request. Declared writes: for every request, the tables it changes are among those its procedure
+declares in `meta.writes`.
+
 Each law is a relation between the rows before and after a request, so it holds whatever the server answers where the law
 leaves it free. The histories send, receive and delete with any quantity and with ids of rows that are not there, take
 the Tratamiento away with parts out, and delete and restore Órdenes, Líneas, Pedidos and Artículos, which are written
 straight to the database as they are only the state a request meets. Requests sent at once run from an enumerated list,
 and only whether the law still holds is observed, as either may win.
 
-Limits: the laws leave open whether a request that keeps them is accepted, but a reception of exactly the rest is, the message of a refusal except the one a
-shipment with receptions gets, how much of an Orden may be sent, whether a batch may name an Orden twice, and what a refused reception batch or deletion writes. A send
-at once with a deletion is not run: no deletion reads the shipments, so its end is the same as that of the send first.
+Limits: how much of an Orden may be sent is not bounded, more than it produced included, and what a refused reception
+batch or deletion writes is left open. The writes a procedure declares are only judged to cover the tables a request
+changes, not to be all written by it, as the CI audit report checks that across the suite. A send at once with a
+deletion is not run: no deletion reads the shipments, so its end is the same as that of the send first.
 */
 import { isDeepStrictEqual } from "node:util";
 
 import { differs, oracleProperty, pass, violation } from "@tanstack/oracles";
 import type { Observation } from "@tanstack/oracles";
 import { TRPCError } from "@trpc/server";
-import { eq } from "drizzle-orm";
+import type { AnyRouter } from "@trpc/server";
+import { asc, eq, getTableName } from "drizzle-orm";
 import fc from "fast-check";
+import { Client } from "pg";
+
+import type { TProcedureMeta } from "@/trpc";
 
 const { db, getCaller, resetDatabase } = await import("./database");
 const schema = await import("@/db/schema");
-const { SHIPMENT_WITH_RECEPTIONS_MESSAGE } = await import("@/messages/treatment");
+const { translatedEnums } = await import("@/lib/translations");
+const { PART_NOT_FOUND_MESSAGE } = await import("@/messages/part");
+const { PRODUCTION_ORDER_NOT_FOUND_MESSAGE } = await import("@/messages/production-order");
+const {
+  DELETED_PART_NOT_SENDABLE_MESSAGE,
+  PART_WITHOUT_COATING_MESSAGE,
+  PRODUCTION_ORDER_NOT_SENDABLE_MESSAGE,
+  PRODUCTION_ORDER_PART_WITHOUT_COATING_MESSAGE,
+  SHIPMENT_PENDING_QUANTITY_EXCEEDED_MESSAGE,
+  SHIPMENT_WITH_RECEPTIONS_MESSAGE,
+  TREATMENT_RECEPTION_NOT_FOUND_MESSAGE,
+  TREATMENT_SHIPMENT_NOT_FOUND_MESSAGE,
+} = await import("@/messages/treatment");
+const { ProductionOrderStatus } = await import("@/schemas/production-order");
+const { appRouter } = await import("@/trpc/app-router");
 
 // Ids from 1. Artículo 2 starts without Tratamiento
 const PART_COATED = [true, false, true];
@@ -89,9 +119,11 @@ interface TShipment {
   quantity: number;
   receptions: Array<{ id: number; quantity: number }>;
 }
+// What deletes an Orden: itself, its Línea or its Pedido
+type TDeletedBy = "order" | "line" | "sellOrder";
 interface TState {
-  parts: Array<{ id: number; coated: boolean; deleted: boolean }>;
-  orders: Array<{ id: number; part: number; deleted: boolean }>;
+  parts: Array<{ id: number; coated: boolean; deleted: boolean; description: string }>;
+  orders: Array<{ id: number; part: number; deleted: boolean; deletedBy: Array<TDeletedBy> }>;
   shipments: Array<TShipment>;
 }
 interface TRefusal {
@@ -105,6 +137,9 @@ interface TStep {
   // The ids and quantities of the rows the router returned, or null when it returned none
   returned: Array<{ id: number; quantity: number }> | null;
   state: TState;
+  // The tables the request changed, and the ones its procedure declares it writes; null for a request that is no procedure
+  changed: Array<string>;
+  declared: Array<string> | null;
 }
 
 // ---- The driver ----
@@ -179,14 +214,20 @@ async function send(request: TRequest) {
   }
 }
 
-// The refusal the router gave a request, or null when it took it. A refusal is a TRPCError, and anything else is a fault of the driver
+// A refusal is a TRPCError. Anything else production throws is observed as a fault, which no law accepts
+const FAULT_CODE = "UNEXPECTED_ERROR";
+const toRefusal = (error: unknown): TRefusal =>
+  error instanceof TRPCError
+    ? { code: error.code, message: error.message }
+    : { code: FAULT_CODE, message: String(error) };
+
+// The refusal the router gave a request, or null when it took it
 async function refusalOf(request: Promise<unknown>): Promise<TRefusal | null> {
   try {
     await request;
     return null;
   } catch (error) {
-    if (!(error instanceof TRPCError)) throw error;
-    return { code: error.code, message: error.message };
+    return toRefusal(error);
   }
 }
 
@@ -198,14 +239,13 @@ async function outcomeOf(request: Promise<unknown>): Promise<{ refusal: TRefusal
   try {
     return { refusal: null, value: await request };
   } catch (error) {
-    if (!(error instanceof TRPCError)) throw error;
-    return { refusal: { code: error.code, message: error.message }, value: null };
+    return { refusal: toRefusal(error), value: null };
   }
 }
 
 // The rows of the item a router returns, as their ids and quantities
 function returnedRows(value: unknown): Array<{ id: number; quantity: number }> | null {
-  if (typeof value !== "object" || value === null || !("item" in value)) return null;
+  if (typeof value !== "object" || value === null || !("item" in value) || value.item == null) return null;
   const item = value.item as Record<string, unknown>;
   const values = Object.values(item);
   const rows = values.some(Array.isArray) ? values.flat() : [item];
@@ -223,19 +263,25 @@ async function readState(): Promise<TState> {
   const shipments = await db.query.dbTableTreatmentShipment.findMany({ orderBy: { id: "asc" } });
   const receptions = await db.query.dbTableTreatmentReception.findMany({ orderBy: { id: "asc" } });
   return {
-    parts: parts.map(({ id, coatingId, deletedAt }) => ({
+    parts: parts.map(({ id, coatingId, deletedAt, description }) => ({
       id,
       coated: coatingId !== null,
       deleted: deletedAt !== null,
+      description,
     })),
     orders: orders.map(({ id, partId, deletedAt, sellOrderLineId }) => {
       const line = lines.find((each) => each.id === sellOrderLineId);
       const sellOrder = sellOrders.find((each) => each.id === line?.sellOrderId);
-      return {
-        id,
-        part: partId,
-        deleted: [deletedAt, line?.deletedAt, sellOrder?.deletedAt].some((date) => date != null),
-      };
+      const deletedBy = (
+        [
+          ["order", deletedAt],
+          ["line", line?.deletedAt],
+          ["sellOrder", sellOrder?.deletedAt],
+        ] as const
+      )
+        .filter(([, date]) => date != null)
+        .map(([cause]) => cause);
+      return { id, part: partId, deleted: deletedBy.length > 0, deletedBy };
     }),
     shipments: shipments.map((shipment) => ({
       id: shipment.id,
@@ -265,19 +311,51 @@ async function createWorld() {
   await db.insert(schema.dbTableProductionOrder).values(ORDERS.map((order) => ({ ...order, createdAt: DATE })));
 }
 
+const TABLES = [
+  schema.dbTablePart,
+  schema.dbTableProductionOrder,
+  schema.dbTableSellOrderLine,
+  schema.dbTableSellOrder,
+  schema.dbTableTreatmentShipment,
+  schema.dbTableTreatmentReception,
+];
+
+// Every row of the tables a request may write, by table name
+async function readRows() {
+  return Object.fromEntries(
+    await Promise.all(
+      TABLES.map(async (table) => [getTableName(table), await db.select().from(table).orderBy(asc(table.id))]),
+    ),
+  );
+}
+
+// The tables the procedure of a request declares in its `writes` meta, or null for a request that is no procedure
+function getDeclared({ kind }: TRequest) {
+  if (kind === "setCoating" || kind === "setDeleted") return null;
+  // The type of appRouter nests the routers, but at runtime every procedure is in one record, by its full path
+  const procedures = (appRouter as AnyRouter)._def.procedures as Record<string, { _def: { meta?: TProcedureMeta } }>;
+  return (procedures[`treatment.${kind}`]?._def.meta?.writes ?? []).map(getTableName);
+}
+
 async function driver(actions: Array<TAction>, observe: (checkpoint: string, value: unknown) => void) {
   await createWorld();
   let state = await readState();
+  let rows = await readRows();
   for (const [index, action] of actions.entries()) {
     const request = toRequest(state, action);
     const { refusal, value } = await outcomeOf(send(request));
     state = await readState();
+    const rowsAfter = await readRows();
+    const changed = Object.keys(rows).filter((table) => !isDeepStrictEqual(rows[table], rowsAfter[table]));
+    rows = rowsAfter;
     observe(`after action ${index + 1} (${action.kind})`, {
       request,
       accepted: refusal === null,
       refusal,
       returned: refusal === null ? returnedRows(value) : null,
       state,
+      changed,
+      declared: getDeclared(request),
     } satisfies TStep);
   }
 }
@@ -349,6 +427,213 @@ function allOrNothing(step: TJudged) {
 function noDeletedPartSent(step: TJudged) {
   const shipment = getNewShipments(step).find(({ order, part }) => order !== null && getPart(step.state, part).deleted);
   return shipment ? `Orden ${shipment.order} sent the deleted Artículo ${shipment.part}` : null;
+}
+
+type TRouterRequest = Exclude<TRequest, { kind: "setCoating" | "setDeleted" }>;
+const isRouterRequest = (request: TRequest): request is TRouterRequest =>
+  request.kind !== "setCoating" && request.kind !== "setDeleted";
+
+const hasRepeats = (ids: Array<number>) => new Set(ids).size < ids.length;
+
+// A batch is empty, has a quantity of zero or less, or names a row twice
+function isOutsideSchema({ request }: TJudged) {
+  switch (request.kind) {
+    case "send":
+      return (
+        request.items.length === 0 ||
+        request.items.some(({ quantity }) => quantity <= 0) ||
+        hasRepeats(request.items.map(({ order }) => order))
+      );
+    case "sendPart":
+      return request.quantity <= 0;
+    case "receive":
+      return (
+        request.items.length === 0 ||
+        request.items.some(({ quantity }) => quantity <= 0) ||
+        hasRepeats(request.items.map(({ shipment }) => shipment))
+      );
+    default:
+      return false;
+  }
+}
+
+const ORDER_MISSING = "an Orden that is not there";
+const ORDER_PART_DELETED = "a deleted Artículo sent with an Orden";
+const ORDER_PART_UNCOATED = "an uncoated Artículo sent with an Orden";
+const ORDER_DELETED = "a deleted Orden";
+const LINE_DELETED = "an Orden of a deleted Línea";
+const SELL_ORDER_DELETED = "an Orden of a deleted Pedido";
+const PART_MISSING = "an Artículo that is not there";
+const PART_DELETED = "a deleted Artículo sent alone";
+const PART_UNCOATED = "an uncoated Artículo sent alone";
+const SHIPMENT_MISSING = "a reception of a shipment that is not there";
+const OVER_THE_REST = "a reception of more than the rest";
+const SHIPMENT_RECEIVED = "a deletion of a shipment with receptions";
+const SHIPMENT_MISSING_TO_DELETE = "a deletion of a shipment that is not there";
+const RECEPTION_MISSING = "a deletion of a reception that is not there";
+const REASONS = [
+  ORDER_MISSING,
+  ORDER_PART_DELETED,
+  ORDER_PART_UNCOATED,
+  ORDER_DELETED,
+  LINE_DELETED,
+  SELL_ORDER_DELETED,
+  PART_MISSING,
+  PART_DELETED,
+  PART_UNCOATED,
+  SHIPMENT_MISSING,
+  OVER_THE_REST,
+  SHIPMENT_RECEIVED,
+  SHIPMENT_MISSING_TO_DELETE,
+  RECEPTION_MISSING,
+] as const;
+
+interface TReason extends TRefusal {
+  reason: (typeof REASONS)[number];
+}
+
+const DELETED_STATUS = {
+  order: ProductionOrderStatus.Deleted,
+  line: ProductionOrderStatus.SellOrderLineDeleted,
+  sellOrder: ProductionOrderStatus.SellOrderDeleted,
+} satisfies Record<TDeletedBy, string>;
+const DELETED_REASON = { order: ORDER_DELETED, line: LINE_DELETED, sellOrder: SELL_ORDER_DELETED } as const;
+
+const badRequest = (reason: TReason["reason"], message: string): TReason => ({ code: "BAD_REQUEST", message, reason });
+const notFound = (reason: TReason["reason"], message: string): TReason => ({ code: "NOT_FOUND", message, reason });
+
+// Every reason the request may be refused for. Which of several the server names first is not promised, so a refusal
+// may carry the message of any of them. The Órdenes and Artículos only change between requests, so a send reads them
+// as they are after it, and the shipments as they were before
+function getReasons(step: TJudged): Array<TReason> {
+  const { request, state } = step;
+  const shipments = step.before?.shipments ?? [];
+  switch (request.kind) {
+    case "send":
+      return request.items.flatMap(({ order: id }) => {
+        const order = getOrder(state, id);
+        if (order === undefined) return [notFound(ORDER_MISSING, PRODUCTION_ORDER_NOT_FOUND_MESSAGE(id))];
+        const part = getPart(state, order.part);
+        return [
+          ...(part.deleted
+            ? [badRequest(ORDER_PART_DELETED, DELETED_PART_NOT_SENDABLE_MESSAGE(part.description))]
+            : []),
+          ...(part.coated ? [] : [badRequest(ORDER_PART_UNCOATED, PRODUCTION_ORDER_PART_WITHOUT_COATING_MESSAGE(id))]),
+          ...order.deletedBy.map((cause) =>
+            badRequest(
+              DELETED_REASON[cause],
+              PRODUCTION_ORDER_NOT_SENDABLE_MESSAGE(id, translatedEnums.ProductionOrderStatus[DELETED_STATUS[cause]]),
+            ),
+          ),
+        ];
+      });
+    case "sendPart": {
+      const part = state.parts.find(({ id }) => id === request.part);
+      if (part === undefined) return [notFound(PART_MISSING, PART_NOT_FOUND_MESSAGE(request.part))];
+      return [
+        ...(part.deleted ? [badRequest(PART_DELETED, DELETED_PART_NOT_SENDABLE_MESSAGE(part.description))] : []),
+        ...(part.coated ? [] : [badRequest(PART_UNCOATED, PART_WITHOUT_COATING_MESSAGE(part.description))]),
+      ];
+    }
+    case "receive":
+      return request.items.flatMap(({ shipment: id, quantity }) => {
+        const shipment = shipments.find((each) => each.id === id);
+        if (shipment === undefined) return [notFound(SHIPMENT_MISSING, TREATMENT_SHIPMENT_NOT_FOUND_MESSAGE(id))];
+        const rest = shipment.quantity - getReceived(shipment);
+        return quantity > rest ? [badRequest(OVER_THE_REST, SHIPMENT_PENDING_QUANTITY_EXCEEDED_MESSAGE(id, rest))] : [];
+      });
+    case "deleteShipment": {
+      const shipment = shipments.find(({ id }) => id === request.shipment);
+      if (shipment === undefined) {
+        return [notFound(SHIPMENT_MISSING_TO_DELETE, TREATMENT_SHIPMENT_NOT_FOUND_MESSAGE(request.shipment))];
+      }
+      return shipment.receptions.length > 0 ? [badRequest(SHIPMENT_RECEIVED, SHIPMENT_WITH_RECEPTIONS_MESSAGE)] : [];
+    }
+    case "deleteReception":
+      return shipments.some(({ receptions }) => receptions.some(({ id }) => id === request.reception))
+        ? []
+        : [notFound(RECEPTION_MISSING, TREATMENT_RECEPTION_NOT_FOUND_MESSAGE(request.reception))];
+    default:
+      return [];
+  }
+}
+
+const getReceptions = ({ shipments }: Pick<TState, "shipments">) =>
+  shipments.flatMap(({ id, receptions }) => receptions.map((reception) => ({ ...reception, shipment: id })));
+
+// What a reception or a deletion that was taken left behind. A send is judged by the shipments it writes
+function notDoneAsAsked(step: TJudged) {
+  const { request, state } = step;
+  switch (request.kind) {
+    case "receive": {
+      const known = new Set(getReceptions({ shipments: step.before?.shipments ?? [] }).map(({ id }) => id));
+      const key = ({ shipment, quantity }: TSendReception) => `shipment ${shipment} x${quantity}`;
+      const written = getReceptions(state)
+        .filter(({ id }) => !known.has(id))
+        .map(key)
+        .sort()
+        .join(", ");
+      const asked = request.items.map(key).sort().join(", ");
+      return written === asked ? null : `the reception wrote [${written}], not [${asked}]`;
+    }
+    case "deleteShipment": {
+      const earlier = step.before?.shipments ?? [];
+      const expected = earlier.filter(({ id }) => id !== request.shipment).map(({ id }) => id);
+      const kept = state.shipments.map(({ id }) => id);
+      return isDeepStrictEqual(kept, expected) &&
+        isDeepStrictEqual(getReceptions(state), getReceptions({ shipments: earlier }))
+        ? null
+        : `the deletion of shipment ${request.shipment} left the shipments [${kept.join(", ")}], not [${expected.join(", ")}]`;
+    }
+    case "deleteReception": {
+      const earlier = step.before?.shipments ?? [];
+      const expected = getReceptions({ shipments: earlier })
+        .filter(({ id }) => id !== request.reception)
+        .map(({ id }) => id);
+      const kept = getReceptions(state).map(({ id }) => id);
+      return isDeepStrictEqual(kept, expected) &&
+        isDeepStrictEqual(
+          state.shipments.map(({ id }) => id),
+          earlier.map(({ id }) => id),
+        )
+        ? null
+        : `the deletion of reception ${request.reception} left the receptions [${kept.join(", ")}], not [${expected.join(", ")}]`;
+    }
+    default:
+      return null;
+  }
+}
+
+function validRequestTaken(step: TJudged) {
+  const { request, refusal } = step;
+  if (!isRouterRequest(request) || isOutsideSchema(step) || getReasons(step).length > 0) return null;
+  return refusal === null
+    ? notDoneAsAsked(step)
+    : `the valid ${request.kind} was refused with ${refusal.code}: ${refusal.message}`;
+}
+
+function refusalNamed(step: TJudged) {
+  const { request, refusal } = step;
+  if (!isRouterRequest(request) || isOutsideSchema(step)) return null;
+  const reasons = getReasons(step);
+  if (reasons.length === 0) return null;
+  const named = reasons.map(({ message }) => `"${message}"`).join(", ");
+  if (refusal === null) return `the ${request.kind} was accepted though it must be refused: ${named}`;
+  return reasons.some(({ code, message }) => code === refusal.code && message === refusal.message)
+    ? null
+    : `refused with ${refusal.code} "${refusal.message}", which is none of: ${named}`;
+}
+
+function outsideSchemaRefused(step: TJudged) {
+  if (!isOutsideSchema(step)) return null;
+  return step.refusal?.code === "BAD_REQUEST"
+    ? null
+    : `the ${step.request.kind} outside the schema was ${step.refusal === null ? "accepted" : `refused with ${step.refusal.code}`}`;
+}
+
+function writesDeclared({ changed, declared }: TJudged) {
+  const undeclared = declared === null ? undefined : changed.find((table) => !declared.includes(table));
+  return undeclared === undefined ? null : `the request wrote ${undeclared}, which its procedure does not declare`;
 }
 
 // ---- The histories ----
@@ -451,6 +736,7 @@ interface TLawProperty {
 }
 
 const PLAN = "Decision by Jaime Resano (GitHub Jaime02), 2026-12-13 (oracles-plan.md, T9): ";
+const DECISION_2026_12_19 = "Decision by Jaime Resano (GitHub Jaime02), 2026-12-19: ";
 const EDGES = "every edge of the law";
 const onEdges = (states: TStates, actions: Array<TAction>) => [
   { name: EDGES, enters: states.map(([name]) => name), actions },
@@ -636,6 +922,145 @@ function returnsWritten(step: TJudged) {
 }
 
 const RETURNS_STATES: TStates = [["an accepted request that writes rows", (step) => writtenBy(step) !== null]];
+
+const TAKEN_STATES: TStates = [
+  ["a send taken", (step) => step.accepted && step.request.kind === "send"],
+  ["a send without Orden taken", (step) => step.accepted && step.request.kind === "sendPart"],
+  ["a reception taken", (step) => step.accepted && step.request.kind === "receive"],
+  [
+    "a reception of a shipment whose Artículo lost its Tratamiento",
+    (step) => step.accepted && receives(step, (row) => !getPart(step.state, row.part).coated),
+  ],
+  ["a shipment deleted", (step) => step.accepted && step.request.kind === "deleteShipment"],
+  ["a reception deleted", (step) => step.accepted && step.request.kind === "deleteReception"],
+];
+
+const TAKEN_ACTIONS: Array<TAction> = [
+  sendOrders(1),
+  sendPart(1),
+  receive([0, 1]),
+  uncoat(1),
+  receive([1, 1]),
+  deleteReception(0),
+  deleteShipment(0),
+];
+
+const REFUSED_STATES: TStates = REASONS.map((reason) => [
+  reason,
+  (step) => step.refusal !== null && !isOutsideSchema(step) && getReasons(step).some((each) => each.reason === reason),
+]);
+
+const SEND_REASONS = [
+  ORDER_MISSING,
+  ORDER_PART_DELETED,
+  ORDER_PART_UNCOATED,
+  ORDER_DELETED,
+  LINE_DELETED,
+  SELL_ORDER_DELETED,
+  PART_MISSING,
+  PART_DELETED,
+  PART_UNCOATED,
+];
+
+const REFUSED_SEND_ACTIONS: Array<TAction> = [
+  sendOrders(5),
+  sendPart(4),
+  sendPart(2),
+  sendOrders(4),
+  setDeleted("part", 1),
+  sendPart(1),
+  sendOrders(1),
+  setDeleted("part", 1, false),
+  setDeleted("order", 1),
+  sendOrders(1),
+  setDeleted("order", 1, false),
+  setDeleted("line", 1),
+  sendOrders(2),
+  setDeleted("line", 1, false),
+  setDeleted("sellOrder", 2),
+  sendOrders(3),
+  setDeleted("sellOrder", 2, false),
+];
+
+const REFUSED_RECEIVE_ACTIONS: Array<TAction> = [
+  deleteReception(0),
+  sendPart(1),
+  receive([0, "over"]),
+  receive([1, 1]),
+  receive([0, 1]),
+  deleteShipment(0),
+  deleteShipment(1),
+  deleteReception(1),
+];
+
+const REFUSED_HISTORIES = [
+  { name: EDGES, enters: [...SEND_REASONS], actions: REFUSED_SEND_ACTIONS },
+  {
+    name: "refused receptions and deletions",
+    enters: REASONS.filter((reason) => !SEND_REASONS.includes(reason)),
+    actions: REFUSED_RECEIVE_ACTIONS,
+  },
+];
+
+const TABLE_NAMES = {
+  order: getTableName(schema.dbTableProductionOrder),
+  reception: getTableName(schema.dbTableTreatmentReception),
+  shipment: getTableName(schema.dbTableTreatmentShipment),
+};
+
+const WRITES_STATES: TStates = [
+  ["a shipment written", (step) => step.declared !== null && step.changed.includes(TABLE_NAMES.shipment)],
+  ["a reception written", (step) => step.declared !== null && step.changed.includes(TABLE_NAMES.reception)],
+  ["an Orden written", (step) => step.declared !== null && step.changed.includes(TABLE_NAMES.order)],
+  ["a refused request that writes nothing", (step) => step.refusal !== null && step.changed.length === 0],
+];
+
+const WRITES_ACTIONS: Array<TAction> = [
+  sendOrders(1),
+  sendPart(1),
+  receive([0, 1]),
+  deleteReception(0),
+  deleteShipment(0),
+  sendOrders(5),
+];
+
+const OUTSIDE_STATES: TStates = [
+  ["an empty batch sent", (step) => step.request.kind === "send" && step.request.items.length === 0],
+  [
+    "a quantity of zero sent",
+    (step) => step.request.kind === "send" && step.request.items.some((i) => i.quantity === 0),
+  ],
+  ["an Orden twice in a batch", (step) => hasRepeatedOrder(step)],
+  ["a quantity of zero sent without Orden", (step) => step.request.kind === "sendPart" && step.request.quantity === 0],
+  ["an empty reception batch", (step) => step.request.kind === "receive" && step.request.items.length === 0],
+  [
+    "a quantity of zero received",
+    (step) => step.request.kind === "receive" && step.request.items.some((i) => i.quantity === 0),
+  ],
+  [
+    "a negative quantity received",
+    (step) => step.request.kind === "receive" && step.request.items.some((i) => i.quantity < 0),
+  ],
+  [
+    "a shipment twice in a reception batch",
+    (step) => step.request.kind === "receive" && hasRepeats(step.request.items.map(({ shipment }) => shipment)),
+  ],
+];
+
+const hasRepeatedOrder = ({ request }: TJudged) =>
+  request.kind === "send" && hasRepeats(request.items.map(({ order }) => order));
+
+const OUTSIDE_ACTIONS: Array<TAction> = [
+  sendOrders(),
+  { kind: "send", items: [{ order: 1, quantity: 0 }] },
+  sendOrders(1, 1),
+  sendPart(1, 0),
+  sendPart(1),
+  receive(),
+  receive([0, 0]),
+  receive([0, -1]),
+  receive([0, 1], [0, 1]),
+];
 
 const PROPERTIES: Array<TLawProperty> = [
   {
@@ -834,6 +1259,100 @@ const PROPERTIES: Array<TLawProperty> = [
       },
     ],
   },
+  {
+    id: "treatment-valid-request-taken",
+    statement:
+      "For every request inside the schema that no refusal reason applies to, it is accepted, a reception writes the " +
+      "receptions it was asked for, and a deletion removes the row it names and no other.",
+    authority:
+      DECISION_2026_12_19 +
+      "a request that names rows that are there, with a positive quantity, is accepted. src/tests/e2e/treatment.test.ts: " +
+      '"more parts than the pending ones can be sent".',
+    states: TAKEN_STATES,
+    histories: onEdges(TAKEN_STATES, TAKEN_ACTIONS),
+    judge: validRequestTaken,
+    wrong: [
+      {
+        name: "a valid send refused as a fault",
+        at: 0,
+        change: (step) => {
+          step.accepted = false;
+          step.refusal = { code: "INTERNAL_SERVER_ERROR", message: "a database fault" };
+        },
+      },
+      {
+        name: "a reception that wrote nothing",
+        at: 2,
+        change: ({ state }) => {
+          state.shipments[0].receptions = [];
+        },
+      },
+    ],
+  },
+  {
+    id: "treatment-refusal-named",
+    statement:
+      "For every request inside the schema that a refusal reason applies to, it is refused with the code and message " +
+      "of a reason that applies: NOT_FOUND for an Orden, Artículo, shipment or reception that is not there, " +
+      "BAD_REQUEST with the message of its reason otherwise.",
+    authority:
+      DECISION_2026_12_19 +
+      'a refusal names its reason. src/tests/e2e/treatment.test.ts: "the server rejects what changed since the page ' +
+      'was loaded", which asserts each code and message.',
+    states: REFUSED_STATES,
+    histories: REFUSED_HISTORIES,
+    judge: refusalNamed,
+    wrong: [
+      {
+        name: "a refusal with another message",
+        at: 0,
+        change: (step) => {
+          step.refusal = { code: "NOT_FOUND", message: "not found" };
+        },
+      },
+    ],
+  },
+  {
+    id: "treatment-writes-declared",
+    statement: "For every request, the tables it changes are among those its procedure declares in `meta.writes`.",
+    authority:
+      DECISION_2026_12_19 +
+      'README, "Audit checks": "a mutation wrote only the tables it declares with .meta({ writes: [dbTable…] })".',
+    states: WRITES_STATES,
+    histories: onEdges(WRITES_STATES, WRITES_ACTIONS),
+    judge: writesDeclared,
+    wrong: [
+      {
+        name: "a send that writes a table it does not declare",
+        at: 0,
+        change: (step) => {
+          step.declared = [];
+        },
+      },
+    ],
+  },
+  {
+    id: "treatment-outside-schema-refused",
+    statement:
+      "For every request outside the schema (an empty batch, a quantity of zero or less, an Orden or a shipment named " +
+      "twice in a batch), it is refused as a bad request.",
+    authority:
+      DECISION_2026_12_19 +
+      'a batch names each Orden or shipment once. src/schemas/treatment.ts: "Cada Orden de producción se envía una ' +
+      'vez", "Cada envío se recibe una vez".',
+    states: OUTSIDE_STATES,
+    histories: onEdges(OUTSIDE_STATES, OUTSIDE_ACTIONS),
+    judge: outsideSchemaRefused,
+    wrong: [
+      {
+        name: "an empty batch refused as a fault",
+        at: 0,
+        change: (step) => {
+          step.refusal = { code: "INTERNAL_SERVER_ERROR", message: "a database fault" };
+        },
+      },
+    ],
+  },
 ];
 
 for (const property of PROPERTIES) {
@@ -953,6 +1472,83 @@ oracleProperty({
       law: AT_ONCE_LAW,
       history: { enumerated: 0 },
       corrupt: (trace: ReadonlyArray<Observation>) => [{ ...trace[0], value: [false] }],
+    },
+  ],
+});
+
+// ---- A reception does not wait for another shipment
+
+const LOCKS = ["a later shipment locked", "an earlier shipment locked"] as const;
+type TLock = (typeof LOCKS)[number];
+
+interface TLockObservation {
+  blocked: boolean;
+  refusal: TRefusal | null;
+}
+
+// A second connection holds a lock on one shipment while a reception of the other runs. Whether it waits is read from
+// the database, which lists the sessions waiting for a lock, so no clock decides it
+async function receiveWhileLocked(name: TLock): Promise<TLockObservation> {
+  await createWorld();
+  await send({ kind: "sendPart", part: 1, quantity: 3 });
+  await send({ kind: "sendPart", part: 3, quantity: 3 });
+  const [received, locked] = name === LOCKS[0] ? [1, 2] : [2, 1];
+  const holder = new Client({ connectionString: process.env.DATABASE_URL });
+  await holder.connect();
+  try {
+    await holder.query("BEGIN");
+    await holder.query(`SELECT id FROM ${TABLE_NAMES.shipment} WHERE id = $1 FOR UPDATE`, [locked]);
+    const progress = { settled: false };
+    const reception = refusalOf(send({ kind: "receive", items: [{ shipment: received, quantity: 1 }] })).finally(() => {
+      progress.settled = true;
+    });
+    let blocked = false;
+    while (!progress.settled && !blocked) {
+      const { rowCount } = await holder.query(
+        "SELECT 1 FROM pg_stat_activity WHERE datname = current_database() AND wait_event_type = 'Lock'",
+      );
+      blocked = rowCount !== null && rowCount > 0;
+      if (!blocked) await new Promise((resolve) => setTimeout(resolve, 5));
+    }
+    await holder.query("COMMIT");
+    return { blocked, refusal: await reception };
+  } finally {
+    await holder.query("ROLLBACK");
+    await holder.end();
+  }
+}
+
+const LOCK_LAW = "treatment-independent-shipments";
+
+oracleProperty({
+  id: LOCK_LAW,
+  owns: ["src/trpc/treatment.ts"],
+  law: {
+    statement:
+      "For every reception of a shipment while a concurrent request holds a lock on another shipment, the reception does " +
+      "not wait for that lock, and it is accepted.",
+    authority:
+      "Decision by Jaime Resano (GitHub Jaime02), 2026-12-20: receiving one shipment never waits for work on another. " +
+      'src/tests/e2e/treatment.test.ts: "receiving the parts another tab receives meanwhile is rejected".',
+    limits:
+      "Two shipments, one lock held by a second connection. A reception that waits for a lock the law allows, the one on " +
+      "its own shipment, is not run.",
+  },
+  histories: [...LOCKS],
+  model: (): TLockObservation => ({ blocked: false, refusal: null }),
+  driver: async (name: TLock, observe: (checkpoint: string, value: unknown) => void) => {
+    observe(name, await receiveWhileLocked(name));
+  },
+  check: (name: TLock, [observation]: ReadonlyArray<Observation>, expected: TLockObservation) =>
+    differs(name, LOCK_LAW, observation.value, expected, "the reception waited for a lock on another shipment") ?? pass,
+  calibrations: [
+    {
+      name: "a reception that waited",
+      law: LOCK_LAW,
+      history: { enumerated: 0 },
+      corrupt: (trace: ReadonlyArray<Observation>) => [
+        { ...trace[0], value: { blocked: true, refusal: null } satisfies TLockObservation },
+      ],
     },
   ],
 });

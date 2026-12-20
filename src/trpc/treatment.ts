@@ -5,6 +5,7 @@ import { dbGetProductionOrderStatus } from "@/db/functions/production-order";
 import { dbTableProductionOrder, dbTableTreatmentReception, dbTableTreatmentShipment } from "@/db/schema";
 import { handleMutationError } from "@/lib/handlers";
 import { translatedEnums } from "@/lib/translations";
+import { PART_NOT_FOUND_MESSAGE } from "@/messages/part";
 import { PRODUCTION_ORDER_NOT_FOUND_MESSAGE } from "@/messages/production-order";
 import {
   DELETED_PART_NOT_SENDABLE_MESSAGE,
@@ -13,6 +14,8 @@ import {
   PRODUCTION_ORDER_PART_WITHOUT_COATING_MESSAGE,
   SHIPMENT_PENDING_QUANTITY_EXCEEDED_MESSAGE,
   SHIPMENT_WITH_RECEPTIONS_MESSAGE,
+  TREATMENT_RECEPTION_NOT_FOUND_MESSAGE,
+  TREATMENT_SHIPMENT_NOT_FOUND_MESSAGE,
 } from "@/messages/treatment";
 import { requiredIdObjectSchema } from "@/schemas";
 import { ProductionOrderStatus } from "@/schemas/production-order";
@@ -94,7 +97,7 @@ export default router({
         try {
           const part = await tx.query.dbTablePart.findFirst({ where: { id: input.partId } });
           if (!part) {
-            throw new TRPCError({ code: "NOT_FOUND", message: `Artículo con ID ${input.partId} no encontrado` });
+            throw new TRPCError({ code: "NOT_FOUND", message: PART_NOT_FOUND_MESSAGE(input.partId) });
           }
           if (part.deletedAt !== null) {
             throw new TRPCError({ code: "BAD_REQUEST", message: DELETED_PART_NOT_SENDABLE_MESSAGE(part.description) });
@@ -138,7 +141,7 @@ export default router({
             if (!treatmentShipment) {
               throw new TRPCError({
                 code: "NOT_FOUND",
-                message: `Envío al tratamiento con ID ${item.treatmentShipmentId} no encontrado`,
+                message: TREATMENT_SHIPMENT_NOT_FOUND_MESSAGE(item.treatmentShipmentId),
               });
             }
             const pendingQuantity = treatmentShipment.quantity - treatmentShipment.totalReceivedQuantity;
@@ -182,7 +185,7 @@ export default router({
           if (!deletedShipment) {
             throw new TRPCError({
               code: "NOT_FOUND",
-              message: `Envío al tratamiento con ID ${input.id} no encontrado`,
+              message: TREATMENT_SHIPMENT_NOT_FOUND_MESSAGE(input.id),
             });
           }
           return { item: deletedShipment };
@@ -203,7 +206,7 @@ export default router({
           if (!deletedReception) {
             throw new TRPCError({
               code: "NOT_FOUND",
-              message: `Recepción del tratamiento con ID ${input.id} no encontrada`,
+              message: TREATMENT_RECEPTION_NOT_FOUND_MESSAGE(input.id),
             });
           }
           return { item: deletedReception };

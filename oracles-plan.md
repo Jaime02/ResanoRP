@@ -217,7 +217,7 @@ Decided, but the oracle change is not recorded. Check the oracle matches the dec
 - [ ] N1: an imported Albarán dated in the future blocks new Albaranes until an admin changes it (existing behavior).
 - [ ] S10: the Pedido status follows its pending lines, not "most urgent live Órdenes" as T6.3 says. Update T6.3.
 - [ ] Q6: the unit may change when only 0 uses are recorded (the code says yes, the law says nothing).
-- [ ] C4: a reception of exactly the rest is accepted (a `>=` mutant survives).
+- [x] C4: a reception of exactly the rest is accepted. No mutant of the comparison survives (2026-12-19).
 - [ ] C5: an Artículo used only by deleted Conjuntos can be deleted (it can today).
 - [ ] R12: the width "12,5" reads as no number.
 
@@ -225,7 +225,7 @@ Partly done:
 
 - [ ] M10: the zero row for an unpriced-only rate is open (split accents are fixed).
 - [ ] I6: decide the send of an unpriced Factura (a sent Factura can be sent again, and unaccounting is allowed while accounted).
-- [ ] Q2: certificate removal on Lote deletion is never run.
+- [x] Q2: certificate removal on Lote deletion is a law of the material lot oracle (2026-12-20).
 - [ ] C8: catalogue limits are out of date; `part.ts` has 240 gaps.
 
 Work not done in app code:
@@ -233,6 +233,32 @@ Work not done in app code:
 - [ ] Q9: a dead early return in `removeFromQueues`. The function is now `removeFinishedProductionOrderFromQueues`, so check whether its guard is still dead.
 - [x] R10: a mutant of the tag loop in `src/lib/part-tag.ts` hangs. The real loop ends on NaN (`unallocated` becomes NaN and `unallocated > 0` is false), so no guard is added. A mutant that loops forever synchronously is a known CLI limitation.
 - [ ] Q10: `trpc/machine.ts` has one owner with 101 gaps. Split the ownership or add laws.
+
+Treatment (2026-12-19, laws approved by Jaime Resano): the oracle now judges that a valid request is taken, that a
+refusal names its reason, that a request declares the tables it writes, and that a request outside the schema is a bad
+request, and (decided 2026-12-20) that receiving one shipment does not wait for a lock held on another. Its gaps went
+from about 190 to 6:
+
+- [ ] `trpc/treatment.ts` line 39: removing the `where` of the Órdenes read of `send` gives the same answers and only
+      reads more rows. No law sees it.
+- [ ] `schemas/treatment.ts` lines 23, 28, 31: a mutant that stops the schema from loading is a `setup-error`. Report
+      to the framework.
+
+Material lot (2026-12-20, laws approved by Jaime Resano): the oracle now judges that a valid request is taken and does
+what it was asked, that a refusal names its reason (a row that is not there is named as such, not as unused), that a
+request declares the tables it writes, that a receipt or edit of a quantity of zero or less and a use of 0 without an
+Orden are bad requests, and that a certificate file holds the bytes sent, is removed with its Lote, and is untouched by
+any other request, and (decided 2026-12-20) that a deletion returns the Lote it deleted. Its gaps went from about 123
+to 17 (baseline passes, nothing nondeterministic). No law can see them:
+
+- [ ] `!newMaterialLot` (line 88), `!updatedMaterialLot` (131) and `!newMovement` (215), with the messages of their
+      refusals and the NOT_FOUND of line 132: the row is inserted, locked or returned a line before. Delete them?
+- [ ] `saveCertificate` returns its path (line 70) for `removeOnRollback`, and nothing after the save can fail.
+- [ ] `delete` removes the file of a Lote that has a certificate (lines 162-166): `hasCertificate` → true, `force` and
+      the log of a failed removal change nothing a request can see.
+
+The gap check keeps an evidence store between runs, and a run with a different `--source` list reads stale evidence:
+files that pass show as unreached and tests as nondeterministic. Run it with `--no-store`.
 
 Framework:
 

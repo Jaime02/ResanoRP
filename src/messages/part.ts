@@ -94,3 +94,4 @@ export const PART_TAG_GENERATED_MESSAGE = "Etiqueta de Artículo generada";
 export const PART_RETURNED_MESSAGE = (quantity: number) => `Devueltos ${quantity} artículos`;
 export const PART_REFERENCE_TAKEN_MESSAGE = "El Cliente ya tiene una Referencia con ese nombre";
 export const PART_FEATURE_NAME_TAKEN_MESSAGE = "El Artículo ya tiene una Característica con ese nombre";
+export const PART_NOT_FOUND_MESSAGE = (partId: number) => `Artículo con ID ${partId} no encontrado`;
