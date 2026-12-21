@@ -1161,7 +1161,8 @@ oracleProperty({
       "Líneas not deleted and none has parts pending, else pending, and exactly the filter of that status keeps it.",
     authority:
       APPROVAL +
-      "for every Línea and Pedido, the status is the one of their most urgent live Órdenes; 0 pending completes it. " +
+      "for every Línea, the status is the one of its most urgent live Órdenes; 0 pending completes it. The Pedido " +
+      "follows its pending Líneas, not its Órdenes (Jaime Resano, 2026-12-21: T6.3 of the plan says so now). " +
       'src/lib/sell-order-line.ts: "The production comes first, and the parts out in the treatment before the ones ' +
       'still to send [...] The deleted Órdenes de producción are left out". For a deleted Pedido and a deleted Cliente, ' +
       "in that order: src/tests/utils/db-readers.ts and src/tests/e2e/maintenance/client.test.ts. A Pedido without " +

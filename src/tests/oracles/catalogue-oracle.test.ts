@@ -698,6 +698,33 @@ const PROPERTIES: Array<TLawProperty> = [
     },
   },
   {
+    id: "catalogue-unused-part-deleted",
+    statement: "For every Artículo used in no live Conjunto, deletion is accepted, even if deleted Conjuntos use it.",
+    authority:
+      PLAN +
+      "Decision by Jaime Resano (GitHub Jaime02), 2026-12-21: an Artículo used only by deleted Conjuntos can be deleted " +
+      "(existing behavior). src/trpc/part.ts refuses only for the live Conjuntos that use it.",
+    limits: "The deletion of an Artículo that is already deleted is not claimed.",
+    states: STATES_2,
+    constructed: [{ name: EDGES, enters: names(STATES_2), history: LAW_2_HISTORY }],
+    judge: (step) => {
+      const request = requestOf(step, "setDeleted");
+      if (request?.table !== "part" || !request.deleted || liveParents(step.before, request.id) > 0) return null;
+      if (!isLive(step.before, request.id)) return null;
+      return step.accepted && !isLive(step.state, request.id)
+        ? null
+        : `Artículo ${request.id} is used by no live Conjunto, yet its deletion did not go ahead`;
+    },
+    wrong: {
+      name: "an unused Artículo left alive",
+      history: EDGES,
+      at: 4,
+      change: (state) => {
+        state.parts.find(({ id }) => id === 3)!.deleted = false;
+      },
+    },
+  },
+  {
     id: "catalogue-deleted-tratamiento-not-kept",
     statement: "For every deleted tratamiento, no Artículo keeps it.",
     authority: PLAN + "src/trpc/coating.ts clears the tratamiento of the Artículos that the deletion reaches.",

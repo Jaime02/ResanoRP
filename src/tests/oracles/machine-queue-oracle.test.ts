@@ -30,14 +30,18 @@ pending, finished and deleted. Sequences of calls are generated, and two scripte
 at once, the driver pauses the first one before each of its SQL statements in turn, runs the second until it ends or
 waits for a lock, and releases the first, with each request going first.
 
+Order: for every request, the queues keep their order, except that an Orden moved to the start, started, or started as the
+next one of a stop goes first (decided by Jaime Resano (GitHub Jaime02), 2026-12-21), the newest enqueued goes last,
+and what leaves a queue leaves the others where they were.
+
 Limits: the queue is read in the order the screen sorts it, newest first, by the timestamp alone, so no two entries of a
-queue may share one. The screens and PowerSync are not run. Which Orden moving to the start or starting puts first is
-not claimed. A stop with a negative quantity is taken as one that produced nothing. Only one interruption
+queue may share one: the driver gives each request its own instant. The screens and PowerSync are not run. A stop with a negative quantity is taken as one that produced nothing. Only one interruption
 of the first request is run, with at most two requests.
 */
 import { differs, oracleProperty, pass, violation } from "@tanstack/oracles";
 import type { Observation, Verdict } from "@tanstack/oracles";
 import fc from "fast-check";
+import { vi } from "vitest";
 
 const { db, getCaller, resetDatabase } = await import("./database");
 const schema = await import("@/db/schema");
@@ -150,6 +154,9 @@ function step(orders: Array<TOrder>, before: TState, { kind, machine, id, produc
     }
   };
   const answer = (accepted: boolean | null): TStep => ({ accepted, state: accepted === false ? before : state });
+  const goFirst = (order: number) => {
+    target.queue = [order, ...target.queue.filter((queued) => queued !== order)];
+  };
   // Whatever finishes an Orden takes it out of the queues of the Máquinas that are not running it
   const leaveFinished = (order: number) => {
     if (!isFinished(orders, state, order)) return;
@@ -170,10 +177,12 @@ function step(orders: Array<TOrder>, before: TState, { kind, machine, id, produc
       return answer(true);
     }
     case "first":
+      if (queued) goFirst(id);
       return answer(queued);
     case "start": {
       if (!queued || target.active !== null) return answer(false);
       target.active = id;
+      goFirst(id);
       return answer(true);
     }
     case "stop": {
@@ -182,7 +191,10 @@ function step(orders: Array<TOrder>, before: TState, { kind, machine, id, produc
       if (produced !== null && produced > 0) state.made.push([machine, order, produced]);
       target.active = null;
       leaveFinished(order);
-      if (next !== null && target.queue.includes(next)) target.active = next;
+      if (next !== null && target.queue.includes(next)) {
+        target.active = next;
+        goFirst(next);
+      }
       return answer(true);
     }
     case "deleteMachine": {
@@ -349,7 +361,22 @@ const DELETIONS: Array<TAction> = [
   act("restoreMachine", 0),
 ];
 
+const MOVES: Array<TAction> = [
+  ...[0, 1, 2].map((id) => act("enqueue", 0, id)),
+  act("start", 0, 0),
+  act("first", 0, 2),
+  // The next Orden of a stop comes from behind, and a start after it too
+  act("stop", 0, 0, 0, 1),
+  act("stop", 0),
+  act("start", 0, 0),
+  act("remove", 0, 2),
+  act("enqueue", 1, 0),
+  act("enqueue", 1, 2),
+  act("first", 1, 2),
+];
+
 const WORKING = "a sequence of queueing, starts and stops";
+const MOVING = "a sequence of moves and starts";
 const DELETING = "a sequence of deletions and restores";
 
 const BUSY_START = "a start on a Máquina that runs another Orden";
@@ -367,6 +394,9 @@ const REQUEUED = "an Orden queued again after a restore";
 const REFUSED_FINISHED = "an enqueue of a finished Orden";
 const REFUSED_DELETED = "an enqueue of a deleted Orden";
 const THIRD = "a third Orden in a queue";
+const MOVED = "an Orden moved to the start from behind";
+const STARTED_FROM_BEHIND = "an Orden started from behind another";
+const NEXT_FROM_BEHIND = "a next Orden started from behind another";
 
 function getStates({ orders, actions }: THistory): Set<string> {
   const states = new Set<string>();
@@ -377,6 +407,11 @@ function getStates({ orders, actions }: THistory): Set<string> {
     const { kind, machine, id, produced, next } = actions[index];
     const target = before.machines[machine];
     if (kind === "start" && target.active !== null && target.queue.includes(id)) states.add(BUSY_START);
+    if (accepted === true && kind === "first" && target.queue.indexOf(id) > 0) states.add(MOVED);
+    if (accepted === true && kind === "start" && target.queue.indexOf(id) > 0) states.add(STARTED_FROM_BEHIND);
+    if (accepted === true && kind === "stop" && next !== null && state.machines[machine].active === next) {
+      if (before.machines[machine].queue.indexOf(next) > 0) states.add(NEXT_FROM_BEHIND);
+    }
     if (kind === "remove" && target.active === id) states.add(REMOVE_RUNNING);
     if (state.machines[0].active !== null && state.machines[0].active === state.machines[1].active) states.add(TWICE);
     if (kind === "stop" && accepted === false) states.add(IDLE_STOP);
@@ -423,6 +458,9 @@ const ALL_STATES = [
   REFUSED_FINISHED,
   REFUSED_DELETED,
   THIRD,
+  MOVED,
+  STARTED_FROM_BEHIND,
+  NEXT_FROM_BEHIND,
 ];
 
 const sequences = (states: Array<string>) => ({
@@ -442,6 +480,11 @@ const sequences = (states: Array<string>) => ({
       name: DELETING,
       enters: states.filter((state) => getStates({ orders: ORDERS, actions: DELETIONS }).has(state)),
       build: (): THistory => ({ orders: ORDERS, actions: DELETIONS }),
+    },
+    {
+      name: MOVING,
+      enters: states.filter((state) => getStates({ orders: ORDERS, actions: MOVES }).has(state)),
+      build: (): THistory => ({ orders: ORDERS, actions: MOVES }),
     },
   ],
 });
@@ -559,11 +602,20 @@ async function readState(): Promise<TSeenState> {
 
 type TObserve = (checkpoint: string, value: unknown) => void;
 
+// A request takes the clock of its step, so that no two entries of a queue share a timestamp
+const STEP_MS = 10;
+
 const driving = (execute: (action: TAction) => Promise<string>) => async (history: THistory, observe: TObserve) => {
   await writeWorld(history.orders);
-  for (const action of history.actions) {
-    const outcome = await execute(action);
-    observe("step", { outcome, ...(await readState()) });
+  vi.useFakeTimers({ toFake: ["Date"], now: Date.parse("2026-06-01T10:00:00Z") });
+  try {
+    for (const action of history.actions) {
+      vi.advanceTimersByTime(STEP_MS);
+      const outcome = await execute(action);
+      observe("step", { outcome, ...(await readState()) });
+    }
+  } finally {
+    vi.useRealTimers();
   }
 };
 
@@ -623,7 +675,7 @@ oracleProperty({
       APPROVAL +
       "a Máquina's active Orden is in its queue; a Máquina runs at most one. src/trpc/machine.ts: " +
       '"only a queued Orden can be started", "A screen that missed the start of another Orden cannot replace it".',
-    limits: "Which Orden a start or a move puts first is not claimed.",
+    limits: "The order of the queues is judged by the order law.",
   },
   owns: [
     "src/trpc/machine.ts",
@@ -812,6 +864,45 @@ oracleProperty({
       law: ENQUEUE_LAW,
       history: { constructed: WORKING },
       corrupt: corrupting((seen) => ({ ...seen, queues: seen.queues.map((queue) => [...queue].reverse()) })),
+    },
+  ],
+});
+
+const ORDER_LAW = "order";
+
+oracleProperty({
+  id: "machine-queue-order",
+  law: {
+    statement:
+      "For every request, the queues keep their order, except that an Orden moved to the start of its queue, started, " +
+      "or started as the next one of a stop goes first.",
+    authority:
+      "Decision by Jaime Resano (GitHub Jaime02), 2026-12-21: model the order of a queue after a move. " +
+      'src/trpc/machine-production-order-queue.ts: "moveProductionOrderToMachineQueueStart" and the newest goes last ' +
+      "(2026-12-13, T7).",
+    limits:
+      "The queue is read by the screen's sort, newest first, and the screen itself is not run. Each request has its own " +
+      "instant. Requests at once are not judged here.",
+  },
+  owns: [
+    "src/trpc/machine.ts",
+    "src/trpc/machine-production-order-queue.ts",
+    "src/db/functions/machine.ts#getMachineById",
+  ],
+  histories: sequences([MOVED, STARTED_FROM_BEHIND, NEXT_FROM_BEHIND]),
+  model: () => undefined,
+  reached: getStates,
+  driver: driving(attempt),
+  check: (history, observations) =>
+    judge(ORDER_LAW, history, observations, ({ seen, owed }) => [
+      ["queues in order", seen.queues, owed.state.machines.map(({ queue }) => queue)],
+    ]),
+  calibrations: [
+    {
+      name: "a moved Orden left where it was",
+      law: ORDER_LAW,
+      history: { constructed: MOVING },
+      corrupt: corrupting((seen) => ({ ...seen, queues: seen.queues.map((queue) => sorted(queue)) })),
     },
   ],
 });

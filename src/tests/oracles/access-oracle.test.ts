@@ -27,7 +27,7 @@ subset translates the expression to SQL, and it returns null for any expression 
 
 For every mutation that adminProcedure builds, a non-admin call is refused with the admin message and writes nothing, on
 every table but the audit log. For every subset request, the rows are exactly the visible rows that the collection's own
-filter keeps, in the requested window when the order can be matched exactly, or null, and never null for an equality of
+filter keeps, in the requested window and order when the order can be matched exactly (the rows of the cursor first, ties by id), or null, and never null for an equality of
 a visible column with a value of its type. For every non-admin, the columns that Postgres hands over are the ones the
 sync stream of the table hands over, and the stream keeps back the same columns.
 
@@ -93,6 +93,7 @@ interface TSubsetExpectation {
   rows: Array<TPlainRow>;
   nullAllowed: boolean;
   nullRequired: boolean;
+  ordered: boolean;
 }
 interface TProcedureCall {
   path: string;
@@ -253,7 +254,7 @@ function windowRows({ isAdmin, request }: TCall, rows: ReadonlyArray<TPlainRow>)
   // is only exact when the order is by the unique id with integer and timestamp keys
   if (!isExactOrder(table, orderBy)) return keep(where).map(({ plain }) => plain);
   if (cursor !== undefined) {
-    const current = keep(conjunction(where, cursor.whereCurrent));
+    const current = sortBy(keep(conjunction(where, cursor.whereCurrent)));
     const from = window(sortBy(keep(conjunction(where, cursor.whereFrom))));
     return [...current, ...from].map(({ plain }) => plain);
   }
@@ -373,7 +374,8 @@ const expectedSubset = (call: TCall, rows: ReadonlyArray<TPlainRow>): TSubsetExp
     (call.isAdmin || !ADMIN_ONLY_TABLES.includes(call.request.table)) &&
     someNode(call.request, (node) => listLength(node) > LOOKUP_KEY_LIMIT);
   const nullRequired = overRowLimit || overLookupLimit;
-  return { rows: subset, nullAllowed: nullRequired || !translatesExactly(call), nullRequired };
+  const ordered = isExactOrder(call.request.table, call.request.orderBy);
+  return { rows: subset, nullAllowed: nullRequired || !translatesExactly(call), nullRequired, ordered };
 };
 
 function omitSecrets(table: TTable, row: TPlainRow): TPlainRow {
@@ -419,6 +421,8 @@ async function createSubsetWorld() {
       deletedAt: new Date(DATES[0]),
     },
   ]);
+  // A row that was updated lies after the others on disk, so a read without an ORDER BY does not come back by id
+  await db.execute(sql`UPDATE client SET name = name WHERE id = 1`);
   await db.insert(schema.dbTableDeliveryNote).values([
     { clientId: 1, createdAt: new Date(DATES[1]), deliveryDate: new Date(DATES[1]) },
     { clientId: 2, createdAt: new Date(DATES[2]), deliveryDate: new Date(DATES[2]) },
@@ -452,7 +456,9 @@ async function addBulkRows() {
 async function observeSubset(call: TCall) {
   try {
     const result = await loadTableSubset(call.request, call.isAdmin);
-    return { result: result === null ? null : byId(result.map(plainRow)), failure: null };
+    const rows = result?.map(plainRow) ?? null;
+    const ordered = isExactOrder(call.request.table, call.request.orderBy);
+    return { result: rows === null || ordered ? rows : byId(rows), failure: null };
   } catch (error) {
     return { result: null, failure: error instanceof Error ? error.message : String(error) };
   }
@@ -561,8 +567,11 @@ const orderItemOf = (table: TTable): fc.Arbitrary<TOrderItem> =>
 
 const cursorOf = (): fc.Arbitrary<NonNullable<TRequest["cursor"]>> =>
   fc.record({
-    whereCurrent: func("eq", fc.tuple(refTo(["id"]), valueArb([1, 2]))),
-    whereFrom: func("gt", fc.tuple(refTo(["id"]), valueArb([1, 2]))),
+    whereCurrent: fc.oneof(
+      func("eq", fc.tuple(refTo(["id"]), valueArb([1, 2]))),
+      func("lte", fc.tuple(refTo(["id"]), valueArb([1, 2, 3]))),
+    ),
+    whereFrom: func("gt", fc.tuple(refTo(["id"]), valueArb([1, 2, 3]))),
   });
 
 const requestOf = (table: TTable): fc.Arbitrary<TRequest> =>
@@ -644,6 +653,10 @@ const SUBSET_STATES: Array<[string, (call: TCall) => boolean]> = [
       someNode(request, (node) => isFunc(node, "gt") && node.args[1]?.type === "val" && node.args[1].value === "x"),
   ],
   ["a cursor", ({ request }) => request.cursor !== undefined],
+  [
+    "a cursor over several rows",
+    ({ request }) => request.cursor !== undefined && isFunc(request.cursor.whereCurrent, "lte"),
+  ],
   [
     "more keys than the lookup limit",
     ({ request }) => someNode(request, (node) => listLength(node) > LOOKUP_KEY_LIMIT),
@@ -746,6 +759,17 @@ const SUBSET_CONSTRUCTED = [
     ],
   },
   {
+    name: "a cursor over several rows",
+    enters: ["a cursor over several rows"],
+    build: (): Array<TCall> => [
+      subsetCall("client", undefined, {
+        orderBy: idOrder,
+        limit: 1,
+        cursor: { whereCurrent: fn("lte", ref("id"), val(3)), whereFrom: fn("gt", ref("id"), val(3)) },
+      }),
+    ],
+  },
+  {
     name: "more keys than the lookup limit",
     enters: ["more keys than the lookup limit"],
     build: (): Array<TCall> => [subsetCall("client", fn("in", ref("id"), val(LOOKUP_KEYS)))],
@@ -798,7 +822,7 @@ oracleProperty({
   law: {
     statement:
       "For every subset request, the rows are exactly the visible rows that the collection's own filter keeps, in the " +
-      "requested window when the order is by the id with integer and timestamp keys, or null when Postgres would not " +
+      "requested window and order, ties by id, when the order is by the id with integer and timestamp keys, or null when Postgres would not " +
       "return exactly those rows, when there are more than the subset's row limit, or when an `in` has more keys than " +
       "the lookup limit.",
     authority:
@@ -807,7 +831,8 @@ oracleProperty({
       "(GitHub Jaime02), 2026-12-15: null is given only where Postgres would not return exactly the rows, or more than the " +
       "row limit, as the doc comment of that file states, so an equality of a visible column with a value of its type is " +
       "never null. Decision by Jaime Resano (GitHub Jaime02), 2026-12-16: null above the lookup limit is kept, as a " +
-      "performance limit, because PowerSync brings those rows.",
+      "performance limit, because PowerSync brings those rows. Decision by Jaime Resano (GitHub Jaime02), 2026-12-21: a " +
+      "window comes in the requested order, ties by id, so that a cursor page never repeats or skips a row.",
     limits:
       "Requests of up to four calls on a fixed world of four clients, two delivery notes, two printers and one audit " +
       "entry. A call marked bulk first adds 20,000 delivery notes, the only way the row limit of 20,000 is reached. An " +
@@ -862,9 +887,11 @@ oracleProperty({
       const verdict = differs(
         checkpoint,
         LAW_SUBSET,
-        byId(observed.result),
-        byId(expected[index].rows),
-        "the rows differ from the rows the collection's filter keeps",
+        expected[index].ordered ? observed.result : byId(observed.result),
+        expected[index].ordered ? expected[index].rows : byId(expected[index].rows),
+        expected[index].ordered
+          ? "the rows differ from the rows the collection's filter keeps, or are not in the requested order"
+          : "the rows differ from the rows the collection's filter keeps",
       );
       if (verdict !== undefined) return verdict;
     }
@@ -903,6 +930,16 @@ oracleProperty({
         trace.map(({ checkpoint, value }) => {
           const observed = value as TSubsetObservation;
           return { checkpoint, value: { ...observed, result: observed.rows } };
+        }),
+    },
+    {
+      name: "rows in the reverse order",
+      law: LAW_SUBSET,
+      history: { constructed: "a cursor over several rows" },
+      corrupt: (trace: ReadonlyArray<Observation>) =>
+        trace.map(({ checkpoint, value }) => {
+          const observed = value as TSubsetObservation;
+          return { checkpoint, value: { ...observed, result: [...(observed.result ?? [])].reverse() } };
         }),
     },
     {

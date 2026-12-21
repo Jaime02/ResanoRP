@@ -22,8 +22,10 @@ Resano (GitHub Jaime02), 2026-12-13: these laws.
 The model reads the width from the tenths the text is written from. The blank widths have their own property, so that
 their verdict stands apart from the other texts'.
 
-Limits: whether "12 mm" is a numeric width is open: it may rule out none or be read as its number. "12,5" reads as no
-number. Widths in other notations ("1e3", "0x10", "Infinity") are not generated.
+A width written with a decimal comma, "12,5", is no number, so it rules out no Máquina (decided by Jaime Resano (GitHub
+Jaime02), 2026-12-21: the existing behavior).
+
+Limits: whether "12 mm" is a numeric width is open: it may rule out none or be read as its number. Widths in other notations ("1e3", "0x10", "Infinity") are not generated.
 */
 import { differs, oracleProperty, pass } from "@tanstack/oracles";
 import fc from "fast-check";
@@ -163,8 +165,10 @@ const NONE_STATEMENT = "every Máquina is compatible.";
 oracleProperty({
   id: "machine-compatibility-no-number",
   law: {
-    statement: `For every Máquina and every missing width or non-blank text that is not a number, ${NONE_STATEMENT}`,
-    authority: `${COMMENT}. ${DECISION}`,
+    statement:
+      `For every Máquina and every missing width or non-blank text that is not a number, a decimal comma such as ` +
+      `"12,5" included, ${NONE_STATEMENT}`,
+    authority: `${COMMENT}. ${DECISION} "12,5" is no number: decision by Jaime Resano (GitHub Jaime02), 2026-12-21.`,
     limits: '"12 mm" may also be read as its number.',
   },
   owns: ["src/lib/machine.ts#getNumericPartWidth", "src/lib/machine.ts#isMachineCompatible"],

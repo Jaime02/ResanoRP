@@ -23,7 +23,8 @@ Line total: for every unit price (any decimals, either sign) and integer quantit
 rounded to cents, halves away from zero. VAT: for every set of lines, VAT is rounded once per rate on that rate's summed
 base, and the total is the sum of bases and VATs. Price: for every Albarán line, its price is its own if it has one, else
 the Línea's, else none; an Albarán is unpriced exactly when one of its lines has none. An own price of "0" is a price.
-A line with no price has no total and adds nothing to a base. A break shows, prints or exports an amount a cent off, or
+A line with no price has no total and adds nothing to a base, so a rate whose lines all have none keeps its row, with a
+base and VAT of 0. A break shows, prints or exports an amount a cent off, or
 invoices an Albarán at the wrong price. Amount text: for every amount of cents, its text reads back to the same cents,
 with a sign only when negative, and its shown form is the same amount in the Spanish format. Same price: two prices are
 the same exactly when their values are equal, however many trailing zeros they are written with.
@@ -452,6 +453,7 @@ const VAT_HALF_UP = "a positive half cent of VAT";
 const VAT_HALF_DOWN = "a negative half cent of VAT";
 const NEGATIVE_TO_ZERO = "a negative base whose VAT rounds to zero";
 const UNPRICED_LINE = "a line with no price";
+const UNPRICED_ONLY_RATE = "a rate whose lines all have no price";
 
 function vatStates({ lines }: TLines): Array<string> {
   const states = new Set<string>();
@@ -462,6 +464,7 @@ function vatStates({ lines }: TLines): Array<string> {
     const vatByLine = rateLines.reduce((total, line) => total + getRates([line])[0].vat, 0n);
     if (rate === 0) states.add(ZERO_RATE);
     if (rate === MAX_VAT_PERCENTAGE) states.add(HIGHEST_RATE);
+    if (rateLines.every((rateLine) => rateLine.price === null)) states.add(UNPRICED_ONLY_RATE);
     if (base === 0n && rateLines.some((line) => getRates([line])[0].base !== 0n)) states.add(CANCELLED_BASE);
     if (vat !== vatByLine) states.add(ROUNDED_ONCE);
     if ((base * BigInt(rate)) % 100n === 50n) states.add(VAT_HALF_UP);
@@ -504,7 +507,8 @@ const vatLaw = {
     'src/lib/prices.ts: "The VAT is rounded once for each rate, which is how the invoices state it, instead of once for ' +
     'each line"; "an odd number of halves is taken one further from zero". src/trpc/invoice.ts, of a line with no price: ' +
     '"it would be exported at 0 €". ' +
-    APPROVAL,
+    APPROVAL +
+    " Decision by Jaime Resano (GitHub Jaime02), 2026-12-21: a rate whose lines all have no price keeps its row, at 0.",
 };
 
 oracleProperty({
@@ -532,6 +536,7 @@ oracleProperty({
       VAT_HALF_DOWN,
       NEGATIVE_TO_ZERO,
       UNPRICED_LINE,
+      UNPRICED_ONLY_RATE,
     ],
     runs: 100,
     fixedSeeds: [20261212],
@@ -560,6 +565,11 @@ oracleProperty({
         name: "a line with no price beside a priced one",
         enters: [UNPRICED_LINE],
         build: linesOf({ price: null, quantity: 2, vatPercentage: 10 }, line(false, 1, [], 21)),
+      },
+      {
+        name: "a rate with a line with no price only",
+        enters: [UNPRICED_ONLY_RATE],
+        build: linesOf({ price: null, quantity: 2, vatPercentage: 10 }),
       },
     ],
   },

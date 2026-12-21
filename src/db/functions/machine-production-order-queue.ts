@@ -37,10 +37,6 @@ export async function removeProductionOrdersFromMachines(
   productionOrderIds: Array<number>,
   tx: TDatabase,
 ): Promise<void> {
-  if (productionOrderIds.length === 0) {
-    return;
-  }
-
   await tx
     .delete(dbTableMachineProductionOrderQueue)
     .where(inArray(dbTableMachineProductionOrderQueue.productionOrderId, productionOrderIds));

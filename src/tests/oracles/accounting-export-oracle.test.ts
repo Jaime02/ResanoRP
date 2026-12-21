@@ -33,16 +33,19 @@ break, which would end its record, as a space (decided by Jaime Resano (GitHub J
 approved by Jaime Resano (GitHub Jaime02), 2026-12-13. A break gives Prisma a record it reads wrong. Dates: for every
 date in the export, it is the Europe/Madrid day of the Factura's creation or due date. Guard: for every Factura, the
 guard refuses it exactly when one of its amounts is larger than a field holds, so the largest amount is accepted and one
-cent more is refused.
+cent more is refused. Content (decided by Jaime Resano (GitHub Jaime02), 2026-12-21): for every
+Factura, its records come in this order: the debit of the Cliente's account with the concept "N/FACTURA" and its number,
+one VAT record per rate with the ledger constant, the receipt with its due date when it has one, one credit of the
+output VAT account per rate that charges VAT, and the credit of the income account, each dated with the day of its
+creation.
 
 The model is a table of field widths and, for the other laws, the amounts and texts read straight from the Factura.
 The driver exports the history's Facturas in one file, as the app does, and also records the guard's answer. The check
 reads the file as ISO-8859-1 and splits it into records and fields.
 
 Limits: the sign of a negative amount is one more character, as in the old program's file, and the widths are judged
-without it. Which of its two dates a date field holds is not judged. No law judges the accounts other than the Cliente's,
-the concept, the constant fields, or the order of the records within a Factura. The order of Facturas is judged by
-invoice-lifecycle-oracle.
+without it. Which of its two dates a date field holds is judged only by the content law, with digits for the accounts. The
+order of Facturas is judged by invoice-lifecycle-oracle.
 VAT rates are those the app accepts, up to `MAX_VAT_PERCENTAGE`. A decomposed accent is composed before the characters the file can not hold are replaced. Lone surrogates are not generated.
 */
 import { differs, oracleProperty, pass, violation } from "@tanstack/oracles";
@@ -209,9 +212,9 @@ const plainText = fc.string({ unit: "grapheme-ascii", maxLength: 20, size: "max"
 const digits = (maxLength: number) =>
   fc.string({ unit: fc.constantFrom(...Array.from("0123456789")), maxLength, size: "max" });
 
-const clientArbitrary = (text: fc.Arbitrary<string>): fc.Arbitrary<TClient> =>
+const clientArbitrary = (text: fc.Arbitrary<string>, onlyDigitAccounts: boolean): fc.Arbitrary<TClient> =>
   fc.record({
-    accountingAccountId: fc.oneof(digits(9), text),
+    accountingAccountId: onlyDigitAccounts ? digits(9) : fc.oneof(digits(9), text),
     legalName: text,
     taxId: text,
     address: text,
@@ -243,14 +246,18 @@ const vatArbitrary = (amount: fc.Arbitrary<number>): fc.Arbitrary<Array<TVat>> =
 
 const instant = fc.integer({ min: Date.UTC(2000, 0, 1), max: Date.UTC(2099, 11, 31) });
 
-function historyArbitrary(text: fc.Arbitrary<string>, amount: fc.Arbitrary<number>): fc.Arbitrary<THistory> {
+function historyArbitrary(
+  text: fc.Arbitrary<string>,
+  amount: fc.Arbitrary<number>,
+  onlyDigitAccounts = false,
+): fc.Arbitrary<THistory> {
   const factura: fc.Arbitrary<TFactura> = fc.record({
     id: fc.oneof(fc.integer({ min: 1, max: 999_999 }), fc.integer({ min: 1_000_000, max: 2_147_483_647 })),
     createdAt: instant,
     dueDate: instant,
     generatesReceipt: fc.boolean(),
     vatBreakdown: vatArbitrary(amount),
-    client: clientArbitrary(text),
+    client: clientArbitrary(text, onlyDigitAccounts),
   });
   return fc.record({
     facturas: fc.uniqueArray(factura, { selector: (item) => item.id, minLength: 1, maxLength: 3 }),
@@ -574,10 +581,10 @@ oracleProperty({
     statement: `For every Factura, every VAT record ("2") of the export holds the ledger constant ${VAT_LEDGER_CONSTANT} in its sixth field.`,
     authority:
       'src/files/accounting-export.ts: "const VAT_LEDGER_CONSTANT = "0500"". Approved by Jaime Resano (GitHub Jaime02), ' +
-      "2026-12-16: the VAT constant is promised, and the flags, concept, accounts and the order of records within a Factura are not.",
+      "2026-12-16: the VAT constant is promised. The flags, concept, accounts and record order are promised by the content law since the decision of 2026-12-21.",
     limits:
-      "Only the VAT constant is read. The flags, concept, accounts and the order of records within a Factura are not promised, so " +
-      "they are not checked. The order of Facturas is checked by invoice-lifecycle-oracle.",
+      "Only the VAT constant is read. The flags, concept, accounts and the order of records within a Factura are read by " +
+      "accounting-export-content. The order of Facturas is checked by invoice-lifecycle-oracle.",
   },
   owns: ["src/files/accounting-export.ts"],
   histories: historiesOf(historyArbitrary(anyText, wideAmount), balanceCases),
@@ -878,6 +885,160 @@ oracleProperty({
         trace.map((observation) => {
           const value = observation.value as TExport;
           return { ...observation, value: { ...value, file: value.file.replaceAll("Ñ", "N") } };
+        }),
+    },
+  ],
+});
+
+const CONTENT_LAW = "record content";
+const OUTPUT_VAT_ACCOUNT = "4770000";
+const CLIENT_ACCOUNT_WIDTH = 9;
+
+const quoted = (value: string, width: number) => `"${value.padEnd(width)}"`;
+
+// What the accounting program reads from each record of a Factura, in the order of the file: the entry debits the
+// Cliente, then each rate's VAT record, the receipt, the VAT credits of the rates that charge VAT and the income credit
+function getContent(factura: TFactura): Array<Array<string>> {
+  const { id, client, vatBreakdown } = factura;
+  const number = String(id).padStart(6, "0");
+  const clientAccount = quoted(client.accountingAccountId, CLIENT_ACCOUNT_WIDTH);
+  // The old program cut the account to 7 digits, so Clientes with 9 digit accounts share their income account
+  const incomeAccount = quoted(`705${client.accountingAccountId.slice(3, 7)}`, CLIENT_ACCOUNT_WIDTH);
+  const created = madridDay(factura.createdAt);
+  const journal = (account: string, side: string) => [
+    '"1"',
+    created,
+    account,
+    quoted(`N/FACTURA ${number}`, 35),
+    quoted(number, 15),
+    `"${side}"`,
+  ];
+  return [
+    journal(clientAccount, "D"),
+    ...vatBreakdown.map((item) => [
+      '"2"',
+      created,
+      clientAccount,
+      String(item.vatPercentage * 100).padStart(4, "0"),
+      VAT_LEDGER_CONSTANT,
+      quoted(number, 15),
+      '" "',
+      '"R"',
+    ]),
+    ...(factura.generatesReceipt
+      ? [['"3"', created, madridDay(factura.dueDate), clientAccount, quoted(number, 15), '"C"', quoted("", 15)]]
+      : []),
+    ...vatBreakdown
+      .filter((item) => item.vatInCents !== 0)
+      .map(() => journal(quoted(OUTPUT_VAT_ACCOUNT, CLIENT_ACCOUNT_WIDTH), "H")),
+    journal(incomeAccount, "H"),
+  ];
+}
+
+const CONTENT_FIELDS: Record<string, Array<number>> = {
+  '"1"': [0, 1, 2, 3, 4, 5],
+  '"2"': [0, 1, 2, 5, 6, 11, 12, 13],
+  '"3"': [0, 1, 2, 3, 5, 6, 7],
+};
+
+const contentCases: Array<TCase> = [
+  { name: "a Factura with VAT and a receipt", factura: plain() },
+  { name: "a Factura without a receipt", factura: plain({ generatesReceipt: false }) },
+  vatCase("a Factura with no VAT charged", vat(0, 300, 0)),
+  vatCase("a Factura with no lines"),
+  vatCase("two rates that charge VAT", vat(21, 1000, 210), vat(10, 500, 50), vat(4, 100, 4)),
+  textCase("a Cliente with a 9 digit account", { accountingAccountId: "430123456" }),
+  textCase("a Cliente with a short account", { accountingAccountId: "43" }),
+  { name: "a 7 digit number", factura: plain({ id: 1_234_567 }), others: [plain({ id: 12 })] },
+];
+
+oracleProperty({
+  id: "accounting-export-content",
+  law: {
+    statement:
+      "For every Factura, its records are, in this order, the debit of the Cliente's account with the Factura's " +
+      "concept and number, one VAT record per rate with the ledger constant, the receipt with the due date when it has " +
+      "one, one credit of the output VAT account per rate that charges VAT, and the credit of the income account " +
+      "(group 705 and the digits 4 to 7 of the Cliente's account), each dated with the Madrid day of its creation.",
+    authority:
+      "Decision by Jaime Resano (GitHub Jaime02), 2026-12-21: pin everything the accounting program reads, which " +
+      "replaces the decision of 2026-12-16 that left the flags, concept, accounts and record order out. " +
+      'src/files/accounting-export.ts: "Every Factura becomes a journal entry ("1" lines), a record of the VAT ledger ' +
+      'for each VAT rate ("2") and, when its payment method generates one, the receipt with its due date ("3")"; ' +
+      'src/tests/e2e/invoice-accounting.test.ts: "the Cliente is debited with the total", "the income once for the ' +
+      'whole taxable base".',
+    limits:
+      "Printable ASCII text and digits for the account. The amounts, the Cliente's texts and the widths are judged by their own " +
+      "laws, so they are not read here. The order of Facturas in the file is judged by invoice-lifecycle-oracle.",
+  },
+  owns: ["src/files/accounting-export.ts"],
+  histories: historiesOf(historyArbitrary(plainText, smallAmount, true), contentCases),
+  model: (history) => history.facturas.map(getContent),
+  reached: reachedBy(contentCases),
+  driver,
+  check: (history, observations, expected) =>
+    checkFacturas(CONTENT_LAW, history, observations, (factura, records) =>
+      differs(
+        `Factura ${factura.id}`,
+        CONTENT_LAW,
+        records.map(({ kind, fields }) => CONTENT_FIELDS[kind].map((index) => fields[index])),
+        expected[history.facturas.indexOf(factura)],
+        "a record does not hold what the accounting program reads, or the records are not in order",
+      ),
+    ),
+  calibrations: [
+    {
+      name: "a VAT credit on another account",
+      law: CONTENT_LAW,
+      history: { constructed: "a Factura with VAT and a receipt" },
+      corrupt: (trace) =>
+        trace.map((observation) => {
+          const value = observation.value as TExport;
+          return { ...observation, value: { ...value, file: value.file.replace('"4770000  "', '"4770001  "') } };
+        }),
+    },
+    {
+      name: "the receipt written before the VAT records",
+      law: CONTENT_LAW,
+      history: { constructed: "a Factura with VAT and a receipt" },
+      corrupt: (trace) =>
+        trace.map((observation) => {
+          const value = observation.value as TExport;
+          const lines = value.file.split("\r\n");
+          const receipt = lines.findIndex((line) => line.startsWith('"3"'));
+          const [line] = lines.splice(receipt, 1);
+          lines.splice(1, 0, line);
+          return { ...observation, value: { ...value, file: lines.join("\r\n") } };
+        }),
+    },
+    {
+      name: "a receipt flag of a debit",
+      law: CONTENT_LAW,
+      history: { constructed: "a Factura with VAT and a receipt" },
+      corrupt: (trace) =>
+        trace.map((observation) => {
+          const value = observation.value as TExport;
+          return { ...observation, value: { ...value, file: value.file.replace(',"C",', ',"D",') } };
+        }),
+    },
+    {
+      name: "another concept",
+      law: CONTENT_LAW,
+      history: { constructed: "a Factura without a receipt" },
+      corrupt: (trace) =>
+        trace.map((observation) => {
+          const value = observation.value as TExport;
+          return { ...observation, value: { ...value, file: value.file.replaceAll("N/FACTURA", "S/FACTURA") } };
+        }),
+    },
+    {
+      name: "the income on the 9 digit account of the Cliente",
+      law: CONTENT_LAW,
+      history: { constructed: "a Cliente with a 9 digit account" },
+      corrupt: (trace) =>
+        trace.map((observation) => {
+          const value = observation.value as TExport;
+          return { ...observation, value: { ...value, file: value.file.replaceAll('"7051234  "', '"430123456"') } };
         }),
     },
   ],

@@ -52,7 +52,7 @@ observed, as either may win.
 Limits: the laws leave open what a use of quantity 0 does on a Lote that was not recorded at creation, whether an Orden
 that is deleted keeps its records, and which reason is named first when several apply. The writes a procedure declares
 are only judged to cover the tables a request changes, not to be all written by it, as the CI audit report checks that
-across the suite. A change of unit at once with a take is not run, as its end does not tell which came first.
+across the suite. A change of unit at once with a take is run with the change held at each statement of the take.
 */
 import fs from "node:fs";
 import path from "node:path";
@@ -70,6 +70,7 @@ import { MaterialLotUnit } from "@/types/material-lot";
 
 const { db, getCaller, resetDatabase } = await import("./database");
 const schema = await import("@/db/schema");
+const { interleave } = await import("./interleave");
 const {
   MATERIAL_LOT_NOT_FOUND_MESSAGE,
   MATERIAL_LOT_NOT_USED_BY_PRODUCTION_ORDER_MESSAGE,
@@ -1022,11 +1023,14 @@ const NEVER_NEGATIVE: TLawProperty = {
 const FIXED_BY_MOVEMENTS: TLawProperty = {
   id: "material-lot-fixed-by-movements",
   statement:
-    "For every Lote with a movement that moved stock, its unit cannot change; with any movement it cannot be deleted.",
+    "For every Lote with a movement that moved stock, its unit cannot change, but a Lote with only uses of 0 recorded " +
+    "can change it; with any movement it cannot be deleted.",
   authority:
     PLAN +
     'src/messages/material-lot.ts: "No se puede cambiar la unidad de un Lote del que se ha utilizado o devuelto ' +
-    'material" and "No se puede eliminar un Lote con movimientos".',
+    'material" and "No se puede eliminar un Lote con movimientos". A Lote with only uses of 0 recorded may change its ' +
+    'unit: src/trpc/material-lot.ts "A use without taking stock is 0 in any unit", decided by Jaime Resano (GitHub ' +
+    "Jaime02), 2026-12-21 (existing behavior).",
   judge: () => fixedByItsMovements,
   states: [
     [
@@ -1039,6 +1043,15 @@ const FIXED_BY_MOVEMENTS: TLawProperty = {
         isEdit(
           step,
           (lot, request) => movedStock(lot) && remaining(lot) === lot.received && UNITS[request.unit] !== lot.unit,
+        ),
+    ],
+    [
+      "a unit change of a Lote only recorded as used",
+      (step) =>
+        step.accepted &&
+        isEdit(
+          step,
+          (lot, request) => lot.movements.length > 0 && !movedStock(lot) && UNITS[request.unit] !== lot.unit,
         ),
     ],
     [
@@ -1078,6 +1091,8 @@ const FIXED_BY_MOVEMENTS: TLawProperty = {
     edit(1, 3),
     receive(2, 3, true),
     { kind: "deleteLot", lot: 2 },
+    move(1, 0, 0),
+    edit(1, 3, 1),
   ],
   wrong: {
     name: "the unit changed after a take",
@@ -1683,11 +1698,41 @@ const AT_ONCE = [
   "a return while its Material is deleted",
   "a receipt while its Materia prima is deleted",
   "a take and the removal of the record of its Orden",
+  "a take and a unit change",
 ] as const;
 type TCase = (typeof AT_ONCE)[number];
 
-// Each is repeated, as the requests only collide in some of the runs
+// Each is repeated, as the requests only collide in some of the runs. The unit change is run with the unit change
+// held at every statement of the take instead
 const ATTEMPTS = 6;
+const UNIT_CHANGE = "a take and a unit change";
+const attemptsOf = (name: TCase) => (name === UNIT_CHANGE ? 1 : ATTEMPTS);
+
+// The unit of a Lote must not change after stock moved in it, whichever of the two requests ends first
+async function holdsWithUnitChange() {
+  for (let pause = 0; ; pause++) {
+    await createWorld();
+    await send({ kind: "receive", material: 1, quantity: 3, unit: 0, certificate: false }, 0);
+    const ended: Array<string> = [];
+    const noting = async (name: string, request: Promise<unknown>) => {
+      const accepted = await accepts(request);
+      ended.push(name);
+      return accepted;
+    };
+    const {
+      outcomes: [tookStock, changedUnit],
+      statements,
+    } = await interleave(
+      async () => noting("take", send({ kind: "move", lot: 1, quantity: -1, order: null }, 0)),
+      async () => noting("edit", send({ kind: "edit", lot: 1, quantity: 3, unit: 1, certificate: false }, 0)),
+      pause,
+    );
+    const { lots } = await readState();
+    if (tookStock && changedUnit && ended[0] === "take") return false;
+    if (lots[0].unit !== UNITS[changedUnit ? 1 : 0]) return false;
+    if (pause >= statements) return true;
+  }
+}
 
 async function holdsAtOnce(name: TCase, attempt: number) {
   await createWorld();
@@ -1695,6 +1740,7 @@ async function holdsAtOnce(name: TCase, attempt: number) {
   const take = async (quantity: number, order: number | null = null) =>
     send({ kind: "move", lot: 1, quantity, order }, 0);
   await send({ kind: "receive", material: 1, quantity: 3, unit: 0, certificate: false }, 0);
+  if (name === UNIT_CHANGE) return holdsWithUnitChange();
   if (name === "a take and the removal of the record of its Orden") {
     await send({ kind: "createOrder", part: 2 }, 0);
     const removal = async () => {
@@ -1731,18 +1777,20 @@ oracleProperty({
   id: AT_ONCE_LAW,
   law: {
     statement:
-      "For requests sent at once: what remains of a Lote is never negative, an inactive Material gets no stock, and " +
-      "the record of a take is not removed.",
+      "For requests sent at once: what remains of a Lote is never negative, an inactive Material gets no stock, the " +
+      "record of a take is not removed, and the unit of a Lote does not change after a take, whichever ends first.",
     authority:
       PLAN +
       'src/trpc/material-lot.ts: "Locked, so two movements of the same Lote at once cannot both pass the stock check".',
-    limits: "Five pairs of requests, each run a few times: a collision that needs a narrower window may not happen.",
+    limits:
+      "Six pairs of requests, five of them run a few times: a collision that needs a narrower window may not happen. " +
+      "The unit change is held at every statement of the take, and the one that ends first is the one that came first.",
   },
   histories: [...AT_ONCE],
-  model: () => Array<boolean>(ATTEMPTS).fill(true),
+  model: (name: TCase) => Array<boolean>(attemptsOf(name)).fill(true),
   driver: async (name: TCase, observe: (checkpoint: string, value: unknown) => void) => {
     const held: Array<boolean> = [];
-    for (let attempt = 0; attempt < ATTEMPTS; attempt++) held.push(await holdsAtOnce(name, attempt));
+    for (let attempt = 0; attempt < attemptsOf(name); attempt++) held.push(await holdsAtOnce(name, attempt));
     observe(name, held);
   },
   check: (name: TCase, [observation]: ReadonlyArray<Observation>, expected: Array<boolean>) =>
@@ -1753,6 +1801,12 @@ oracleProperty({
       law: AT_ONCE_LAW,
       history: { enumerated: 0 },
       corrupt: (trace: ReadonlyArray<Observation>) => [{ ...trace[0], value: Array<boolean>(ATTEMPTS).fill(false) }],
+    },
+    {
+      name: "a unit changed after the take",
+      law: AT_ONCE_LAW,
+      history: { enumerated: AT_ONCE.indexOf(UNIT_CHANGE) },
+      corrupt: (trace: ReadonlyArray<Observation>) => [{ ...trace[0], value: [false] }],
     },
   ],
 });

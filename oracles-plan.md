@@ -30,6 +30,11 @@ admin caller, a non-admin caller and a reset. Done when one mutation and one tri
 3. For every Albarán line, its price is its own if it has one, else the Línea's, else none; an Albarán is unpriced
    exactly when one of its lines has none. An own price of "0" is a price.
 
+4. For anything the price and quantity fields hold while being typed, the line total does not throw, and there is none
+   until both are numbers. (2026-12-21)
+5. For every amount of cents, its text reads back to the same cents, with a sign only when negative, and its shown
+   form is the same amount in the Spanish format. Two prices are the same exactly when their values are equal. (2026-12-21)
+
 Edges: 1.005, -1.005, -0.005, huge quantities, 0 % and 100 % VAT, rates that cancel to a zero base, empty list.
 
 ## T2 Accounting export (`files/accounting-export.ts`), pure
@@ -61,9 +66,12 @@ empty Albarán, range ends at 23:59 and DST days, two exports or creations at on
 ## T4 Albarán numbering and dates (`db/functions/delivery-note.ts`, `lib/delivery-note.ts`), database
 
 1. For every sequence of creations, gap fillings and deletions, numbers are unique and the gaps offered by
-   `getDeliveryNoteGaps` are exactly the numbers the server accepts to fill.
+   `getDeliveryNoteGaps` are exactly the numbers the server accepts to fill. A new Albarán without a number takes the
+   one after the highest. (2026-12-21)
 2. For every accepted new date, it is not before the previous Albarán's day nor after the next one's, and not in the
-   future. An unchanged day is never re-checked.
+   future, and a date with neither fault is accepted. An unchanged day is never re-checked. (2026-12-21)
+3. Laws 1 and 2 hold for two calls at once. (2026-12-21)
+4. For every list of Albaranes, last imported number and given today, no gap offers a date after today. (2026-12-21)
 
 Edges: no Albaranes, `lastImportedDeliveryNoteId` null/below/above all, deleting the last, same-day neighbours,
 out-of-order migrated dates, midnight UTC vs Madrid.
@@ -89,7 +97,8 @@ The status rules are written three times: the pure function, the server's, and t
    server give.
 2. For every Orden, status follows: deleted (own, Línea, Pedido, in that order); else not produced → in production or
    pending; else in treatment, pending treatment or completed.
-3. For every Línea and Pedido, the status is the one of their most urgent live Órdenes; 0 pending completes it.
+3. For every Línea, the status is the one of its most urgent live Órdenes; 0 pending completes it. For every Pedido,
+   it is completed when it has Líneas not deleted and none has parts pending, else pending.
 4. For every sequence of productions, shipments and receptions (insert, update, delete), the stored totals equal the
    sums of their rows and `needsTreatment` equals "its Artículo has a coating".
 
@@ -103,6 +112,8 @@ than produced, deleted coating, every combination of the three deletions.
    not running.
 3. For every deletion (Orden, Línea, Pedido, Máquina), nothing deleted stays queued or active.
 4. For every enqueue, only pending or in-production Órdenes are accepted, and the newest goes last.
+5. For every stop of an idle Máquina, the call is refused. A deleted Máquina is not live. (2026-12-21)
+6. For every move in a queue, the others keep their order. (2026-12-21)
 
 Edges: produced null/0/negative, stop twice, next = the just-finished Orden, same Orden on two Máquinas, deleted
 Máquina, restore after delete, start and remove at once.
@@ -114,6 +125,10 @@ Máquina, restore after delete, start and remove at once.
 3. For every inactive Material, no stock is added; taking is still allowed.
 4. For every new Orden, each in-stock Colada of its active Materiales is recorded once with quantity 0; only such a
    record can be removed.
+5. Laws 1 to 4 hold for two calls at once, and a unit change at once with a movement leaves one of the two outcomes.
+   (2026-12-21)
+6. For every certificate file, it holds the bytes sent, is removed with its Lote and is untouched by any other request.
+   (2026-12-20)
 
 Edges: quantity 0 with and without Orden, take exactly all, take from empty, edit received below taken, deleted Orden,
 certificate replaced or rolled back.
@@ -144,6 +159,7 @@ Edges: diamonds, long chains, restore order, delete then restore a Conjunto pare
 4. For every date and now, urgency is due, this week, next week or later by Madrid days, weeks from Monday.
 5. For every machine and part width, compatible iff within its bounds; no numeric width rules out none.
 6. For every estimate with the inputs the schema accepts, it is finite, and base = material + production + others.
+7. The tag `work` ratio of src/lib/part-tag.ts is a promised value. (2026-12-21)
 
 Edges: DST changes, Sunday/Monday, year end, width "", "12,5", shape names with accents, waste 99 and negative.
 
@@ -195,44 +211,62 @@ tests cover parts of these.
 - [ ] Open items from the review of 2026-12-14, moved here from the review ledger on 2026-12-15. Each finding's
       ledger status is in brackets only where it differs.
 
-Needs Jaime Resano's decision (the law or its scope is undecided):
+Decided by Jaime Resano, 2026-12-21. The oracle change is still to do unless it says done:
 
-- [ ] M5: `centsToDecimal`, `formatCents` and `isSamePrice` are not owned by any oracle. Own them, or leave them out?
-- [ ] M11: the VAT constant "0500", the flags, the concept, the accounts and the record order are only checked for width. Which are promised?
-- [ ] M12: the while-typed law and the `work` ratio are not in the plan. Add them?
-- [ ] I8: is the order of Facturas in the export, and of Albaranes in a Factura, promised? Two authority citations point at the wrong place.
-- [ ] N2: the today clamp has no effect in any generated history, only a browser clock behind would. What should the law say?
-- [ ] N7: `restartDeliveryNoteIdSequence` is observable only by test inserts. Is it worth an oracle?
-- [ ] N8: two law sentences and the at-once law go beyond the plan. Keep them?
-- [ ] S6: the speed-only branches have no cost law. Is there a rule?
-- [ ] Q5: limits that hide work (at-once unit change, order after a move). Keep as limits, or model them?
-- [ ] Q7: laws beyond the plan (idle stop refused, live Máquina, at-once T8, certificate). Keep them?
-- [ ] C10: the admin flag from the session cookie is judged by nothing. In scope?
-- [ ] C11: is the row order of a subset window promised?
-- [ ] R5: the tag `work` ratio is not in the plan. Add it?
+- [x] M5: own `centsToDecimal`, `formatCents` and `isSamePrice`. Already owned by the money oracle (checked 2026-12-21).
+- [x] M11: pin everything the accounting program reads. Done 2026-12-21: law `accounting-export-content` (record order,
+      flags, accounts, concept, number, dates, the receipt's due date). It replaces the decision of 2026-12-16 that left
+      them out. No bug found; `accounting-export.ts` has 0 gaps.
+- [x] M12, R5: the while-typed law (T1) and the tag `work` ratio (T11) are approved laws. In the plan since 2026-12-21.
+- [x] I8: the export lists Facturas by ascending number, and a Factura lists its Albaranes by ascending number. Done
+      2026-12-21. The Albarán order is a law of the creation law (read through `getInvoiceForDocument`, which the printed
+      Factura uses). The export order was already a law but no history could break it: Postgres reads the table in disk
+      order, which is by number until a row is rewritten, so the mutant without `orderBy` passed or failed by luck. The
+      driver now puts the Facturas on disk in reverse before each export, and both mutants are caught. The probe found
+      no bug. Open: the order of `getDeliveryNotesToInvoice` only shows in the ids an unpriced refusal names, which no
+      law promises (mutants M119, M120). The two citations to fix were not found, the ones present point at the right
+      query.
+- [x] N2: pure law on `getDeliveryNoteGaps` with a given today (`delivery-note-gaps-today-oracle.test.ts`, 2026-12-21). No
+      bug found. Two gaps stay in `lib/delivery-note.ts`: `<` to `<=` of the clamp gives the same instant, and `&&` to
+      `||` of `hasDay` loops forever (a known limit of the gap check).
+- [x] N7: `restartDeliveryNoteIdSequence` is left out (stated limit in the numbering oracle, 2026-12-16).
+- [x] N8: keep the three laws beyond T4. Added to T4 in the plan (2026-12-21).
+- [x] S6: speed-only code has no cost law. Its mutants stay stated limits (e.g. `trpc/treatment.ts` line 39).
+- [x] Q5: the two hidden limits are modelled (2026-12-21). Machine queue: law `machine-queue-order` (a move, a start or a
+      stop's next goes first, the others keep their order; each request has its own instant). Material lot: a take and a
+      unit change at once, the change held at each statement of the take. No bug found.
+- [x] Q7: keep the laws beyond T7 and T8. Added to T7 and T8 in the plan (2026-12-21).
+- [x] C10: the admin session cookie is in scope and judged by `admin-session-oracle.test.ts` (2026-12-16).
+- [x] C11: a subset window comes in the requested order, ties by id, so a cursor page never repeats or skips a row.
+      Done 2026-12-21. Red on the unchanged code: a cursor request returned the rows equal to the cursor in disk order
+      ([2,1,3] for ids 1..3 after an update of row 1). Fixed in `table-subset.ts` by ordering the cursor's current rows
+      too. The gap check passes (187 tests), 50 gaps left in the file. The ones on the order lines are the NULLS
+      FIRST/LAST of the order (lines 164-165), which no generated history with a null order key reaches.
 
 Decided, but the oracle change is not recorded. Check the oracle matches the decision:
 
-- [ ] M9: `""` is not a price (existing code and tests). A `??` to `||` mutant survives.
-- [ ] N1: an imported Albarán dated in the future blocks new Albaranes until an admin changes it (existing behavior).
-- [ ] S10: the Pedido status follows its pending lines, not "most urgent live Órdenes" as T6.3 says. Update T6.3.
-- [ ] Q6: the unit may change when only 0 uses are recorded (the code says yes, the law says nothing).
+- [x] M9: `""` is not a price. `lib/prices.ts` has 0 gaps in the gap check of 2026-12-21, so the mutant of that branch is caught.
+- [x] N1: an imported Albarán dated in the future blocks new Albaranes until an admin changes it. Now a law of
+      `delivery-note-unchanged-future-day`, with a constructed history (2026-12-21).
+- [x] S10: the Pedido status follows its pending lines. T6.3 and the authority text of the status oracle updated (2026-12-21).
+- [x] Q6: the unit may change when only uses of 0 are recorded. Now in the statement of
+      `material-lot-fixed-by-movements`, with a state and a step (2026-12-21).
 - [x] C4: a reception of exactly the rest is accepted. No mutant of the comparison survives (2026-12-19).
-- [ ] C5: an Artículo used only by deleted Conjuntos can be deleted (it can today).
-- [ ] R12: the width "12,5" reads as no number.
+- [x] C5: an Artículo used only by deleted Conjuntos can be deleted. New law `catalogue-unused-part-deleted` (2026-12-21).
+- [x] R12: the width "12,5" reads as no number. In the statement and authority of `machine-compatibility-no-number` (2026-12-21).
 
 Partly done:
 
-- [ ] M10: the zero row for an unpriced-only rate is open (split accents are fixed).
-- [ ] I6: decide the send of an unpriced Factura (a sent Factura can be sent again, and unaccounting is allowed while accounted).
+- [x] M10: a rate whose lines all have no price keeps its row, at 0 (decided 2026-12-21). State and history in `money-vat`; `lib/prices.ts` has 0 gaps.
+- [x] I6: a send of a Factura with an unpriced line is refused as BAD_REQUEST and changes nothing (decided 2026-12-21). Law `invoice-sent-unaccounted`, history "sending a Factura that lost a price", with a calibration. The guard's mutants are killed. Left in `trpc/invoice.ts`: the refusal messages (compared by code only), `?.` of line 162, `writes` of line 155, and the NOT_FOUND of a send of a Factura that is not there (no history sends a missing id).
 - [x] Q2: certificate removal on Lote deletion is a law of the material lot oracle (2026-12-20).
-- [ ] C8: catalogue limits are out of date; `part.ts` has 240 gaps.
+- [ ] C8: catalogue limits are out of date; `part.ts` has 240 gaps. Needs laws approved by Jaime Resano; probe first.
 
 Work not done in app code:
 
-- [ ] Q9: a dead early return in `removeFromQueues`. The function is now `removeFinishedProductionOrderFromQueues`, so check whether its guard is still dead.
+- [x] Q9: the guard of `removeFinishedProductionOrderFromQueues` is live (its mutants are killed). The dead one was the `length === 0` return of `removeProductionOrdersFromMachines`: drizzle writes `inArray([])` as `1 = 0`, so it only skipped two no-op queries. Removed 2026-12-21.
 - [x] R10: a mutant of the tag loop in `src/lib/part-tag.ts` hangs. The real loop ends on NaN (`unallocated` becomes NaN and `unallocated > 0` is false), so no guard is added. A mutant that loops forever synchronously is a known CLI limitation.
-- [ ] Q10: `trpc/machine.ts` has one owner with 101 gaps. Split the ownership or add laws.
+- [ ] Q10: `trpc/machine.ts` has 123 gaps (2026-12-21, no `--source` beyond its neighbours). Laws approved by Jaime Resano, 2026-12-21: a valid create, update, delete or restore of a Máquina is taken and does what was asked; a refusal names its reason (NOT_FOUND for a Máquina, Orden or Artículo that is not there, a conflict for a taken name, BAD_REQUEST for a stop with no active Orden, an assignment while running, or an Orden not in the queue); a request declares the tables it writes; a request outside the schema is a bad request. Not built yet: a new `machine-oracle.test.ts` modelled on `treatment-oracle.test.ts`.
 
 Treatment (2026-12-19, laws approved by Jaime Resano): the oracle now judges that a valid request is taken, that a
 refusal names its reason, that a request declares the tables it writes, and that a request outside the schema is a bad
@@ -251,8 +285,8 @@ Orden are bad requests, and that a certificate file holds the bytes sent, is rem
 any other request, and (decided 2026-12-20) that a deletion returns the Lote it deleted. Its gaps went from about 123
 to 17 (baseline passes, nothing nondeterministic). No law can see them:
 
-- [ ] `!newMaterialLot` (line 88), `!updatedMaterialLot` (131) and `!newMovement` (215), with the messages of their
-      refusals and the NOT_FOUND of line 132: the row is inserted, locked or returned a line before. Delete them?
+- [x] `!newMaterialLot`, `!updatedMaterialLot` and `!newMovement`, with their refusals: deleted 2026-12-21. The row is
+      inserted, locked or returned a line before, so no history reaches them.
 - [ ] `saveCertificate` returns its path (line 70) for `removeOnRollback`, and nothing after the save can fail.
 - [ ] `delete` removes the file of a Lote that has a certificate (lines 162-166): `hasCertificate` → true, `force` and
       the log of a failed removal change nothing a request can see.

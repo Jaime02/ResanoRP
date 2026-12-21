@@ -731,6 +731,7 @@ const DEFAULT_IN_GAP = "a gap filled without a date";
 const KEPT = "an unchanged day accepted out of order";
 const OTHER_INSTANT = "a time of a neighbour's day, other than its own, accepted";
 const LAST_INSTANT_OF_DAY = "the last instant of today accepted";
+const BLOCKED = "a new Albarán refused behind an imported one dated after today";
 const LAST_OF_DAY = INSTANTS.indexOf("2026-10-25T23:59:59.999+01:00");
 
 const utcDay = (at: number) => new Date(INSTANTS[at]).toISOString().slice(0, 10);
@@ -902,8 +903,12 @@ const KEPT_FUTURE = "a day after today kept";
 const futureKept = oracle({
   id: "delivery-note-unchanged-future-day",
   law: "unchanged day",
-  statement: "For every imported Albarán of any day, an update that keeps its day is accepted.",
-  authority: 'src/db/functions/delivery-note.ts: "Only new dates are checked".',
+  statement:
+    "For every imported Albarán of any day, an update that keeps its day is accepted, and one dated after today blocks " +
+    "new Albaranes until its day comes or an admin changes its day.",
+  authority:
+    'src/db/functions/delivery-note.ts: "Only new dates are checked". Decision by Jaime Resano (GitHub Jaime02): the ' +
+    "block by an imported Albarán dated after today is the existing behavior, kept.",
   imports: "any day",
   fields: ["outcomes", "notes"],
   histories: {
@@ -915,15 +920,29 @@ const futureKept = oracle({
         enters: [KEPT_FUTURE],
         build: () => imported(1, [8], 4, redate(0, null)),
       },
+      {
+        name: "a new Albarán behind a mistyped date",
+        enters: [KEPT_FUTURE, BLOCKED],
+        build: () => imported(1, [8], 4, redate(0, null), on(4), next, redate(0, 4), on(4)),
+      },
     ],
   },
   tag: (step) => {
     const write = writeOf(step);
-    return write?.kind === "update" &&
-      DAYS[write.at] === dayOfNote(step.before, write.id) &&
-      DAYS[write.at] > DAYS[step.before.now]
-      ? [KEPT_FUTURE]
-      : [];
+    const { before } = step;
+    const states: Array<string> = [];
+    if (
+      write?.kind === "update" &&
+      DAYS[write.at] === dayOfNote(before, write.id) &&
+      DAYS[write.at] > DAYS[before.now]
+    ) {
+      states.push(KEPT_FUTURE);
+    }
+    if (write?.kind === "create" && write.id === undefined && !succeeded(step)) {
+      const previous = previousOf(before, Math.max(0, ...before.notes.keys()) + 1);
+      if (previous !== undefined && dayOfNote(before, previous) > DAYS[before.now]) states.push(BLOCKED);
+    }
+    return states;
   },
   calibration: [
     "a kept day refused",

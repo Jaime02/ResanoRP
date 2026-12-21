@@ -7,6 +7,7 @@ over a real Postgres with the real migrations.
 invoice.delete({ id }) // → only the last Factura, unsent and unaccounted; its Albaranes can be invoiced again
 invoice.create({ clientId, startDate, endDate }) // → takes the Cliente's uninvoiced Albaranes of those Madrid days with lines
 invoice.send({ id }) // → marks it sent, also when it is sent already: the email can be sent again
+invoice.send({ id }) // → refused, nothing changes, when a line of it has no price
 deliveryNoteLine.updatePrice({ id, unitPrice: "1.50" }) // → leaves accounted and sent when the price was already 1.5
 deliveryNoteLine.update({ id, quantity: 7 }) // → a Factura never ends up accounted with the quantity from before
 invoice.account() // → marks and writes every unaccounted Factura, or nothing
@@ -21,9 +22,10 @@ pedido changes the Facturas of the Albaranes that take its price, far from any F
 The laws. For every sequence of creations and deletions, Factura numbers are consecutive, and only the last, unsent and
 unaccounted one is deleted, which makes its Albaranes invoiceable again. For every creation, the Factura takes exactly
 the Cliente's uninvoiced Albaranes with lines, dated within the range of whole Madrid days, so a range that ends
-before it starts takes none and is refused, an unpriced Albarán refuses it, no Albarán is on two Facturas, and it is
-due the payment method's days after its day. For every unaccounting of a Factura not accounted, the call is refused and nothing changes, and
-a Factura is sent as often as the user asks. For every change to what a Factura states, it is no longer accounted nor sent, except that
+before it starts takes none and is refused, an unpriced Albarán refuses it, no Albarán is on two Facturas, it lists its
+Albaranes in ascending number (getInvoiceForDocument, which the printed Factura reads), and it is due the payment
+method's days after its day. For every unaccounting of a Factura not accounted, the call is refused and nothing changes, and
+a Factura is sent as often as the user asks, unless a line of it has no price, which refuses the send. For every change to what a Factura states, it is no longer accounted nor sent, except that
 a date change only clears sent, and a change to nothing it states leaves both. For every non-admin, a change to the
 Albaranes of an accounted Factura is refused and nothing changes. For every export, exactly the unaccounted Facturas are
 marked and written, in ascending number, or nothing is, when a Cliente has no account, a line has no price or an amount does not fit. The
@@ -41,7 +43,7 @@ written. The changes to nothing stated and the changes during an export are prop
 other changes.
 
 Limits. The Cliente's data, the payment method's name and the Pedido's reference are not part of the statement here.
-Sending a Factura with an unpriced line is not run: the router refuses it, and no law here says it must. A negative
+A negative
 quantity on a line of a Pedido is sent as its positive, since a take-back beyond what was delivered is refused by
 assertNoUndeliveredTakeBack, which the delivery oracle owns. Refusals are compared by their error code, not by their
 wording. Numbering and dates of the Albaranes, their pending quantities, the printed PDF and the content rules of the
@@ -62,6 +64,7 @@ import { vi } from "vitest";
 
 const { db, getCaller, resetDatabase } = await import("./database");
 const schema = await import("@/db/schema");
+const { getInvoiceForDocument } = await import("@/db/functions/invoice");
 
 const PRICES = ["1.5", "1.500", "1.005", "-2", "0", "0.335", "100000000"];
 const QUANTITIES = [-2, -1, 1, 2, 3];
@@ -312,10 +315,7 @@ function toWrite(state: TState, action: TAction, mode: TMode) {
     }
     case "send": {
       const invoice = pickInvoice(state, action.invoice);
-      // A Factura with an unpriced line is not sent here, see the limits
-      return invoice && !isUnpriced(state, notesOf(state, invoice.id))
-        ? { ...action, id: invoice.id, admin: true }
-        : undefined;
+      return invoice && { ...action, id: invoice.id, admin: true };
     }
     case "unaccount": {
       const invoice = pickInvoice(state, action.invoice);
@@ -473,6 +473,7 @@ function apply(before: TState, write: TWrite): TResult {
     }
     case "send": {
       const invoice = state.invoices.find(({ id }) => id === write.id)!;
+      if (isUnpriced(state, notesOf(state, invoice.id))) return refused("BAD_REQUEST");
       invoice.sent = true;
       return done(`ok ${write.id}`);
     }
@@ -538,6 +539,12 @@ const snapshot = (state: TState, outcomes: Array<string>, exported: Array<TExpor
   outcomes,
   exported,
   linePrices: state.sols.map(({ price }) => toNumber(price)),
+  documents: state.invoices.map(({ id }) =>
+    state.notes
+      .filter(({ invoice }) => invoice === id)
+      .map((note) => note.id)
+      .sort((a, b) => a - b),
+  ),
   notes: state.notes.map(({ id, client, at, invoice, method, lines }) => ({
     id,
     client,
@@ -731,8 +738,16 @@ const getClient = (client: number) => ({
 });
 
 // Reads the rows a write names, and returns the call, so both calls of a pair are ready before either starts
+// Postgres reads a small table in the order of its disk, which is by number until a row is rewritten, so an export that
+// did not order its Facturas would pass by luck. With the disk in reverse, only an ordered query passes
+async function reverseInvoiceDiskOrder() {
+  await db.execute("CREATE INDEX IF NOT EXISTS invoice_oracle_reverse ON invoice (id DESC)");
+  await db.execute("CLUSTER invoice USING invoice_oracle_reverse");
+}
+
 async function prepare(write: TWrite): Promise<() => Promise<string>> {
   const caller = getCaller(write.kind === "createNote" || write.admin);
+  if (write.kind === "account") await reverseInvoiceDiskOrder();
   const lines =
     "line" in write
       ? await db.query.dbTableDeliveryNoteLine.findMany({ orderBy: { deliveryNoteId: "asc", id: "asc" } })
@@ -902,6 +917,9 @@ async function read(outcomes: Array<string>): Promise<TSnapshot> {
     outcomes,
     exported: readExport(),
     linePrices: sols.map(({ partPrice }) => toNumber(partPrice)),
+    documents: await Promise.all(
+      invoices.map(async ({ id }) => (await getInvoiceForDocument(id))!.deliveryNotes.map((note) => note.id)),
+    ),
     notes: notes.map((note) => ({
       id: note.id,
       client: note.clientId - 1,
@@ -1265,13 +1283,14 @@ const creation = oracle({
   law: "Albaranes taken",
   statement:
     "For every creation, the Factura takes exactly the Cliente's uninvoiced Albaranes with lines dated within the " +
-    "range of whole Madrid days, unpriced ones refuse it, no Albarán is ever on two Facturas, and it is due the payment " +
-    "method's days after its creation.",
+    "range of whole Madrid days, unpriced ones refuse it, no Albarán is ever on two Facturas, it lists its Albaranes in " +
+    "ascending number, and it is due the payment method's days after its creation.",
   authority:
     `${AUTHORITY} src/trpc/invoice.ts: "Another Factura took some of them since they were listed". Decision by Jaime ` +
     "Resano (GitHub Jaime02), 2026-12-15: a range that ends before it starts is refused. Decision by Jaime Resano " +
     "(GitHub Jaime02), 2026-12-15: two creations at once conflict only when they take the same Albarán. Decision by " +
-    "Jaime Resano (GitHub Jaime02), 2026-12-15: an Albarán without lines is not invoiced.",
+    "Jaime Resano (GitHub Jaime02), 2026-12-15: an Albarán without lines is not invoiced. Decision by Jaime Resano " +
+    "(GitHub Jaime02), 2026-12-21: a Factura lists its Albaranes by ascending number, as getInvoiceForDocument does.",
   histories: {
     arbitrary: historiesOf(
       {
@@ -1280,6 +1299,7 @@ const creation = oracle({
         stage: 1,
         createInvoice: 6,
         dropInvoice: 2,
+        setDate: 1,
         setSolPrice: 1,
         setPayment: 2,
       },
@@ -1306,6 +1326,11 @@ const creation = oracle({
             setSolPrice(0, null),
             invoiceAll(0),
           ),
+      },
+      {
+        name: "two Albaranes on one Factura, the first one edited",
+        enters: [],
+        build: () => steps(setDate(0, 1), invoiceAll(0)),
       },
       {
         name: "the same Albaranes twice at once",
@@ -1394,6 +1419,11 @@ const creation = oracle({
         (observed.outcomes = observed.outcomes.map((outcome, index) =>
           index === 1 ? refusedBy("CONFLICT") : outcome,
         )),
+    ],
+    [
+      "the Albaranes of a Factura listed newest first",
+      "two Albaranes on one Factura, the first one edited",
+      (observed) => (observed.documents = observed.documents.map((ids) => [...ids].reverse())),
     ],
     [
       "a creation of the same Cliente refused though its Albaranes are apart",
@@ -1865,22 +1895,31 @@ oracleProperty({
 
 const SENT_AGAIN = "a Factura sent again";
 const UNACCOUNTED_AGAIN = "a Factura unaccounted again refused";
+const SENT_UNPRICED = "a send refused for a line without price";
 const sending = oracle({
   id: "invoice-sent-unaccounted",
   law: "send repeats, unaccount refused",
   statement:
-    "For every send of a Factura, also one already sent, the call succeeds and the Factura is sent, and for every " +
-    "unaccounting of one not accounted, the call is refused and nothing changes.",
+    "For every send of a Factura, also one already sent, the call succeeds and the Factura is sent, unless a line of " +
+    "it has no price, and for every such send and every unaccounting of one not accounted, the call is refused and " +
+    "nothing changes.",
   authority:
     "Decision by Jaime Resano (GitHub Jaime02), 2026-12-15: a Factura can be sent again, and it can be unaccounted " +
-    "while accounted; the server refuses to unaccount one that is not accounted and writes nothing.",
+    "while accounted; the server refuses to unaccount one that is not accounted and writes nothing. Decision by " +
+    "Jaime Resano (GitHub Jaime02), 2026-12-21: a send of a Factura with an unpriced line is refused; src/trpc/invoice.ts: " +
+    '"A Línea can lose its price after its Factura was created, and the Cliente would get it at 0 €".',
   histories: {
-    arbitrary: historiesOf({ createInvoice: 3, send: 3, unaccount: 3, account: 2, dropInvoice: 1 }),
+    arbitrary: historiesOf({ createInvoice: 3, send: 3, unaccount: 3, account: 2, dropInvoice: 1, setSolPrice: 2 }),
     constructed: [
       {
         name: "sending and unaccounting twice",
         enters: [SENT_AGAIN, UNACCOUNTED_AGAIN],
         build: () => steps(invoiceAll(0), send, send, unaccount, account, unaccount, unaccount),
+      },
+      {
+        name: "sending a Factura that lost a price",
+        enters: [SENT_UNPRICED],
+        build: () => steps(invoiceAll(0), setSolPrice(0, null), send, setSolPrice(0, 2), send),
       },
     ],
   },
@@ -1889,6 +1928,7 @@ const sending = oracle({
     if (write?.kind === "send" && step.before.invoices.some((invoice) => invoice.id === write.id && invoice.sent))
       return [SENT_AGAIN];
     if (write?.kind === "unaccount" && isRefused(step.results[0].outcome)) return [UNACCOUNTED_AGAIN];
+    if (write?.kind === "send" && isRefused(step.results[0].outcome)) return [SENT_UNPRICED];
     return [];
   },
   calibrations: [
@@ -1903,6 +1943,11 @@ const sending = oracle({
       (observed) => {
         for (const invoice of observed.invoices) invoice.sent = false;
       },
+    ],
+    [
+      "a send of a Factura without price accepted",
+      "sending a Factura that lost a price",
+      (observed) => (observed.outcomes = observed.outcomes.map((outcome) => (isRefused(outcome) ? "ok" : outcome))),
     ],
   ],
 });

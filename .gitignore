@@ -91,3 +91,5 @@ envs/production/*
 !envs/production/client/
 envs/production/client/*
 !envs/production/client/setup.cmd
+
+.oracle-gaps-*/

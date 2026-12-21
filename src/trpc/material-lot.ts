@@ -79,15 +79,10 @@ export default router({
         ctx.db.transaction(async (tx) => {
           try {
             await assertMaterialIsActive(input.materialId, tx);
-            const newMaterialLot = (
-              await tx
-                .insert(dbTableMaterialLot)
-                .values({ ...input, hasCertificate: certificate != null })
-                .returning()
-            ).at(0);
-            if (!newMaterialLot) {
-              throw new TRPCError({ code: "INTERNAL_SERVER_ERROR", message: "Error al crear el Lote" });
-            }
+            const [newMaterialLot] = await tx
+              .insert(dbTableMaterialLot)
+              .values({ ...input, hasCertificate: certificate != null })
+              .returning();
             if (certificate != null) {
               createdPaths.push(await saveCertificate(newMaterialLot.id, certificate));
             }
@@ -121,16 +116,11 @@ export default router({
             });
           }
 
-          const updatedMaterialLot = (
-            await tx
-              .update(dbTableMaterialLot)
-              .set({ ...input, hasCertificate: materialLot.hasCertificate || certificate != null })
-              .where(eq(dbTableMaterialLot.id, id))
-              .returning()
-          ).at(0);
-          if (!updatedMaterialLot) {
-            throw new TRPCError({ code: "NOT_FOUND", message: MATERIAL_LOT_NOT_FOUND_MESSAGE(id) });
-          }
+          const [updatedMaterialLot] = await tx
+            .update(dbTableMaterialLot)
+            .set({ ...input, hasCertificate: materialLot.hasCertificate || certificate != null })
+            .where(eq(dbTableMaterialLot.id, id))
+            .returning();
           // Last, as it replaces the previous certificate, which a rollback could not bring back
           if (certificate != null) {
             await saveCertificate(id, certificate);
@@ -206,18 +196,10 @@ export default router({
             }
           }
 
-          const newMovement = (
-            await tx
-              .insert(dbTableMaterialLotMovement)
-              .values({ ...input, date: new Date() })
-              .returning()
-          ).at(0);
-          if (!newMovement) {
-            throw new TRPCError({
-              code: "INTERNAL_SERVER_ERROR",
-              message: "Error al registrar el movimiento del Lote",
-            });
-          }
+          const [newMovement] = await tx
+            .insert(dbTableMaterialLotMovement)
+            .values({ ...input, date: new Date() })
+            .returning();
           return { item: newMovement };
         } catch (error) {
           handleMutationError({ error });

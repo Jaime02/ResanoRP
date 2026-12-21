@@ -157,14 +157,15 @@ export async function loadTableSubset(request: TSubsetRequest, isAdmin: boolean,
       const present = conditions.filter((condition) => condition !== undefined);
       let query = db.select(selectedColumns).from(dbTable).$dynamic();
       if (present.length > 0) query = query.where(sql.join(present, sql` AND `));
-      if (!limited || !exactOrder) return query.limit(MAX_SUBSET_ROWS + 1);
-      return query
-        .orderBy(
-          ...request.orderBy!.map(
-            ({ direction, nulls }, index) =>
-              sql`${columnSql(orderColumns[index]!)} ${sql.raw(direction === "desc" ? "DESC" : "ASC")} ${sql.raw(nulls === "first" ? "NULLS FIRST" : "NULLS LAST")}`,
-          ),
-        )
+      if (!exactOrder) return query.limit(MAX_SUBSET_ROWS + 1);
+      const ordered = query.orderBy(
+        ...request.orderBy!.map(
+          ({ direction, nulls }, index) =>
+            sql`${columnSql(orderColumns[index]!)} ${sql.raw(direction === "desc" ? "DESC" : "ASC")} ${sql.raw(nulls === "first" ? "NULLS FIRST" : "NULLS LAST")}`,
+        ),
+      );
+      if (!limited) return ordered.limit(MAX_SUBSET_ROWS + 1);
+      return ordered
         .offset(request.offset ?? 0)
         .limit(Math.min(request.limit ?? MAX_SUBSET_ROWS + 1, MAX_SUBSET_ROWS + 1));
     };
