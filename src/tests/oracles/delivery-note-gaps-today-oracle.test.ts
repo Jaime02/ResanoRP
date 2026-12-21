@@ -26,7 +26,7 @@ after today. Without a given today the function is not judged here. Up to six Al
 within three days of today.
 */
 import { differs, oracleProperty, pass } from "@tanstack/oracles";
-import * as fc from "fast-check";
+import fc from "fast-check";
 
 import { getDeliveryNoteGaps } from "@/lib/delivery-note";
 

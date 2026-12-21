@@ -43,7 +43,7 @@ typed" law. VAT percentages are the integers from 0 to `MAX_VAT_PERCENTAGE` that
 */
 import { differs, oracleProperty, pass } from "@tanstack/oracles";
 import type { Observation, Verdict } from "@tanstack/oracles";
-import * as fc from "fast-check";
+import fc from "fast-check";
 import { vi } from "vitest";
 
 import {

@@ -47,7 +47,7 @@ Infinity.
 */
 import { differs, oracleProperty, pass, violation } from "@tanstack/oracles";
 import type { Verdict } from "@tanstack/oracles";
-import * as fc from "fast-check";
+import fc from "fast-check";
 
 import { getEstimation, getEstimatorCalculatedMaterialCost } from "@/lib/part-price-estimator";
 import type { EstimatorMaterial, EstimatorValues } from "@/lib/part-price-estimator";

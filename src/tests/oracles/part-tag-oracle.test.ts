@@ -34,7 +34,7 @@ entries, so a later Línea with an earlier date is lost. Without any Pedido a ta
 reference is not generated.
 */
 import { oracleProperty, pass, violation } from "@tanstack/oracles";
-import * as fc from "fast-check";
+import fc from "fast-check";
 
 // part-tag.ts imports the formatters, whose logger refuses to load without these
 process.env.LOGS_PATH ??= join(tmpdir(), "resanorp-oracle-logs");

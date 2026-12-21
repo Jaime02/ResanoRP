@@ -48,7 +48,7 @@ import type { Observation } from "@tanstack/oracles";
 import { compileSingleRowExpression, makeComparator, toBooleanPredicate } from "@tanstack/react-db";
 import { TRPCError } from "@trpc/server";
 import { sql } from "drizzle-orm";
-import * as fc from "fast-check";
+import fc from "fast-check";
 
 const { db, getCaller, resetDatabase } = await import("./database");
 const schema = await import("@/db/schema");

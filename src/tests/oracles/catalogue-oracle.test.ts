@@ -43,7 +43,7 @@ set to fixed values, as well. Their gaps stay open until those procedures are na
 import { oracleProperty, pass, violation } from "@tanstack/oracles";
 import type { Observation } from "@tanstack/oracles";
 import { TRPCError } from "@trpc/server";
-import * as fc from "fast-check";
+import fc from "fast-check";
 
 const { db, getCaller, resetDatabase } = await import("./database");
 const schema = await import("@/db/schema");

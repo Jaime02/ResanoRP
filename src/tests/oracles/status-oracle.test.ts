@@ -47,7 +47,7 @@ without quantity that produced something, and no decision says what its status i
 */
 import { differs, oracleProperty, pass, violation } from "@tanstack/oracles";
 import type { Observation, Verdict } from "@tanstack/oracles";
-import * as fc from "fast-check";
+import fc from "fast-check";
 import { vi } from "vitest";
 
 import { computeProductionOrderStatus, isProductionFinished } from "@/lib/production-order";

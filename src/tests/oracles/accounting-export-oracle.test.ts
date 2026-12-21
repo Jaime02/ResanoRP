@@ -50,7 +50,7 @@ VAT rates are those the app accepts, up to `MAX_VAT_PERCENTAGE`. A decomposed ac
 */
 import { differs, oracleProperty, pass, violation } from "@tanstack/oracles";
 import type { Observation, Verdict } from "@tanstack/oracles";
-import * as fc from "fast-check";
+import fc from "fast-check";
 
 import { encodeAccountingExportCsv, getAccountingExportCsv, hasAmountTooLarge } from "@/files/accounting-export";
 import type { TAccountingExportInvoice } from "@/files/accounting-export";

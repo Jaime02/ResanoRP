@@ -63,7 +63,7 @@ import type { Observation } from "@tanstack/oracles";
 import { TRPCError } from "@trpc/server";
 import type { AnyRouter } from "@trpc/server";
 import { asc, eq, getTableName } from "drizzle-orm";
-import * as fc from "fast-check";
+import fc from "fast-check";
 
 import type { TProcedureMeta } from "@/trpc";
 import { MaterialLotUnit } from "@/types/material-lot";
