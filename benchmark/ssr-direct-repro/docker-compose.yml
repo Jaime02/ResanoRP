@@ -1,0 +1,32 @@
+name: ssr-direct-repro
+services:
+  db:
+    image: postgres:16
+    command: postgres -c wal_level=logical
+    environment:
+      POSTGRES_PASSWORD: demo
+      POSTGRES_DB: app
+    ports:
+      - "55471:5432"
+    volumes:
+      - ./init.sql:/docker-entrypoint-initdb.d/01-init.sql:ro
+      - ./seed.sql:/docker-entrypoint-initdb.d/02-seed.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "psql -U postgres -d app -Atc \"select 1 from delivery_note_line limit 1\" | grep -q 1"]
+      interval: 2s
+      retries: 60
+  powersync:
+    image: journeyapps/powersync-service:1.28.1
+    command: ["start", "-r", "unified"]
+    environment:
+      POWERSYNC_CONFIG_PATH: /config/service.yaml
+      PS_DATA_SOURCE_URI: postgresql://powersync_role:demo@db:5432/app
+      PS_STORAGE_SOURCE_URI: postgresql://postgres:demo@db:5432/powersync_storage
+      PS_JWT_SECRET: ZGVtby1vbmx5LWxvY2FsLXBvd2Vyc3luYy1zc3ItcHJvb2Y
+    volumes:
+      - ./powersync:/config:ro
+    ports:
+      - "58071:8080"
+    depends_on:
+      db:
+        condition: service_healthy

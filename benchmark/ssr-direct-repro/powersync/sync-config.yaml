@@ -1,0 +1,12 @@
+config:
+  edition: 3
+# One unparameterized stream per table, as the app has: a client that subscribes to one downloads the whole table
+streams:
+  client:
+    query: SELECT *, CAST(id AS TEXT) AS id FROM client
+  part:
+    query: SELECT *, CAST(id AS TEXT) AS id FROM part
+  part_reference:
+    query: SELECT *, CAST(id AS TEXT) AS id FROM part_reference
+  delivery_note_line:
+    query: SELECT *, CAST(id AS TEXT) AS id FROM delivery_note_line
