@@ -7,6 +7,7 @@ import deliveryNoteLineCollection from "@/collections/delivery-note-line";
 import CreateDeliveryNoteLineDialog from "@/components/dialog/create-delivery-note-line";
 import DialogPartTag from "@/components/dialog/delivery-note-line-tag";
 import BaseTable from "@/components/table/base-table";
+import CellProductionOrders from "@/components/table/cell-production-orders";
 import { NUMBER_CLASS_NAME } from "@/components/table/class-names";
 import { DEFAULT_DESCRIPTION_COLUMN_SIZE, createTableColumnHelper } from "@/components/table/column-helper";
 import EditablePartPriceCell from "@/components/table/editable-part-price-cell";
@@ -17,6 +18,7 @@ import { useAppContext } from "@/contexts/app-context";
 import { sortDeliveryNoteLinesBySellOrder } from "@/lib/delivery-note-line";
 import { formatPrice } from "@/lib/formatters";
 import { formatCents, getDeliveryNoteLineUnitPrice, getLineTotalInCents, getLinesTotalInCents } from "@/lib/prices";
+import { getLiveProductionOrders } from "@/lib/production-order";
 import { serializeDeliveryNoteLine } from "@/lib/serializers";
 import {
   BUTTON_ADD_DELIVERY_NOTE_LINE_TEST_ID,
@@ -45,8 +47,10 @@ import {
   DELIVERY_NOTE_LINE_VALIDATION_ERROR_MESSAGE,
   PRINT_LABELS_TITLE,
 } from "@/messages/delivery-note";
+import { PRODUCTION_LABEL } from "@/messages/production-order";
 import { SELL_ORDER_LABEL } from "@/messages/sell-order";
 import type { TDeliveryNoteLine } from "@/queries/delivery-note";
+import { useQueryProductionOrderStatusesBySellOrderLineIds } from "@/queries/production-order";
 import type { TUpdateDeliveryNoteLinePrice } from "@/schemas/delivery-note-line";
 import { updateDeliveryNoteLineSchema } from "@/schemas/delivery-note-line";
 import trpc from "@/trpc/trpc-client";
@@ -90,6 +94,14 @@ export default function TableDeliveryNoteLine({
     deliveryNoteLines?.map((line) => ({ quantity: line.quantity, unitPrice: getDeliveryNoteLineUnitPrice(line) })) ??
       [],
   );
+
+  const sellOrderLineIds = useMemo(
+    () =>
+      deliveryNoteLines?.flatMap(({ sellOrderLineId }) => (sellOrderLineId === null ? [] : [sellOrderLineId])) ?? [],
+    [deliveryNoteLines],
+  );
+  const { data: productionOrders, isReady: isProductionOrdersReady } =
+    useQueryProductionOrderStatusesBySellOrderLineIds(sellOrderLineIds);
 
   const columns = useMemo(
     () => [
@@ -164,6 +176,18 @@ export default function TableDeliveryNoteLine({
         id: "sellOrder",
       }),
       columnHelper.display({
+        cell: ({ row }) =>
+          isProductionOrdersReady && (
+            <CellProductionOrders
+              productionOrders={getLiveProductionOrders(
+                productionOrders.filter(({ sellOrderLineId }) => sellOrderLineId === row.original.sellOrderLineId),
+              )}
+            />
+          ),
+        header: PRODUCTION_LABEL,
+        id: "productionOrders",
+      }),
+      columnHelper.display({
         cell: ({ row }) => (
           <ModelActions
             deleteButton={
@@ -209,7 +233,7 @@ export default function TableDeliveryNoteLine({
         id: "actions",
       }),
     ],
-    [tableMode, isAdmin, navigate, showToastOnTRPCMutation, currentClientId],
+    [tableMode, isAdmin, navigate, showToastOnTRPCMutation, currentClientId, productionOrders, isProductionOrdersReady],
   );
 
   return (

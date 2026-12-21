@@ -16,6 +16,7 @@ import {
   SELL_ORDER_LINE_ITEM_CONSTRAINT,
   SELL_ORDER_REFERENCE_CONSTRAINT,
   dbTableClient,
+  dbTableDeliveryNoteLine,
   dbTableSellOrder,
   dbTableSellOrderLine,
 } from "@/db/schema";
@@ -32,6 +33,7 @@ import {
   BUTTON_CLEAR_FILTERS_TEST_ID,
   BUTTON_CLEAR_TEST_ID,
   BUTTON_CREATE_PRODUCTION_ORDER_TEST_ID,
+  BUTTON_PRODUCTION_ORDER_TEST_ID,
   BUTTON_DELETE_SELL_ORDER_FILE_TEST_ID,
   BUTTON_DELETE_SELL_ORDER_TEST_ID,
   BUTTON_DELETE_TEST_ID,
@@ -67,6 +69,8 @@ import {
   TABLE_PRODUCTION_ORDER_TEST_ID,
   TABLE_SELL_ORDER_LINE_TEST_ID,
   TABLE_SELL_ORDER_TEST_ID,
+  getButtonLinkDeliveryNoteTestId,
+  getButtonLinkProductionOrderTestId,
   getInputFilterTestId,
   getPartPriceFieldTotalTestId,
 } from "@/lib/test-ids";
@@ -112,6 +116,8 @@ import {
   MOCK_DATA_PATH,
   MOCK_INITIAL_DATE,
   mockClients,
+  mockDeliveryNoteLines,
+  mockDeliveryNotes,
   mockMachineProductionOrderQueues,
   mockMachines,
   mockPartPrices,
@@ -142,7 +148,7 @@ import {
   openPartPicker,
   openPicker,
 } from "@/tests/utils/components/picker";
-import { getPopoverContent } from "@/tests/utils/components/popover";
+import { closePopover, getPopoverContent } from "@/tests/utils/components/popover";
 import {
   assertTableRowCount,
   getDivDisabledMessage,
@@ -172,7 +178,7 @@ import {
   schemaErrorMessage,
   uniqueColumnsViolation,
 } from "@/tests/utils/errors-log";
-import { TestAnnotations, expectErrorsLog, test } from "@/tests/utils/fixtures";
+import { TestAnnotations, expectErrorsLog, inAnotherTab, setUserMode, test } from "@/tests/utils/fixtures";
 import {
   getMockClientById,
   getMockClientParts,
@@ -184,6 +190,18 @@ import {
 } from "@/tests/utils/mock-data-utils";
 import { holdRequestWhile } from "@/tests/utils/trpc";
 import {
+  expectPendingProductionOrderDetails,
+  getDeliveryNoteLinks,
+  getProductionOrderLinks,
+  workflowExpectLinkedRecords,
+} from "@/tests/workflows/linked-records";
+import {
+  gotoProductionOrdersWithStatuses,
+  insertProductionOrdersOfSellOrderLine,
+  workflowCreateProductionOrder,
+  workflowDeleteProductionOrder,
+} from "@/tests/workflows/production";
+import {
   getSellOrderFilePath,
   workflowDeleteSellOrder,
   workflowDeleteSellOrderFile,
@@ -191,6 +209,7 @@ import {
   workflowDownloadSellOrderFile,
   workflowOpenCreateSellOrderLine,
   workflowOpenSellOrder,
+  workflowOpenSellOrderLineRow,
   workflowOpenSellOrderFile,
   workflowPreviewPickedSellOrderFile,
   workflowSubmitSellOrder,
@@ -1874,3 +1893,158 @@ test(
     });
   },
 );
+
+test("link the lines of a sell order to their production orders and delivery notes", async ({ page }) => {
+  const linkedLines = mockSellOrderLines.filter(
+    (line) =>
+      line.deletedAt === null &&
+      mockSellOrders.find((sellOrder) => sellOrder.id === line.sellOrderId)?.deletedAt === null &&
+      (mockProductionOrders.some((productionOrder) => productionOrder.sellOrderLineId === line.id) ||
+        mockDeliveryNoteLines.some((deliveryNoteLine) => deliveryNoteLine.sellOrderLineId === line.id)),
+  );
+  expect(linkedLines.length).toBeGreaterThan(0);
+
+  for (const sellOrderId of new Set(linkedLines.map((line) => line.sellOrderId))) {
+    const formSellOrder = await workflowOpenSellOrder(page, sellOrderId);
+    const tableSellOrderLine = formSellOrder.getByTestId(TABLE_SELL_ORDER_LINE_TEST_ID);
+
+    for (const line of linkedLines.filter((linkedLine) => linkedLine.sellOrderId === sellOrderId)) {
+      const row = getTableRowByTestId(tableSellOrderLine, line.id);
+      const productionOrderIds = mockProductionOrders
+        .filter((productionOrder) => productionOrder.sellOrderLineId === line.id && productionOrder.deletedAt === null)
+        .map(({ id }) => id);
+      const deliveryNoteIds = mockDeliveryNoteLines
+        .filter((deliveryNoteLine) => deliveryNoteLine.sellOrderLineId === line.id)
+        .map(({ deliveryNoteId }) => deliveryNoteId);
+
+      for (const [columnId, links] of [
+        ["productionOrders", getProductionOrderLinks(productionOrderIds)],
+        ["deliveryNotes", getDeliveryNoteLinks(deliveryNoteIds)],
+      ] as const) {
+        const opened = await workflowExpectLinkedRecords(page, row.getByTestId(columnId), links);
+        if (opened) await closePopover(page, opened.trigger);
+      }
+    }
+  }
+});
+
+test("the production orders and delivery notes of a sell order line are all reachable", async ({ page, db }) => {
+  const sellOrderLines = mockSellOrderLines.filter(
+    (line) => line.deletedAt === null && mockSellOrders.find(({ id }) => id === line.sellOrderId)?.deletedAt === null,
+  );
+  const getDeliveryNoteLines = (lineId: number) =>
+    mockDeliveryNoteLines.filter(({ sellOrderLineId }) => sellOrderLineId === lineId);
+
+  const productionLine = sellOrderLines.find(
+    (line) =>
+      line.partReferenceId !== null &&
+      !mockProductionOrders.some(({ sellOrderLineId }) => sellOrderLineId === line.id) &&
+      getDeliveryNoteLines(line.id).length === 0,
+  )!;
+  const deliveryLine = sellOrderLines.find(
+    (line) =>
+      line.id !== productionLine.id &&
+      getDeliveryNoteLines(line.id).length >= 2 &&
+      new Set(getDeliveryNoteLines(line.id).map(({ deliveryNoteId }) => deliveryNoteId)).size ===
+        getDeliveryNoteLines(line.id).length,
+  )!;
+  const returnDeliveryNote = mockDeliveryNotes.find(
+    ({ id }) => !getDeliveryNoteLines(deliveryLine.id).some(({ deliveryNoteId }) => deliveryNoteId === id),
+  )!;
+  const returnQuantity = -3;
+
+  const [productionOrderWithQuantity, productionOrderWithoutQuantity, deletedProductionOrder] =
+    await insertProductionOrdersOfSellOrderLine(
+      db,
+      {
+        sellOrderLineId: productionLine.id,
+        partId: getMockPartReferenceById(productionLine.partReferenceId)!.partId,
+      },
+      [{ quantity: 5 }, { quantity: null }, { quantity: 9, deleted: true }],
+    );
+  await db.insert(dbTableDeliveryNoteLine).values({
+    deliveryNoteId: returnDeliveryNote.id,
+    description: "Devolución",
+    quantity: returnQuantity,
+    sellOrderLineId: deliveryLine.id,
+    vatPercentage: 21,
+  });
+
+  await test.step("several production orders open as a list of links with their status and produced quantity", async () => {
+    const cell = (await workflowOpenSellOrderLineRow(page, productionLine)).getByTestId("productionOrders");
+    await expect(cell.getByTestId(BUTTON_CREATE_PRODUCTION_ORDER_TEST_ID)).toHaveCount(0);
+    const { popover } = (await workflowExpectLinkedRecords(
+      page,
+      cell,
+      getProductionOrderLinks([productionOrderWithQuantity.id, productionOrderWithoutQuantity.id]),
+    ))!;
+    await expect(popover.getByTestId(getButtonLinkProductionOrderTestId(deletedProductionOrder.id))).toHaveCount(0);
+    await expectPendingProductionOrderDetails(popover, productionOrderWithQuantity.quantity);
+
+    await popover.getByTestId(getButtonLinkProductionOrderTestId(productionOrderWithQuantity.id)).click();
+    await expect(page).toHaveURL(new RegExp(`/production-order/${productionOrderWithQuantity.id}$`));
+  });
+
+  await test.step("several delivery notes open as a list of links with their quantity and date, returns included", async () => {
+    const cell = (await workflowOpenSellOrderLineRow(page, deliveryLine)).getByTestId("deliveryNotes");
+    const deliveryNoteLines = [
+      ...getDeliveryNoteLines(deliveryLine.id),
+      { deliveryNoteId: returnDeliveryNote.id, quantity: returnQuantity },
+    ];
+    const { popover } = (await workflowExpectLinkedRecords(
+      page,
+      cell,
+      getDeliveryNoteLinks(deliveryNoteLines.map(({ deliveryNoteId }) => deliveryNoteId)),
+    ))!;
+    for (const { deliveryNoteId, quantity } of deliveryNoteLines) {
+      await expect(popover).toContainText(String(quantity));
+      await expect(popover).toContainText(
+        formatDate(mockDeliveryNotes.find(({ id }) => id === deliveryNoteId)!.deliveryDate)!,
+      );
+    }
+
+    await popover.getByTestId(getButtonLinkDeliveryNoteTestId(returnDeliveryNote.id)).click();
+    await expect(page).toHaveURL(new RegExp(`/delivery-note/${returnDeliveryNote.id}$`));
+  });
+
+  await test.step("users who are not admins see the links too", async () => {
+    await setUserMode(page, UserMode.User);
+    const productionCell = (await workflowOpenSellOrderLineRow(page, productionLine)).getByTestId("productionOrders");
+    await expect(productionCell.getByTestId(POPOVER_TRIGGER_TEST_ID)).toBeVisible();
+    const deliveryCell = (await workflowOpenSellOrderLineRow(page, deliveryLine)).getByTestId("deliveryNotes");
+    await expect(deliveryCell.getByTestId(POPOVER_TRIGGER_TEST_ID)).toBeVisible();
+  });
+});
+
+test("the production order cell of a sell order line follows the production orders created and deleted meanwhile", async ({
+  page,
+}) => {
+  const sellOrderLine = mockSellOrderLines.find(
+    (line) =>
+      line.deletedAt === null &&
+      line.partReferenceId !== null &&
+      line.pendingQuantity > 0 &&
+      mockSellOrders.find(({ id }) => id === line.sellOrderId)?.deletedAt === null &&
+      !mockProductionOrders.some(({ sellOrderLineId }) => sellOrderLineId === line.id),
+  )!;
+  const cell = (await workflowOpenSellOrderLineRow(page, sellOrderLine)).getByTestId("productionOrders");
+  const buttonCreate = cell.getByTestId(BUTTON_CREATE_PRODUCTION_ORDER_TEST_ID);
+  const buttonOpen = cell.getByTestId(BUTTON_PRODUCTION_ORDER_TEST_ID);
+  await expect(buttonCreate).toBeVisible();
+  await expect(buttonOpen).toHaveCount(0);
+
+  let productionOrderId: number;
+  await inAnotherTab(page, async (anotherPage) => {
+    await workflowCreateProductionOrder(anotherPage, { sellOrderLineId: sellOrderLine.id });
+    productionOrderId = Number(new URL(anotherPage.url()).pathname.split("/").pop());
+  });
+  await expect(buttonOpen).toBeVisible();
+  await expect(buttonCreate).toHaveCount(0);
+
+  await inAnotherTab(page, async (anotherPage) => {
+    await gotoProductionOrdersWithStatuses(anotherPage, [ProductionOrderStatus.Pending]);
+    await workflowDeleteProductionOrder(anotherPage, productionOrderId);
+  });
+  await expect(buttonCreate).toBeVisible();
+  await expect(buttonOpen).toHaveCount(0);
+});

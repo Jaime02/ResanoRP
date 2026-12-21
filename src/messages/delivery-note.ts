@@ -1,5 +1,8 @@
 export const DELIVERY_NOTES_LABEL = "Albaranes";
 export const DELIVERY_NOTE_LABEL = "Albarán";
+export const OPEN_DELIVERY_NOTE_LABEL = "Abrir Albarán";
+export const DELIVERY_NOTES_COUNT_LABEL = (count: number) => `${count} albaranes`;
+export const DELIVERY_NOTE_LINK_LABEL = (id: number) => `Albarán ${id}`;
 export const DELIVERY_NOTE_NUMBER_LABEL = "Albarán Nº";
 export const DELIVERY_NOTE_PRINT_NUMBER_LABEL = "Nº Albarán";
 export const DELIVERY_NOTE_CREATE_TITLE = "Crear Albarán";

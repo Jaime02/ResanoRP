@@ -185,8 +185,10 @@ export function useQueryProductionOrderStatusesBySellOrderLineIds(sellOrderLineI
     () =>
       data.map((productionOrder) => ({
         id: productionOrder.id,
+        quantity: productionOrder.quantity,
         sellOrderLineId: productionOrder.sellOrderLineId,
         status: getLineProductionOrderStatus(productionOrder),
+        totalProducedQuantity: productionOrder.totalProducedQuantity,
       })),
     [data],
   );

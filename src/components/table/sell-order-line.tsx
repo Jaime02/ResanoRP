@@ -6,6 +6,8 @@ import sellOrderLineCollection, { restoreSellOrderLine } from "@/collections/sel
 import DialogBlueprintViewer from "@/components/dialog/blueprint-viewer";
 import CreateSellOrderLineDialog from "@/components/dialog/create-sell-order-line";
 import BaseTable from "@/components/table/base-table";
+import CellDeliveryNotes from "@/components/table/cell-delivery-notes";
+import CellProductionOrders from "@/components/table/cell-production-orders";
 import { NUMBER_CLASS_NAME } from "@/components/table/class-names";
 import {
   DEFAULT_DESCRIPTION_COLUMN_SIZE,
@@ -23,6 +25,7 @@ import { useAppContext } from "@/contexts/app-context";
 import type { TSellOrderForm, TSellOrderLineForm, TUseSellOrderStatusProps } from "@/form/hooks/use-sell-order";
 import { formatDate, formatPrice } from "@/lib/formatters";
 import { formatCents, getLineTotalInCents, getLinesTotalInCents } from "@/lib/prices";
+import { getLiveProductionOrders } from "@/lib/production-order";
 import {
   PENDING_SELL_ORDER_LINE_STATUSES,
   SELL_ORDER_LINE_STATUSES,
@@ -34,7 +37,6 @@ import { serializeSellOrderLine } from "@/lib/serializers";
 import {
   BUTTON_ADD_SELL_ORDER_LINE_TEST_ID,
   BUTTON_CREATE_PRODUCTION_ORDER_TEST_ID,
-  BUTTON_PRODUCTION_ORDER_TEST_ID,
   SPAN_SELL_ORDER_LINES_TOTAL_TEST_ID,
   TABLE_SELL_ORDER_LINE_TEST_ID,
 } from "@/lib/test-ids";
@@ -54,6 +56,8 @@ import {
   TOTAL_LABEL,
   UNKNOWN_ERROR_MESSAGE,
 } from "@/messages/common";
+import { DELIVERY_NOTES_LABEL } from "@/messages/delivery-note";
+import { PRODUCTION_LABEL } from "@/messages/production-order";
 import {
   SELL_ORDER_LINE_DELETE_MESSAGE,
   SELL_ORDER_LINE_DELETE_TITLE,
@@ -64,8 +68,8 @@ import {
   SELL_ORDER_LINE_RESTORED_MESSAGE,
   SELL_ORDER_LINE_VALIDATION_ERROR_MESSAGE,
 } from "@/messages/sell-order";
+import { useQueryDeliveryNoteLinesBySellOrderLineIds } from "@/queries/delivery-note";
 import { useQueryProductionOrderStatusesBySellOrderLineIds } from "@/queries/production-order";
-import { ProductionOrderStatus } from "@/schemas/production-order";
 import { SellOrderLineStatus, updateSellOrderLineSchema } from "@/schemas/sell-order-line";
 import { CellDataType, TableMode } from "@/types";
 
@@ -88,25 +92,11 @@ function getLineProductionOrders(productionOrders: TLineProductionOrders, sellOr
 
 // Only Pending lines have no Orden de producción yet, otherwise its pending quantity would be produced twice. A return
 // is pending too, but it is delivered back without being produced
-function ButtonProductionOrder({
+function ButtonCreateProductionOrder({
   sellOrderLine,
   sellOrder,
   productionOrders,
 }: TUseSellOrderStatusProps & { productionOrders: TLineProductionOrders }) {
-  const productionOrder = productionOrders.find(({ status }) => status !== ProductionOrderStatus.Deleted);
-  if (productionOrder) {
-    return (
-      <ButtonLink
-        testId={BUTTON_PRODUCTION_ORDER_TEST_ID}
-        to="/production-order/$id"
-        params={{ id: productionOrder.id }}
-        size="icon"
-        showExternalLinkIcon={false}
-      >
-        <BoltIcon />
-      </ButtonLink>
-    );
-  }
   const status = computeSellOrderLineStatus({
     productionOrderStatuses: productionOrders.map(({ status }) => status),
     sellOrder,
@@ -141,6 +131,8 @@ export default function TableSellOrderLine({
   // Until they sync, no production orders would read as none, showing a line as pending and offering to create one
   const { data: productionOrders, isReady: isProductionOrdersReady } =
     useQueryProductionOrderStatusesBySellOrderLineIds(sellOrderLineIds);
+
+  const { data: deliveryNoteLines } = useQueryDeliveryNoteLinesBySellOrderLineIds(sellOrderLineIds);
 
   const now = useToday();
 
@@ -250,6 +242,36 @@ export default function TableSellOrderLine({
         meta: { dataType: CellDataType.String, editable: true },
       }),
       columnHelper.display({
+        cell: ({ row }) => {
+          if (!isProductionOrdersReady) return null;
+          const lineProductionOrders = getLineProductionOrders(productionOrders, row.original.id);
+          const liveProductionOrders = getLiveProductionOrders(lineProductionOrders);
+          if (liveProductionOrders.length > 0) return <CellProductionOrders productionOrders={liveProductionOrders} />;
+          return (
+            isAdmin &&
+            row.original.partReference != null &&
+            sellOrder !== undefined && (
+              <ButtonCreateProductionOrder
+                sellOrderLine={row.original}
+                sellOrder={sellOrder}
+                productionOrders={lineProductionOrders}
+              />
+            )
+          );
+        },
+        header: PRODUCTION_LABEL,
+        id: "productionOrders",
+      }),
+      columnHelper.display({
+        cell: ({ row }) => (
+          <CellDeliveryNotes
+            deliveryNoteLines={deliveryNoteLines.filter(({ sellOrderLineId }) => sellOrderLineId === row.original.id)}
+          />
+        ),
+        header: DELIVERY_NOTES_LABEL,
+        id: "deliveryNotes",
+      }),
+      columnHelper.display({
         cell: ({ row }) => (
           <ModelActions
             extraComponentsStart={
@@ -258,16 +280,6 @@ export default function TableSellOrderLine({
                   title={`Planos del Artículo ${row.original.partReference?.reference}`}
                   blueprints={row.original.partReference?.part?.blueprints}
                 />
-                {isAdmin &&
-                  isProductionOrdersReady &&
-                  row.original.partReference != null &&
-                  sellOrder !== undefined && (
-                    <ButtonProductionOrder
-                      sellOrderLine={row.original}
-                      sellOrder={sellOrder}
-                      productionOrders={getLineProductionOrders(productionOrders, row.original.id)}
-                    />
-                  )}
               </>
             }
             deleteButton={
@@ -314,6 +326,7 @@ export default function TableSellOrderLine({
     sellOrder,
     productionOrders,
     isProductionOrdersReady,
+    deliveryNoteLines,
     now,
     dbClient,
     showToastOnTransaction,

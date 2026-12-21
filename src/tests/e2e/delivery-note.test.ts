@@ -51,6 +51,7 @@ import {
   TABLE_DELIVERY_NOTE_TEST_ID,
   TABLE_PICKER_PART_PRICES_TEST_ID,
   TOOLTIP_DELETED_TEST_ID,
+  getButtonLinkProductionOrderTestId,
   getButtonSortTestId,
   getInputFilterTestId,
 } from "@/lib/test-ids";
@@ -98,6 +99,7 @@ import {
   mockPendingDeliveryNotes,
   mockPartPrices,
   mockParts,
+  mockProductionOrders,
   mockSellOrders,
 } from "@/tests/mock-data";
 import { countTestIdInsertions, getTestId } from "@/tests/utils/components";
@@ -167,7 +169,13 @@ import {
   workflowStageSingleSellOrderLine,
   workflowSubmitDeliveryNoteDialog,
 } from "@/tests/workflows/delivery-note";
+import {
+  expectPendingProductionOrderDetails,
+  getProductionOrderLinks,
+  workflowExpectLinkedRecords,
+} from "@/tests/workflows/linked-records";
 import { workflowOpenAndCloseEditPartPrice } from "@/tests/workflows/part";
+import { insertProductionOrdersOfSellOrderLine } from "@/tests/workflows/production";
 import { expectTagField, getTagNamePrefix, workflowPrintTag } from "@/tests/workflows/tag";
 import { ToastType } from "@/types/toast";
 
@@ -271,6 +279,22 @@ test("manage the delivery notes", { annotation: TestAnnotations.ResetTags }, asy
           const displayedSellOrderId = sellOrder!.clientReference ?? String(sellOrder!.id);
           await expect(lineRow.getByRole("cell", { exact: true, name: displayedSellOrderId })).toBeVisible();
         }
+
+        const opened = await workflowExpectLinkedRecords(
+          page,
+          lineRow.getByTestId("productionOrders"),
+          getProductionOrderLinks(
+            mockProductionOrders
+              .filter(
+                (productionOrder) =>
+                  line.sellOrderLineId !== null &&
+                  productionOrder.sellOrderLineId === line.sellOrderLineId &&
+                  productionOrder.deletedAt === null,
+              )
+              .map(({ id }) => id),
+          ),
+        );
+        if (opened) await closePopover(page, opened.trigger);
       }
 
       // The Administrador sees the amount of each Línea and of the whole Albarán
@@ -1959,4 +1983,41 @@ test("Albaranes sent at the same time take consecutive numbers, and a gap is fil
     expect(await getDeliveredSellOrderLineIds([gapDeliveryNoteId])).toEqual([sellOrderLines[1 - rejectedIndex].id]);
     expect(await getDeliveryNote({ id: lastDeliveryNoteId + 3 })).toBeUndefined();
   });
+});
+
+test("the production orders of a delivery note line open as a list of links", async ({ page, db }) => {
+  const deliveryNoteLine = mockDeliveryNoteLines.find((line) => {
+    const sellOrderLine = line.sellOrderLineId === null ? undefined : getMockSellOrderLineById(line.sellOrderLineId);
+    return (
+      sellOrderLine?.partReferenceId != null &&
+      !mockProductionOrders.some((productionOrder) => productionOrder.sellOrderLineId === sellOrderLine.id)
+    );
+  })!;
+  const sellOrderLine = getMockSellOrderLineById(deliveryNoteLine.sellOrderLineId!)!;
+  const productionOrders = await insertProductionOrdersOfSellOrderLine(
+    db,
+    { sellOrderLineId: sellOrderLine.id, partId: getMockPartReferenceById(sellOrderLine.partReferenceId)!.partId },
+    [{ quantity: 5 }, { quantity: null }],
+  );
+
+  const tableDeliveryNotes = page.getByTestId(TABLE_DELIVERY_NOTE_TEST_ID);
+  await page.goto("/delivery-note");
+  await getTableRowByTestId(tableDeliveryNotes, deliveryNoteLine.deliveryNoteId)
+    .getByTestId(BUTTON_EXPANDER_TEST_ID)
+    .click();
+  const subrow = getTableSubrowById(tableDeliveryNotes, deliveryNoteLine.deliveryNoteId);
+  await assertFormLoaded(subrow);
+  const cell = getTableRowByTestId(
+    subrow.getByTestId(TABLE_DELIVERY_NOTE_LINE_TEST_ID),
+    deliveryNoteLine.id,
+  ).getByTestId("productionOrders");
+  const { popover } = (await workflowExpectLinkedRecords(
+    page,
+    cell,
+    getProductionOrderLinks(productionOrders.map(({ id }) => id)),
+  ))!;
+  await expectPendingProductionOrderDetails(popover, productionOrders[0].quantity);
+
+  await popover.getByTestId(getButtonLinkProductionOrderTestId(productionOrders[1].id)).click();
+  await expect(page).toHaveURL(new RegExp(`/production-order/${productionOrders[1].id}$`));
 });

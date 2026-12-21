@@ -91,3 +91,5 @@ export const PRODUCING_MACHINE_LABEL = "Máquina que la está fabricando";
 export const PRODUCED_MACHINE_LABEL = "Máquina que la fabricó";
 export const MOVE_TO_QUEUE_START_LABEL = "Mover al principio de la cola";
 export const START_PRODUCTION_LABEL = "Empezar a fabricar";
+export const PRODUCTION_ORDERS_COUNT_LABEL = (count: number) => `${count} órdenes`;
+export const PRODUCTION_ORDER_LINK_LABEL = (id: number) => `Orden ${id}`;

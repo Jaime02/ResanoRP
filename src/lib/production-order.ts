@@ -47,6 +47,10 @@ const PRODUCTION_ORDER_STATUS_STYLES: Record<ProductionOrderStatus, Omit<TStatus
   },
 };
 
+export function getLiveProductionOrders<T extends { status: ProductionOrderStatus }>(productionOrders: Array<T>) {
+  return productionOrders.filter(({ status }) => status !== ProductionOrderStatus.Deleted);
+}
+
 export const PRODUCTION_ORDER_STATUSES = Object.keys(
   translatedEnums.ProductionOrderStatus,
 ) as Array<ProductionOrderStatus>;

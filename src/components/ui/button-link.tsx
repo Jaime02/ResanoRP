@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { OPEN_CLIENT_LABEL } from "@/messages/client";
 import { GO_HOME_LABEL } from "@/messages/common";
+import { OPEN_DELIVERY_NOTE_LABEL } from "@/messages/delivery-note";
 import { OPEN_MACHINE_LABEL } from "@/messages/machine";
 import { OPEN_PART_LABEL } from "@/messages/part";
 import { OPEN_PRODUCTION_ORDER_LABEL, PRODUCTION_ORDER_CREATE_TITLE } from "@/messages/production-order";
@@ -17,6 +18,7 @@ const ROUTE_TITLES: Partial<Record<string, string>> = {
   "/": GO_HOME_LABEL,
   "/client/$id": OPEN_CLIENT_LABEL,
   "/create-production-order": PRODUCTION_ORDER_CREATE_TITLE,
+  "/delivery-note/$id": OPEN_DELIVERY_NOTE_LABEL,
   "/machine/$id": OPEN_MACHINE_LABEL,
   "/part/$id": OPEN_PART_LABEL,
   "/production-order/$id": OPEN_PRODUCTION_ORDER_LABEL,

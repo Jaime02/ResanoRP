@@ -1,5 +1,5 @@
 import type { InitialQueryBuilder } from "@tanstack/react-db";
-import { count, eq, gt, lte, useLiveQuery, max, materialize } from "@tanstack/react-db";
+import { count, eq, gt, inArray, lte, useLiveQuery, max, materialize } from "@tanstack/react-db";
 import { useMemo } from "react";
 
 import clientCollection from "@/collections/client";
@@ -19,6 +19,32 @@ import type { TSort } from "@/schemas";
 import type { TDeliveryNoteFilters } from "@/schemas/delivery-note";
 import { getFilterValue } from "@/schemas/utils";
 import { DEFAULT_PAGINATION, type TBaseQueryProps } from "@/types";
+
+export function deliveryNoteLinesBySellOrderLineIdsQuery(sellOrderLineIds: Array<number>) {
+  return {
+    queryKey: ["deliveryNoteLinesBySellOrderLineIds", sellOrderLineIds],
+    query: (q: InitialQueryBuilder) =>
+      q
+        .from({ deliveryNoteLine: deliveryNoteLineCollection })
+        .where(({ deliveryNoteLine }) => inArray(deliveryNoteLine.sellOrderLineId, sellOrderLineIds))
+        .select(({ deliveryNoteLine }) => ({
+          deliveryNoteId: deliveryNoteLine.deliveryNoteId,
+          id: deliveryNoteLine.id,
+          quantity: deliveryNoteLine.quantity,
+          sellOrderLineId: deliveryNoteLine.sellOrderLineId,
+          deliveryNote: materialize(
+            q
+              .from({ deliveryNote: deliveryNoteCollection })
+              .where(({ deliveryNote }) => eq(deliveryNote.id, deliveryNoteLine.deliveryNoteId))
+              .findOne(),
+          ),
+        })),
+  };
+}
+
+export function useQueryDeliveryNoteLinesBySellOrderLineIds(sellOrderLineIds: Array<number>) {
+  return useLiveQuery(deliveryNoteLinesBySellOrderLineIdsQuery(sellOrderLineIds));
+}
 
 // The server numbers a new Albarán after the highest one, see getNextDeliveryNoteId
 export function useQueryNextDeliveryNoteId({ skip = false }: { skip?: boolean } = {}): number | null {

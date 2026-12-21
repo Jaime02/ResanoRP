@@ -44,6 +44,7 @@ export const BUTTON_DIALOG_TRIGGER_MACHINE_PRODUCTION_ORDER_QUEUE_TEST_ID =
   "button-dialog-trigger-machine-production-order-queue";
 export const BUTTON_DIALOG_TRIGGER_STOP_PRODUCTION_ORDER_TEST_ID = "button-dialog-trigger-stop-production-order";
 export const BUTTON_DISCARD_SERVED_LINES_TEST_ID = "button-discard-served-lines";
+export const BUTTON_DELIVERY_NOTE_TEST_ID = "button-delivery-note";
 export const BUTTON_DOWNLOAD_DELIVERY_NOTE_TEST_ID = "button-download-delivery-note";
 export const BUTTON_DOWNLOAD_INVOICE_TEST_ID = "button-download-invoice";
 export const BUTTON_DOWNLOAD_PENDING_SELL_ORDERS_TEST_ID = "button-download-pending-sell-orders";
@@ -488,6 +489,10 @@ export const USED_MATERIAL_LOT_TEST_ID_PREFIX = "used-material-lot-";
 
 export function getButtonClearFilterTestId(filterFieldName: string) {
   return `button-clear-filter-${filterFieldName}`;
+}
+
+export function getButtonLinkDeliveryNoteTestId(deliveryNoteId: number) {
+  return `button-link-delivery-note-${deliveryNoteId}`;
 }
 
 export function getButtonLinkProductionOrderTestId(productionOrderId: number) {

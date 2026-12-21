@@ -2,6 +2,7 @@ import { expect } from "@playwright/test";
 import type { Locator, Page } from "@playwright/test";
 
 import { UserMode } from "@/contexts/app-context";
+import type { TDatabase } from "@/db";
 import { getClientById } from "@/db/functions/client";
 import { getMachineById } from "@/db/functions/machine";
 import {
@@ -11,6 +12,7 @@ import {
 } from "@/db/functions/production-order";
 import { getSellOrderById } from "@/db/functions/sell-order";
 import { getSellOrderLineById } from "@/db/functions/sell-order-line";
+import { dbTableProductionOrder } from "@/db/schema";
 import { PartTagSource } from "@/lib/part-tag";
 import { getProductionOrderPendingQuantity, isProductionFinished } from "@/lib/production-order";
 import {
@@ -51,7 +53,7 @@ import {
 } from "@/messages/production-order";
 import { ProductionOrderStatus } from "@/schemas/production-order";
 import type { TTableProductionOrderState } from "@/schemas/production-order";
-import { mockProductionOrders } from "@/tests/mock-data";
+import { MOCK_INITIAL_DATE, mockProductionOrders } from "@/tests/mock-data";
 import { expectAllDisabled } from "@/tests/utils/components";
 import { openAndConfirmAlertDialog } from "@/tests/utils/components/alert-dialog";
 import { selectComboboxOption } from "@/tests/utils/components/combobox";
@@ -417,4 +419,24 @@ export async function workflowPrintStopProductionOrderTag(page: Page, production
   const printTagButton = dialogContentStopProductionOrder.getByTestId(BUTTON_PRINT_TAG_STOP_PRODUCTION_ORDER_TEST_ID);
   await expect(printTagButton).toBeEnabled();
   return expectTagPrintedByBrowser(page, printTagButton, tagNamePrefix);
+}
+
+// Lines with several live Órdenes de producción can not be reached from the UI, so they are seeded
+export async function insertProductionOrdersOfSellOrderLine(
+  db: TDatabase,
+  { sellOrderLineId, partId }: { sellOrderLineId: number; partId: number },
+  productionOrders: Array<{ quantity: number | null; deleted?: boolean }>,
+) {
+  return db
+    .insert(dbTableProductionOrder)
+    .values(
+      productionOrders.map(({ quantity, deleted }) => ({
+        createdAt: MOCK_INITIAL_DATE,
+        deletedAt: deleted === true ? MOCK_INITIAL_DATE : null,
+        partId,
+        quantity,
+        sellOrderLineId,
+      })),
+    )
+    .returning({ id: dbTableProductionOrder.id, quantity: dbTableProductionOrder.quantity });
 }

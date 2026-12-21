@@ -189,3 +189,10 @@ export async function workflowEditSellOrderLineCell(page: Page, input: Locator, 
   await expect(input).toBeEditable();
   expect(await countUpdates()).toBe(1);
 }
+
+export async function workflowOpenSellOrderLineRow(page: Page, sellOrderLine: { id: number; sellOrderId: number }) {
+  const formSellOrder = await workflowOpenSellOrder(page, sellOrderLine.sellOrderId);
+  const row = getTableRowByTestId(formSellOrder.getByTestId(TABLE_SELL_ORDER_LINE_TEST_ID), sellOrderLine.id);
+  await expect(row).toBeVisible();
+  return row;
+}

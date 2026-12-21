@@ -27,6 +27,7 @@ import sellOrderLineCollection from "@/collections/sell-order-line";
 import { endOfAppDay, startOfAppDay } from "@/lib/dates";
 import { optionalLiveQuery, preloadLiveQueries, preloadLiveQueryRows } from "@/lib/preload-live-queries";
 import { includesIgnoringAccents } from "@/lib/utils";
+import { deliveryNoteLinesBySellOrderLineIdsQuery } from "@/queries/delivery-note";
 import { productionOrderStatusesBySellOrderLineIdsQuery } from "@/queries/production-order";
 import { requiredIdSchema } from "@/schemas";
 import type { TSort } from "@/schemas";
@@ -244,7 +245,10 @@ export async function preloadSellOrder(dbClient: DbClient, sellOrderId: number) 
   );
   if (!sellOrders.success) return;
   const sellOrderLineIds = sellOrders.data.flatMap(({ sellOrderLines }) => sellOrderLines.map(({ id }) => id));
-  await preloadLiveQueries(dbClient, [productionOrderStatusesBySellOrderLineIdsQuery(sellOrderLineIds)]);
+  await preloadLiveQueries(dbClient, [
+    productionOrderStatusesBySellOrderLineIdsQuery(sellOrderLineIds),
+    deliveryNoteLinesBySellOrderLineIdsQuery(sellOrderLineIds),
+  ]);
 }
 
 export function useQuerySellOrder({ editSellOrderId, skip = false }: { editSellOrderId?: number; skip?: boolean }) {
