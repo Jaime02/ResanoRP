@@ -47,11 +47,21 @@ The same comparison inside ResanoRP (parts list, 101,239 rows in 26 tables, its 
 554 ms against 7,567 ms median (5 interleaved requests; B was my port of the package's logic, see below). A small
 table costs about 20 ms more with B, so the time is the download of whole tables, not the connection.
 
+## Related
+
+[TanStack/db PR 2595](https://github.com/TanStack/db/pull/2595) documents path A for the PowerSync Direct adapter: the
+route loader reads from the backend into local-only collections with the same access rules as the Sync Streams,
+preloads the live query, dehydrates only the query results (`shouldDehydrateCollection: () => false`) and hydrates the
+browser with the same collection ids, query key and query definition. The hydrated result does not fill the collection,
+so a row is edited only after it syncs. B is PR 1256's demo, which syncs on the server instead.
+
 ## Pending to check
 
 - **The real package inside ResanoRP.** The app measurement used a port of the package's eager logic on the app's own
-  `@powersync/standalone-client`, because the package pulls `@tanstack/db` rc.1.10 while the app is on a patched rc.1.8
-  (two copies break `DbClient`). Rerun it with the package once the versions line up.
+  `@powersync/standalone-client`. `1.0.0-rc.1.3` of the package depends on `@tanstack/db` `1.0.0-rc.1.8`, the app's
+  version, so the versions do line up (only the latest, `rc.1.5`, needs `rc.1.10`). The app's collections are its own,
+  though (schema, tRPC mutation handlers, Postgres fallback in `base.ts`), so using the package means rewriting them.
+  Rerun the app measurement that way.
 - **Equal results.** Both paths return the same row counts, but `bench.ts` does not compare the rows. The dehydrated
   size differs a little (1,634 against 1,584 B; 5,754 against 5,431 B), likely Postgres types against SQLite ones. Add
   an assertion that the results are equal.
@@ -60,9 +70,14 @@ table costs about 20 ms more with B, so the time is the download of whole tables
 - **Parameterized streams with on-demand `getSubscriptions`.** The PR's on-demand mode could download only the rows a
   query needs, which is the one way approach 2 may compete. Untested, as the sync config has none. Add streams such as
   `part_by_range(min, max)` and a scenario for them.
-- **The timeout.** In ResanoRP's port, a render that hit the wait limit threw an unhandled `PowerSync client stopped`
-  rejection and restarted the server. Check that the PR's `snapshot()` does not, with `PRELOAD_TIMEOUT_MS=500 bun
-  bench.ts 3 page` and a look at whether the process survives.
+- **The timeout.** Checked: with `PRELOAD_TIMEOUT_MS=500 bun bench.ts 3 page` the process survives and B reports the
+  timeout (no unhandled rejection). The crash seen in ResanoRP's port came from the port missing a catch on the wait,
+  which the package has. The timer fires late, though: a successful render took 730 ms under a 500 ms limit, because
+  applying the rows blocks the event loop.
+- **Freshness.** Path A reads Postgres, B reads PowerSync's last checkpoint, which can lag. Neither is checked, and
+  TanStack/db PR 2595 documents the same caveat for a server read that is newer than replication.
+- **Run to run.** The `page` scenario took 1.6 s for B in one run and 0.7 s in another, so B's number needs several
+  runs and an A/A control before it is quoted.
 - **Concurrency.** Everything is serial. Each render opens a PowerSync connection and downloads tables; PowerSync's
   CPU was about 53% for one render stream in the app run. Measure N parallel renders.
 - **Event loop.** `docs/ssr.md` found that a heavy loader makes every other request on the server wait. Time a static
