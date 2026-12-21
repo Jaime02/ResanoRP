@@ -40,7 +40,7 @@ of the first request is run, with at most two requests.
 */
 import { differs, oracleProperty, pass, violation } from "@tanstack/oracles";
 import type { Observation, Verdict } from "@tanstack/oracles";
-import fc from "fast-check";
+import * as fc from "fast-check";
 import { vi } from "vitest";
 
 const { db, getCaller, resetDatabase } = await import("./database");

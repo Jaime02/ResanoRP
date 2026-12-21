@@ -30,7 +30,7 @@ calibration, so a new trigger needs its own.
 import { differs, oracleProperty, pass, violation } from "@tanstack/oracles";
 import type { Observation } from "@tanstack/oracles";
 import { eq } from "drizzle-orm";
-import fc from "fast-check";
+import * as fc from "fast-check";
 
 const { db, getCaller, resetDatabase } = await import("./database");
 const schema = await import("@/db/schema");

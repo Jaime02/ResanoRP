@@ -28,7 +28,7 @@ Jaime02), 2026-12-21: the existing behavior).
 Limits: whether "12 mm" is a numeric width is open: it may rule out none or be read as its number. Widths in other notations ("1e3", "0x10", "Infinity") are not generated.
 */
 import { differs, oracleProperty, pass } from "@tanstack/oracles";
-import fc from "fast-check";
+import * as fc from "fast-check";
 
 import { getNumericPartWidth, isMachineCompatible } from "@/lib/machine";
 

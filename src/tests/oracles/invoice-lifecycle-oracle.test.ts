@@ -58,7 +58,7 @@ import { isDeepStrictEqual } from "node:util";
 import { differs, oracleProperty, pass, violation } from "@tanstack/oracles";
 import type { Observation } from "@tanstack/oracles";
 import { TRPCError } from "@trpc/server";
-import fc from "fast-check";
+import * as fc from "fast-check";
 import { Client } from "pg";
 import { vi } from "vitest";
 

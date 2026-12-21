@@ -43,7 +43,7 @@ quantity shows the difference.
 */
 import { differs, oracleProperty, pass, violation } from "@tanstack/oracles";
 import type { Verdict } from "@tanstack/oracles";
-import fc from "fast-check";
+import * as fc from "fast-check";
 
 import { groupStagedSellOrderLines, sortPendingSellOrderLines, splitQuantityFifo } from "@/lib/sell-order-line";
 

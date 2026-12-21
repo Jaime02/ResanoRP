@@ -22,7 +22,7 @@ driver runs under several machine time zones.
 Limits: dates from 2024 to 2030. The other functions of src/lib/dates.ts are not owned: no law here speaks of them.
 */
 import { differs, oracleProperty, pass } from "@tanstack/oracles";
-import fc from "fast-check";
+import * as fc from "fast-check";
 
 import { getDeliveryDateUrgency } from "@/lib/sell-order-line";
 

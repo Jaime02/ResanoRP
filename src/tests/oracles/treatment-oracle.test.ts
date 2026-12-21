@@ -52,7 +52,7 @@ import type { Observation } from "@tanstack/oracles";
 import { TRPCError } from "@trpc/server";
 import type { AnyRouter } from "@trpc/server";
 import { asc, eq, getTableName } from "drizzle-orm";
-import fc from "fast-check";
+import * as fc from "fast-check";
 import { Client } from "pg";
 
 import type { TProcedureMeta } from "@/trpc";

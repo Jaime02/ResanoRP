@@ -44,7 +44,7 @@ import { differs, oracleProperty, pass, violation } from "@tanstack/oracles";
 import type { Observation, Verdict } from "@tanstack/oracles";
 import { TRPCError } from "@trpc/server";
 import { eq } from "drizzle-orm";
-import fc from "fast-check";
+import * as fc from "fast-check";
 
 import { ADMIN_ONLY_MESSAGE } from "@/messages/common";
 import {

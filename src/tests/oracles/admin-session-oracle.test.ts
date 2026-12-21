@@ -16,7 +16,7 @@ not in every way a token can be altered.
 */
 import { differs, oracleProperty, pass } from "@tanstack/oracles";
 import type { Observation } from "@tanstack/oracles";
-import fc from "fast-check";
+import * as fc from "fast-check";
 import { vi } from "vitest";
 
 import { ADMIN_SESSION_MAX_AGE_SECONDS, getAdminSessionToken, isAdminSession } from "@/lib/admin-session";
