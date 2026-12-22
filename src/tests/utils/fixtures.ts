@@ -71,10 +71,14 @@ export interface TUserConfig {
 
 const FAILED_REQUEST_CONSOLE_MESSAGE = "Failed to load resource";
 // The PowerSync client restarts its sync stream whenever a page changes the tables it needs. Caddy aborts the response it
-// was reading from the cancelled one, and Chrome now and then reports that reset before its own cancel. The client
+// was reading from the cancelled one, and Chrome now and then reports that reset before its own cancel. PowerSync cancels
+// the query of the old stream, which can hit the new one and answer it with a 500. The client
 // retries a dropped stream, so a stream that stays broken fails the tests that wait for data instead
 const SYNC_STREAM_URL_SUFFIX = `${POWERSYNC_PATH}/sync/stream`;
-const SYNC_STREAM_RESET_CONSOLE_MESSAGE = `${FAILED_REQUEST_CONSOLE_MESSAGE}: net::ERR_HTTP2_PROTOCOL_ERROR`;
+const SYNC_STREAM_DROPPED_CONSOLE_MESSAGES = [
+  `${FAILED_REQUEST_CONSOLE_MESSAGE}: net::ERR_HTTP2_PROTOCOL_ERROR`,
+  `${FAILED_REQUEST_CONSOLE_MESSAGE}: the server responded with a status of 500 ()`,
+];
 // Only a performance hint, emitted when a render crosses a time threshold, so it depends on the machine speed
 const LIVE_QUERY_WARNING_CONSOLE_MESSAGE = "[useLiveQuery] Deriving live query identity";
 
@@ -226,7 +230,10 @@ async function preparePage(page: Page) {
     ) {
       return;
     }
-    if (msg.text() === SYNC_STREAM_RESET_CONSOLE_MESSAGE && msg.location().url.endsWith(SYNC_STREAM_URL_SUFFIX)) {
+    if (
+      SYNC_STREAM_DROPPED_CONSOLE_MESSAGES.includes(msg.text()) &&
+      msg.location().url.endsWith(SYNC_STREAM_URL_SUFFIX)
+    ) {
       return;
     }
     if (msg.type() === "warning" || msg.type() === "error") {

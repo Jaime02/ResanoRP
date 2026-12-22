@@ -104,11 +104,14 @@ const transports: Array<winston.transport> = [
 ];
 
 const logger = winston.createLogger({
-  exceptionHandlers: [errorFileTransport],
   exitOnError: false,
   levels: winston.config.syslog.levels,
-  rejectionHandlers: [errorFileTransport],
   transports,
 });
+
+// Not winston's exceptionHandlers and rejectionHandlers, which end their transport after the first error, so the second
+// one kills the process with "write after end"
+process.on("uncaughtException", (error) => logger.error("uncaughtException", { error }));
+process.on("unhandledRejection", (error) => logger.error("unhandledRejection", { error }));
 
 export default logger;
