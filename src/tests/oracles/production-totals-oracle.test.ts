@@ -526,6 +526,7 @@ const deletedWithoutReferenceCheck = {
 
 oracleProperty({
   id: "production-stored-totals",
+  owns: ["src/db/schema.ts", "src/db/migrations/20261212142649_triggers/migration.sql"],
   law: {
     statement:
       "For every sequence of productions, shipments and receptions (insert, update, delete), the stored totals equal " +

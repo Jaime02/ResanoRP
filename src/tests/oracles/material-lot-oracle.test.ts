@@ -1775,6 +1775,7 @@ const AT_ONCE_LAW = "material-lot-at-once";
 
 oracleProperty({
   id: AT_ONCE_LAW,
+  owns: ["src/trpc/material-lot.ts", "src/db/functions/material.ts#assertMaterialIsActive"],
   law: {
     statement:
       "For requests sent at once: what remains of a Lote is never negative, an inactive Material gets no stock, the " +
