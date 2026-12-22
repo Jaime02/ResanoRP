@@ -378,12 +378,12 @@ function* getScalars(value: unknown, key = ""): Generator<[string, string | numb
 const DATE_PATTERN = /^\d{4}-\d{2}-\d{2}/;
 
 // What succeeds without writing on purpose: a Colada the Orden de producción already moved is not recorded as used again
-const MAY_WRITE_NOTHING: Record<string, (rawInput: unknown) => boolean> = {
+const MAY_WRITE_NOTHING: Partial<Record<string, (rawInput: unknown) => boolean>> = {
   "materialLot.move": (rawInput) => (rawInput as { quantity?: unknown }).quantity === 0,
 };
 
 // What the server drops from the input on purpose: an Impresora only keeps the fields of its kind
-const INPUT_KEYS_DROPPED_BY_PROCEDURE: Record<string, Array<string>> = Object.fromEntries(
+const INPUT_KEYS_DROPPED_BY_PROCEDURE: Partial<Record<string, Array<string>>> = Object.fromEntries(
   ["printer.create", "printer.update"].map((procedurePath) => [
     procedurePath,
     ["labelLengthMm", "labelWidthMm", "shareName", "username"],

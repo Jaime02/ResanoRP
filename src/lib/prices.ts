@@ -11,7 +11,7 @@ export function getDeliveryNoteLineUnitPrice(deliveryNoteLine: {
   unitPrice: string | null;
   sellOrderLine?: { partPrice: string | null } | null;
 }): string | null {
-  return deliveryNoteLine.unitPrice || deliveryNoteLine.sellOrderLine?.partPrice || null;
+  return [deliveryNoteLine.unitPrice, deliveryNoteLine.sellOrderLine?.partPrice].find(Boolean) ?? null;
 }
 
 // Compared as numbers, as the same price can be typed with more trailing zeros

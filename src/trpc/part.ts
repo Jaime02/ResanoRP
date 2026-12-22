@@ -2,11 +2,11 @@ import fs from "node:fs";
 import path from "node:path";
 
 import { TRPCError } from "@trpc/server";
-import { and, eq, isNotNull } from "drizzle-orm";
+import { and, eq, isNotNull, isNull } from "drizzle-orm";
 
 import { AdvisoryLock, takeAdvisoryLock } from "@/db/functions/advisory-lock";
 import { getClientById } from "@/db/functions/client";
-import { assertCoatingIsNotDeleted, getCoatingById } from "@/db/functions/coating";
+import { assertCoatingIsNotDeleted, getCoatingById, lockCoating } from "@/db/functions/coating";
 import { getDeliveryNote } from "@/db/functions/delivery-note";
 import { getDeliveryNoteLine } from "@/db/functions/delivery-note-line";
 import { assertMaterialIsActive } from "@/db/functions/material";
@@ -33,7 +33,11 @@ import { getPartTagName, getTagSellOrder, PartTagSource } from "@/lib/part-tag";
 import type { TTagSellOrder } from "@/lib/part-tag";
 import logger from "@/logging/logger";
 import { LogMessages } from "@/logging/types";
-import { PART_IN_ACTIVE_SETS_ERROR_MESSAGE, PART_SET_HOLDS_DELETED_PARTS_ERROR_MESSAGE } from "@/messages/part";
+import {
+  PART_IN_ACTIVE_SETS_ERROR_MESSAGE,
+  PART_NOT_FOUND_MESSAGE,
+  PART_SET_HOLDS_DELETED_PARTS_ERROR_MESSAGE,
+} from "@/messages/part";
 import { requiredIdObjectSchema } from "@/schemas";
 import { printTagPartSchema } from "@/schemas/delivery-note-line";
 import { createPartFormDataSchema, tablePartStateSchema, updatePartSchema } from "@/schemas/part";
@@ -69,7 +73,7 @@ export default router({
             const { blueprint, fileName, clientDescription, clientId, reference, materialIds, prices, ...partData } =
               input;
             if (partData.coatingId !== null) {
-              await assertCoatingIsNotDeleted(partData.coatingId, tx);
+              assertCoatingIsNotDeleted(await lockCoating(partData.coatingId, tx));
             }
             const newPart = (await tx.insert(dbTablePart).values(partData).returning()).at(0);
             if (!newPart) {
@@ -115,15 +119,18 @@ export default router({
     .mutation(async ({ ctx, input }) =>
       ctx.db.transaction(async (tx) => {
         try {
-          if (input.coatingId != null) {
-            await assertCoatingIsNotDeleted(input.coatingId, tx);
-          }
+          const coating = input.coatingId == null ? null : await lockCoating(input.coatingId, tx);
           const updatedPart = (
-            await tx.update(dbTablePart).set(input).where(eq(dbTablePart.id, input.id)).returning()
+            await tx
+              .update(dbTablePart)
+              .set(input)
+              .where(and(eq(dbTablePart.id, input.id), isNull(dbTablePart.deletedAt)))
+              .returning()
           ).at(0);
           if (!updatedPart) {
-            throw new TRPCError({ code: "NOT_FOUND", message: `Artículo con ID ${input.id} no encontrado` });
+            throw new TRPCError({ code: "NOT_FOUND", message: PART_NOT_FOUND_MESSAGE(input.id) });
           }
+          if (coating) assertCoatingIsNotDeleted(coating);
           return { item: updatedPart };
         } catch (error) {
           handleMutationError({ error });
@@ -146,10 +153,14 @@ export default router({
             });
           }
           const deletedPart = (
-            await tx.update(dbTablePart).set({ deletedAt: new Date() }).where(eq(dbTablePart.id, input.id)).returning()
+            await tx
+              .update(dbTablePart)
+              .set({ deletedAt: new Date() })
+              .where(and(eq(dbTablePart.id, input.id), isNull(dbTablePart.deletedAt)))
+              .returning()
           ).at(0);
           if (!deletedPart) {
-            throw new TRPCError({ code: "NOT_FOUND", message: `Artículo con ID ${input.id} no encontrado` });
+            throw new TRPCError({ code: "NOT_FOUND", message: PART_NOT_FOUND_MESSAGE(input.id) });
           }
           const deletedBlueprints = await tx
             .delete(dbTableBlueprint)

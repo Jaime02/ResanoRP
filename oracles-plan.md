@@ -240,8 +240,8 @@ Decided by Jaime Resano, 2026-12-21. The oracle change is still to do unless it 
 - [x] C11: a subset window comes in the requested order, ties by id, so a cursor page never repeats or skips a row.
       Done 2026-12-21. Red on the unchanged code: a cursor request returned the rows equal to the cursor in disk order
       ([2,1,3] for ids 1..3 after an update of row 1). Fixed in `table-subset.ts` by ordering the cursor's current rows
-      too. The gap check passes (187 tests), 50 gaps left in the file. The ones on the order lines are the NULLS
-      FIRST/LAST of the order (lines 164-165), which no generated history with a null order key reaches.
+      too. The gap check passes (187 tests). The NULLS FIRST/LAST of the order is covered
+      since 2026-12-22 by histories with null order keys; 49 gaps left in the file.
 
 Decided, but the oracle change is not recorded. Check the oracle matches the decision:
 
@@ -260,13 +260,22 @@ Partly done:
 - [x] M10: a rate whose lines all have no price keeps its row, at 0 (decided 2026-12-21). State and history in `money-vat`; `lib/prices.ts` has 0 gaps.
 - [x] I6: a send of a Factura with an unpriced line is refused as BAD_REQUEST and changes nothing (decided 2026-12-21). Law `invoice-sent-unaccounted`, history "sending a Factura that lost a price", with a calibration. The guard's mutants are killed. Left in `trpc/invoice.ts`: the refusal messages (compared by code only), `?.` of line 162, `writes` of line 155, and the NOT_FOUND of a send of a Factura that is not there (no history sends a missing id).
 - [x] Q2: certificate removal on Lote deletion is a law of the material lot oracle (2026-12-20).
-- [ ] C8: catalogue limits are out of date; `part.ts` has 240 gaps. Needs laws approved by Jaime Resano; probe first.
+- [ ] C8: `part-oracle.test.ts` (2026-12-22) holds laws approved by Jaime Resano that day: a valid creation saves
+      what was sent, an edit saves what was sent, a request for an Artículo not there is NOT_FOUND (a deleted one is not
+      there, now fixed), a refused creation leaves nothing, deleted Materiales are refused on creation, writes are
+      declared, and a missing tratamiento is named (now fixed). `part.ts` with `db/functions/coating.ts`: 185 gaps of
+      305 mutants. printTag 129, createWithPartReference 15, delete 12, restore 9, copy 7, coating.ts 5, setup 4, update 4. Still to do: close them, and update the catalogue
+      limits.
 
 Work not done in app code:
 
 - [x] Q9: the guard of `removeFinishedProductionOrderFromQueues` is live (its mutants are killed). The dead one was the `length === 0` return of `removeProductionOrdersFromMachines`: drizzle writes `inArray([])` as `1 = 0`, so it only skipped two no-op queries. Removed 2026-12-21.
 - [x] R10: a mutant of the tag loop in `src/lib/part-tag.ts` hangs. The real loop ends on NaN (`unallocated` becomes NaN and `unallocated > 0` is false), so no guard is added. A mutant that loops forever synchronously is a known CLI limitation.
-- [ ] Q10: `trpc/machine.ts` has 123 gaps (2026-12-21, no `--source` beyond its neighbours). Laws approved by Jaime Resano, 2026-12-21: a valid create, update, delete or restore of a Máquina is taken and does what was asked; a refusal names its reason (NOT_FOUND for a Máquina, Orden or Artículo that is not there, a conflict for a taken name, BAD_REQUEST for a stop with no active Orden, an assignment while running, or an Orden not in the queue); a request declares the tables it writes; a request outside the schema is a bad request. Not built yet: a new `machine-oracle.test.ts` modelled on `treatment-oracle.test.ts`.
+- [ ] Q10: `trpc/machine.ts`, from 123 gaps to 4 (2026-12-22). Still open: the 4. `machine-oracle.test.ts` holds the laws approved by
+      Jaime Resano on 2026-12-21, and on 2026-12-22: an edit or a deletion of a deleted Máquina is refused as NOT_FOUND
+      (it was accepted, now fixed), a notes edit saves exactly those notes, and an accepted request returns the row it
+      wrote. Left: `return {}` of stop and start (M138, M172), which no law sees, the guard of the next Orden (M134), which
+      only saves a query, and `return false` of `startQueuedProductionOrder` (M11, see Q8).
 
 Treatment (2026-12-19, laws approved by Jaime Resano): the oracle now judges that a valid request is taken, that a
 refusal names its reason, that a request declares the tables it writes, and that a request outside the schema is a bad
@@ -297,3 +306,8 @@ files that pass show as unreached and tests as nondeterministic. Run it with `--
 Framework:
 
 - [ ] Q8: a `startQueuedProductionOrder` return-value mutant looks invalid. Report it to the framework.
+
+Export (2026-12-21, decided by Jaime Resano): the file matches the old program's `ignore/FACTURAS.txt`, which credits the
+output VAT account for every rate, one that charges no VAT included (amount 0). `files/accounting-export.ts` no longer
+filters those rates; the content law, the amounts and latin1 models and the e2e test follow. Gap check: 0 gaps. Open:
+the old program wrote the rate `2100` on those Facturas, and the app writes the rate of the lines (`0000` for 0 %).

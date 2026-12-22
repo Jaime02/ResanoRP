@@ -243,7 +243,7 @@ async function preparePage(page: Page) {
   page.goto = async (url, options) => {
     const response = await originalGoto(url, options);
     // Only the pages of the app hydrate, not the plain responses of the file routes
-    if (!response || response.headers()["content-type"]?.startsWith("text/html")) {
+    if (!response || (await response.headerValue("content-type"))?.startsWith("text/html") === true) {
       await page.waitForSelector("body[data-hydrated]");
     }
     return response;

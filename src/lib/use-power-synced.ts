@@ -1,3 +1,4 @@
+import type { CollectionConfig } from "@tanstack/react-db";
 import { useDbClient } from "@tanstack/react-db";
 import { useHydrated } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
@@ -10,7 +11,11 @@ import type { powerSyncCollection } from "@/collections/base";
  * every row of the first one and then waits for PowerSync anyway, as joins over that many keys are not answered there
  * (MAX_LOOKUP_KEYS), so that download only slowed PowerSync's down. False on the server, which renders the loading state
  */
-export function usePowerSynced(descriptors: ReadonlyArray<ReturnType<typeof powerSyncCollection>>): boolean {
+export function usePowerSynced(
+  descriptors: ReadonlyArray<
+    ReturnType<typeof powerSyncCollection<CollectionConfig<any, any, any, any> & { schema: any }>>
+  >,
+): boolean {
   const dbClient = useDbClient();
   const isHydrated = useHydrated();
   const [synced, setSynced] = useState(

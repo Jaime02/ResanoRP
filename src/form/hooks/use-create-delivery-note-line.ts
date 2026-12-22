@@ -11,7 +11,14 @@ import trpc from "@/trpc/trpc-client";
 import { FormMode } from "@/types";
 import type { BaseDeliveryNoteLine } from "@/types/delivery-note-line";
 
-const defaultDeliveryNoteLineFormData = {
+const defaultDeliveryNoteLineFormData: {
+  description: string | null;
+  partId: number | null;
+  partReferenceId: number | null;
+  quantity: number | null;
+  partPriceId: number | null;
+  unitPrice: string | null;
+} = {
   description: null,
   partId: null,
   partReferenceId: null,
@@ -35,12 +42,12 @@ export default function useCreateDeliveryNoteLineForm({ deliveryNoteId, onSubmit
     formId: "createDeliveryNoteLine",
     defaultValues: {
       deliveryNoteId,
-      description: defaultDeliveryNoteLineFormData.description as string | null,
-      partId: defaultDeliveryNoteLineFormData.partId as number | null,
-      partReferenceId: defaultDeliveryNoteLineFormData.partReferenceId as number | null,
-      quantity: defaultDeliveryNoteLineFormData.quantity as number | null,
-      partPriceId: defaultDeliveryNoteLineFormData.partPriceId as number | null,
-      unitPrice: defaultDeliveryNoteLineFormData.unitPrice as string | null,
+      description: defaultDeliveryNoteLineFormData.description,
+      partId: defaultDeliveryNoteLineFormData.partId,
+      partReferenceId: defaultDeliveryNoteLineFormData.partReferenceId,
+      quantity: defaultDeliveryNoteLineFormData.quantity,
+      partPriceId: defaultDeliveryNoteLineFormData.partPriceId,
+      unitPrice: defaultDeliveryNoteLineFormData.unitPrice,
     },
     onSubmit: async ({ value: deliveryNoteFormData }) => {
       // eslint-disable-next-line @typescript-eslint/no-unused-vars

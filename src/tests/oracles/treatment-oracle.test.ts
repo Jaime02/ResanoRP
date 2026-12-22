@@ -333,7 +333,9 @@ async function readRows() {
 function getDeclared({ kind }: TRequest) {
   if (kind === "setCoating" || kind === "setDeleted") return null;
   // The type of appRouter nests the routers, but at runtime every procedure is in one record, by its full path
-  const procedures = (appRouter as AnyRouter)._def.procedures as Record<string, { _def: { meta?: TProcedureMeta } }>;
+  const procedures = (appRouter as AnyRouter)._def.procedures as Partial<
+    Record<string, { _def: { meta?: TProcedureMeta } }>
+  >;
   return (procedures[`treatment.${kind}`]?._def.meta?.writes ?? []).map(getTableName);
 }
 

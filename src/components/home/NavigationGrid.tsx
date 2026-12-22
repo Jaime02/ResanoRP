@@ -5,7 +5,6 @@ import {
   BoxIcon,
   EuroIcon,
   FilePlus2Icon,
-  FileSearchIcon,
   HistoryIcon,
   KeyboardMusicIcon,
   PackagePlusIcon,

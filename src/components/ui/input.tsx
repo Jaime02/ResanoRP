@@ -31,6 +31,7 @@ export function Input({ testId, className, isValid = true, value, ...props }: In
       aria-invalid={!isValid}
       onKeyDown={(e) => goToNextFocusableElement(ref, e)}
       value={value ?? ""}
+      autoComplete="off"
       {...props}
     />
   );

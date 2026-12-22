@@ -82,7 +82,7 @@ test("an Albarán is dated today at the latest, and only a new one may ask for i
     ],
     1,
     today,
-  )[0]?.nextDeliveryDate;
+  ).at(0)?.nextDeliveryDate;
   expect(parseDate(gapDefaultDate ?? null), "A gap's default date is valid for a new Albarán").toBeUndefined();
   // An edit may keep a future day of a migrated Albarán, so the server checks the new ones
   expect(updateDeliveryNoteSchema.safeParse({ ...deliveryNote, deliveryDate: addAppDays(now, 1), id: 1 }).success).toBe(

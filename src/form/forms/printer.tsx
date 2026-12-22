@@ -65,11 +65,7 @@ export default function FormPrinter() {
           <form.AppField
             name="username"
             children={(field) => (
-              <field.TextInput
-                id={DIALOG_CREATE_EDIT_PRINTER_USERNAME_TEST_ID}
-                label={PRINTER_USERNAME_LABEL}
-                autoComplete="off"
-              />
+              <field.TextInput id={DIALOG_CREATE_EDIT_PRINTER_USERNAME_TEST_ID} label={PRINTER_USERNAME_LABEL} />
             )}
           />
           <form.AppField

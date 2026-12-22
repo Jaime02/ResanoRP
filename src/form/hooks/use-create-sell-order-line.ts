@@ -11,7 +11,16 @@ import type { TCreateSellOrderLine } from "@/schemas/sell-order-line";
 import trpc from "@/trpc/trpc-client";
 import type { BaseSellOrderLineSerialized } from "@/types/sell-order-line";
 
-const defaultSellOrderLineFormData = {
+const defaultSellOrderLineFormData: {
+  description: string | null;
+  notes: string | null;
+  partId: number | null;
+  partPrice: string | null;
+  partPriceId: number | null;
+  partReferenceId: number | null;
+  quantity: number | null;
+  requestedDeliveryDate: Date | null;
+} = {
   description: null,
   notes: null,
   partId: null,
@@ -36,14 +45,14 @@ export default function useCreateSellOrderLineForm({ sellOrderId, onSubmit }: Us
   const form = useAppForm({
     formId: "createSellOrderLine",
     defaultValues: {
-      description: defaultSellOrderLineFormData.description as string | null,
-      notes: defaultSellOrderLineFormData.notes as string | null,
-      partId: defaultSellOrderLineFormData.partId as number | null,
-      partPrice: defaultSellOrderLineFormData.partPrice as string | null,
-      partPriceId: defaultSellOrderLineFormData.partPriceId as number | null,
-      partReferenceId: defaultSellOrderLineFormData.partReferenceId as number | null,
-      quantity: defaultSellOrderLineFormData.quantity as number | null,
-      requestedDeliveryDate: defaultSellOrderLineFormData.requestedDeliveryDate as Date | null,
+      description: defaultSellOrderLineFormData.description,
+      notes: defaultSellOrderLineFormData.notes,
+      partId: defaultSellOrderLineFormData.partId,
+      partPrice: defaultSellOrderLineFormData.partPrice,
+      partPriceId: defaultSellOrderLineFormData.partPriceId,
+      partReferenceId: defaultSellOrderLineFormData.partReferenceId,
+      quantity: defaultSellOrderLineFormData.quantity,
+      requestedDeliveryDate: defaultSellOrderLineFormData.requestedDeliveryDate,
       sellOrderId: sellOrderId ?? null,
     },
     onSubmit: async ({ value: sellOrderFormData, formApi }) => {

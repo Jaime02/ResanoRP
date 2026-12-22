@@ -140,6 +140,7 @@ test("manage the machines", async ({ page, db, toasts }) => {
       await expect(formMachine).toBeVisible();
       await assertFormLoaded(formMachine);
       await expect(getFormInputByLabel(formMachine, NAME_LABEL)).toHaveValue(machine.name);
+      await expect(getFormInputByLabel(formMachine, NAME_LABEL)).toHaveAttribute("autocomplete", "off");
 
       await workflowOpenMachineProductionHistory(page);
       await assertTableRowCount(tableMachineProductionHistory, machineProductions.length);
@@ -404,6 +405,7 @@ test("manage the machines", async ({ page, db, toasts }) => {
       // ...so the deleted Máquina can no longer be restored
       await page.goto(`/machine/${machine.id}`);
       await assertFormLoaded(formMachine);
+      await expect(formMachine.getByTestId(BUTTON_SUBMIT_TEST_ID)).not.toBeVisible();
       await openAndConfirmAlertDialog(
         page,
         formMachine.getByTestId(BUTTON_RESTORE_TEST_ID),

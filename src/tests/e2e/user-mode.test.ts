@@ -699,7 +699,9 @@ test(
         const response = await route.fetch({
           headers: { ...(await route.request().allHeaders()), "sec-fetch-site": "same-origin" },
         });
-        const isCheck = response.headers()["set-cookie"]?.includes(ADMIN_SESSION_COOKIE_NAME) === true;
+        const isCheck = response
+          .headersArray()
+          .some(({ name, value }) => name.toLowerCase() === "set-cookie" && value.includes(ADMIN_SESSION_COOKIE_NAME));
         if (isCheck) {
           isCheckHeld = true;
           await checkReleased;

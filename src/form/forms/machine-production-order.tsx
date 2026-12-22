@@ -208,7 +208,6 @@ export default function FormMachineProductionOrder({
                       <field.NumberInput
                         id={INPUT_PRODUCED_QUANTITY_STOP_PRODUCTION_ORDER_TEST_ID}
                         label={UNITS_PRODUCED_LABEL}
-                        autoComplete="off"
                         layoutClassName="self-center"
                       />
                     )}

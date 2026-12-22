@@ -112,7 +112,7 @@ export function powerSyncCollectionOptions<TSchema extends z.ZodType<object>, TK
   table,
   streams = [{ name: table }],
   ...config
-}: TPowerSyncOptions<TSchema, TKey>): CollectionConfig<z.output<TSchema>, TKey, TSchema> {
+}: TPowerSyncOptions<TSchema, TKey>): CollectionConfig<z.output<TSchema>, TKey, TSchema> & { schema: TSchema } {
   type TRow = z.output<TSchema>;
   const toAppRow = getToAppRow(table);
   return {

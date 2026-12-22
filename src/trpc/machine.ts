@@ -1,5 +1,5 @@
 import { TRPCError } from "@trpc/server";
-import { and, eq, isNotNull } from "drizzle-orm";
+import { and, eq, isNotNull, isNull } from "drizzle-orm";
 
 import type { TDatabase } from "@/db";
 import { AdvisoryLock, takeAdvisoryLock } from "@/db/functions/advisory-lock";
@@ -14,7 +14,13 @@ import {
   dbTableProductionOrder,
 } from "@/db/schema";
 import { handleMutationError } from "@/lib/handlers";
-import { MACHINE_NAME_TAKEN_MESSAGE } from "@/messages/machine";
+import {
+  MACHINE_NAME_TAKEN_MESSAGE,
+  MACHINE_NOT_DELETED_MESSAGE,
+  MACHINE_NOT_FOUND_MESSAGE,
+  MACHINE_WITHOUT_ACTIVE_PRODUCTION_ORDER_MESSAGE,
+  PRODUCTION_ORDER_NOT_IN_MACHINE_QUEUE_MESSAGE,
+} from "@/messages/machine";
 import {
   ASSIGN_PRODUCTION_ORDER_REQUIRES_STOP_MESSAGE,
   PRODUCTION_ORDER_NOT_FOUND_MESSAGE,
@@ -63,14 +69,7 @@ export default router({
     .mutation(async ({ ctx, input }) =>
       ctx.db.transaction(async (tx) => {
         try {
-          const newMachine = (await tx.insert(dbTableMachine).values(input).returning()).at(0);
-          if (!newMachine) {
-            throw new TRPCError({
-              code: "INTERNAL_SERVER_ERROR",
-              message: "Error al crear la Máquina",
-            });
-          }
-          return { item: newMachine };
+          return { item: (await tx.insert(dbTableMachine).values(input).returning())[0] };
         } catch (error) {
           handleMutationError({ error, uniqueConstraints });
         }
@@ -83,12 +82,16 @@ export default router({
       ctx.db.transaction(async (tx) => {
         try {
           const updatedMachine = (
-            await tx.update(dbTableMachine).set(input).where(eq(dbTableMachine.id, input.id)).returning()
+            await tx
+              .update(dbTableMachine)
+              .set(input)
+              .where(and(eq(dbTableMachine.id, input.id), isNull(dbTableMachine.deletedAt)))
+              .returning()
           ).at(0);
           if (!updatedMachine) {
             throw new TRPCError({
               code: "NOT_FOUND",
-              message: `Máquina con ID ${input.id} no encontrada`,
+              message: MACHINE_NOT_FOUND_MESSAGE(input.id),
             });
           }
           return { item: updatedMachine };
@@ -112,13 +115,13 @@ export default router({
             await tx
               .update(dbTableMachine)
               .set({ activeProductionOrderId: null, deletedAt: new Date() })
-              .where(eq(dbTableMachine.id, input.id))
+              .where(and(eq(dbTableMachine.id, input.id), isNull(dbTableMachine.deletedAt)))
               .returning()
           ).at(0);
           if (!deletedMachine) {
             throw new TRPCError({
               code: "NOT_FOUND",
-              message: `Máquina con ID ${input.id} no encontrada`,
+              message: MACHINE_NOT_FOUND_MESSAGE(input.id),
             });
           }
           await tx
@@ -150,7 +153,7 @@ export default router({
           if (!restoredMachine) {
             throw new TRPCError({
               code: "NOT_FOUND",
-              message: `Máquina con ID ${input.id} no encontrada o no eliminada`,
+              message: MACHINE_NOT_DELETED_MESSAGE(input.id),
             });
           }
           return { item: restoredMachine };
@@ -173,7 +176,7 @@ export default router({
           if (machine === undefined) {
             throw new TRPCError({
               code: "NOT_FOUND",
-              message: `Máquina con ID ${input.machineId} no encontrada`,
+              message: MACHINE_NOT_FOUND_MESSAGE(input.machineId),
             });
           }
 
@@ -181,28 +184,11 @@ export default router({
           if (activeProductionOrderId === null) {
             throw new TRPCError({
               code: "BAD_REQUEST",
-              message: `La máquina "${machine.name}" no tiene una orden de producción activa`,
+              message: MACHINE_WITHOUT_ACTIVE_PRODUCTION_ORDER_MESSAGE(machine.name),
             });
           }
-          const activeProductionOrder = await tx.query.dbTableProductionOrder.findFirst({
-            where: { id: activeProductionOrderId },
-          });
-          if (activeProductionOrder === undefined) {
-            throw new TRPCError({
-              code: "NOT_FOUND",
-              message: PRODUCTION_ORDER_NOT_FOUND_MESSAGE(activeProductionOrderId),
-            });
-          }
-
-          const activePart = await tx.query.dbTablePart.findFirst({
-            where: { id: activeProductionOrder.partId },
-          });
-          if (activePart === undefined) {
-            throw new TRPCError({
-              code: "NOT_FOUND",
-              message: `Artículo con ID ${activeProductionOrder.partId} no encontrado`,
-            });
-          }
+          // The Máquina's foreign key keeps its Orden in the table
+          const activeProductionOrder = (await getProductionOrderById(activeProductionOrderId, tx))!;
 
           if (input.producedQuantity !== null && input.producedQuantity > 0) {
             await tx.insert(dbTablePartProduction).values({
@@ -250,7 +236,7 @@ export default router({
           if (machine === undefined) {
             throw new TRPCError({
               code: "NOT_FOUND",
-              message: `Máquina con ID ${input.machineId} no encontrada`,
+              message: MACHINE_NOT_FOUND_MESSAGE(input.machineId),
             });
           }
           if (machine.activeProductionOrderId !== null) {
@@ -263,7 +249,7 @@ export default router({
           if (!(await startQueuedProductionOrder(input.machineId, input.productionOrderId, tx))) {
             throw new TRPCError({
               code: "BAD_REQUEST",
-              message: `La Orden de producción ${input.productionOrderId} no está en la cola de la Máquina "${machine.name}"`,
+              message: PRODUCTION_ORDER_NOT_IN_MACHINE_QUEUE_MESSAGE(input.productionOrderId, machine.name),
             });
           }
           return {};

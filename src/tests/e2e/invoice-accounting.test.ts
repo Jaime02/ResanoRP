@@ -250,7 +250,7 @@ test("account the invoices into the file for Prisma", async ({ page, db }) => {
       ["0000", "0000003000", "0000000000", "0000003000"],
     ]);
 
-    // The output VAT is credited once for each rate that charges it, the income once for the whole taxable base,
+    // The output VAT is credited once for each rate, also one that charges none, the income once for the whole taxable base,
     // and the Cliente is debited with the total
     const journalLines = records
       .filter((record) => record[0] === "1")
@@ -259,6 +259,7 @@ test("account the invoices into the file for Prisma", async ({ page, db }) => {
       ["4300001", "D", 20600],
       ["4770000", "H", 2100],
       ["4770000", "H", 500],
+      ["4770000", "H", 0],
       ["7050001", "H", 18000],
     ]);
     expect(records.filter((record) => record[0] === "3").map((record) => Number(record[4]))).toEqual([20600]);
@@ -460,7 +461,7 @@ test("account the invoices into the file for Prisma", async ({ page, db }) => {
       }
       expect(journalLines.map((record) => [record[2].trim(), record[5], BigInt(record[6])])).toEqual([
         [clientAccount, "D", taxableBaseInCents + vatInCents],
-        ...vatBreakdown.filter((item) => item.vatInCents !== 0n).map((item) => ["4770000", "H", item.vatInCents]),
+        ...vatBreakdown.map((item) => ["4770000", "H", item.vatInCents]),
         [`705${clientAccount.slice(3, 7)}`, "H", taxableBaseInCents],
       ]);
 

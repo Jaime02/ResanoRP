@@ -128,6 +128,8 @@ const SUBSET_TABLES = {
   audit_log: schema.dbTableAuditLog,
 } as const;
 const TABLE_NAMES = Object.keys(SUBSET_TABLES) as Array<TTable>;
+// The columns that the fixed world leaves null on some client, so an order by them puts nulls first or last
+const NULLABLE_KEYS: Partial<Record<TTable, Array<string>>> = { client: ["defaultPaymentMethodId", "deletedAt"] };
 
 const TEXT_VALUES = ["ES", "FR", "x", "😀x", "İstanbul", "Café", "a_b", "%", ""];
 const PATTERNS = ["%_x%", "_x", "%_%", "%__%", "%_ _%", "%_stanbul%", "%__stanbul%", "%e%", "_", "%", "%é%"];
@@ -217,6 +219,8 @@ const conjunction = (...parts: Array<TExpression | undefined>): TExpression | un
 };
 
 const isIdOrder = (item: TOrderItem) => item.expression.type === "ref" && item.expression.path[0] === "id";
+const isNullableKey = (table: TTable, item: TOrderItem) =>
+  item.expression.type === "ref" && (NULLABLE_KEYS[table] ?? []).includes(item.expression.path[0]);
 const typeOf = (table: TTable, expression: TExpression): TColumnType | undefined =>
   expression.type === "ref" ? COLUMN_TYPES[table][expression.path[0]] : undefined;
 const isExactType = (type: TColumnType | undefined) => type === "integer" || type === "timestamp";
@@ -321,8 +325,9 @@ function translatesExactly({ isAdmin, request }: TCall): boolean {
       }
       case "in": {
         const column = columnType(first);
-        if (column === undefined || second?.type !== "val" || !Array.isArray(second.value)) return false;
-        const items = second.value.filter((item) => item !== null && item !== undefined);
+        const list = node.args.at(1);
+        if (column === undefined || list?.type !== "val" || !Array.isArray(list.value)) return false;
+        const items = list.value.filter((item) => item !== null && item !== undefined);
         if (items.length > LOOKUP_KEY_LIMIT) return false;
         return (
           items.length === 0 ||
@@ -648,6 +653,10 @@ const SUBSET_STATES: Array<[string, (call: TCall) => boolean]> = [
     ({ request }) => request.limit !== undefined && request.orderBy !== undefined && !request.orderBy.some(isIdOrder),
   ],
   [
+    "an order by a key that can be null",
+    ({ request }) => request.orderBy?.some((item) => isNullableKey(request.table, item)) === true,
+  ],
+  [
     "an integer ordered against text",
     ({ request }) =>
       someNode(request, (node) => isFunc(node, "gt") && node.args[1]?.type === "val" && node.args[1].value === "x"),
@@ -739,6 +748,47 @@ const SUBSET_CONSTRUCTED = [
       subsetCall("client", undefined, {
         orderBy: [{ expression: ref("defaultPaymentMethodId"), direction: "asc", nulls: "last" }],
         limit: 1,
+      }),
+    ],
+  },
+  {
+    name: "a window ascending with nulls first on a payment method",
+    enters: ["an order by a key that can be null"],
+    build: (): Array<TCall> => [
+      subsetCall("client", undefined, {
+        orderBy: [{ expression: ref("defaultPaymentMethodId"), direction: "asc", nulls: "first" }, ...idOrder],
+        limit: 3,
+      }),
+    ],
+  },
+  {
+    name: "a window ascending with nulls last on a payment method",
+    enters: ["an order by a key that can be null"],
+    build: (): Array<TCall> => [
+      subsetCall("client", undefined, {
+        orderBy: [{ expression: ref("defaultPaymentMethodId"), direction: "asc", nulls: "last" }, ...idOrder],
+        limit: 3,
+      }),
+    ],
+  },
+  {
+    name: "a window descending with nulls last on a deletion date",
+    enters: ["an order by a key that can be null"],
+    build: (): Array<TCall> => [
+      subsetCall("client", undefined, {
+        orderBy: [{ expression: ref("deletedAt"), direction: "desc", nulls: "last" }, ...idOrder],
+        limit: 3,
+      }),
+    ],
+  },
+  {
+    name: "a cursor page descending with nulls first on a payment method",
+    enters: ["an order by a key that can be null", "a cursor over several rows"],
+    build: (): Array<TCall> => [
+      subsetCall("client", undefined, {
+        orderBy: [{ expression: ref("defaultPaymentMethodId"), direction: "desc", nulls: "first" }, ...idOrder],
+        limit: 1,
+        cursor: { whereCurrent: fn("lte", ref("id"), val(3)), whereFrom: fn("gt", ref("id"), val(3)) },
       }),
     ],
   },
@@ -940,6 +990,21 @@ oracleProperty({
         trace.map(({ checkpoint, value }) => {
           const observed = value as TSubsetObservation;
           return { checkpoint, value: { ...observed, result: [...(observed.result ?? [])].reverse() } };
+        }),
+    },
+    {
+      name: "the nulls of a key at the other end of the order",
+      law: LAW_SUBSET,
+      history: { constructed: "a window ascending with nulls first on a payment method" },
+      corrupt: (trace: ReadonlyArray<Observation>) =>
+        trace.map(({ checkpoint, value }) => {
+          const observed = value as TSubsetObservation;
+          const rows = observed.result ?? [];
+          const isNull = (row: TPlainRow) => row.defaultPaymentMethodId === null;
+          return {
+            checkpoint,
+            value: { ...observed, result: [...rows.filter((row) => !isNull(row)), ...rows.filter(isNull)] },
+          };
         }),
     },
     {

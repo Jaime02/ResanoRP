@@ -138,7 +138,7 @@ function isFinished(orders: Array<TOrder>, state: TState, order: number) {
 }
 
 interface TStep {
-  // Null for the deletions and restores, which have nothing to refuse
+  // Null for the deletions and restores this model never refuses
   accepted: boolean | null;
   state: TState;
 }
@@ -198,6 +198,7 @@ function step(orders: Array<TOrder>, before: TState, { kind, machine, id, produc
       return answer(true);
     }
     case "deleteMachine": {
+      if (target.deleted) return answer(false);
       const running = target.active;
       state.machines[machine] = { deleted: true, active: null, queue: [] };
       if (running !== null) leaveFinished(running);

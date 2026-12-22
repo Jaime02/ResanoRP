@@ -26,7 +26,7 @@ is fixed width" (src/files/accounting-export.ts). The widths are those of the fi
 (src/tests/e2e/invoice-accounting.test.ts). Balance: for every Factura, debits equal credits and are its total, and
 each rate has one VAT record with its base and VAT. Amounts: for every amount the guard accepts, every amount field
 holds it in full: "A longer amount would shift every field after it". The journal entry credits the output VAT "once
-for each rate that charges it, the income once for the whole taxable base", and debits the Cliente "with the total"
+for each rate, also one that charges none, the income once for the whole taxable base", and debits the Cliente "with the total"
 (the e2e test). ISO-8859-1: for every text, the characters the file can not hold are replaced "instead of being written
 as other characters", keeping the widths; a quote, which would end its field, is written as an apostrophe, and a line
 break, which would end its record, as a space (decided by Jaime Resano (GitHub Jaime02), 2026-12-14). Laws
@@ -36,7 +36,7 @@ guard refuses it exactly when one of its amounts is larger than a field holds, s
 cent more is refused. Content (decided by Jaime Resano (GitHub Jaime02), 2026-12-21): for every
 Factura, its records come in this order: the debit of the Cliente's account with the concept "N/FACTURA" and its number,
 one VAT record per rate with the ledger constant, the receipt with its due date when it has one, one credit of the
-output VAT account per rate that charges VAT, and the credit of the income account, each dated with the day of its
+output VAT account per rate, also one that charges none, and the credit of the income account, each dated with the day of its
 creation.
 
 The model is a table of field widths and, for the other laws, the amounts and texts read straight from the Factura.
@@ -542,7 +542,7 @@ function getAmounts(factura: TFactura): Array<Array<string | number>> {
   const { vatBreakdown } = factura;
   return sortRows([
     ["1", '"D"', getTotal(factura)],
-    ...vatBreakdown.filter((item) => item.vatInCents !== 0).map((item) => ["1", '"H"', item.vatInCents]),
+    ...vatBreakdown.map((item) => ["1", '"H"', item.vatInCents]),
     ["1", '"H"', getBase(factura)],
     ...vatBreakdown.map((item) => [
       "2",
@@ -622,7 +622,7 @@ oracleProperty({
     authority:
       'src/files/accounting-export.ts: "A longer amount would shift every field after it. Each VAT rate is checked on ' +
       'its own", and "when its payment method generates one, the receipt"; src/tests/e2e/invoice-accounting.test.ts: ' +
-      '"The output VAT is credited once for each rate that charges it, the income once for the whole taxable base, ' +
+      '"The output VAT is credited once for each rate, also one that charges none, the income once for the whole taxable base, ' +
       'and the Cliente is debited with the total". Approved by Jaime Resano (GitHub Jaime02), 2026-12-13.',
     limits: "Says nothing of an amount the guard refuses, which accounting-export-guard judges. Printable ASCII text.",
   },
@@ -808,7 +808,7 @@ function getTexts({ client, vatBreakdown, generatesReceipt }: TFactura) {
     ...vatBreakdown.map(() => ["2", account, name, taxId]),
     ...(generatesReceipt ? [["3", account]] : []),
     // An output VAT line names the Cliente too, under the VAT account
-    ...vatBreakdown.filter((item) => item.vatInCents !== 0).map(() => ["1", name, ...rest]),
+    ...vatBreakdown.map(() => ["1", name, ...rest]),
     // The income line, under the income account. The old program cut its name at 38
     ["1", getFieldText(`PRES SERV ${client.legalName}`, 38), ...rest],
   ]);
@@ -897,7 +897,7 @@ const CLIENT_ACCOUNT_WIDTH = 9;
 const quoted = (value: string, width: number) => `"${value.padEnd(width)}"`;
 
 // What the accounting program reads from each record of a Factura, in the order of the file: the entry debits the
-// Cliente, then each rate's VAT record, the receipt, the VAT credits of the rates that charge VAT and the income credit
+// Cliente, then each rate's VAT record, the receipt, the VAT credit of each rate and the income credit
 function getContent(factura: TFactura): Array<Array<string>> {
   const { id, client, vatBreakdown } = factura;
   const number = String(id).padStart(6, "0");
@@ -928,9 +928,7 @@ function getContent(factura: TFactura): Array<Array<string>> {
     ...(factura.generatesReceipt
       ? [['"3"', created, madridDay(factura.dueDate), clientAccount, quoted(number, 15), '"C"', quoted("", 15)]]
       : []),
-    ...vatBreakdown
-      .filter((item) => item.vatInCents !== 0)
-      .map(() => journal(quoted(OUTPUT_VAT_ACCOUNT, CLIENT_ACCOUNT_WIDTH), "H")),
+    ...vatBreakdown.map(() => journal(quoted(OUTPUT_VAT_ACCOUNT, CLIENT_ACCOUNT_WIDTH), "H")),
     journal(incomeAccount, "H"),
   ];
 }
@@ -958,11 +956,13 @@ oracleProperty({
     statement:
       "For every Factura, its records are, in this order, the debit of the Cliente's account with the Factura's " +
       "concept and number, one VAT record per rate with the ledger constant, the receipt with the due date when it has " +
-      "one, one credit of the output VAT account per rate that charges VAT, and the credit of the income account " +
+      "one, one credit of the output VAT account per rate, also one that charges none, and the credit of the income account " +
       "(group 705 and the digits 4 to 7 of the Cliente's account), each dated with the Madrid day of its creation.",
     authority:
       "Decision by Jaime Resano (GitHub Jaime02), 2026-12-21: pin everything the accounting program reads, which " +
-      "replaces the decision of 2026-12-16 that left the flags, concept, accounts and record order out. " +
+      "replaces the decision of 2026-12-16 that left the flags, concept, accounts and record order out. Decision by " +
+      "Jaime Resano (GitHub Jaime02), 2026-12-21: the file matches the old program's, which credits the output VAT " +
+      "account for every rate, a rate that charges no VAT included, with an amount of 0. " +
       'src/files/accounting-export.ts: "Every Factura becomes a journal entry ("1" lines), a record of the VAT ledger ' +
       'for each VAT rate ("2") and, when its payment method generates one, the receipt with its due date ("3")"; ' +
       'src/tests/e2e/invoice-accounting.test.ts: "the Cliente is debited with the total", "the income once for the ' +

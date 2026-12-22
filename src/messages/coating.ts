@@ -13,3 +13,4 @@ export const COATING_CREATED_MESSAGE = "Tratamiento creado";
 export const COATING_EDITED_MESSAGE = "Tratamiento editado";
 export const COATING_NAME_TAKEN_MESSAGE = "Existe un Tratamiento con el mismo nombre";
 export const DELETED_COATING_NOT_ASSIGNABLE_MESSAGE = (name: string) => `El Tratamiento "${name}" está eliminado`;
+export const COATING_NOT_FOUND_MESSAGE = (coatingId: number) => `Tratamiento con ID ${coatingId} no encontrado`;

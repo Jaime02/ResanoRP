@@ -131,9 +131,9 @@ function getInvoiceRecords(invoice: TAccountingExportInvoice): Array<string> {
           ].join(","),
         ]
       : []),
-    ...invoice.vatBreakdown
-      .filter((item) => item.vatInCents !== 0n)
-      .map((item) => journalLine(text(OUTPUT_VAT_ACCOUNT, 9), "H", item.vatInCents, text(legalName, 30))),
+    ...invoice.vatBreakdown.map((item) =>
+      journalLine(text(OUTPUT_VAT_ACCOUNT, 9), "H", item.vatInCents, text(legalName, 30)),
+    ),
     journalLine(
       servicesIncomeAccount,
       "H",

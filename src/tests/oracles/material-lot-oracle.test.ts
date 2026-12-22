@@ -424,7 +424,9 @@ const PROCEDURES = {
 function getDeclared(request: TRequest | null) {
   if (!isLotRequest(request)) return null;
   // The type of appRouter nests the routers, but at runtime every procedure is in one record, by its full path
-  const procedures = (appRouter as AnyRouter)._def.procedures as Record<string, { _def: { meta?: TProcedureMeta } }>;
+  const procedures = (appRouter as AnyRouter)._def.procedures as Partial<
+    Record<string, { _def: { meta?: TProcedureMeta } }>
+  >;
   return (procedures[`materialLot.${PROCEDURES[request.kind]}`]?._def.meta?.writes ?? []).map(getTableName);
 }
 
@@ -1324,7 +1326,7 @@ function returnedWritten({ request, accepted, returned, before, state }: TJudged
   const holds = lot?.movements.some(
     ({ order, quantity }) => order === row.productionOrderId && quantity === row.quantity,
   );
-  return holds ? null : `returned ${JSON.stringify(returned)} which its Lote does not hold`;
+  return holds === true ? null : `returned ${JSON.stringify(returned)} which its Lote does not hold`;
 }
 
 const RETURNS_WRITTEN: TLawProperty = {
@@ -1775,6 +1777,7 @@ const AT_ONCE_LAW = "material-lot-at-once";
 
 oracleProperty({
   id: AT_ONCE_LAW,
+  owns: ["src/trpc/material-lot.ts", "src/db/functions/material.ts#assertMaterialIsActive"],
   law: {
     statement:
       "For requests sent at once: what remains of a Lote is never negative, an inactive Material gets no stock, the " +

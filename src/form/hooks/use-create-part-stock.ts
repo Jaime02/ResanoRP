@@ -9,7 +9,7 @@ import trpc from "@/trpc/trpc-client";
 import { FormMode } from "@/types";
 import type { BasePartStockSerialized } from "@/types/part-stock";
 
-const defaultPartStockFormData = {
+const defaultPartStockFormData: { partId: number | null; quantity: number | null } = {
   partId: null,
   quantity: null,
 };
@@ -26,7 +26,7 @@ export default function useCreatePartStockForm({ partId, onSubmit }: UseCreatePa
     formId: "createPartStock",
     defaultValues: {
       partId,
-      quantity: defaultPartStockFormData.quantity as number | null,
+      quantity: defaultPartStockFormData.quantity,
     },
     onSubmit: async ({ value: partStockFormData }) =>
       showToastOnTRPCMutation({
