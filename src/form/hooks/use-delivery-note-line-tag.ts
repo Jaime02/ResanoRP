@@ -5,19 +5,11 @@ import { useAppContext } from "@/contexts/app-context";
 import { useAppForm } from "@/form";
 import useResetForm from "@/form/hooks/use-reset-form";
 import { getPartTagFileUrl, getPartTagName, PartTagSource } from "@/lib/part-tag";
+import type { TTagSellOrderUnits } from "@/lib/part-tag";
 import type { TPrintTagPart, TPrintTagPartSellOrderLines } from "@/schemas/delivery-note-line";
 import { printTagPartSchema } from "@/schemas/delivery-note-line";
 import type { TTagLabelSize } from "@/schemas/printer";
 import trpc from "@/trpc/trpc-client";
-
-const defaultPrintTagPartFormData = {
-  tagGroups: [
-    {
-      partQuantity: 0,
-      tagQuantity: 1,
-    },
-  ],
-};
 
 function getTagName(printPartTag: TPrintTagPart, printId: string) {
   return printPartTag.deliveryNoteLineId !== undefined
@@ -28,19 +20,35 @@ function getTagName(printPartTag: TPrintTagPart, printId: string) {
 interface UsePartTagFormProps {
   deliveryNoteLineId?: number;
   sellOrderLines?: TPrintTagPartSellOrderLines;
+  sellOrders?: Array<TTagSellOrderUnits>;
   defaultPartQuantity?: number;
   printControls: TPrintControls;
   onSubmit?: () => Promise<void>;
 }
 
+// The single tag holding the units of every Pedido
+export function getMergedTagGroup(sellOrders: Array<TTagSellOrderUnits>) {
+  return {
+    partQuantity: sellOrders.reduce((total, { quantity }) => total + quantity, 0),
+    tagQuantity: 1,
+    sellOrders: sellOrders.map(({ id, quantity }) => ({ id, quantity })),
+  };
+}
+
 export default function usePartTagForm({
   deliveryNoteLineId,
   sellOrderLines,
+  sellOrders,
   defaultPartQuantity,
   printControls,
   onSubmit,
 }: UsePartTagFormProps) {
   const { showToastOnTRPCMutation } = useAppContext();
+
+  const firstTagGroup: { partQuantity: number; tagQuantity: number; sellOrders?: Array<TTagSellOrderUnits> } =
+    sellOrders !== undefined
+      ? getMergedTagGroup(sellOrders)
+      : { partQuantity: defaultPartQuantity ?? 0, tagQuantity: 1 };
 
   const form = useAppForm({
     formId: "partTag",
@@ -48,12 +56,8 @@ export default function usePartTagForm({
       ...(deliveryNoteLineId !== undefined ? { deliveryNoteLineId } : undefined),
       ...(sellOrderLines !== undefined ? { sellOrderLines } : undefined),
       labelSize: null as TTagLabelSize,
-      tagGroups: [
-        {
-          ...defaultPrintTagPartFormData.tagGroups[0],
-          partQuantity: defaultPartQuantity ?? defaultPrintTagPartFormData.tagGroups[0].partQuantity,
-        },
-      ],
+      ...({ mergeSellOrders: true } as { mergeSellOrders?: boolean }),
+      tagGroups: [firstTagGroup],
     },
     // The tag is rendered at the size of the labels of the printer selected when it is printed
     onSubmit: async ({ value }) => {

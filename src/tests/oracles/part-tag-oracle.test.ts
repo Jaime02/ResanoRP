@@ -29,8 +29,8 @@ number of a Pedido without a client reference.
 
 The model lists the units of each tag by the Línea they come from, and groups them into entries.
 
-Limits: an entry of several Líneas may carry the delivery date of any of them; the tag prints the earliest date of its
-entries, so a later Línea with an earlier date is lost. Without any Pedido a tag lists none. An empty client
+Limits: an entry of several Líneas may carry the delivery date of any of them; that the tag prints the earliest one is
+judged by part-print-tag-oracle. Without any Pedido a tag lists none. An empty client
 reference is not generated.
 */
 import { oracleProperty, pass, violation } from "@tanstack/oracles";

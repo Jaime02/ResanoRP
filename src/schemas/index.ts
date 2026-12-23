@@ -4,6 +4,7 @@ import { zfd } from "zod-form-data";
 import { LoggerLevels } from "@/logging/types";
 import {
   FILE_NAME_EMPTY_MESSAGE,
+  NON_NEGATIVE_QUANTITY_MESSAGE,
   NON_ZERO_QUANTITY_MESSAGE,
   POSITIVE_QUANTITY_MESSAGE,
   REQUIRED_FIELD_MESSAGE,
@@ -106,6 +107,8 @@ export const quantitySchema = z
   .int("La cantidad debe ser un número entero");
 
 export const positiveQuantitySchema = quantitySchema.gt(0, POSITIVE_QUANTITY_MESSAGE);
+
+export const nonNegativeQuantitySchema = quantitySchema.gte(0, NON_NEGATIVE_QUANTITY_MESSAGE);
 
 // A negative quantity is a return, which the old system also recorded as a Línea
 export const nonZeroQuantitySchema = quantitySchema.refine((quantity) => quantity !== 0, NON_ZERO_QUANTITY_MESSAGE);

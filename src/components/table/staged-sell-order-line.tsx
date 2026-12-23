@@ -18,7 +18,7 @@ import { Button } from "@/components/ui/button";
 import ButtonLink from "@/components/ui/button-link";
 import { ModelActions } from "@/components/ui/model-actions";
 import type { useStageSellOrderLinesForm } from "@/form/hooks/use-stage-sell-order-lines";
-import { getSellOrderLineDescription } from "@/lib/sell-order-line";
+import { getSellOrderLineDescription, getSellOrderReference } from "@/lib/sell-order-line";
 import {
   BUTTON_PRINT_TAG_TEST_ID,
   BUTTON_UNSTAGE_TEST_ID,
@@ -66,6 +66,18 @@ export function TableStagedOrderLine({
       .filter((line) => line.quantity > 0)
       .map((line) => ({ id: line.id, quantity: line.quantity }));
     return lines !== undefined && lines.length > 0 ? lines : undefined;
+  }, [printTagRow]);
+  const printTagSellOrders = useMemo(() => {
+    const sellOrders = new Map<number, { id: number; reference: string; quantity: number }>();
+    for (const { sellOrder, quantity } of printTagRow?.lines ?? []) {
+      if (quantity <= 0) continue;
+      sellOrders.set(sellOrder.id, {
+        id: sellOrder.id,
+        reference: getSellOrderReference(sellOrder),
+        quantity: (sellOrders.get(sellOrder.id)?.quantity ?? 0) + quantity,
+      });
+    }
+    return sellOrders.size > 0 ? [...sellOrders.values()] : undefined;
   }, [printTagRow]);
 
   const columns = useMemo(
@@ -222,6 +234,7 @@ export function TableStagedOrderLine({
       />
       <DialogPartTag
         printTagSellOrderLines={printTagSellOrderLines}
+        sellOrders={printTagSellOrders}
         partQuantity={printTagSellOrderLines?.reduce((total, line) => total + line.quantity, 0)}
       />
     </>

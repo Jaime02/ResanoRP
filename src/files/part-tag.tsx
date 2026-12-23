@@ -6,7 +6,7 @@ import ResanoLogo from "@/components/icons/resano";
 import { Separator } from "@/components/ui/separator";
 import { renderPdf, AutoFitText } from "@/files";
 import { formatDate, formatPartUnits } from "@/lib/formatters";
-import { allocateTagSellOrders, getTagClientText, getTagSellOrderQuantityText } from "@/lib/part-tag";
+import { getEarliestDeliveryDate, getTagClientText, getTagContents, getTagSellOrderQuantityText } from "@/lib/part-tag";
 import type { TTagSellOrder } from "@/lib/part-tag";
 import { cn } from "@/lib/utils";
 import { COATING_LABEL, PART_LABEL, QUANTITY_LABEL, TOTAL_LABEL } from "@/messages/common";
@@ -207,11 +207,6 @@ interface PartTagTemplateProps extends TagPartProps {
   page: TTagPage;
 }
 
-function getEarliestDeliveryDate(sellOrders: Array<TTagSellOrder>) {
-  const dates = sellOrders.flatMap((sellOrder) => sellOrder.requestedDeliveryDate ?? []);
-  return dates.length > 0 ? formatDate(new Date(Math.min(...dates.map((date) => date.getTime())))) : null;
-}
-
 function PartTagTemplate({ clientName, sellOrders, partQuantity, isLast, page, ...partProps }: PartTagTemplateProps) {
   const requestedDeliveryDate = getEarliestDeliveryDate(sellOrders);
   const namedSellOrders = sellOrders.flatMap(({ reference, quantity }) =>
@@ -231,7 +226,7 @@ function PartTagTemplate({ clientName, sellOrders, partQuantity, isLast, page, .
       <div className="flex items-stretch justify-between gap-4">
         <ResanoLogo className="h-12 shrink-0 [&_g:first-child]:fill-black" />
         {requestedDeliveryDate !== null && (
-          <TagHeaderField className="shrink-0" label={DELIVERY_LABEL} value={requestedDeliveryDate} />
+          <TagHeaderField className="shrink-0" label={DELIVERY_LABEL} value={formatDate(requestedDeliveryDate)!} />
         )}
       </div>
       <Separator className="bg-black" orientation="horizontal" thickness="thin" />
@@ -291,23 +286,13 @@ export async function printTagPart({
   saveHtml = false,
   ...props
 }: PrintTagPartProps) {
-  const partQuantities = tagGroups.flatMap((tagGroup) =>
-    Array.from({ length: tagGroup.tagQuantity }, () => tagGroup.partQuantity),
-  );
-  if (partQuantities.length === 0) return;
+  const tags = getTagContents(tagGroups, sellOrders);
+  if (tags.length === 0) return;
 
-  const tagsSellOrders = allocateTagSellOrders(partQuantities, sellOrders);
   const page = getTagPage(labelSize);
   await renderPdf({
-    document: partQuantities.map((partQuantity, index) => (
-      <PartTagTemplate
-        isLast={index === partQuantities.length - 1}
-        key={index}
-        page={page}
-        partQuantity={partQuantity}
-        sellOrders={tagsSellOrders[index]}
-        {...props}
-      />
+    document: tags.map((content, index) => (
+      <PartTagTemplate isLast={index === tags.length - 1} key={index} page={page} {...props} {...content} />
     )),
     path: getPartTagPath(tagName),
     height: `${page.heightMm}mm`,

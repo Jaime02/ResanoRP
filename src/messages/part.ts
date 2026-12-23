@@ -90,6 +90,12 @@ export const PART_FEATURE_CHECKED_DELETE_ERROR_MESSAGE =
   "La Característica tiene Controles de calidad y no se puede eliminar";
 export const PART_FEATURE_CHECKED_RANGE_ERROR_MESSAGE =
   "La Característica tiene Controles de calidad y no se puede cambiar su rango";
+export const TAG_DELIVERY_NOTE_LINE_NOT_FOUND_MESSAGE = "Línea de Albarán no encontrada";
+export const TAG_SELL_ORDER_LINE_NOT_FOUND_MESSAGE = "Línea del Pedido de Venta no encontrada";
+export const TAG_MIXED_PARTS_ERROR_MESSAGE = "Las líneas del Pedido de Venta no son del mismo artículo";
+export const TAG_MIXED_CLIENTS_ERROR_MESSAGE = "Las líneas del Pedido de Venta no son del mismo cliente";
+export const TAG_SPLIT_MISMATCH_ERROR_MESSAGE = "El reparto por Pedido no suma las unidades de la etiqueta";
+export const TAG_UNKNOWN_SELL_ORDER_ERROR_MESSAGE = "El reparto nombra un Pedido que no está en las líneas";
 export const PART_TAG_GENERATED_MESSAGE = "Etiqueta de Artículo generada";
 export const PART_RETURNED_MESSAGE = (quantity: number) => `Devueltos ${quantity} artículos`;
 export const PART_REFERENCE_TAKEN_MESSAGE = "El Cliente ya tiene una Referencia con ese nombre";

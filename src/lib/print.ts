@@ -60,3 +60,6 @@ export function downloadUrl(url: string, fileName = "") {
   link.click();
   link.remove();
 }
+
+// Printing more tags than this asks for a confirmation
+export const MAX_UNCONFIRMED_TAGS = 8;

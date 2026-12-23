@@ -35,7 +35,6 @@ export const PENDING_SELL_ORDERS_FETCH_ERROR_MESSAGE = "Error al obtener los dat
 export const PRINT_DELIVERY_NOTE_TITLE = "Imprimir Albarán";
 export const PRINT_DELIVERY_NOTE_MESSAGE = "¿Quieres incluir los precios en el Albarán?";
 export const PRINT_LABELS_TITLE = "Imprimir Etiquetas";
-export const UNITS_PER_LABEL_LABEL = "Unidades por etiqueta";
 export const LABELS_LABEL = "Etiquetas";
 export const DELIVERY_NOTE_LINE_CREATE_TITLE = "Crear línea";
 export const DELIVERY_NOTE_LINE_DELETE_TITLE = "Eliminar Línea";
@@ -53,7 +52,16 @@ export const DISCARD_SERVED_LINES_LABEL = "Descartar líneas servidas";
 export const WITHOUT_PRICES_LABEL = "Sin precios";
 export const WITH_PRICES_LABEL = "Con precios";
 export const PRINT_TWICE_LABEL = "Imprimir x2";
+export const MERGE_TAG_SELL_ORDERS_LABEL = "Juntar Pedidos";
+export function getPrintTagsConfirmationMessage(count: number) {
+  return `Se van a imprimir ${count} etiquetas, es correcto?`;
+}
+export const SERVED_QUANTITY_LABEL = "Cantidad servida";
 export const ADD_LABEL_GROUP_LABEL = "Añadir grupo de Etiquetas";
+export const TAGS_QUANTITY_MISMATCH_MESSAGE =
+  "La cantidad total de las etiquetas no es igual a la de las líneas servidas";
+export const TAGS_SELL_ORDER_QUANTITY_MISMATCH_MESSAGE =
+  "La cantidad de las etiquetas no es igual a la de las líneas servidas de este Pedido";
 export const PENDING_QUANTITY_EXCEEDED_MESSAGE = (sellOrderLineId: number) =>
   `No se puede devolver lo que no se ha entregado en la Línea de pedido de venta ${sellOrderLineId}`;
 export const SELL_ORDER_LINE_ALREADY_DELIVERED_MESSAGE = (sellOrderLineId: number) =>

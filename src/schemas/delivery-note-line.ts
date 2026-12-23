@@ -2,6 +2,7 @@ import { z } from "zod";
 
 import {
   nameFiltersSchema,
+  nonNegativeQuantitySchema,
   nonZeroQuantitySchema,
   nullableIdSchema,
   positiveQuantitySchema,
@@ -59,16 +60,24 @@ export const updateDeliveryNoteLinePriceSchema = z.object({
 });
 export type TUpdateDeliveryNoteLinePrice = z.infer<typeof updateDeliveryNoteLinePriceSchema>;
 
-const deliveryNoteTagGroupSchema = z.array(
-  z.object({
-    partQuantity: positiveQuantitySchema,
-    tagQuantity: positiveQuantitySchema,
-  }),
-);
-export type TDeliveryNoteLineTagGroup = z.infer<typeof deliveryNoteTagGroupSchema>;
+const tagGroupSchema = z.object({
+  partQuantity: positiveQuantitySchema,
+  tagQuantity: positiveQuantitySchema,
+});
+const deliveryNoteTagGroupSchema = z.array(tagGroupSchema);
+
+// The staged lines of a part also say how many units of each Pedido every tag holds
+const sellOrderTagGroupSchema = tagGroupSchema.extend({
+  sellOrders: z.array(z.object({ id: requiredIdSchema, quantity: nonNegativeQuantitySchema })).nonempty(),
+});
+export type TDeliveryNoteLineTagGroup = Array<
+  z.infer<typeof tagGroupSchema> & Partial<Pick<z.infer<typeof sellOrderTagGroupSchema>, "sellOrders">>
+>;
 
 const basePrintPartTagSchema = z.object({
   labelSize: tagLabelSizeSchema,
+  // Only of the dialog, declared because the form validates its values with this schema
+  mergeSellOrders: z.boolean().optional(),
   tagGroups: deliveryNoteTagGroupSchema,
 });
 
@@ -96,6 +105,7 @@ export const printTagPartSchema = z.union([
   basePrintPartTagSchema.extend({
     deliveryNoteLineId: excludedSourceSchema,
     sellOrderLines: printTagPartSellOrderLinesSchema,
+    tagGroups: z.array(sellOrderTagGroupSchema),
   }),
 ]);
 export type TPrintTagPart = z.infer<typeof printTagPartSchema>;

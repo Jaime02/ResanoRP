@@ -23,6 +23,7 @@ import {
 import { formatDate, formatPrice } from "@/lib/formatters";
 import { getTagClientText, PartTagSource, TAG_BARE_QUANTITY_MIN_SELL_ORDERS } from "@/lib/part-tag";
 import { formatCents, getLineTotalInCents } from "@/lib/prices";
+import { MAX_UNCONFIRMED_TAGS } from "@/lib/print";
 import {
   DELIVERY_DATE_URGENCY_DISPLAY,
   PENDING_SELL_ORDER_LINE_STATUSES,
@@ -80,6 +81,19 @@ import {
   TOOLTIP_SELL_ORDER_NOTES_TEST_ID,
   TOOLTIP_SPLIT_SELL_ORDERS_TEST_ID,
   getInputFilterTestId,
+  SPAN_TAG_SELL_ORDER_TEST_ID,
+  SPAN_TAG_LINE_SELL_ORDER_TEST_ID,
+  SPAN_TAG_LINES_QUANTITY_TEST_ID,
+  DIALOG_TAG_PRINT_CONTENT_TEST_ID,
+  DIALOG_CONFIRM_PRINT_TAGS_TEST_ID,
+  INPUT_TAG_PART_QUANTITY_TEST_ID,
+  INPUT_TAG_QUANTITY_TEST_ID,
+  BUTTON_ADD_TAG_GROUP_TEST_ID,
+  BUTTON_CANCEL_TEST_ID,
+  BUTTON_ACTION_TEST_ID,
+  CHECKBOX_MERGE_TAG_SELL_ORDERS_TEST_ID,
+  BUTTON_TAG_QUANTITY_WARNING_TEST_ID,
+  BUTTON_TAG_SELL_ORDER_WARNING_TEST_ID,
 } from "@/lib/test-ids";
 import { TODAY_CHECK_INTERVAL_MS } from "@/lib/use-now";
 import { includesIgnoringAccents } from "@/lib/utils";
@@ -98,6 +112,11 @@ import {
   DELIVERY_NOTE_LINE_PRICE_EDITED_MESSAGE,
   DELIVERY_NOTE_NOT_FOUND_MESSAGE,
   LINES_ADDED_TO_DELIVERY_NOTE_MESSAGE,
+  TAGS_QUANTITY_MISMATCH_MESSAGE,
+  getPrintTagsConfirmationMessage,
+  TAGS_SELL_ORDER_QUANTITY_MISMATCH_MESSAGE,
+  SERVED_QUANTITY_LABEL,
+  REMOVE_LABEL_GROUP_LABEL,
 } from "@/messages/delivery-note";
 import { INVOICE_CREATE_TITLE } from "@/messages/invoice";
 import { PART_NOTES_LABEL, PART_RETURNED_MESSAGE } from "@/messages/part";
@@ -186,7 +205,14 @@ import {
   workflowOpenSellOrder,
 } from "@/tests/workflows/sell-order";
 import { workflowExpectStatusLegend } from "@/tests/workflows/status-legend";
-import { expectTagField, getTagNamePrefix, getTagSellOrderText, workflowPrintTag } from "@/tests/workflows/tag";
+import {
+  expectTagField,
+  expectTagPrintedByBrowser,
+  expectNoTagFile,
+  getTagNamePrefix,
+  getTagSellOrderText,
+  workflowPrintTag,
+} from "@/tests/workflows/tag";
 import { PartTab } from "@/types";
 import { type BaseClient, CLIENT_FIELD_LABELS } from "@/types/client";
 import type { BaseDeliveryNote } from "@/types/delivery-note";
@@ -980,11 +1006,21 @@ for (const client of clientsWithPendingLines) {
         const firstTagQuantity = earliestLine.pendingQuantity - 1;
         const secondTagQuantity = 1 + mockFirstLine.pendingQuantity + 1;
         const thirdTagQuantity = partTotal - firstTagQuantity - secondTagQuantity;
-        const [firstTag, secondTag, thirdTag, ...otherTags] = await workflowPrintTag(page, partRow, tagNamePrefix, [
-          firstTagQuantity,
-          secondTagQuantity,
-          thirdTagQuantity,
-        ]);
+        // An input per Pedido, in the order they are served: the one without reference and the mock one
+        const [firstTag, secondTag, thirdTag, ...otherTags] = await workflowPrintTag(page, partRow, tagNamePrefix, {
+          tagsPartQuantities: [
+            [firstTagQuantity, 0],
+            [1, secondTagQuantity - 1],
+            [0, thirdTagQuantity],
+          ],
+          expectDialog: async (dialog) => {
+            // On the screen a Pedido without reference is named by its number
+            await expect(dialog.getByTestId(SPAN_TAG_SELL_ORDER_TEST_ID)).toContainText([
+              `${otherReference}: ${earliestLine.pendingQuantity}`,
+              `${mockReference}: ${mockPartRow.quantity}`,
+            ]);
+          },
+        });
         expect(otherTags).toEqual([]);
         expect(firstTag).toContain(getTagClientText(client.name));
         expectTagField(firstTag, DELIVERY_LABEL, deliveryDate);
@@ -1012,6 +1048,13 @@ for (const client of clientsWithPendingLines) {
       let deliveryNoteLines: Array<BaseDeliveryNoteLine> = [];
       await test.step("the total of a part fills its earliest lines first, also when a line joins it", async () => {
         await getButtonStage(earliestLine).click();
+        // A lone Pedido has nothing to merge
+        await partRow.getByTestId(BUTTON_PRINT_TAG_TEST_ID).click();
+        const dialogPrintTag = page.getByTestId(DIALOG_TAG_PRINT_CONTENT_TEST_ID);
+        await expect(dialogPrintTag.getByTestId(INPUT_TAG_PART_QUANTITY_TEST_ID)).toHaveCount(1);
+        await expect(dialogPrintTag.getByTestId(CHECKBOX_MERGE_TAG_SELL_ORDERS_TEST_ID)).toHaveCount(0);
+        await page.keyboard.press("Escape");
+        await expect(dialogPrintTag).not.toBeVisible();
         await getButtonStage(mockFirstLine).click();
         await retypeInput(inputPartQuantity, String(lowerTotal));
 
@@ -1067,6 +1110,30 @@ for (const client of clientsWithPendingLines) {
             deliveryNoteLine.id,
           ),
           deliveryNoteLineTagNamePrefix,
+          {
+            expectDialog: async (dialog) => {
+              await expect(dialog.getByTestId(SPAN_TAG_LINE_SELL_ORDER_TEST_ID)).toHaveText(
+                `${SELL_ORDER_LABEL}: ${getSellOrderReference(noReferenceSellOrder)}`,
+              );
+              await expect(dialog.getByTestId(SPAN_TAG_SELL_ORDER_TEST_ID)).toHaveCount(0);
+              await expect(dialog.getByTestId(CHECKBOX_MERGE_TAG_SELL_ORDERS_TEST_ID)).toHaveCount(0);
+
+              // A new tag has no units yet, so it can not be printed
+              const buttonSubmit = dialog.getByTestId(BUTTON_SUBMIT_TEST_ID);
+              await dialog.getByTestId(BUTTON_ADD_TAG_GROUP_TEST_ID).click();
+              await expect(buttonSubmit).toBeDisabled();
+              await dialog.getByRole("button", { name: REMOVE_LABEL_GROUP_LABEL }).last().click();
+
+              const labels = dialog.getByTestId(INPUT_TAG_QUANTITY_TEST_ID);
+              await labels.fill(String(MAX_UNCONFIRMED_TAGS + 1));
+              await buttonSubmit.click();
+              const dialogConfirm = page.getByTestId(DIALOG_CONFIRM_PRINT_TAGS_TEST_ID);
+              await expect(dialogConfirm).toContainText(getPrintTagsConfirmationMessage(MAX_UNCONFIRMED_TAGS + 1));
+              await dialogConfirm.getByTestId(BUTTON_CANCEL_TEST_ID).click();
+              await expect(dialogConfirm).not.toBeVisible();
+              await labels.fill("1");
+            },
+          },
         );
         expect(otherTags).toEqual([]);
         expect(tag).toContain(getTagClientText(client.name));
@@ -2171,11 +2238,212 @@ test(
           getTagSellOrderText(sellOrder.clientReference!, sellOrderLines[index].pendingQuantity, sellOrders.length),
         );
       }
-      expectTagField(
-        tag,
-        TOTAL_LABEL,
-        sellOrderLines.reduce((total, sellOrderLine) => total + sellOrderLine.pendingQuantity, 0),
-      );
+      const tagsTotal = sellOrderLines.reduce((total, sellOrderLine) => total + sellOrderLine.pendingQuantity, 0);
+      expectTagField(tag, TOTAL_LABEL, tagsTotal);
+
+      await test.step("the units of each Pedido can be split among the tags, warning when they do not add up", async () => {
+        const [first, second, third] = sellOrderLines.map((line) => line.pendingQuantity);
+        await partRow.getByTestId(BUTTON_PRINT_TAG_TEST_ID).click();
+        const dialog = page.getByTestId(DIALOG_TAG_PRINT_CONTENT_TEST_ID);
+        const buttonSubmit = dialog.getByTestId(BUTTON_SUBMIT_TEST_ID);
+        const inputs = dialog.getByTestId(INPUT_TAG_PART_QUANTITY_TEST_ID);
+        const linesQuantity = dialog.getByTestId(SPAN_TAG_LINES_QUANTITY_TEST_ID);
+        const pedidos = dialog.getByTestId(SPAN_TAG_SELL_ORDER_TEST_ID);
+        const totalWarning = dialog.getByTestId(BUTTON_TAG_QUANTITY_WARNING_TEST_ID);
+        const expectMatches = async (total: boolean, ...sellOrderMatches: Array<boolean>) => {
+          await expect(linesQuantity).toHaveAttribute("data-matches", String(total));
+          await expect(totalWarning).toBeVisible({ visible: !total });
+          for (const [index, matches] of sellOrderMatches.entries()) {
+            await expect(pedidos.nth(index)).toHaveAttribute("data-matches", String(matches));
+          }
+        };
+
+        await expect(linesQuantity).toContainText(`${SERVED_QUANTITY_LABEL}: ${tagsTotal}`);
+        await expect(pedidos).toContainText(
+          sellOrderLines.map((line, index) => `${sellOrders[index].clientReference}: ${line.pendingQuantity}`),
+        );
+        await expectMatches(true, true, true, true);
+
+        // Without merging them, every Pedido has its own tags
+        const checkboxMerge = dialog.getByTestId(CHECKBOX_MERGE_TAG_SELL_ORDERS_TEST_ID);
+        const expectInputs = async (...units: Array<number>) => {
+          await expect(inputs).toHaveCount(units.length);
+          for (const [input, value] of units.entries()) {
+            await expect(inputs.nth(input)).toHaveValue(String(value));
+          }
+        };
+        await expect(checkboxMerge).toBeChecked();
+        await checkboxMerge.click();
+        await expectInputs(first, second, third);
+        await expectMatches(true, true, true, true);
+
+        // A tag added to a Pedido goes after its other ones, with the units they do not hold
+        await dialog.getByTestId(BUTTON_ADD_TAG_GROUP_TEST_ID).nth(1).click();
+        await expectInputs(first, second, 0, third);
+        await expect(buttonSubmit).toBeDisabled();
+        await inputs.nth(1).fill(String(second - 1));
+        await inputs.nth(2).fill("1");
+        await expectMatches(true, true, true, true);
+        await expect(buttonSubmit).toBeEnabled();
+
+        // Merging them starts over
+        await checkboxMerge.click();
+        await expectInputs(first, second, third);
+
+        await inputs.nth(0).fill(String(first + 1));
+        await expectMatches(false, false, true, true);
+        await totalWarning.hover();
+        await expect(page.getByText(TAGS_QUANTITY_MISMATCH_MESSAGE)).toBeVisible();
+        await inputs.nth(0).fill(String(first - 1));
+        await expectMatches(false, false, true, true);
+
+        // The right total split wrongly between two Pedidos only warns on those Pedidos
+        await inputs.nth(0).fill(String(first + 1));
+        await inputs.nth(1).fill(String(second - 1));
+        await expectMatches(true, false, false, true);
+        await dialog.getByTestId(BUTTON_TAG_SELL_ORDER_WARNING_TEST_ID).first().hover();
+        await expect(page.getByText(TAGS_SELL_ORDER_QUANTITY_MISMATCH_MESSAGE)).toBeVisible();
+
+        // A new tag starts with the units that the other tags do not hold, never less than 0
+        await dialog.getByTestId(BUTTON_ADD_TAG_GROUP_TEST_ID).click();
+        await expect(pedidos).toHaveCount(sellOrders.length * 2);
+        for (const [input, left] of [0, 1, 0].entries()) {
+          await expect(inputs.nth(sellOrders.length + input)).toHaveValue(String(left));
+        }
+        // A tag may hold no units of a Pedido, but not of all of them
+        await expect(buttonSubmit).toBeEnabled();
+        await inputs.nth(sellOrders.length + 1).fill("0");
+        await expect(buttonSubmit).toBeDisabled();
+
+        // Typed in the opposite order to the one the units are served in
+        for (const [index, units] of [0, second, third, first, 0, 0].entries()) {
+          await inputs.nth(index).fill(String(units));
+        }
+        await expectMatches(true, true, true, true);
+        const [laterTag, earlierTag, ...rest] = await expectTagPrintedByBrowser(
+          page,
+          buttonSubmit,
+          getTagNamePrefix(PartTagSource.SellOrderLine, firstSellOrderLine.id),
+        );
+        expect(rest).toEqual([]);
+        expect(laterTag).not.toContain(sellOrders[0].clientReference!);
+        expect(laterTag).toContain(getTagSellOrderText(sellOrders[1].clientReference!, second, 2));
+        expect(laterTag).toContain(getTagSellOrderText(sellOrders[2].clientReference!, third, 2));
+        expectTagField(laterTag, TOTAL_LABEL, second + third);
+        expect(earlierTag).toContain(getTagSellOrderText(sellOrders[0].clientReference!, first, 1));
+        expect(earlierTag).not.toContain(sellOrders[1].clientReference!);
+        await expect(dialog).not.toBeVisible();
+
+        // Printing many tags asks to confirm their number first
+        const tagsCount = MAX_UNCONFIRMED_TAGS + 1;
+        const tagNamePrefix = getTagNamePrefix(PartTagSource.SellOrderLine, firstSellOrderLine.id);
+        const dialogConfirm = page.getByTestId(DIALOG_CONFIRM_PRINT_TAGS_TEST_ID);
+        await partRow.getByTestId(BUTTON_PRINT_TAG_TEST_ID).click();
+        await dialog.getByTestId(INPUT_TAG_QUANTITY_TEST_ID).fill(String(tagsCount));
+        await buttonSubmit.click();
+        await expect(dialogConfirm).toContainText(getPrintTagsConfirmationMessage(tagsCount));
+        await dialogConfirm.getByTestId(BUTTON_CANCEL_TEST_ID).click();
+        await expect(dialogConfirm).not.toBeVisible();
+        await expect(dialog).toBeVisible();
+        expectNoTagFile(tagNamePrefix);
+        await buttonSubmit.click();
+        const tags = await expectTagPrintedByBrowser(
+          page,
+          dialogConfirm.getByTestId(BUTTON_ACTION_TEST_ID),
+          tagNamePrefix,
+        );
+        expect(tags).toHaveLength(tagsCount);
+        await expect(dialog).not.toBeVisible();
+
+        // The dialog opens merged again, and neither a lone tag can be removed nor printed without labels
+        await partRow.getByTestId(BUTTON_PRINT_TAG_TEST_ID).click();
+        const labels = dialog.getByTestId(INPUT_TAG_QUANTITY_TEST_ID);
+        const buttonsRemove = dialog.getByRole("button", { name: REMOVE_LABEL_GROUP_LABEL });
+        await expect(checkboxMerge).toBeChecked();
+        await expect(buttonsRemove).toBeDisabled();
+        await labels.fill("0");
+        await expect(buttonSubmit).toBeDisabled();
+
+        // Unmerged, only the Pedidos with several tags can remove them
+        await checkboxMerge.click();
+        await expectInputs(first, second, third);
+        const buttonsAdd = dialog.getByTestId(BUTTON_ADD_TAG_GROUP_TEST_ID);
+        await expect(buttonsAdd).toHaveCount(sellOrders.length);
+        for (const index of sellOrders.keys()) {
+          await expect(labels.nth(index)).toHaveValue("1");
+          await expect(buttonsRemove.nth(index)).toBeDisabled();
+        }
+        await buttonsAdd.first().click();
+        await expectInputs(first, 0, second, third);
+        await expect(buttonsRemove.nth(0)).toBeEnabled();
+        await expect(buttonsRemove.nth(1)).toBeEnabled();
+        await expect(buttonsRemove.nth(2)).toBeDisabled();
+        await buttonsRemove.nth(1).click();
+        await expectInputs(first, second, third);
+
+        // A Pedido short of units only warns on itself and on the total
+        await inputs.nth(0).fill(String(first - 1));
+        await expectMatches(false, false, true, true);
+        await buttonsAdd.first().click();
+        await expectInputs(first - 1, 1, second, third);
+        await expectMatches(true, true, true, true);
+
+        // The labels of all the tags count towards the confirmation, which keeps what was typed when cancelled
+        await labels.nth(0).fill(String(MAX_UNCONFIRMED_TAGS - 2));
+        await expectMatches(false, false, true, true);
+        await buttonSubmit.click();
+        await expect(dialogConfirm).toContainText(getPrintTagsConfirmationMessage(tagsCount));
+        await dialogConfirm.getByTestId(BUTTON_CANCEL_TEST_ID).click();
+        await expect(dialogConfirm).not.toBeVisible();
+        await expect(labels.nth(0)).toHaveValue(String(MAX_UNCONFIRMED_TAGS - 2));
+        await expectInputs(first - 1, 1, second, third);
+
+        // As many tags as the limit are printed without asking, each with its Pedido alone, in the order of the rows
+        await labels.nth(0).fill(String(MAX_UNCONFIRMED_TAGS - 3));
+        const unmergedTags = await expectTagPrintedByBrowser(page, buttonSubmit, tagNamePrefix);
+        await expect(dialogConfirm).not.toBeVisible();
+        const expected = [
+          ...Array.from({ length: MAX_UNCONFIRMED_TAGS - 3 }, () => [0, first - 1] as const),
+          [0, 1] as const,
+          [1, second] as const,
+          [2, third] as const,
+        ];
+        expect(unmergedTags).toHaveLength(MAX_UNCONFIRMED_TAGS);
+        for (const [index, [sellOrder, units]] of expected.entries()) {
+          expect(unmergedTags[index]).toContain(getTagSellOrderText(sellOrders[sellOrder].clientReference!, units, 1));
+          for (const other of sellOrders.filter((_, i) => i !== sellOrder)) {
+            expect(unmergedTags[index]).not.toContain(other.clientReference!);
+          }
+        }
+
+        // A Pedido whose line another user deletes leaves the open dialog, which starts over with the other ones
+        const [deletedSellOrder] = await db
+          .insert(dbTableSellOrder)
+          .values({ clientId: client.id, clientReference: `PS-${sellOrders.length + 1}`, receptionDate: new Date() })
+          .returning();
+        const [deletedSellOrderLine] = await db
+          .insert(dbTableSellOrderLine)
+          .values({
+            partPrice: "12.5",
+            partReferenceId: partReference.id,
+            pendingQuantity: 1,
+            quantity: 1,
+            requestedDeliveryDate: addDays(MOCK_INITIAL_DATE, sellOrders.length),
+            sellOrderId: deletedSellOrder.id,
+          })
+          .returning();
+        await getButtonStage(deletedSellOrderLine).click();
+        await partRow.getByTestId(BUTTON_PRINT_TAG_TEST_ID).click();
+        await expect(pedidos).toHaveCount(sellOrders.length + 1);
+        await inAnotherTab(page, async (anotherPage) => {
+          await workflowOpenSellOrder(anotherPage, deletedSellOrder.id);
+          await workflowDeleteSellOrderLine(anotherPage, deletedSellOrderLine.id);
+        });
+        await expect(pedidos).toHaveCount(sellOrders.length);
+        await expectInputs(first, second, third);
+        await page.keyboard.press("Escape");
+        await expect(dialog).not.toBeVisible();
+      });
       await partRow.getByTestId(BUTTON_UNSTAGE_TEST_ID).click();
     });
 

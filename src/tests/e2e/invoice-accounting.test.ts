@@ -18,6 +18,7 @@ import {
   getAccountingExportCsv,
   hasAmountTooLarge,
   MAX_AMOUNT_IN_CENTS,
+  ZERO_VAT_LEDGER_PERCENTAGE,
 } from "@/files/accounting-export";
 import { ACCOUNTING_EXPORT_FILE_NAME_REGEX, getAccountingExportPath } from "@/files/invoice";
 import { formatCents, getDeliveryNoteLineUnitPrice, getVatBreakdown } from "@/lib/prices";
@@ -247,7 +248,7 @@ test("account the invoices into the file for Prisma", async ({ page, db }) => {
     expect(vatLedgerRecords.map((record) => [record[5], record[7], record[8], record[10]])).toEqual([
       ["2100", "0000010000", "0000002100", "0000012100"],
       ["1000", "0000005000", "0000000500", "0000005500"],
-      ["0000", "0000003000", "0000000000", "0000003000"],
+      ["2100", "0000003000", "0000000000", "0000003000"],
     ]);
 
     // The output VAT is credited once for each rate, also one that charges none, the income once for the whole taxable base,
@@ -471,7 +472,7 @@ test("account the invoices into the file for Prisma", async ({ page, db }) => {
           .map((record) => [record[5], BigInt(record[7]), BigInt(record[8])]),
       ).toEqual(
         vatBreakdown.map((item) => [
-          String(item.vatPercentage * 100).padStart(4, "0"),
+          String((item.vatPercentage || ZERO_VAT_LEDGER_PERCENTAGE) * 100).padStart(4, "0"),
           item.taxableBaseInCents,
           item.vatInCents,
         ]),
@@ -678,7 +679,7 @@ test("every kind of delivery note line is invoiced and accounted with its price"
     ["2100", 7150, 1502],
     ["1000", 1004, 100],
     ["0400", 50, 2],
-    ["0000", 1000, 0],
+    ["2100", 1000, 0],
   ]);
   expect(records.filter((record) => record[0] === "1" && record[5] === "D").map((record) => BigInt(record[6]))).toEqual(
     [totalInCents],

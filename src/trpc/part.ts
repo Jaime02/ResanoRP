@@ -37,6 +37,12 @@ import {
   PART_IN_ACTIVE_SETS_ERROR_MESSAGE,
   PART_NOT_FOUND_MESSAGE,
   PART_SET_HOLDS_DELETED_PARTS_ERROR_MESSAGE,
+  TAG_DELIVERY_NOTE_LINE_NOT_FOUND_MESSAGE,
+  TAG_MIXED_CLIENTS_ERROR_MESSAGE,
+  TAG_MIXED_PARTS_ERROR_MESSAGE,
+  TAG_SELL_ORDER_LINE_NOT_FOUND_MESSAGE,
+  TAG_SPLIT_MISMATCH_ERROR_MESSAGE,
+  TAG_UNKNOWN_SELL_ORDER_ERROR_MESSAGE,
 } from "@/messages/part";
 import { requiredIdObjectSchema } from "@/schemas";
 import { printTagPartSchema } from "@/schemas/delivery-note-line";
@@ -230,7 +236,7 @@ export default router({
         if (!deliveryNoteLine) {
           throw new TRPCError({
             code: "NOT_FOUND",
-            message: "Línea de Albarán no encontrada",
+            message: TAG_DELIVERY_NOTE_LINE_NOT_FOUND_MESSAGE,
           });
         }
 
@@ -249,7 +255,7 @@ export default router({
         if (sellOrderLines.some((sellOrderLine) => sellOrderLine === undefined)) {
           throw new TRPCError({
             code: "NOT_FOUND",
-            message: "Línea del Pedido de Venta no encontrada",
+            message: TAG_SELL_ORDER_LINE_NOT_FOUND_MESSAGE,
           });
         }
         const definedSellOrderLines = sellOrderLines.filter((sellOrderLine) => sellOrderLine !== undefined);
@@ -258,18 +264,18 @@ export default router({
         const partReferenceIds = [
           ...new Set(definedSellOrderLines.map((sellOrderLine) => sellOrderLine.partReferenceId)),
         ];
-        const partIdByReferenceId = new Map(
+        const partReferenceById = new Map(
           await Promise.all(
-            partReferenceIds.map(
-              async (id) => [id, id === null ? null : (await getPartReferenceById(id))?.partId] as const,
-            ),
+            partReferenceIds.map(async (id) => [id, id === null ? null : await getPartReferenceById(id)] as const),
           ),
         );
-        const partIds = new Set(partIdByReferenceId.values());
+        const partIds = new Set(
+          [...partReferenceById.values()].map((found) => (found === null ? null : found?.partId)),
+        );
         if (partIds.size !== 1 || (partIds.has(null) && definedSellOrderLines.length > 1)) {
           throw new TRPCError({
             code: "BAD_REQUEST",
-            message: "Las líneas del Pedido de Venta no son del mismo artículo",
+            message: TAG_MIXED_PARTS_ERROR_MESSAGE,
           });
         }
 
@@ -288,24 +294,34 @@ export default router({
         const lineSellOrders = definedSellOrderLines.flatMap(
           (sellOrderLine) => sellOrderById.get(sellOrderLine.sellOrderId) ?? [],
         );
+        for (const { partQuantity, sellOrders: units } of input.tagGroups) {
+          if (units.some(({ id }) => !sellOrderById.has(id))) {
+            throw new TRPCError({ code: "BAD_REQUEST", message: TAG_UNKNOWN_SELL_ORDER_ERROR_MESSAGE });
+          }
+          if (units.reduce((total, { quantity }) => total + quantity, 0) !== partQuantity) {
+            throw new TRPCError({ code: "BAD_REQUEST", message: TAG_SPLIT_MISMATCH_ERROR_MESSAGE });
+          }
+        }
         // A box is sent to a single Cliente
         const clientIds = new Set(lineSellOrders.map((sellOrder) => sellOrder.clientId));
         if (clientIds.size !== 1) {
           throw new TRPCError({
             code: "BAD_REQUEST",
-            message: "Las líneas del Pedido de Venta no son del mismo cliente",
+            message: TAG_MIXED_CLIENTS_ERROR_MESSAGE,
           });
         }
         [clientId] = clientIds;
 
         for (const [index, sellOrder] of lineSellOrders.entries()) {
-          sellOrders.push(
-            getTagSellOrder(
+          sellOrders.push({
+            ...getTagSellOrder(
               sellOrder,
               definedSellOrderLines[index].requestedDeliveryDate,
               input.sellOrderLines[index].quantity,
+              partReferenceById.get(definedSellOrderLines[index].partReferenceId)?.reference,
             ),
-          );
+            sellOrderId: sellOrder.id,
+          });
         }
 
         const [sellOrderLine] = definedSellOrderLines;

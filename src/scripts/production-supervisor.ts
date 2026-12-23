@@ -108,7 +108,7 @@ async function waitForStorage() {
   for (let attempt = 0; attempt < DATABASE_ATTEMPTS; attempt++) {
     const ready = spawnSync(
       path.join(postgresBin, "psql.exe"),
-      [...psqlArgs, "-d", STORAGE_DATABASE, "-tAc", "SELECT to_regclass('sync_rules') IS NOT NULL"],
+      [...psqlArgs, "-d", STORAGE_DATABASE, "-tAc", "SELECT to_regclass('powersync.sync_rules') IS NOT NULL"],
       { env: databaseEnv, encoding: "utf8" },
     );
     if (ready.stdout.trim() === "t") return;

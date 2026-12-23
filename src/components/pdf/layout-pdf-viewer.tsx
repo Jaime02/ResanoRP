@@ -22,20 +22,22 @@ export default function LayoutPDFViewer<TBaseTypeFile>({
   noFilesMessage = NO_FILES_MESSAGE,
   layoutClassName,
 }: LayoutPDFViewerProps<TBaseTypeFile>) {
-  const [currentIndex, setCurrentIndex] = useState(0);
+  const [selectedIndex, setSelectedIndex] = useState(0);
+  // The files can change under the viewer, as when another Artículo is shown or the shown Plano is deleted
+  const currentIndex = Math.min(selectedIndex, (files?.length ?? 0) - 1);
 
   const handlePrevious = () => {
     if (!files) {
       return;
     }
-    setCurrentIndex((prev) => (prev === 0 ? files.length - 1 : prev - 1));
+    setSelectedIndex(currentIndex === 0 ? files.length - 1 : currentIndex - 1);
   };
 
   const handleNext = () => {
     if (!files) {
       return;
     }
-    setCurrentIndex((prev) => (prev === files.length - 1 ? 0 : prev + 1));
+    setSelectedIndex(currentIndex === files.length - 1 ? 0 : currentIndex + 1);
   };
 
   if (!files || files.length === 0) {

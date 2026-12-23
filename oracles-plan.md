@@ -309,5 +309,6 @@ Framework:
 
 Export (2026-12-21, decided by Jaime Resano): the file matches the old program's `ignore/FACTURAS.txt`, which credits the
 output VAT account for every rate, one that charges no VAT included (amount 0). `files/accounting-export.ts` no longer
-filters those rates; the content law, the amounts and latin1 models and the e2e test follow. Gap check: 0 gaps. Open:
-the old program wrote the rate `2100` on those Facturas, and the app writes the rate of the lines (`0000` for 0 %).
+filters those rates; the content law, the amounts and latin1 models and the e2e test follow. Gap check: 0 gaps. A VAT record that
+charges none is written with the rate `2100`, as the old program did (decided 2026-12-22, checked against the whole
+file: it was the only difference).

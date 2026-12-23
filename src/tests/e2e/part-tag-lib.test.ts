@@ -176,13 +176,17 @@ test("the staging and part tag library", async () => {
     const tag = {
       labelSize: null,
       sellOrderLines: [{ id: 1, quantity: 5 }],
-      tagGroups: [{ partQuantity: 5, tagQuantity: 1 }],
+      tagGroups: [{ partQuantity: 5, tagQuantity: 1, sellOrders: [{ id: 1, quantity: 5 }] }],
     };
+    const [tagGroup] = tag.tagGroups;
     expect(printTagPartSchema.safeParse(tag).success).toBe(true);
     for (const invalidTag of [
       { ...tag, sellOrderLines: [...tag.sellOrderLines, { id: 2, quantity: 0 }] },
-      { ...tag, tagGroups: [{ partQuantity: 0, tagQuantity: 1 }] },
-      { ...tag, tagGroups: [{ partQuantity: 5, tagQuantity: 0 }] },
+      { ...tag, tagGroups: [{ ...tagGroup, partQuantity: 0 }] },
+      { ...tag, tagGroups: [{ ...tagGroup, tagQuantity: 0 }] },
+      // The staged lines have to say the units of each Pedido, which may be 0 but not negative
+      { ...tag, tagGroups: [{ partQuantity: 5, tagQuantity: 1 }] },
+      { ...tag, tagGroups: [{ ...tagGroup, sellOrders: [{ id: 1, quantity: -1 }] }] },
     ]) {
       expect(printTagPartSchema.safeParse(invalidTag).success).toBe(false);
     }

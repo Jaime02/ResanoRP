@@ -30,6 +30,7 @@ import {
   BUTTON_EDIT_TEST_ID,
   BUTTON_EXPANDER_TEST_ID,
   BUTTON_NEXT_FILE_TEST_ID,
+  BUTTON_PREVIOUS_FILE_TEST_ID,
   BUTTON_PRODUCTION_ORDER_TEST_ID,
   BUTTON_RESTORE_TEST_ID,
   BUTTON_START_PRODUCTION_ORDER_TEST_ID,
@@ -44,6 +45,7 @@ import {
   COMBOBOX_FILTER_MATERIAL_SHAPE_TEST_ID,
   COMBOBOX_LIST_TEST_ID,
   DIALOG_CONTENT_MACHINE_PRODUCTION_ORDER_QUEUE_TEST_ID,
+  DIALOG_DELETE_MODEL_CONTENT_TEST_ID,
   DIALOG_RESTORE_MODEL_CONTENT_TEST_ID,
   FORM_PRODUCTION_ORDER_URGENT_TEST_ID,
   INPUT_FILTER_MATERIAL_WIDTH_TEST_ID,
@@ -145,7 +147,7 @@ import {
   expectRejectedToast,
   holdRequestAndExpectRejection,
 } from "@/tests/utils/errors-log";
-import { inAnotherTab, setUserMode, test } from "@/tests/utils/fixtures";
+import { inAnotherTab, setUserMode, test, TestAnnotations } from "@/tests/utils/fixtures";
 import {
   getMockStartedProductionOrdersWithoutQuantity,
   getMockSellOrderById,
@@ -1576,91 +1578,125 @@ test("an expanded production order hides its empty Notas, Notas del Artículo an
   }
 });
 
-test("hovering a production order shows the blueprints of its part beside the table until one is clicked", async ({
-  page,
-}) => {
-  const productionOrders = await getProductionOrders();
-  const getFirstBlueprint = (productionOrder: BaseProductionOrder) =>
-    mockBlueprints.find((blueprint) => blueprint.partId === productionOrder.partId);
-  const productionOrderWithBlueprints = productionOrders.find(getFirstBlueprint)!;
-  const productionOrderWithoutBlueprints = productionOrders.find(
-    (productionOrder) => !getFirstBlueprint(productionOrder),
-  )!;
-  const rowWithBlueprints = getTableRowByTestId(tableProductionOrders, productionOrderWithBlueprints.id);
-  const rowWithoutBlueprints = getTableRowByTestId(tableProductionOrders, productionOrderWithoutBlueprints.id);
-  const cardBlueprint = page.getByTestId(getCardBlueprintTestId(getFirstBlueprint(productionOrderWithBlueprints)!.id));
-  const noBlueprints = page.getByText(BLUEPRINTS_EMPTY_MESSAGE);
+test(
+  "hovering a production order shows the blueprints of its part beside the table until one is clicked",
+  { annotation: TestAnnotations.ResetBlueprints },
+  async ({ page }) => {
+    const productionOrders = await getProductionOrders();
+    const getFirstBlueprint = (productionOrder: BaseProductionOrder) =>
+      mockBlueprints.find((blueprint) => blueprint.partId === productionOrder.partId);
+    const productionOrderWithBlueprints = productionOrders.find(getFirstBlueprint)!;
+    const productionOrderWithoutBlueprints = productionOrders.find(
+      (productionOrder) => !getFirstBlueprint(productionOrder),
+    )!;
+    const rowWithBlueprints = getTableRowByTestId(tableProductionOrders, productionOrderWithBlueprints.id);
+    const rowWithoutBlueprints = getTableRowByTestId(tableProductionOrders, productionOrderWithoutBlueprints.id);
+    const cardBlueprint = page.getByTestId(
+      getCardBlueprintTestId(getFirstBlueprint(productionOrderWithBlueprints)!.id),
+    );
+    const noBlueprints = page.getByText(BLUEPRINTS_EMPTY_MESSAGE);
 
-  await page.goto("/production-order");
-  await tableProductionOrders.getByTestId(getButtonClearFilterTestId("statuses")).click();
+    await page.goto("/production-order");
+    await tableProductionOrders.getByTestId(getButtonClearFilterTestId("statuses")).click();
 
-  await test.step("hovering a row shows its blueprints", async () => {
-    await rowWithBlueprints.hover();
-    await expect(cardBlueprint).toBeVisible();
-    await rowWithoutBlueprints.hover();
-    await expect(noBlueprints).toBeVisible();
-  });
+    await test.step("hovering a row shows its blueprints", async () => {
+      await rowWithBlueprints.hover();
+      await expect(cardBlueprint).toBeVisible();
+      await rowWithoutBlueprints.hover();
+      await expect(noBlueprints).toBeVisible();
+    });
 
-  await test.step("clicking a button of a row does not pin it", async () => {
-    await rowWithBlueprints.getByTestId(BUTTON_EXPANDER_TEST_ID).click();
-    await expect(rowWithBlueprints).not.toHaveAttribute("data-selected");
-    await rowWithBlueprints.getByTestId(BUTTON_EXPANDER_TEST_ID).click();
-  });
+    await test.step("clicking a button of a row does not pin it", async () => {
+      await rowWithBlueprints.getByTestId(BUTTON_EXPANDER_TEST_ID).click();
+      await expect(rowWithBlueprints).not.toHaveAttribute("data-selected");
+      await rowWithBlueprints.getByTestId(BUTTON_EXPANDER_TEST_ID).click();
+    });
 
-  await test.step("clicking a row pins its blueprints, and hovering other rows no longer changes them", async () => {
-    await rowWithBlueprints.getByTestId("dimension").click();
-    await expect(rowWithBlueprints).toHaveAttribute("data-selected");
-    await expect(cardBlueprint).toBeVisible();
-    await rowWithoutBlueprints.hover();
-    await expect(rowWithoutBlueprints).not.toHaveAttribute("data-selected");
-    await expect(noBlueprints).not.toBeVisible();
-    await expect(cardBlueprint).toBeVisible();
-  });
+    await test.step("clicking a row pins its blueprints, and hovering other rows no longer changes them", async () => {
+      await rowWithBlueprints.getByTestId("dimension").click();
+      await expect(rowWithBlueprints).toHaveAttribute("data-selected");
+      await expect(cardBlueprint).toBeVisible();
+      await rowWithoutBlueprints.hover();
+      await expect(rowWithoutBlueprints).not.toHaveAttribute("data-selected");
+      await expect(noBlueprints).not.toBeVisible();
+      await expect(cardBlueprint).toBeVisible();
+    });
 
-  await test.step("pinching the pinned blueprint zooms it in and out", async () => {
-    const pdfViewer = cardBlueprint.getByTestId(PDF_VIEWER_TEST_ID);
-    await expect(pdfViewer).toHaveAttribute("data-scale", String(DEFAULT_PDF_SCALE));
-    await workflowPinch(page, pdfViewer, 100, 200);
-    await expect(pdfViewer).toHaveAttribute("data-scale", String(DEFAULT_PDF_SCALE * 2));
-    await workflowPinch(page, pdfViewer, 200, 100);
-    await expect(pdfViewer).toHaveAttribute("data-scale", String(DEFAULT_PDF_SCALE));
-  });
+    await test.step("pinching the pinned blueprint zooms it in and out", async () => {
+      const pdfViewer = cardBlueprint.getByTestId(PDF_VIEWER_TEST_ID);
+      await expect(pdfViewer).toHaveAttribute("data-scale", String(DEFAULT_PDF_SCALE));
+      await workflowPinch(page, pdfViewer, 100, 200);
+      await expect(pdfViewer).toHaveAttribute("data-scale", String(DEFAULT_PDF_SCALE * 2));
+      await workflowPinch(page, pdfViewer, 200, 100);
+      await expect(pdfViewer).toHaveAttribute("data-scale", String(DEFAULT_PDF_SCALE));
+    });
 
-  await test.step("clicking another row moves the pin", async () => {
-    await rowWithoutBlueprints.getByTestId("dimension").click();
-    await expect(rowWithBlueprints).not.toHaveAttribute("data-selected");
-    await expect(rowWithoutBlueprints).toHaveAttribute("data-selected");
-    await expect(noBlueprints).toBeVisible();
-  });
+    await test.step("clicking another row moves the pin", async () => {
+      await rowWithoutBlueprints.getByTestId("dimension").click();
+      await expect(rowWithBlueprints).not.toHaveAttribute("data-selected");
+      await expect(rowWithoutBlueprints).toHaveAttribute("data-selected");
+      await expect(noBlueprints).toBeVisible();
+    });
 
-  await test.step("clicking the pinned row again unpins it and hovering works again", async () => {
-    await rowWithoutBlueprints.getByTestId("dimension").click();
-    await expect(rowWithoutBlueprints).not.toHaveAttribute("data-selected");
-    await expect(noBlueprints).toBeVisible();
-    await rowWithBlueprints.hover();
-    await expect(cardBlueprint).toBeVisible();
-  });
+    await test.step("clicking the pinned row again unpins it and hovering works again", async () => {
+      await rowWithoutBlueprints.getByTestId("dimension").click();
+      await expect(rowWithoutBlueprints).not.toHaveAttribute("data-selected");
+      await expect(noBlueprints).toBeVisible();
+      await rowWithBlueprints.hover();
+      await expect(cardBlueprint).toBeVisible();
+    });
 
-  await test.step("a row loaded under a resting mouse shows its blueprints once the mouse moves", async () => {
-    const getPartDescription = (productionOrder: BaseProductionOrder) =>
-      mockParts.find((part) => part.id === productionOrder.partId)!.description;
-    // An accessor column without an id takes its header as id
-    const inputFilterDescription = tableProductionOrders.getByTestId(getInputFilterTestId(DESCRIPTION_LABEL));
-    const firstRow = getTableRows(tableProductionOrders).first();
+    await test.step("a row loaded under a resting mouse shows its blueprints once the mouse moves", async () => {
+      const getPartDescription = (productionOrder: BaseProductionOrder) =>
+        mockParts.find((part) => part.id === productionOrder.partId)!.description;
+      // An accessor column without an id takes its header as id
+      const inputFilterDescription = tableProductionOrders.getByTestId(getInputFilterTestId(DESCRIPTION_LABEL));
+      const firstRow = getTableRows(tableProductionOrders).first();
 
-    await inputFilterDescription.fill(getPartDescription(productionOrderWithoutBlueprints));
-    await expect(rowWithBlueprints).toHaveCount(0);
-    await firstRow.hover();
-    await expect(noBlueprints).toBeVisible();
-    const pointer = await getElementCenter(firstRow);
+      await inputFilterDescription.fill(getPartDescription(productionOrderWithoutBlueprints));
+      await expect(rowWithBlueprints).toHaveCount(0);
+      await firstRow.hover();
+      await expect(noBlueprints).toBeVisible();
+      const pointer = await getElementCenter(firstRow);
 
-    await inputFilterDescription.fill(getPartDescription(productionOrderWithBlueprints));
-    await expect(rowWithBlueprints).toBeVisible();
-    await expect(cardBlueprint).not.toBeVisible();
-    await page.mouse.move(pointer.x + 1, pointer.y);
-    await expect(cardBlueprint).toBeVisible();
-  });
-});
+      await inputFilterDescription.fill(getPartDescription(productionOrderWithBlueprints));
+      await expect(rowWithBlueprints).toBeVisible();
+      await expect(cardBlueprint).not.toBeVisible();
+      await page.mouse.move(pointer.x + 1, pointer.y);
+      await expect(cardBlueprint).toBeVisible();
+    });
+
+    await test.step("a blueprint position the shown files no longer reach shows the last one", async () => {
+      const getBlueprints = (productionOrder: BaseProductionOrder) =>
+        mockBlueprints.filter((blueprint) => blueprint.partId === productionOrder.partId);
+      const orderWithTwo = productionOrders.find((productionOrder) => getBlueprints(productionOrder).length === 2)!;
+      const orderWithOne = productionOrders.find((productionOrder) => getBlueprints(productionOrder).length === 1)!;
+      const [first, second] = getBlueprints(orderWithTwo).map(({ id }) => page.getByTestId(getCardBlueprintTestId(id)));
+      const only = page.getByTestId(getCardBlueprintTestId(getBlueprints(orderWithOne)[0].id));
+
+      await page.goto("/production-order");
+      await tableProductionOrders.getByTestId(getButtonClearFilterTestId("statuses")).click();
+      await getTableRowByTestId(tableProductionOrders, orderWithTwo.id).getByTestId("dimension").click();
+      await page.getByTestId(BUTTON_NEXT_FILE_TEST_ID).click();
+      await expect(second).toBeVisible();
+      await page.getByTestId(BUTTON_PREVIOUS_FILE_TEST_ID).click();
+      await expect(first).toBeVisible();
+      await page.getByTestId(BUTTON_PREVIOUS_FILE_TEST_ID).click();
+      await expect(second).toBeVisible();
+      await getTableRowByTestId(tableProductionOrders, orderWithOne.id).getByTestId("dimension").click();
+      await expect(only).toBeVisible();
+
+      await getTableRowByTestId(tableProductionOrders, orderWithTwo.id).getByTestId("dimension").click();
+      await expect(second).toBeVisible();
+      await openAndConfirmAlertDialog(
+        page,
+        second.getByTestId(BUTTON_DELETE_TEST_ID),
+        DIALOG_DELETE_MODEL_CONTENT_TEST_ID,
+      );
+      await expect(first).toBeVisible();
+    });
+  },
+);
 
 for (const [index, { userMode, machineId }] of [
   { userMode: UserMode.User, machineId: undefined },

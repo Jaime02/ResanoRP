@@ -54,6 +54,7 @@ import {
   getButtonLinkProductionOrderTestId,
   getButtonSortTestId,
   getInputFilterTestId,
+  SPAN_TAG_LINE_SELL_ORDER_TEST_ID,
 } from "@/lib/test-ids";
 import { TODAY_CHECK_INTERVAL_MS } from "@/lib/use-now";
 import { LogMessages } from "@/logging/types";
@@ -1305,6 +1306,12 @@ test("manage the delivery notes", { annotation: TestAnnotations.ResetTags }, asy
         page,
         rowCustomLine,
         getTagNamePrefix(PartTagSource.DeliveryNoteLine, newDbLines[0].id),
+        {
+          // A Línea added by hand belongs to no Pedido
+          expectDialog: async (dialog) => {
+            await expect(dialog.getByTestId(SPAN_TAG_LINE_SELL_ORDER_TEST_ID)).toHaveCount(0);
+          },
+        },
       );
       expect(otherTags).toEqual([]);
       expect(tag).toContain(customLine.description);

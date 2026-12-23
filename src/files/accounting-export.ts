@@ -10,6 +10,8 @@ const OUTPUT_VAT_ACCOUNT = "4770000";
 const CLIENT_ACCOUNT_GROUP = "430";
 const SERVICES_INCOME_ACCOUNT_GROUP = "705";
 const VAT_LEDGER_CONSTANT = "0500";
+// The old program filed the lines that charge no VAT under the general rate
+export const ZERO_VAT_LEDGER_PERCENTAGE = 21;
 const AMOUNT_DIGITS = 10n;
 export const MAX_AMOUNT_IN_CENTS = 10n ** AMOUNT_DIGITS - 1n;
 
@@ -106,7 +108,7 @@ function getInvoiceRecords(invoice: TAccountingExportInvoice): Array<string> {
         clientAccount,
         text(legalName, 30),
         text(client.taxId, 15),
-        String(item.vatPercentage * 100).padStart(4, "0"),
+        String((item.vatPercentage || ZERO_VAT_LEDGER_PERCENTAGE) * 100).padStart(4, "0"),
         VAT_LEDGER_CONSTANT,
         amount(item.taxableBaseInCents),
         amount(item.vatInCents),

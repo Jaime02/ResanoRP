@@ -9,8 +9,10 @@ import {
   BUTTON_ADD_TAG_GROUP_TEST_ID,
   BUTTON_PRINT_TAG_TEST_ID,
   BUTTON_SUBMIT_TEST_ID,
+  BUTTON_TAG_QUANTITY_WARNING_TEST_ID,
   DIALOG_TAG_PRINT_CONTENT_TEST_ID,
   INPUT_TAG_PART_QUANTITY_TEST_ID,
+  SPAN_TAG_LINES_QUANTITY_TEST_ID,
 } from "@/lib/test-ids";
 import { SELL_ORDER_LABEL } from "@/messages/sell-order";
 import { readPdfPagesTexts } from "@/tests/utils/pdf";
@@ -64,28 +66,41 @@ export async function expectTagPrintedByBrowser(page: Page, buttonPrint: Locator
 }
 
 // The dialog fills in by default a single group of one tag holding the whole quantity of the row. Given the units of
-// each tag, it prints one tag per group instead. Without Impresoras for tags, the browser prints it
+// each tag, one per input (an input per Pedido of staged lines), it prints one tag per group instead. Without
+// Impresoras for tags, the browser prints it
 export async function workflowPrintTag(
   page: Page,
   row: Locator,
   tagNamePrefix: string,
-  tagsPartQuantities?: Array<number>,
+  {
+    tagsPartQuantities,
+    expectDialog,
+  }: { tagsPartQuantities?: Array<Array<number>>; expectDialog?: (dialog: Locator) => Promise<void> } = {},
 ) {
   await row.getByTestId(BUTTON_PRINT_TAG_TEST_ID).click();
 
   const dialogPrintTag = page.getByTestId(DIALOG_TAG_PRINT_CONTENT_TEST_ID);
   const buttonSubmit = dialogPrintTag.getByTestId(BUTTON_SUBMIT_TEST_ID);
   await expect(dialogPrintTag).toBeVisible();
-  for (const [index, partQuantity] of (tagsPartQuantities ?? []).entries()) {
+  const linesQuantity = dialogPrintTag.getByTestId(SPAN_TAG_LINES_QUANTITY_TEST_ID);
+  await expect(linesQuantity).toHaveAttribute("data-matches", "true");
+  await expectDialog?.(dialogPrintTag);
+  const inputs = dialogPrintTag.getByTestId(INPUT_TAG_PART_QUANTITY_TEST_ID);
+  for (const [index, partQuantities] of (tagsPartQuantities ?? []).entries()) {
     if (index > 0) {
       await dialogPrintTag.getByTestId(BUTTON_ADD_TAG_GROUP_TEST_ID).click();
-      // A new group starts without units, and a tag without units can not be printed
-      await expect(dialogPrintTag.getByTestId(INPUT_TAG_PART_QUANTITY_TEST_ID).nth(index)).toHaveValue("0");
-      await expect(buttonSubmit).toBeDisabled();
     }
-    const inputPartQuantity = dialogPrintTag.getByTestId(INPUT_TAG_PART_QUANTITY_TEST_ID).nth(index);
-    await inputPartQuantity.fill(String(partQuantity));
-    await expect(inputPartQuantity).toHaveValue(String(partQuantity));
+    for (const [sellOrder, partQuantity] of partQuantities.entries()) {
+      const inputPartQuantity = inputs.nth(index * partQuantities.length + sellOrder);
+      await inputPartQuantity.fill(String(partQuantity));
+      await expect(inputPartQuantity).toHaveValue(String(partQuantity));
+    }
+  }
+  if (tagsPartQuantities !== undefined) {
+    const total = tagsPartQuantities.flat().reduce((sum, partQuantity) => sum + partQuantity, 0);
+    const matches = total === Number(await linesQuantity.getAttribute("data-quantity"));
+    await expect(linesQuantity).toHaveAttribute("data-matches", String(matches));
+    await expect(dialogPrintTag.getByTestId(BUTTON_TAG_QUANTITY_WARNING_TEST_ID)).toBeVisible({ visible: !matches });
   }
   const tagsTexts = await expectTagPrintedByBrowser(page, buttonSubmit, tagNamePrefix);
 

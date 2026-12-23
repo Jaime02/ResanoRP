@@ -19,6 +19,7 @@ import { sortDeliveryNoteLinesBySellOrder } from "@/lib/delivery-note-line";
 import { formatPrice } from "@/lib/formatters";
 import { formatCents, getDeliveryNoteLineUnitPrice, getLineTotalInCents, getLinesTotalInCents } from "@/lib/prices";
 import { getLiveProductionOrders } from "@/lib/production-order";
+import { getSellOrderReference } from "@/lib/sell-order-line";
 import { serializeDeliveryNoteLine } from "@/lib/serializers";
 import {
   BUTTON_ADD_DELIVERY_NOTE_LINE_TEST_ID,
@@ -86,9 +87,10 @@ export default function TableDeliveryNoteLine({
     [deliveryNoteLines],
   );
 
-  const printTagPartQuantity = deliveryNoteLines?.find(
+  const printTagLine = deliveryNoteLines?.find(
     (deliveryNoteLine) => deliveryNoteLine.id === printTagDeliveryNoteLineId,
-  )?.quantity;
+  );
+  const printTagSellOrder = printTagLine?.sellOrderLine?.sellOrder;
 
   const totalInCents = getLinesTotalInCents(
     deliveryNoteLines?.map((line) => ({ quantity: line.quantity, unitPrice: getDeliveryNoteLineUnitPrice(line) })) ??
@@ -302,7 +304,11 @@ export default function TableDeliveryNoteLine({
         deliveryNoteId={deliveryNoteId!}
         currentClientId={currentClientId}
       />
-      <DialogPartTag printTagDeliveryNoteLineId={printTagDeliveryNoteLineId} partQuantity={printTagPartQuantity} />
+      <DialogPartTag
+        printTagDeliveryNoteLineId={printTagDeliveryNoteLineId}
+        partQuantity={printTagLine?.quantity}
+        sellOrderReference={printTagSellOrder && getSellOrderReference(printTagSellOrder)}
+      />
     </>
   );
 }

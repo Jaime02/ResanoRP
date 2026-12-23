@@ -29,7 +29,8 @@ holds it in full: "A longer amount would shift every field after it". The journa
 for each rate, also one that charges none, the income once for the whole taxable base", and debits the Cliente "with the total"
 (the e2e test). ISO-8859-1: for every text, the characters the file can not hold are replaced "instead of being written
 as other characters", keeping the widths; a quote, which would end its field, is written as an apostrophe, and a line
-break, which would end its record, as a space (decided by Jaime Resano (GitHub Jaime02), 2026-12-14). Laws
+break, which would end its record, as a space (decided by Jaime Resano (GitHub Jaime02), 2026-12-14). A rate that
+charges no VAT is filed under 2100, as the old program did (decided by Jaime Resano (GitHub Jaime02), 2026-12-22). Laws
 approved by Jaime Resano (GitHub Jaime02), 2026-12-13. A break gives Prisma a record it reads wrong. Dates: for every
 date in the export, it is the Europe/Madrid day of the Factura's creation or due date. Guard: for every Factura, the
 guard refuses it exactly when one of its amounts is larger than a field holds, so the largest amount is accepted and one
@@ -428,6 +429,9 @@ oracleProperty({
   ],
 });
 
+// The old program filed a rate that charges no VAT under the general one, 21 %
+const ledgerRate = ({ vatPercentage }: { vatPercentage: number }) => (vatPercentage || 21) * 100;
+
 // The total a Factura states: what its rates add up to
 const getTotal = ({ vatBreakdown }: TFactura) =>
   vatBreakdown.reduce((total, item) => total + item.taxableBaseInCents + item.vatInCents, 0);
@@ -439,8 +443,8 @@ const getBalance = (factura: TFactura) => ({
   debit: getTotal(factura),
   credit: getTotal(factura),
   vatRecords: factura.vatBreakdown
-    .map((item) => [item.vatPercentage * 100, item.taxableBaseInCents, item.vatInCents])
-    .sort(([a], [b]) => a - b),
+    .map((item) => [ledgerRate(item), item.taxableBaseInCents, item.vatInCents])
+    .sort(([a, b], [c, d]) => a - c || b - d),
 });
 
 // An amount that does not fit is never written, so the balance is read only where every amount fits
@@ -488,11 +492,14 @@ const balanceCases: Array<TCase> = [
 oracleProperty({
   id: "accounting-export-balance",
   law: {
-    statement: "For every Factura, debits equal credits, and each VAT record matches its rate's base and VAT.",
+    statement:
+      "For every Factura, debits equal credits, and each VAT record matches its rate's base and VAT, a rate that " +
+      "charges no VAT being written as 2100.",
     authority:
       'src/files/accounting-export.ts: "Every Factura becomes a journal entry ("1" lines), a record of the VAT ledger ' +
       'for each VAT rate ("2")"; src/tests/e2e/invoice-accounting.test.ts: "the Cliente is debited with the total". ' +
-      "Approved by Jaime Resano (GitHub Jaime02), 2026-12-13.",
+      "Approved by Jaime Resano (GitHub Jaime02), 2026-12-13. Decision by Jaime Resano (GitHub Jaime02), 2026-12-22: " +
+      "the file has the format and data of the old program's, which wrote 2100 on a VAT record that charges none.",
     limits: "Read only where every amount fits, with printable ASCII text, which the widths law does not restrict.",
   },
   owns: ["src/files/accounting-export.ts"],
@@ -517,7 +524,7 @@ oracleProperty({
           vatRecords: records
             .filter((record) => record.kind === '"2"')
             .map((record) => [Number(record.fields[5]), Number(record.fields[7]), Number(record.fields[8])])
-            .sort(([a], [b]) => a - b),
+            .sort(([a, b], [c, d]) => a - c || b - d),
         },
         expected[history.facturas.indexOf(factura)],
         "the entry does not balance on the total, or the VAT records do not state the rates",
@@ -546,7 +553,7 @@ function getAmounts(factura: TFactura): Array<Array<string | number>> {
     ["1", '"H"', getBase(factura)],
     ...vatBreakdown.map((item) => [
       "2",
-      item.vatPercentage * 100,
+      ledgerRate(item),
       item.taxableBaseInCents,
       item.vatInCents,
       0,
@@ -919,7 +926,7 @@ function getContent(factura: TFactura): Array<Array<string>> {
       '"2"',
       created,
       clientAccount,
-      String(item.vatPercentage * 100).padStart(4, "0"),
+      String(ledgerRate(item)).padStart(4, "0"),
       VAT_LEDGER_CONSTANT,
       quoted(number, 15),
       '" "',
