@@ -25,6 +25,7 @@ import { useAppContext } from "@/contexts/app-context";
 import FormSellOrder from "@/form/forms/sell-order";
 import { getSellOrderStatus, type TSellOrderForm } from "@/form/hooks/use-sell-order";
 import { formatDate } from "@/lib/formatters";
+import type { TPreloadedRowCount } from "@/lib/preload-live-queries";
 import { SELL_ORDER_STATUSES, getSellOrderStatusDisplay } from "@/lib/sell-order";
 import { serializeSellOrder } from "@/lib/serializers";
 import { POPOVER_SELL_ORDER_FILTERS_TEST_ID, TABLE_SELL_ORDER_TEST_ID } from "@/lib/test-ids";
@@ -45,13 +46,20 @@ import type { TTableSellOrderState } from "@/schemas/sell-order";
 import trpc from "@/trpc/trpc-client";
 import { CellDataType, FormMode } from "@/types";
 
-type TableSellOrderProps = PublicBaseTableProps<TSellOrderForm, TTableSellOrderState>;
+type TableSellOrderProps = PublicBaseTableProps<TSellOrderForm, TTableSellOrderState> & {
+  preloadedRowCount?: TPreloadedRowCount;
+};
 
 const DEFAULT_STATE: TTableSellOrderState = { sorts: DEFAULT_SELL_ORDER_TABLE_SORTING };
 
 const columnHelper = createTableColumnHelper<TSellOrderForm>();
 
-export default function TableSellOrder({ testId = TABLE_SELL_ORDER_TEST_ID, state, ...props }: TableSellOrderProps) {
+export default function TableSellOrder({
+  testId = TABLE_SELL_ORDER_TEST_ID,
+  state,
+  preloadedRowCount,
+  ...props
+}: TableSellOrderProps) {
   const { isAdmin, showToastOnTransaction, showToastOnTRPCMutation } = useAppContext();
   const navigate = useNavigate();
   const dbClient = useDbClient();
@@ -70,11 +78,14 @@ export default function TableSellOrder({ testId = TABLE_SELL_ORDER_TEST_ID, stat
     data: sellOrders,
     isLoading: isLoadingSellOrders,
     rowCount,
-  } = useQuerySellOrders({
-    filters: state?.filters ?? DEFAULT_STATE.filters,
-    sorts: state?.sorts ?? DEFAULT_STATE.sorts,
-    pagination: state?.pagination,
-  });
+  } = useQuerySellOrders(
+    {
+      filters: state?.filters ?? DEFAULT_STATE.filters,
+      sorts: state?.sorts ?? DEFAULT_STATE.sorts,
+      pagination: state?.pagination,
+    },
+    preloadedRowCount,
+  );
 
   const columns = useMemo(
     () => [

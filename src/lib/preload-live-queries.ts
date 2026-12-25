@@ -1,8 +1,10 @@
-import { DbClient } from "@tanstack/react-db";
-import type { InitialQueryBuilder, LiveQueryOptions, QueryResult } from "@tanstack/react-db";
+import { DbClient, Query } from "@tanstack/react-db";
+import type { BaseQueryBuilder, InitialQueryBuilder, LiveQueryOptions, QueryResult } from "@tanstack/react-db";
 import { createIsomorphicFn } from "@tanstack/react-start";
 
+import { isPowerSynced } from "@/collections/base";
 import { formatClientError } from "@/lib/formatters";
+import { countTableSubsetFn, toCountRequest } from "@/lib/table-subset-fns";
 import log from "@/logging/log";
 import { LogMessages, LoggerLevels } from "@/logging/types";
 
@@ -46,6 +48,46 @@ export const preloadLiveQueryRows = createIsomorphicFn().server(
     return state.liveQueries?.[0]?.snapshot?.rows.map(({ value }) => value);
   },
 );
+
+export type TPreloadedRowCount = { count: number; queryKey: Array<unknown> };
+type TCountQuery = LiveQueryOptions & { queryKey: Array<unknown>; query: (q: InitialQueryBuilder) => unknown };
+
+/**
+ * What a count query over one table keeps, counted by Postgres, for a table that shows it until PowerSync has brought
+ * the table (`useRowCount`). Preloaded as a live query, the count read the whole table: the server loaded and counted it
+ * in TanStack DB and the browser then downloaded it again. Nothing when Postgres cannot count it exactly, or when this
+ * browser already has the table, which counts it in memory
+ */
+export async function preloadRowCount(
+  dbClient: DbClient,
+  countQuery: TCountQuery,
+): Promise<TPreloadedRowCount | undefined> {
+  const source = toCountRequest((countQuery.query(new Query()) as BaseQueryBuilder)._getQuery());
+  if (source === undefined) return undefined;
+  if (!import.meta.env.SSR && isPowerSynced([dbClient.collection(source.descriptor)])) return undefined;
+  try {
+    const count = await countTableSubsetFn({ data: source.request });
+    return count === null ? undefined : { count, queryKey: countQuery.queryKey };
+  } catch (error) {
+    // The page still works: the browser counts the table itself
+    await log(LoggerLevels.info, LogMessages.liveQueriesPreloadFailed, { error: formatClientError(error) });
+    return undefined;
+  }
+}
+
+/**
+ * Preloads the rows of a table like `preloadLiveQueries`, and its count from Postgres when it can count it
+ * (`preloadRowCount`). Only a count Postgres cannot answer is preloaded as a live query
+ */
+export async function preloadTableQueries(
+  dbClient: DbClient,
+  countQuery: TCountQuery,
+  rowsQuery: LiveQueryOptions,
+): Promise<TPreloadedRowCount | undefined> {
+  const rowCount = await preloadRowCount(dbClient, countQuery);
+  await preloadLiveQueries(dbClient, rowCount === undefined ? [countQuery, rowsQuery] : [rowsQuery]);
+  return rowCount;
+}
 
 type TNamedLiveQueries = Record<string, { queryKey: Array<unknown>; query: (q: InitialQueryBuilder) => unknown }>;
 export type TLiveQueriesRows<TQueries extends TNamedLiveQueries> = {

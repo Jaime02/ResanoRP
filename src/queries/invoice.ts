@@ -9,7 +9,9 @@ import invoiceCollection from "@/collections/invoice";
 import partReferenceCollection from "@/collections/part-reference";
 import sellOrderCollection from "@/collections/sell-order";
 import sellOrderLineCollection from "@/collections/sell-order-line";
+import type { TPreloadedRowCount } from "@/lib/preload-live-queries";
 import { getDeliveryNoteLineUnitPrice, getLinesTotalInCents, getTotalWithVatInCents } from "@/lib/prices";
+import { useRowCount } from "@/lib/use-row-count";
 import type { TSort } from "@/schemas";
 import type { TInvoiceFilters, TTableInvoiceState } from "@/schemas/invoice";
 import { getFilterValue } from "@/schemas/utils";
@@ -99,9 +101,9 @@ export function invoiceTableQueries({
   };
 }
 
-export function useQueryInvoiceTable(state: TTableInvoiceState = {}) {
+export function useQueryInvoiceTable(state: TTableInvoiceState = {}, preloadedRowCount?: TPreloadedRowCount) {
   const queries = invoiceTableQueries(state);
-  const { data: countData, isReady: isCountReady } = useLiveQuery(queries.count);
+  const rowCount = useRowCount(queries.count, invoiceCollection, preloadedRowCount);
   const { data, ...rest } = useLiveQuery(queries.invoices);
 
   const invoices = useMemo(
@@ -128,7 +130,7 @@ export function useQueryInvoiceTable(state: TTableInvoiceState = {}) {
     [data],
   );
 
-  return { ...rest, data: invoices, rowCount: isCountReady ? (countData[0]?.count ?? 0) : null };
+  return { ...rest, data: invoices, rowCount };
 }
 
 export type TInvoiceTableRow = NonNullable<ReturnType<typeof useQueryInvoiceTable>["data"][number]>;

@@ -1,13 +1,28 @@
 import { expect } from "@playwright/test";
-import { compileSingleRowExpression, IR, toBooleanPredicate } from "@tanstack/react-db";
+import { compileSingleRowExpression, IR, Query, toBooleanPredicate } from "@tanstack/react-db";
+import type { BaseQueryBuilder, InitialQueryBuilder } from "@tanstack/react-db";
 import { getTableName } from "drizzle-orm";
 
 import db from "@/db";
-import { loadTableSubset, MAX_LOOKUP_KEYS, MAX_SUBSET_ROWS } from "@/db/functions/table-subset";
-import { dbTableAuditLog, dbTablePrinter, dbTableSellOrderLine } from "@/db/schema";
+import { countTableSubset, loadTableSubset, MAX_LOOKUP_KEYS, MAX_SUBSET_ROWS } from "@/db/functions/table-subset";
+import {
+  dbTableAuditLog,
+  dbTableDeliveryNote,
+  dbTableInvoice,
+  dbTablePart,
+  dbTablePrinter,
+  dbTableSellOrder,
+  dbTableSellOrderLine,
+} from "@/db/schema";
+import { startOfAppDay } from "@/lib/dates";
 import type { TSubsetRequest } from "@/lib/table-subset-fns";
-import { toPlainExpression } from "@/lib/table-subset-fns";
+import { toCountRequest, toPlainExpression } from "@/lib/table-subset-fns";
 import { getAccentInsensitiveLikePattern } from "@/lib/utils";
+import { deliveryNoteTableQueries } from "@/queries/delivery-note";
+import { invoiceTableQueries } from "@/queries/invoice";
+import { partTableQueries } from "@/queries/part";
+import { sellOrderTableQueries } from "@/queries/sell-order";
+import { SellOrderStatus } from "@/schemas/sell-order";
 import { test } from "@/tests/utils/fixtures";
 import {
   getMockPrinterShareCredentials,
@@ -38,6 +53,8 @@ test("the rows a query loads from Postgres before PowerSync brings its table, wi
       },
       false,
     )) as typeof rows | null;
+  const count = async (where: TExpression | undefined) =>
+    countTableSubset({ table, where: where === undefined ? undefined : toPlainExpression(where) }, false);
   const ids = (subset: Array<{ id: number }>) => subset.map(({ id }) => id);
   const sorted = (subset: Array<{ id: number }>) => ids(subset).sort((a, b) => a - b);
   // More than a browser may look up, whichever of them the table holds
@@ -99,7 +116,9 @@ test("the rows a query loads from Postgres before PowerSync brings its table, wi
       const subset = await load(where);
       expect(subset, JSON.stringify(toPlainExpression(where))).not.toBeNull();
       expect(sorted(subset!), JSON.stringify(toPlainExpression(where))).toEqual(sorted(kept(where)));
+      expect(await count(where), JSON.stringify(toPlainExpression(where))).toBe(kept(where).length);
     }
+    expect(await count(undefined)).toBe(rows.length);
   });
 
   await test.step("a filter Postgres would compare differently, or a join over many rows, waits for PowerSync", async () => {
@@ -115,6 +134,7 @@ test("the rows a query loads from Postgres before PowerSync brings its table, wi
       tooManyKeys,
     ]) {
       expect(await load(where), JSON.stringify(toPlainExpression(where))).toBeNull();
+      expect(await count(where), JSON.stringify(toPlainExpression(where))).toBeNull();
     }
   });
 
@@ -157,6 +177,48 @@ test("the rows a query loads from Postgres before PowerSync brings its table, wi
     expect(sorted(byDate!)).toEqual(sorted(kept(where)));
   });
 
+  await test.step("a count query over one table is counted by Postgres, any other waits for PowerSync", async () => {
+    type TCountQuery = { query: (q: InitialQueryBuilder) => unknown };
+    const countedInPostgres = async ({ query }: TCountQuery) => {
+      const source = toCountRequest((query(new Query()) as BaseQueryBuilder)._getQuery());
+      return source === undefined ? undefined : countTableSubset(source.request, false);
+    };
+    const sellOrders = await db.select().from(dbTableSellOrder);
+    const deliveryNotes = await db.select().from(dbTableDeliveryNote);
+    const invoices = await db.select().from(dbTableInvoice);
+    const parts = await db.select().from(dbTablePart);
+    const firstReception = sellOrders[Math.floor(sellOrders.length / 2)].receptionDate;
+    const receptionFrom = startOfAppDay(firstReception);
+    expect(invoices.some(({ accounted }) => accounted) && invoices.some(({ accounted }) => !accounted)).toBe(true);
+
+    expect(await countedInPostgres(sellOrderTableQueries().count)).toBe(sellOrders.length);
+    expect(
+      await countedInPostgres(
+        sellOrderTableQueries({
+          filters: [{ id: "receptionDate", value: { startDate: firstReception } }],
+        }).count,
+      ),
+    ).toBe(sellOrders.filter(({ receptionDate }) => receptionDate >= receptionFrom).length);
+    expect(await countedInPostgres(deliveryNoteTableQueries().count)).toBe(deliveryNotes.length);
+    expect(await countedInPostgres(invoiceTableQueries().count)).toBe(invoices.length);
+    expect(await countedInPostgres(invoiceTableQueries({ filters: [{ id: "accounted", value: true }] }).count)).toBe(
+      invoices.filter(({ accounted }) => accounted).length,
+    );
+    expect(await countedInPostgres(partTableQueries().count)).toBe(
+      parts.filter(({ deletedAt }) => deletedAt === null).length,
+    );
+
+    for (const waiting of [
+      sellOrderTableQueries({ filters: [{ id: "statuses", value: [SellOrderStatus.Pending] }] }).count,
+      sellOrderTableQueries({ filters: [{ id: "clientName", value: "a" }] }).count,
+      sellOrderTableQueries({ filters: [{ id: "clientReference", value: "a" }] }).count,
+      sellOrderTableQueries({ filters: [{ id: "partId", value: parts[0].id }] }).count,
+      deliveryNoteTableQueries({ filters: [{ id: "partId", value: parts[0].id }] }).count,
+    ]) {
+      expect(await countedInPostgres(waiting), JSON.stringify(waiting.queryKey)).toBeUndefined();
+    }
+  });
+
   // Only a shared printer keeps a password
   const printer = {
     ...getMockPrinterShareCredentials(),
@@ -183,5 +245,7 @@ test("the rows a query loads from Postgres before PowerSync brings its table, wi
     const request = { table: getTableName(dbTableAuditLog) };
     expect(await loadTableSubset(request, false)).toEqual([]);
     expect((await loadTableSubset(request, true))!.length).toBeGreaterThan(0);
+    expect(await countTableSubset(request, false)).toBe(0);
+    expect(await countTableSubset(request, true)).toBeGreaterThan(0);
   });
 });

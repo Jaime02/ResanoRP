@@ -13,7 +13,9 @@ import sellOrderLineCollection from "@/collections/sell-order-line";
 import { getDeliveryNoteGaps } from "@/lib/delivery-note";
 import type { TDeliveryNoteGap } from "@/lib/delivery-note";
 import { optionalLiveQuery } from "@/lib/preload-live-queries";
+import type { TPreloadedRowCount } from "@/lib/preload-live-queries";
 import { useToday } from "@/lib/use-now";
+import { useRowCount } from "@/lib/use-row-count";
 import { useQueryConfiguration } from "@/queries/configuration";
 import type { TSort } from "@/schemas";
 import type { TDeliveryNoteFilters } from "@/schemas/delivery-note";
@@ -230,12 +232,15 @@ export function deliveryNoteTableQueries({ filters, pagination, sorts }: TBaseQu
   };
 }
 
-export function useQueryDeliveryNotes(state: TBaseQueryProps<TDeliveryNoteFilters> = {}) {
+export function useQueryDeliveryNotes(
+  state: TBaseQueryProps<TDeliveryNoteFilters> = {},
+  preloadedRowCount?: TPreloadedRowCount,
+) {
   const queries = deliveryNoteTableQueries(state);
-  const { data: countData, isReady: isCountReady } = useLiveQuery(queries.count);
+  const rowCount = useRowCount(queries.count, deliveryNoteCollection, preloadedRowCount);
   const result = useLiveQuery(queries.deliveryNotes);
 
-  return { ...result, rowCount: isCountReady ? (countData[0]?.count ?? 0) : null };
+  return { ...result, rowCount };
 }
 
 export function useQueryDeliveryNoteById({

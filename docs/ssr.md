@@ -37,6 +37,18 @@ The production orders list now takes about 0.1 s of CPU per warm render. Treatme
 orders, the shipments still out (`treatmentPendingProductionOrdersQuery`, `treatmentBatchesQuery`) and the history of
 the server's day (`preloadTreatmentHistory`, below), and no longer waits for PowerSync.
 
+The count of those lists is not a live query on the server and in the first render. Counted through TanStack DB, it
+loaded and counted the whole table on the server, and the browser then downloaded it again (sell orders 3.9 MB), on
+top of what PowerSync downloads. `preloadTableQueries` (`src/lib/preload-live-queries.ts`) asks Postgres for
+`select count(*)` of the count query (`countTableSubset`, which shares `loadTableSubset`'s translation of the filter
+and its access rules), through a server function so in-app navigation gets it too, and hands it to the table, which
+shows it until PowerSync has brought the table and only then runs its count query (`useRowCount`). A query over more
+than one table, a functional filter or a filter Postgres cannot translate (statuses, client name, part, accents)
+keeps the count as a live query. The rows query is untouched, so a row edited or deleted before PowerSync has synced
+is in the collection. Until PowerSync has brought the table the count does not follow the user's own changes or other
+users', and a table over `MAX_SUBSET_ROWS` still arrives with its rows. The gaps warning still loads every delivery
+note by itself, on the delivery notes and invoicing pages.
+
 A virtualized table renders the rows of a 1080 px viewport on the server and in the first browser render, as there is
 nothing to measure yet (`initialRect` in `src/components/table/virtualized-rows.tsx`).
 

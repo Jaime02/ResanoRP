@@ -28,7 +28,7 @@ import { UserMode, useAppContext } from "@/contexts/app-context";
 import { FormContextProvider } from "@/form";
 import { StageSellOrderLinesFormMode, useStageSellOrderLinesForm } from "@/form/hooks/use-stage-sell-order-lines";
 import { resetForm } from "@/form/utils";
-import { preloadLiveQueries } from "@/lib/preload-live-queries";
+import { preloadLiveQueries, preloadTableQueries } from "@/lib/preload-live-queries";
 import {
   ALERT_DIALOG_CONFIRMATION_CANCEL_DELIVERY_NOTE_CONTENT_TEST_ID,
   BUTTON_ADD_LINES_TO_EXISTING_DELIVERY_NOTE_TEST_ID,
@@ -101,12 +101,13 @@ export const Route = createFileRoute("/create-delivery-note")({
       tableDeliveryNoteStateSchema.safeParse(LATEST_DELIVERY_NOTES_TABLE_STATE).data,
     );
     // Apart, so a Cliente whose lines Postgres cannot load does not keep the delivery notes from rendering too
-    await Promise.all([
-      preloadLiveQueries(context.dbClient, [count, deliveryNotes]),
+    const [preloadedRowCount] = await Promise.all([
+      preloadTableQueries(context.dbClient, count, deliveryNotes),
       clientId === undefined
         ? undefined
         : preloadLiveQueries(context.dbClient, [pendingSellOrderLinesQuery(clientId), clientByIdQuery(clientId)]),
     ]);
+    return { preloadedRowCount };
   },
   component: RouteComponent,
   staticData: { userModes: [UserMode.Admin, UserMode.User] },
@@ -122,6 +123,7 @@ function RouteComponent() {
     printTagSellOrderLineId,
     [TABLE_PENDING_SELL_ORDERS_TEST_ID]: tablePendingSellOrderLineState,
   } = Route.useSearch();
+  const { preloadedRowCount } = Route.useLoaderData();
   const navigate = useNavigate();
 
   const [tableState, setTableState] = useState<TTableState | undefined>(LATEST_DELIVERY_NOTES_TABLE_STATE);
@@ -370,6 +372,7 @@ function RouteComponent() {
       <TableDeliveryNote
         title={LAST_DELIVERY_NOTES_TITLE}
         state={tableDeliveryNoteState}
+        preloadedRowCount={preloadedRowCount}
         onStateChange={setTableState}
         tableMode={TableMode.ReadOnly}
         createDeliveryNoteLine={createDeliveryNoteLine}

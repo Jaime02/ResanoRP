@@ -4,7 +4,7 @@ import { z } from "zod";
 import DeliveryNoteGapsWarning from "@/components/delivery-note-gaps-warning";
 import TableDeliveryNote from "@/components/table/delivery-note";
 import { UserMode, useAppContext } from "@/contexts/app-context";
-import { preloadLiveQueries } from "@/lib/preload-live-queries";
+import { preloadTableQueries } from "@/lib/preload-live-queries";
 import { TABLE_DELIVERY_NOTE_TEST_ID } from "@/lib/test-ids";
 import { useDropPrintTagSearchOnLoad } from "@/lib/use-drop-print-tag-search";
 import { DELIVERY_NOTES_LABEL } from "@/messages/delivery-note";
@@ -31,7 +31,7 @@ export const Route = createFileRoute("/delivery-note/")({
   loaderDeps: ({ search }) => ({ tableDeliveryNoteState: search[TABLE_DELIVERY_NOTE_TEST_ID] }),
   loader: async ({ context, deps }) => {
     const { count, deliveryNotes } = deliveryNoteTableQueries(deps.tableDeliveryNoteState);
-    await preloadLiveQueries(context.dbClient, [count, deliveryNotes]);
+    return { preloadedRowCount: await preloadTableQueries(context.dbClient, count, deliveryNotes) };
   },
   component: RouteComponent,
   validateSearch: routeSearchSchema,
@@ -46,6 +46,7 @@ function RouteComponent() {
     [TABLE_DELIVERY_NOTE_TEST_ID]: tableDeliveryNoteState,
     printTagDeliveryNoteLineId,
   } = Route.useSearch();
+  const { preloadedRowCount } = Route.useLoaderData();
   const { userMode } = useAppContext();
   // A Máquina only looks the Albaranes up
   const isMachine = userMode === UserMode.Machine;
@@ -58,6 +59,7 @@ function RouteComponent() {
       <TableDeliveryNote
         tableMode={isMachine ? TableMode.ReadOnly : TableMode.Editable}
         state={tableDeliveryNoteState}
+        preloadedRowCount={preloadedRowCount}
         {...(!isMachine && { createDeliveryNote, createDeliveryNoteLine, editDeliveryNoteId, fillDeliveryNoteGapId })}
         printTagDeliveryNoteLineId={printTagDeliveryNoteLineId}
         className="self-center"
