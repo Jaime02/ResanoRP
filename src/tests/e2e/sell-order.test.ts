@@ -1537,6 +1537,39 @@ test("filter the sell orders by part", async ({ page }) => {
   await workflowExpectStatusLegend(page, tableSellOrder, SELL_ORDER_STATUSES, getSellOrderStatusDisplay);
 });
 
+test("filter the sell orders by client name ignoring accents", async ({ page, db }) => {
+  const [client] = await db
+    .insert(dbTableClient)
+    .values({
+      address: "Calle Mayor 4",
+      city: "Pamplona",
+      legalName: "Šimon Ğaspar Žofía S.L.",
+      name: "Šimon Ğaspar Žofía",
+      postalCode: "31002",
+      taxId: "B31000003",
+    })
+    .returning();
+  const [sellOrder] = await db
+    .insert(dbTableSellOrder)
+    .values({ clientId: client.id, clientReference: "ACENTOS-1", receptionDate: new Date() })
+    .returning();
+  const tableSellOrder = page.getByTestId(TABLE_SELL_ORDER_TEST_ID);
+  const inputFilterClientName = tableSellOrder.getByTestId(getInputFilterTestId("clientName"));
+  await page.goto("/sell-order");
+
+  await test.step("the accented letters are found by their plain letters, in any case", async () => {
+    for (const filter of ["Simon", "GASPAR", "Zofia"]) {
+      await inputFilterClientName.fill(filter);
+      await expect(getTableRowByTestId(tableSellOrder, sellOrder.id)).toBeVisible();
+    }
+  });
+
+  await test.step("the name of another client hides it", async () => {
+    await inputFilterClientName.fill(mockClients[0].name);
+    await expect(getTableRowByTestId(tableSellOrder, sellOrder.id)).not.toBeVisible();
+  });
+});
+
 // Not sample.pdf, as the files of the mock sell orders are copies of it and an upload must change the file
 const SAMPLE_PDF_PATH = path.join(MOCK_DATA_PATH, "BLUEPRINTS", "1 - Pieza grupilla", "ID-1-BLUEPRINT1.pdf");
 const NOT_A_PDF_FILE = { buffer: Buffer.from("No es un PDF"), mimeType: "text/plain", name: "pedido.txt" };
