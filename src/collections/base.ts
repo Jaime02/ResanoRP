@@ -322,7 +322,11 @@ export function powerSyncCollection<TConfig extends CollectionConfig<any, any, a
   return collectionOptions(baseOptions.id, (dbClient) => createConfig(baseOptions, dbClient));
 }
 
-type TSyncingCollection = { id: string; startSyncImmediate: () => void };
+type TSyncingCollection = {
+  id: string;
+  onFirstReady: (callback: () => void) => void;
+  startSyncImmediate: () => void;
+};
 
 export const isPowerSynced = (collections: ReadonlyArray<TSyncingCollection>) =>
   collections.every(({ id }) => powerSyncStates.get(id)?.isSynced() === true);
@@ -333,7 +337,16 @@ export const isPowerSynced = (collections: ReadonlyArray<TSyncingCollection>) =>
  */
 export async function untilPowerSynced(collections: ReadonlyArray<TSyncingCollection>) {
   for (const collection of collections) collection.startSyncImmediate();
-  await Promise.all(collections.map(async ({ id }) => powerSyncStates.get(id)?.untilSynced));
+  // The sync of a collection starts after startSyncImmediate returns, and registers its state by the time it is ready.
+  // Without waiting for that, a table nothing had started yet counted as synced
+  await Promise.all(
+    collections.map(async (collection) => {
+      await new Promise<void>((resolve) => {
+        collection.onFirstReady(resolve);
+      });
+      await powerSyncStates.get(collection.id)?.untilSynced;
+    }),
+  );
 }
 
 /**
