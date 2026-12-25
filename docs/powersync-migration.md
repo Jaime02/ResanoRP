@@ -294,7 +294,7 @@ stream leased at ~230, token server function 5–8 ms, sync request from ~240 to
 
 - **Compression: nothing to do.** The service compresses the stream itself, by the request's `Accept-Encoding`: the 7
   tables of the sell orders page are 16.3 MB plain, 2.1 MB with gzip and 2.0 MB with zstd (what Chrome asks for). Caddy
-  needs no `encode`.
+  needs no `encode` on `/powersync/sync/*`. The app route has `encode zstd gzip` (scripts, CSS, server functions, tRPC).
 - **The download is limited by the service's CPU**, not by the network or the browser: while it streams, its Node
   process sits at 110–130% CPU and Postgres at 18%. It sends about 60,000 operations per second, and the 7 tables take
   the same 730–870 ms with zstd, gzip or no compression.
