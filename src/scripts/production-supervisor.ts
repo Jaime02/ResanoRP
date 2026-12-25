@@ -12,6 +12,7 @@ const DATABASE_POLL_MS = 2000;
 const DATABASE_ATTEMPTS = 60;
 const DATABASE_SERVICE = "ResanoRP-db";
 const STORAGE_DATABASE = "powersync_storage";
+const WAL_WRITER_DELAY = "10ms";
 const DATABASE_SERVICE_CHECK_MS = 30_000;
 const APP_PORT = "5173";
 const POWERSYNC_PORT = "8080";
@@ -163,6 +164,23 @@ function initializePowerSync() {
   if (result.status !== 0) throw new Error("powersync/init.sql failed");
 }
 
+// A save waits for a PowerSync checkpoint, a WAL message that replication only sees once flushed, and only the WAL writer
+// flushes it (every 200 ms by default). Here and not in install.cmd, so clusters installed before it get it too. The
+// docker/docker-compose.base.yml command sets the same value
+function tuneDatabase() {
+  const result = spawnSync(
+    path.join(postgresBin, "psql.exe"),
+    [...psqlArgs, "-d", "postgres", "-v", "ON_ERROR_STOP=1", "-q"],
+    {
+      env: databaseEnv,
+      input: `ALTER SYSTEM SET wal_writer_delay = '${WAL_WRITER_DELAY}'; SELECT pg_reload_conf();`,
+      stdio: ["pipe", "ignore", "inherit"],
+    },
+  );
+  // A slower save is no reason to keep the app from starting
+  if (result.status !== 0) log("database", "wal_writer_delay could not be set, saves wait up to 200 ms longer");
+}
+
 // Before the app starts, so a new version and a restored backup both get the schema this bundle expects
 function migrateDatabase() {
   const result = spawnSync(path.join(bin, "bun.exe"), ["migrate.js"], { cwd: root, stdio: "inherit" });
@@ -222,6 +240,7 @@ process.on("SIGBREAK", stop);
 
 await waitForDatabase();
 createDatabase();
+tuneDatabase();
 initializePowerSync();
 migrateDatabase();
 for (const service of services) start(service);

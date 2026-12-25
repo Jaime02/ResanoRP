@@ -32,7 +32,9 @@ services:
       timeout: 60s
       retries: 4
     # A stopped PowerSync would otherwise keep WAL until the disk fills. Past the cap, it replicates again from scratch
-    command: postgres -c wal_level=logical -c listen_addresses='*' -c max_slot_wal_keep_size=10GB
+    # A save waits for a PowerSync checkpoint, a WAL message that logical replication only sends once flushed. Nothing
+    # flushes it but the WAL writer, every wal_writer_delay (default 200ms). See docs/powersync-migration.md
+    command: postgres -c wal_level=logical -c listen_addresses='*' -c max_slot_wal_keep_size=10GB -c wal_writer_delay=10ms
   powersync:
     logging: *logging
     image: journeyapps/powersync-service:1.28.1

@@ -17,12 +17,15 @@ is unzipped on the server. The server needs no internet and no source code.
 
 1. waits up to 2 minutes for PostgreSQL,
 2. creates the `POSTGRES_DB` database if it is missing (`initdb` only creates `postgres`),
-3. runs `powersync/init.sql`, which is idempotent: the `powersync_storage` database, the `powersync` publication, the
+3. sets `wal_writer_delay = 10ms` (`ALTER SYSTEM` and a reload, every start, so a cluster installed before the setting
+   existed gets it too). A save waits for a PowerSync checkpoint that only reaches PowerSync once the WAL writer has
+   flushed it, by default up to 200 ms later. The Docker setup sets the same value in the `db` command,
+4. runs `powersync/init.sql`, which is idempotent: the `powersync_storage` database, the `powersync` publication, the
    `powersync_role` role with the PostgreSQL password, and its grants,
-4. applies the pending database migrations (`migrate.js`, section 8). If one fails, the supervisor exits and nothing
+5. applies the pending database migrations (`migrate.js`, section 8). If one fails, the supervisor exits and nothing
    starts,
-5. starts PowerSync, the app and Caddy, and restarts any of them 3 s after it exits,
-6. every 30 s, starts `ResanoRP-db` if it is stopped. Windows would not restart it: `pg_ctl`'s service ends without
+6. starts PowerSync, the app and Caddy, and restarts any of them 3 s after it exits,
+7. every 30 s, starts `ResanoRP-db` if it is stopped. Windows would not restart it: `pg_ctl`'s service ends without
    crashing when PostgreSQL exits. Every planned stop stops `ResanoRP` first, so the supervisor never undoes one.
 
 Before every Caddy start it deletes Caddy's intermediate certificate, so an intermediate that expired while Caddy was
