@@ -44,10 +44,11 @@ export async function getSellOrderLineForUpdate(
   ).at(0);
 }
 
-// Transactions that lock several Líneas take them all here first, in id order, so they can not deadlock
+// Transactions that lock several Líneas take them all here first, in id order, so they can not deadlock. The Líneas
+// returned are read after the locks
 export async function lockSellOrderLines(sellOrderLineIds: Array<number>, tx: TDatabase) {
-  await tx
-    .select({ id: dbTableSellOrderLine.id })
+  return tx
+    .select()
     .from(dbTableSellOrderLine)
     .where(inArray(dbTableSellOrderLine.id, sellOrderLineIds))
     .orderBy(dbTableSellOrderLine.id)

@@ -16,14 +16,12 @@ import {
   assertNoUndeliveredTakeBack,
   assertSellOrderLineNotDeleted,
   assertSellOrderLineNotDelivered,
-  deleteDeliveryNoteLine,
-  getSellOrderLineDeliveredQuantity,
+  getSellOrderLinesDeliveredQuantities,
   lockDeliveryNote,
-  updateSellOrderLinePendingQuantity,
+  updateSellOrderLinesPendingQuantity,
 } from "@/db/functions/delivery-note-line";
 import { resetChangedDeliveryNoteInvoice, resetInvoiceStatus } from "@/db/functions/invoice";
-import { getSellOrderById } from "@/db/functions/sell-order";
-import { getSellOrderLineForUpdate, lockSellOrderLines } from "@/db/functions/sell-order-line";
+import { lockSellOrderLines } from "@/db/functions/sell-order-line";
 import { dbTableDeliveryNote, dbTableDeliveryNoteLine, dbTableInvoice, dbTableSellOrderLine } from "@/db/schema";
 import { printDeliveryNote } from "@/files/delivery-note";
 import { getSalesDocumentLineWithNotes, getSalesDocumentSellOrderNotes } from "@/files/sales-document";
@@ -31,6 +29,7 @@ import { isSameAppDay } from "@/lib/dates";
 import { sortDeliveryNoteLinesBySellOrder } from "@/lib/delivery-note-line";
 import { formatDate } from "@/lib/formatters";
 import { handleMutationError } from "@/lib/handlers";
+import { getPendingQuantity } from "@/lib/sell-order-line";
 import { ADMIN_ONLY_MESSAGE } from "@/messages/common";
 import { DELIVERY_NOTE_NOT_FOUND_MESSAGE, SELL_ORDER_LINE_NOT_OF_CLIENT_MESSAGE } from "@/messages/delivery-note";
 import { requiredIdObjectSchema } from "@/schemas";
@@ -86,43 +85,59 @@ async function insertStagedSellOrderLines(
 ): Promise<void> {
   const vatPercentage = await getConfigurationVatPercentage(tx);
   const client = await tx.query.dbTableClient.findFirst({ where: { id: deliveryNote.clientId } });
-  if (client?.splitSellOrdersInDeliveryNotes === true) {
+  const splitsSellOrders = client?.splitSellOrdersInDeliveryNotes === true;
+  if (splitsSellOrders) {
     await lockDeliveryNote(deliveryNote.id, tx, "no key update");
   }
-  await lockSellOrderLines(
+  const sellOrderLines = await lockSellOrderLines(
     stagedSellOrderLines.map((line) => line.id),
     tx,
   );
+  const sellOrders = await tx.query.dbTableSellOrder.findMany({
+    where: { id: { in: sellOrderLines.map((line) => line.sellOrderId) } },
+  });
+  const partReferences = await tx.query.dbTablePartReference.findMany({
+    where: { id: { in: sellOrderLines.flatMap((line) => line.partReferenceId ?? []) } },
+  });
+  const deliveredQuantities = await getSellOrderLinesDeliveredQuantities(
+    sellOrderLines.map((line) => line.id),
+    tx,
+  );
+  const stagedSellOrderIds = new Set<number>();
+  // A Línea staged twice sees what its first staging did, so these are copies that the loop updates
+  const sellOrderLineById = new Map(sellOrderLines.map((line) => [line.id, { ...line }]));
+  const sellOrderById = new Map(sellOrders.map((sellOrder) => [sellOrder.id, sellOrder]));
+  const partReferenceById = new Map(partReferences.map((partReference) => [partReference.id, partReference]));
 
+  const newDeliveryNoteLines: Array<typeof dbTableDeliveryNoteLine.$inferInsert> = [];
   for (const stagedSellOrderLine of stagedSellOrderLines) {
-    const sellOrderLine = await getSellOrderLineForUpdate(stagedSellOrderLine.id, tx);
+    const sellOrderLine = sellOrderLineById.get(stagedSellOrderLine.id);
     if (!sellOrderLine) {
       throw new TRPCError({
         code: "NOT_FOUND",
         message: `Línea de pedido de venta ${stagedSellOrderLine.id} no encontrada`,
       });
     }
-    const sellOrder = await getSellOrderById(sellOrderLine.sellOrderId, tx);
+    const sellOrder = sellOrderById.get(sellOrderLine.sellOrderId);
     if (sellOrder?.clientId !== deliveryNote.clientId) {
       throw new TRPCError({
         code: "BAD_REQUEST",
         message: SELL_ORDER_LINE_NOT_OF_CLIENT_MESSAGE(stagedSellOrderLine.id),
       });
     }
-    const deliveredQuantity = await getSellOrderLineDeliveredQuantity(sellOrderLine.id, tx);
+    const deliveredQuantity = deliveredQuantities.get(sellOrderLine.id) ?? 0;
     const newDeliveredQuantity = deliveredQuantity + stagedSellOrderLine.quantity;
     assertNoUndeliveredTakeBack(sellOrderLine, deliveredQuantity, newDeliveredQuantity);
     assertSellOrderLineNotDelivered(sellOrderLine);
     assertSellOrderLineNotDeleted(sellOrderLine, sellOrder);
-    if (client?.splitSellOrdersInDeliveryNotes === true) {
-      await assertDeliveryNoteHasNoOtherSellOrder(deliveryNote.id, sellOrderLine.sellOrderId, tx);
+    if (splitsSellOrders) {
+      await assertDeliveryNoteHasNoOtherSellOrder(deliveryNote.id, sellOrderLine.sellOrderId, stagedSellOrderIds, tx);
+      stagedSellOrderIds.add(sellOrderLine.sellOrderId);
     }
 
     let description = sellOrderLine.description;
     if (sellOrderLine.partReferenceId !== null) {
-      const partReference = await tx.query.dbTablePartReference.findFirst({
-        where: { id: sellOrderLine.partReferenceId },
-      });
+      const partReference = partReferenceById.get(sellOrderLine.partReferenceId);
       if (!partReference) {
         throw new TRPCError({
           code: "NOT_FOUND",
@@ -132,7 +147,7 @@ async function insertStagedSellOrderLines(
       description = partReference.clientDescription;
     }
 
-    await tx.insert(dbTableDeliveryNoteLine).values({
+    newDeliveryNoteLines.push({
       deliveryNoteId: deliveryNote.id,
       description: description!,
       partReferenceId: sellOrderLine.partReferenceId,
@@ -140,9 +155,12 @@ async function insertStagedSellOrderLines(
       sellOrderLineId: stagedSellOrderLine.id,
       vatPercentage,
     });
-
-    await updateSellOrderLinePendingQuantity(sellOrderLine, newDeliveredQuantity, tx);
+    deliveredQuantities.set(sellOrderLine.id, newDeliveredQuantity);
+    sellOrderLine.pendingQuantity = getPendingQuantity(sellOrderLine.quantity, newDeliveredQuantity);
   }
+
+  await tx.insert(dbTableDeliveryNoteLine).values(newDeliveryNoteLines);
+  await updateSellOrderLinesPendingQuantity(sellOrderLines, deliveredQuantities, tx);
 }
 
 export default router({
@@ -261,20 +279,23 @@ export default router({
           await takeAdvisoryLock(tx, AdvisoryLock.DeliveryNoteNumbering);
           // A line added from now on waits, and finds no Albarán
           await lockDeliveryNote(input.id, tx, "update");
-          // Its lines are locked before their Líneas de pedido, the order an edit of one of them locks in
+          // Deleting its lines locks them before their Líneas de pedido, the order an edit of one of them locks in
           const deliveryNoteLines = await tx
-            .select()
-            .from(dbTableDeliveryNoteLine)
+            .delete(dbTableDeliveryNoteLine)
             .where(eq(dbTableDeliveryNoteLine.deliveryNoteId, input.id))
-            .for("update");
-          await lockSellOrderLines(
-            deliveryNoteLines.map((line) => line.sellOrderLineId).filter((id) => id !== null),
+            .returning({ sellOrderLineId: dbTableDeliveryNoteLine.sellOrderLineId });
+          const sellOrderLines = await lockSellOrderLines(
+            deliveryNoteLines.flatMap((line) => line.sellOrderLineId ?? []),
             tx,
           );
-
-          for (const deliveryNoteLine of deliveryNoteLines) {
-            await deleteDeliveryNoteLine(deliveryNoteLine.id, tx);
-          }
+          await updateSellOrderLinesPendingQuantity(
+            sellOrderLines,
+            await getSellOrderLinesDeliveredQuantities(
+              sellOrderLines.map((line) => line.id),
+              tx,
+            ),
+            tx,
+          );
 
           const deletedDeliveryNote = (
             await tx.delete(dbTableDeliveryNote).where(eq(dbTableDeliveryNote.id, input.id)).returning()
