@@ -17,9 +17,14 @@ export function getDeliveryNoteGaps(
   let previousDeliveryDate: Date | undefined;
   for (const deliveryNote of sortedDeliveryNotes) {
     const latestDate = today !== null && today < deliveryNote.deliveryDate ? today : deliveryNote.deliveryDate;
-    const hasDay =
-      previousDeliveryDate === undefined || startOfAppDay(previousDeliveryDate) <= startOfAppDay(latestDate);
-    for (let id = previousId + 1; hasDay && id < deliveryNote.id; id++) {
+    // The days are compared only where a number is missing: most Albaranes follow the one before, and the comparison is
+    // the costly part
+    for (
+      let id = previousId + 1;
+      id < deliveryNote.id &&
+      (previousDeliveryDate === undefined || startOfAppDay(previousDeliveryDate) <= startOfAppDay(latestDate));
+      id++
+    ) {
       gaps.push({ id, nextDeliveryDate: latestDate });
     }
     previousDeliveryDate = deliveryNote.deliveryDate;
