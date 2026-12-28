@@ -1,12 +1,12 @@
 import type { DbClient, InitialQueryBuilder } from "@tanstack/react-db";
 import {
+  accentContains,
   and,
   count,
   eq,
   gt,
   groupKeys,
   gte,
-  ilike,
   isNull,
   isUndefined,
   lt,
@@ -27,7 +27,7 @@ import sellOrderCollection from "@/collections/sell-order";
 import sellOrderLineCollection from "@/collections/sell-order-line";
 import { endOfAppDay, startOfAppDay } from "@/lib/dates";
 import { optionalLiveQuery, preloadLiveQueries, preloadLiveQueryRows } from "@/lib/preload-live-queries";
-import { getAccentInsensitiveLikePattern, includesIgnoringAccents } from "@/lib/utils";
+import { includesIgnoringAccents } from "@/lib/utils";
 import { deliveryNoteLinesBySellOrderLineIdsQuery } from "@/queries/delivery-note";
 import { productionOrderStatusesBySellOrderLineIdsQuery } from "@/queries/production-order";
 import { requiredIdSchema } from "@/schemas";
@@ -82,12 +82,11 @@ function buildFilteredSellOrders(q: InitialQueryBuilder, filters?: TSellOrderFil
 
   const clientName = getFilterValue(filters, "clientName");
   if (clientName != null) {
-    // Starts from the few matching Clientes, so only their Pedidos go through the joins. The `ilike` is the part
-    // of the filter that Postgres can run before PowerSync has the Clientes
+    // Starts from the few matching Clientes, so only their Pedidos go through the joins. Postgres runs the filter too,
+    // before PowerSync has the Clientes
     const matchingClients = q
       .from({ clientCandidate: clientCollection })
-      .where(({ clientCandidate }) => ilike(clientCandidate.name, getAccentInsensitiveLikePattern(clientName)))
-      .fn.where(({ clientCandidate }) => includesIgnoringAccents(clientCandidate.name, clientName))
+      .where(({ clientCandidate }) => accentContains(clientCandidate.name, clientName))
       .select(({ clientCandidate }) => ({ id: clientCandidate.id }));
     query = query.innerJoin({ matchingClient: matchingClients }, ({ sellOrder, matchingClient }) =>
       eq(sellOrder.clientId, matchingClient.id),

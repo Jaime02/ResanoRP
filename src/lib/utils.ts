@@ -36,8 +36,8 @@ export function includesIgnoringAccents(text: string | null, search: string): bo
   return text !== null && removeAccents(text).toLowerCase().includes(removeAccents(search).toLowerCase());
 }
 
-// A query pushes a `where` down below its joins, but not a functional one, so this pattern filters early with every
-// letter that may carry an accent matching any character, and includesIgnoringAccents narrows the rows down
+// Drizzle on the server cannot push accentContains down, so this pattern filters early with every letter that may carry
+// an accent matching any character, and includesIgnoringAccents narrows the rows down
 export function getAccentInsensitiveLikePattern(search: string): string {
   return `%${removeAccents(search).replace(/\p{L}/gu, "_")}%`;
 }

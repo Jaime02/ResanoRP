@@ -5,6 +5,7 @@ import type { PgColumn } from "drizzle-orm/pg-core";
 
 import db from "@/db";
 import * as dbSchema from "@/db/schema";
+import { COMBINING_MARKS } from "@/lib/combining-marks";
 import type { TPlainExpression, TSubsetRequest } from "@/lib/table-subset-fns";
 
 // A join over many rows looks up the rows of the next table by their keys, and then the ones of the table after it, one
@@ -41,6 +42,10 @@ const isOrderedValue = (column: PgColumn, value: unknown) =>
 // way TanStack DB does. The patterns are ASCII, so only their wildcards can match what stands in for such a character
 const columnAsJavaScriptSql = (column: PgColumn) =>
   sql`replace(regexp_replace(${column}, ${"[\\U00010000-\\U0010FFFF]"}, ${"§§"}, 'g'), ${"İ"}, ${"İ".toLowerCase()})`;
+
+// The same as removeAccents and toLowerCase in JavaScript, which accentContains compares with
+const withoutAccents = (text: SQL) =>
+  sql`lower(regexp_replace(normalize(${text}, ${sql.raw("NFD")}), ${COMBINING_MARKS}, '', 'g'))`;
 
 // A Date has milliseconds, and Postgres keeps microseconds
 const columnSql = (column: PgColumn) =>
@@ -118,6 +123,14 @@ export async function loadTableSubset(request: TSubsetRequest, isAdmin: boolean,
         return refuse(`ilike on ${column.columnType}`);
       }
       return sql`(${columnAsJavaScriptSql(column)} ILIKE ${value} ESCAPE '')`;
+    }
+    if (name === "accentContains") {
+      const { column, reversed, value } = operands(args);
+      if (value === null || value === undefined) return sql`NULL`;
+      if (reversed || column.columnType !== "PgText" || typeof value !== "string") {
+        return refuse(`accentContains on ${column.columnType}`);
+      }
+      return sql`(strpos(${withoutAccents(sql`${column}`)}, ${withoutAccents(sql`${value}`)}) > 0)`;
     }
     const operator = ORDER_OPERATORS[name];
     const [firstColumn, secondColumn] = args.map(columnOf);

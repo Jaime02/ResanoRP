@@ -83,6 +83,10 @@ test("the rows a query loads from Postgres before PowerSync brings its table, wi
         val(getAccentInsensitiveLikePattern(withDescription!.description!.toUpperCase())),
       ),
       fn("not", fn("ilike", ref("description"), val(getAccentInsensitiveLikePattern(withDescription!.description!)))),
+      fn("accentContains", ref("description"), val(withDescription!.description!.toUpperCase())),
+      fn("not", fn("accentContains", ref("description"), val(withDescription!.description!.toLowerCase()))),
+      fn("accentContains", ref("description"), val("ñ")),
+      fn("accentContains", ref("description"), val(null)),
       fn("ilike", ref("description"), val("%a_%")),
       fn("ilike", ref("description"), val("%\\%")),
       fn("ilike", ref("description"), val(null)),
@@ -111,6 +115,7 @@ test("the rows a query loads from Postgres before PowerSync brings its table, wi
       fn("ilike", ref("description"), val("%ñ%")),
       fn("ilike", ref("partPrice"), val("%1%")),
       fn("ilike", val("a"), ref("description")),
+      fn("accentContains", val("a"), ref("description")),
       fn("gt", ref("partPrice"), ref("quantity")),
       tooManyKeys,
     ]) {
