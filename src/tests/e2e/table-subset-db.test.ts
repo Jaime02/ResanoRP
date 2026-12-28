@@ -1,8 +1,17 @@
 import { expect } from "@playwright/test";
-import { compileSingleRowExpression, IR, Query, toBooleanPredicate } from "@tanstack/react-db";
+import {
+  compileSingleRowExpression,
+  count as countOf,
+  eq,
+  IR,
+  Query,
+  sum,
+  toBooleanPredicate,
+} from "@tanstack/react-db";
 import type { BaseQueryBuilder, InitialQueryBuilder } from "@tanstack/react-db";
 import { getTableName } from "drizzle-orm";
 
+import sellOrderCollection from "@/collections/sell-order";
 import db from "@/db";
 import { countTableSubset, loadTableSubset, MAX_LOOKUP_KEYS, MAX_SUBSET_ROWS } from "@/db/functions/table-subset";
 import {
@@ -216,6 +225,47 @@ test("the rows a query loads from Postgres before PowerSync brings its table, wi
       deliveryNoteTableQueries({ filters: [{ id: "partId", value: parts[0].id }] }).count,
     ]) {
       expect(await countedInPostgres(waiting), JSON.stringify(waiting.queryKey)).toBeUndefined();
+    }
+
+    const orders = (q: InitialQueryBuilder) => q.from({ order: sellOrderCollection });
+    const ids = (q: InitialQueryBuilder) => orders(q).select(({ order }) => ({ id: order.id }));
+    // Each gives another number than the rows its filter keeps, or cannot be told to give the same
+    const otherNumbers: Record<string, TCountQuery["query"]> = {
+      "a count of a column with nulls": (q) => orders(q).select(({ order }) => ({ total: countOf(order.deletedAt) })),
+      "a sum": (q) => orders(q).select(({ order }) => ({ total: sum(order.id) })),
+      "two numbers": (q) => orders(q).select(({ order }) => ({ other: countOf(order.id), total: countOf(order.id) })),
+      "a distinct count of Clientes": (q) =>
+        q
+          .from({
+            rows: orders(q)
+              .select(({ order }) => ({ id: order.clientId }))
+              .distinct(),
+          })
+          .select(({ rows }) => ({ total: countOf(rows.id) })),
+      "a subquery whose id is a column with nulls": (q) =>
+        q
+          .from({ rows: orders(q).select(({ order }) => ({ id: order.deletedAt })) })
+          .select(({ rows }) => ({ total: countOf(rows.id) })),
+      "a limited subquery": (q) =>
+        q
+          .from({
+            rows: ids(q)
+              .orderBy(({ order }) => order.id)
+              .limit(1),
+          })
+          .select(({ rows }) => ({ total: countOf(rows.id) })),
+      "a filtered subquery result": (q) =>
+        q
+          .from({ rows: ids(q) })
+          .where(({ rows }) => eq(rows.id, 1))
+          .select(({ rows }) => ({ total: countOf(rows.id) })),
+      "a subquery of a subquery": (q) =>
+        q
+          .from({ rows: q.from({ inner: ids(q) }).select(({ inner }) => ({ id: inner.id })) })
+          .select(({ rows }) => ({ total: countOf(rows.id) })),
+    };
+    for (const [name, query] of Object.entries(otherNumbers)) {
+      expect(await countedInPostgres({ query }), name).toBeUndefined();
     }
   });
 

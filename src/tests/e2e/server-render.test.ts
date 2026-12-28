@@ -1,11 +1,21 @@
 import { expect, type Page } from "@playwright/test";
+import { isNull } from "drizzle-orm";
 
-import { dbTableTreatmentReception } from "@/db/schema";
+import {
+  dbTableDeliveryNote,
+  dbTableInvoice,
+  dbTablePart,
+  dbTableSellOrder,
+  dbTableTreatmentReception,
+} from "@/db/schema";
 import {
   BUTTON_DELETE_TEST_ID,
   COMBOBOX_ASSIGN_MACHINE_TEST_ID,
   TABLE_CLIENT_TEST_ID,
   TABLE_COATING_TEST_ID,
+  TABLE_DELIVERY_NOTE_TEST_ID,
+  TABLE_INVOICE_TEST_ID,
+  TABLE_PART_TEST_ID,
   TABLE_DELIVERY_METHOD_TEST_ID,
   TABLE_MACHINE_PRODUCTION_HISTORY_TEST_ID,
   TABLE_MACHINE_TEST_ID,
@@ -16,6 +26,7 @@ import {
   TABLE_PRODUCTION_ORDER_TEST_ID,
   TABLE_RAW_MATERIAL_TEST_ID,
   TABLE_SELL_ORDER_LINE_TEST_ID,
+  TABLE_SELL_ORDER_TEST_ID,
   SECTION_TREATMENT_HISTORY_TEST_ID,
   SECTION_TREATMENT_OUT_TEST_ID,
   TABLE_TREATMENT_PENDING_TEST_ID,
@@ -23,9 +34,17 @@ import {
 } from "@/lib/test-ids";
 import { BLUEPRINTS_TITLE } from "@/messages/blueprint";
 import { NO_PARTS_IN_TREATMENT_MESSAGE } from "@/messages/treatment";
-import { mockSellOrderLines } from "@/tests/mock-data";
-import { getTableNoDataRow, getTableRows, getTableSkeletonRows } from "@/tests/utils/components/table";
+import { mockParts, mockSellOrderLines } from "@/tests/mock-data";
+import {
+  assertTableRowCount,
+  getTableNoDataRow,
+  getTableRows,
+  getTableSkeletonRows,
+} from "@/tests/utils/components/table";
 import { test } from "@/tests/utils/fixtures";
+import { getMockActivePartSetsOfPart } from "@/tests/utils/mock-data-utils";
+import { holdSyncStream } from "@/tests/utils/powersync";
+import { workflowDeletePart } from "@/tests/workflows/part";
 import { getMockTreatmentBatches } from "@/tests/workflows/treatment";
 import { MaintenanceTab } from "@/types";
 
@@ -124,5 +143,37 @@ test("the tables of the pages with a loader arrive from the server with their ro
       batchOut.treatmentShipments.length,
     );
     await expect(sectionOut.getByTestId(batchOutTestId)).toHaveCount(0);
+  });
+});
+
+test("the lists count their rows before PowerSync brings their table, and follow the changes once it has", async ({
+  page,
+  db,
+}) => {
+  const releaseSync = await holdSyncStream(page);
+  const deliveryNoteCount = await db.$count(dbTableDeliveryNote);
+  const activePartCount = await db.$count(dbTablePart, isNull(dbTablePart.deletedAt));
+
+  // The Artículos last, so that page is the open one when PowerSync is let through
+  for (const [path, tableTestId, rowCount] of [
+    ["/sell-order", TABLE_SELL_ORDER_TEST_ID, await db.$count(dbTableSellOrder)],
+    ["/delivery-note", TABLE_DELIVERY_NOTE_TEST_ID, deliveryNoteCount],
+    ["/create-delivery-note", TABLE_DELIVERY_NOTE_TEST_ID, deliveryNoteCount],
+    ["/invoicing", TABLE_INVOICE_TEST_ID, await db.$count(dbTableInvoice)],
+    ["/part", TABLE_PART_TEST_ID, activePartCount],
+  ] as const) {
+    await test.step(path, async () => {
+      await page.goto(path);
+      await assertTableRowCount(page.getByTestId(tableTestId), rowCount);
+    });
+  }
+
+  await test.step("the count follows a deleted Artículo once PowerSync has the table", async () => {
+    releaseSync();
+    const part = mockParts.find(
+      ({ id, deletedAt }) => deletedAt === null && getMockActivePartSetsOfPart(id).length === 0,
+    )!;
+    await workflowDeletePart(page, part.id, undefined, { isPageOpen: true });
+    await assertTableRowCount(page.getByTestId(TABLE_PART_TEST_ID), activePartCount - 1);
   });
 });

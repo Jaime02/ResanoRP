@@ -33,6 +33,19 @@ const caddyRootCertificate = fs.readFileSync(
 // so the requests of the client get the certificate too
 tls.setDefaultCACertificates([...tls.getCACertificates("default"), caddyRootCertificate]);
 
+// Keeps PowerSync from bringing any table to the pages loaded from now on, until the returned function is called
+export async function holdSyncStream(page: Page) {
+  let release!: () => void;
+  const released = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  await page.route(`**${POWERSYNC_PATH}/sync/stream`, async (route) => {
+    await released;
+    await route.fallback();
+  });
+  return release;
+}
+
 interface HoldSyncWhileParams {
   page: Page;
   send: () => Promise<void>;

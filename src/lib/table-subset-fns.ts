@@ -1,4 +1,5 @@
-import type { IR, LoadSubsetOptions } from "@tanstack/react-db";
+import { IR } from "@tanstack/react-db";
+import type { LoadSubsetOptions } from "@tanstack/react-db";
 import { createServerFn, createServerOnlyFn } from "@tanstack/react-start";
 import { getCookie } from "@tanstack/react-start/server";
 import { z } from "zod";
@@ -76,7 +77,11 @@ export function toSubsetRequest(
   };
 }
 
-const COUNT_QUERY_CLAUSES = new Set(["from", "select", "where", "distinct"]);
+// A count may read its table through a subquery, the only level that may be distinct
+const COUNT_QUERY_CLAUSES = new Set(["from", "select", "where"]);
+const COUNTED_SUBQUERY_CLAUSES = new Set([...COUNT_QUERY_CLAUSES, "distinct"]);
+// The primary key of the counted tables: never null, and a distinct that keeps it keeps every row
+const KEY_COLUMN = "id";
 const TABLE_OF_COLLECTION_ID = /^"([^"]+)"$/;
 
 const withoutAlias = (expression: TPlainExpression): TPlainExpression => {
@@ -85,17 +90,38 @@ const withoutAlias = (expression: TPlainExpression): TPlainExpression => {
   return expression;
 };
 
+const hasOnlyClauses = (query: IR.QueryIR, clauses: Set<string>) =>
+  Object.entries(query).every(([clause, value]) => value === undefined || clauses.has(clause));
+
+// The column of its one source that an expression reads as it is
+const columnOf = (expression: unknown) =>
+  expression instanceof IR.PropRef && expression.path.length === 2 ? expression.path[1] : undefined;
+
+// The query whose rows a count query counts, or undefined when its number is not one per row that query keeps
+function countedRows(query: IR.QueryIR) {
+  if (!hasOnlyClauses(query, COUNT_QUERY_CLAUSES)) return undefined;
+  const [total, ...others] = Object.values(query.select ?? {});
+  if (others.length > 0 || !(total instanceof IR.Aggregate) || total.name !== "count") return undefined;
+  const column = columnOf(total.args[0]);
+  if (column === undefined) return undefined;
+  if (query.from.type !== "queryRef") return column === KEY_COLUMN ? query : undefined;
+  const { query: rows } = query.from;
+  if (query.where !== undefined || !hasOnlyClauses(rows, COUNTED_SUBQUERY_CLAUSES)) return undefined;
+  const counted = rows.select === undefined ? column : columnOf(rows.select[column]);
+  return counted === KEY_COLUMN ? rows : undefined;
+}
+
 /**
  * The table and the filter of a count query over a single table, as its subset would be asked for, or undefined when
- * the query is anything else: a join, a functional filter or a limit change what is counted
+ * the query is anything else than a count of the rows of that table its filter keeps: a join, a functional filter or a
+ * limit change what is counted, and so does counting another column, which may be null or repeated
  */
 export function toCountRequest(
   query: IR.QueryIR,
 ): { request: TCountRequest; descriptor: IR.DescriptorRef["descriptor"] } | undefined {
-  const clauses = Object.entries(query).filter(([, value]) => value !== undefined);
-  if (clauses.some(([clause]) => !COUNT_QUERY_CLAUSES.has(clause))) return undefined;
-  const { from, where = [] } = query;
-  if (from.type === "queryRef") return where.length === 0 ? toCountRequest(from.query) : undefined;
+  const rows = countedRows(query);
+  if (rows === undefined) return undefined;
+  const { from, where = [] } = rows;
   if (from.type !== "descriptorRef") return undefined;
   const table = TABLE_OF_COLLECTION_ID.exec(from.descriptor.id)?.[1];
   if (table === undefined) return undefined;

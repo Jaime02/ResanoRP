@@ -38,9 +38,14 @@ import { expectRejectedToast } from "@/tests/utils/errors-log";
 import { getMockActivePartSetsOfPart } from "@/tests/utils/mock-data-utils";
 import { PartTab } from "@/types";
 
-export async function workflowDeletePart(page: Page, partId: number, expectedErrorMessage?: string) {
+export async function workflowDeletePart(
+  page: Page,
+  partId: number,
+  expectedErrorMessage?: string,
+  { isPageOpen = false } = {},
+) {
   const rowPart = getTableRowByTestId(page.getByTestId(TABLE_PART_TEST_ID), partId);
-  await page.goto("/part");
+  if (!isPageOpen) await page.goto("/part");
   await expect(rowPart).toBeVisible();
   expect((await getPartById(partId))?.deletedAt).toBeNull();
 
