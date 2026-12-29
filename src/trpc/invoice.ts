@@ -5,6 +5,7 @@ import { TRPCError } from "@trpc/server";
 import { and, eq, getTableName, inArray, isNull, sql } from "drizzle-orm";
 
 import { getConfiguration } from "@/db/functions/configuration";
+import { assertNotDeletedLinks } from "@/db/functions/deleted";
 import {
   getDeliveryNotesToInvoice,
   getInvoiceForDocument,
@@ -27,6 +28,7 @@ import { sortDeliveryNoteLinesBySellOrder } from "@/lib/delivery-note-line";
 import { formatDate } from "@/lib/formatters";
 import { handleMutationError } from "@/lib/handlers";
 import { formatCents, getDeliveryNoteLineUnitPrice, getUnpricedDeliveryNoteIds, getVatBreakdown } from "@/lib/prices";
+import { CLIENT_NOT_FOUND_MESSAGE } from "@/messages/client";
 import {
   INVOICE_NOT_CREATED_UNPRICED_MESSAGE,
   INVOICE_NOT_DELETED_NOT_LAST_MESSAGE,
@@ -192,9 +194,11 @@ export default router({
           if (!client) {
             throw new TRPCError({
               code: "NOT_FOUND",
-              message: `Cliente con ID ${input.clientId} no encontrado`,
+              message: CLIENT_NOT_FOUND_MESSAGE(input.clientId),
             });
           }
+
+          await assertNotDeletedLinks({ client: client.id }, tx);
 
           const deliveryNotes = await getDeliveryNotesToInvoice(
             {

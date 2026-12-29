@@ -21,6 +21,7 @@ const ORDER_TYPES = new Set(["PgInteger", "PgTimestamp"]);
 const ORDER_OPERATORS: Partial<Record<string, string>> = { gt: ">", gte: ">=", lt: "<", lte: "<=" };
 const FLIPPED_OPERATORS: Partial<Record<string, string>> = { gt: "lt", gte: "lte", lt: "gt", lte: "gte" };
 const ASCII_PATTERN = /^[ -~]*$/;
+const UNSTORABLE_TEXT = /[\0\p{Cs}]/u;
 
 // What docker/powersync/sync-config.yaml keeps from a client, which Postgres must not hand it either
 const ADMIN_ONLY_TABLES = new Set<PgTable>([dbSchema.dbTableAuditLog]);
@@ -34,8 +35,15 @@ const refuse = (reason: string): never => {
   throw new UntranslatableError(reason);
 };
 
+// Postgres throws on a number its integers do not hold, and on a text with a NUL or half of a surrogate pair
+const isStorable = (value: unknown) =>
+  typeof value === "number" ? (value | 0) === value : typeof value !== "string" || !UNSTORABLE_TEXT.test(value);
+
+const isEqualityValue = (column: PgColumn, value: unknown) =>
+  typeof value === EQUALITY_TYPES[column.columnType] && isStorable(value);
+
 const isOrderedValue = (column: PgColumn, value: unknown) =>
-  column.columnType === "PgInteger" ? typeof value === "number" : value instanceof Date;
+  column.columnType === "PgInteger" ? typeof value === "number" && isStorable(value) : value instanceof Date;
 
 // JavaScript counts a character past the first 65,536 as two and lowercases İ to two, so ilike reads the column the
 // way TanStack DB does. The patterns are ASCII, so only their wildcards can match what stands in for such a character
@@ -48,8 +56,10 @@ const columnSql = (column: PgColumn) =>
 
 // What a filter of a table may read, and its translation to SQL
 function translatorOf(table: string, maxLookupKeys: number) {
-  const dbTable = Object.values(dbSchema).find((value) => is(value, PgTable) && getTableName(value) === table);
-  if (dbTable === undefined || !is(dbTable, PgTable)) throw new Error(`Unknown table ${table}`);
+  const dbTable = Object.values(dbSchema)
+    .filter((value) => is(value, PgTable))
+    .find((candidate) => getTableName(candidate) === table);
+  if (dbTable === undefined) throw new Error(`Unknown table ${table}`);
   // The filters only read these too, as a filter on another column would tell its value by the rows it keeps
   const selectedColumns: Record<string, PgColumn> = PUBLIC_COLUMNS.get(dbTable) ?? getTableColumns(dbTable);
   const columns: Partial<Record<string, PgColumn>> = selectedColumns;
@@ -87,7 +97,7 @@ function translatorOf(table: string, maxLookupKeys: number) {
     if (name === "eq") {
       const { column, value } = operands(args);
       if (value === null || value === undefined) return sql`NULL`;
-      if (typeof value !== EQUALITY_TYPES[column.columnType]) return refuse(`eq on ${column.columnType}`);
+      if (!isEqualityValue(column, value)) return refuse(`eq on ${column.columnType}`);
       return sql`(${column} = ${value})`;
     }
     if (name === "in") {
@@ -98,7 +108,7 @@ function translatorOf(table: string, maxLookupKeys: number) {
       }
       const items: Array<unknown> = list.value.filter((item) => item !== null && item !== undefined);
       if (items.length > maxLookupKeys) return refuse(`in with ${items.length} keys`);
-      if (items.some((item) => typeof item !== EQUALITY_TYPES[column.columnType])) {
+      if (!items.every((item) => isEqualityValue(column, item))) {
         return refuse(`in on ${column.columnType}`);
       }
       // A null is in no list and not out of one either, not even an empty one
@@ -154,7 +164,6 @@ export async function loadTableSubset(request: TSubsetRequest, isAdmin: boolean,
     const orderColumns = request.orderBy?.map(({ expression }) => columnOf(expression)) ?? [];
     const exactOrder =
       request.orderBy !== undefined &&
-      columns.id !== undefined &&
       orderColumns.includes(columns.id) &&
       request.orderBy.every(
         ({ nulls }, index) => nulls !== undefined && ORDER_TYPES.has(orderColumns[index]?.columnType ?? ""),

@@ -1,6 +1,7 @@
 import { TRPCError } from "@trpc/server";
 import { eq } from "drizzle-orm";
 
+import { assertNotDeletedLinks } from "@/db/functions/deleted";
 import { PART_FEATURE_CONSTRAINT, dbTablePartFeature } from "@/db/schema";
 import { handleMutationError } from "@/lib/handlers";
 import {
@@ -31,6 +32,7 @@ export default router({
     .mutation(async ({ ctx, input }) =>
       ctx.db.transaction(async (tx) => {
         try {
+          await assertNotDeletedLinks({ part: input.partId }, tx);
           const newPartFeature = (await tx.insert(dbTablePartFeature).values(input).returning()).at(0);
           if (!newPartFeature) {
             throw new TRPCError({

@@ -1,9 +1,7 @@
 /*
-This oracle owns the Artículo's promises of src/trpc/part.ts for an edit, a deletion, a restore and a creation with its
-Referencia: what an edit saves, which requests on an Artículo that is not there are refused as NOT_FOUND, what a refused
-creation leaves behind, which deleted Material or Materia prima a creation may not name, which tables each request
-writes, and the Tratamiento that a creation or an edit names. It is checked on the rows after every request to the real
-router over a real Postgres.
+This oracle owns the Artículo's promises of src/trpc/part.ts for a creation with its Referencia, an edit, a deletion, a
+restore and the copy: what is saved, how a request is refused, what happens to the Plano files and what the copy returns.
+It is checked on the rows, the files and the answer after every request to the real router over a real Postgres.
 
 ```ts
 part.createWithPartReference(form) // → one new Artículo with the Referencia, Materiales, prices and folder sent
@@ -13,6 +11,9 @@ part.delete({ id: 1 }) // → NOT_FOUND when Artículo 1 is deleted
 part.restore({ id: 1 }) // → NOT_FOUND when Artículo 1 is live
 part.createWithPartReference(form) // → refused, it leaves no Artículo, Referencia, Material, price or folder
 part.update({ id: 1, coatingId: 99, ... }) // → NOT_FOUND "Tratamiento con ID 99 no encontrado"
+part.delete({ id: 2 }) // → BAD_REQUEST naming the Conjuntos, when a live one holds Artículo 2
+part.createWithPartReference(formWithPlano) // → the Plano in the folder "1 - <name>"
+part.copy({ filters: [] }) // → the live Artículos
 ```
 
 A screen shows a deleted Artículo read-only, but a screen left open while another user deletes it still sends the edit or
@@ -30,20 +31,29 @@ Tratamiento and its shape, with the Referencia, Material links, prices and folde
 Referencia is free when its client has no live one of the same trimmed text. For every edit inside the schema of a live Artículo whose Tratamiento is none or a live one, it is accepted, it saves its
 text trimmed with blank optional text as none, and its Tratamiento and shape as sent, and no other Artículo changes. For every edit
 or deletion of an Artículo that is deleted or not there, and every restore of one that is live or not there, it is refused
-as NOT_FOUND. For every creation that is refused, no Artículo, Referencia, Material link, price or folder is left. For
+as NOT_FOUND. For every deleted Artículo whose components are all live, its restore is accepted and it is no longer
+deleted. For every accepted creation, the request returns the Artículo it saved. For every creation that is refused, no Artículo, Referencia, Material link, price or folder is left. For
 every creation that names a deleted Material or a deleted Materia prima, it is refused. For every request, the tables it
 changes are among those its procedure declares in `meta.writes`, and a request outside the schema is refused as a bad
 request and changes nothing. For every creation or edit inside the schema that names a Tratamiento id that does not
 exist, it is refused as NOT_FOUND naming that id.
 
+For every refused request inside the schema, the code is NOT_FOUND when what it names is not there and BAD_REQUEST when
+it breaks a rule, and the message is that rule's, naming the Artículos or the Tratamiento involved. For every accepted
+creation, its folder is its id, followed when its description allows a folder name by " - " and that name without the
+characters a file name cannot have and without trailing dots and spaces, and a Plano sent with it is in that folder with
+the bytes sent. For every accepted deletion, its Plano files are kept renamed DELETED_<date>_<name> and no Plano row
+stays, and a deletion whose Plano file is missing is refused and changes nothing. For every copy with no filter, it
+returns the live Artículos by id, and with "show deleted" all of them, each with its description, Tratamiento,
+Referencias with their Cliente and Materiales.
+
 The histories send every request from a grammar over Artículos named by position, two Tratamientos, two shapes, two Materiales
 with their Materias primas, and Referencias that repeat, put Órdenes on Artículos straight in the database, and the constructed histories name each state of each law. The model
 reads the rows before each request, and each law states what the request must leave.
 
-Limits: the requests run one after another. A creation or an edit that names a deleted Tratamiento is refused by the
-code today, but no approved law says what it must leave, so the oracle does not judge it. Blueprint files are not
-written. The procedures printTag and copy are not judged here: they are
-inline in src/trpc/part.ts, so the file is owned whole and their gaps stay open, as the catalogue oracle already records.
+Limits: the requests run one after another. A taken Referencia is refused by the database as a conflict, which the
+refusal law leaves out. The copy is judged only without filters and with "show deleted", with no deleted Cliente and no
+stock movements. printTag is judged by the print tag oracle.
 */
 import fs from "node:fs";
 import { isDeepStrictEqual } from "node:util";
@@ -59,10 +69,19 @@ import type { TProcedureMeta } from "@/trpc";
 
 const { db, getCaller, resetDatabase } = await import("./database");
 const schema = await import("@/db/schema");
-const { COATING_NOT_FOUND_MESSAGE } = await import("@/messages/coating");
+const { COATING_NOT_FOUND_MESSAGE, DELETED_COATING_NOT_ASSIGNABLE_MESSAGE } = await import("@/messages/coating");
+const { BLUEPRINT_FILE_MISSING_MESSAGE } = await import("@/messages/blueprint");
+const {
+  PART_IN_ACTIVE_SETS_ERROR_MESSAGE,
+  PART_NOT_DELETED_MESSAGE,
+  PART_NOT_FOUND_MESSAGE,
+  PART_SET_HOLDS_DELETED_PARTS_ERROR_MESSAGE,
+} = await import("@/messages/part");
+const { formatInactiveMaterialMessage } = await import("@/lib/formatters");
 const { appRouter } = await import("@/trpc/app-router");
 
 const NO_SUCH_ID = 99;
+const CLIENT_NAME = "n";
 const CLIENT_ID = 1;
 const DATE = new Date("2026-01-01T00:00:00Z");
 const PRICES = [
@@ -80,9 +99,11 @@ const TABLES = [
   schema.dbTableMaterial,
   schema.dbTableRawMaterial,
   schema.dbTableProductionOrder,
+  schema.dbTablePartComponent,
 ];
 const EDGES = "every edge of the law";
 const DECISION = "Decision by Jaime Resano (GitHub Jaime02), 2026-12-22: ";
+const DECISION_23 = "Decision by Jaime Resano (GitHub Jaime02), 2026-12-23: ";
 
 interface TFields {
   description: string;
@@ -94,6 +115,7 @@ interface TFields {
 }
 type TTable = (typeof SET_DELETED_TABLES)[number];
 // `part` is a position, one past the last row naming a row that is not there, and -1 names the invalid id 0
+type TPlano = "none" | "sent" | "unreadable" | "name";
 type TAction =
   | {
       kind: "create";
@@ -102,7 +124,14 @@ type TAction =
       clientDescription: string;
       material: number | null;
       prices: number;
+      // "unreadable" is a file that fails while it is being written, after the folder is made, and "name" a file name
+      // sent with no file
+      plano: TPlano;
+      fileName: string;
     }
+  | { kind: "component"; part: number; child: number }
+  | { kind: "loseFile"; part: number }
+  | { kind: "copy"; deleted: boolean | null }
   | { kind: "order"; part: number }
   | { kind: "update"; part: number; fields: TFields }
   | { kind: "delete" | "restore"; part: number }
@@ -110,8 +139,9 @@ type TAction =
 
 // The action with its position made into the id it names
 type TRequest =
-  | Extract<TAction, { kind: "create" | "setDeleted" }>
-  | { kind: "order"; id: number }
+  | Extract<TAction, { kind: "create" | "setDeleted" | "copy" }>
+  | { kind: "component"; id: number; childId: number }
+  | { kind: "order" | "loseFile"; id: number }
   | { kind: "update"; id: number; fields: TFields }
   | { kind: "delete" | "restore"; id: number };
 
@@ -127,10 +157,14 @@ interface TPart {
 }
 interface TState {
   parts: Array<TPart>;
-  coatings: Array<{ id: number; deleted: boolean }>;
-  materials: Array<{ id: number; rawMaterialId: number; deleted: boolean }>;
-  raws: Array<{ id: number; deleted: boolean }>;
+  coatings: Array<{ id: number; name: string; deleted: boolean }>;
+  materials: Array<{ id: number; rawMaterialId: number; width: string | null; deleted: boolean }>;
+  raws: Array<{ id: number; name: string; deleted: boolean }>;
   folders: Array<string>;
+  // The content of each file, by its path under the Plano root
+  files: Record<string, string>;
+  planos: Array<{ id: number; partId: number; fileName: string }>;
+  components: Array<{ parentId: number; childId: number }>;
   references: Array<{
     partId: number;
     clientId: number | null;
@@ -153,7 +187,9 @@ interface TStep {
   before: TState;
   state: TState;
   changed: Array<string>;
-  declared: Array<string> | null;
+  // null for a request with no procedure of its own, "missing" for one that declares nothing
+  declared: Array<string> | "missing" | null;
+  returned: unknown;
 }
 type TJudged = TStep & { checkpoint: string };
 
@@ -164,12 +200,31 @@ const rootPath = () => process.env.BLUEPRINT_ROOT_PATH!;
 const pickId = (parts: Array<TPart>, position: number) => parts[position]?.id ?? NO_SUCH_ID;
 
 function toRequest({ parts }: TState, action: TAction): TRequest {
-  if (action.kind === "create" || action.kind === "setDeleted") return action;
-  const { part, ...rest } = action;
-  return { ...rest, id: part < 0 ? part + 1 : pickId(parts, part) };
+  if (action.kind === "create" || action.kind === "setDeleted" || action.kind === "copy") return action;
+  const id = action.part < 0 ? action.part + 1 : pickId(parts, action.part);
+  switch (action.kind) {
+    case "component":
+      return { kind: action.kind, id, childId: pickId(parts, action.child) };
+    case "update":
+      return { kind: action.kind, id, fields: action.fields };
+    default:
+      return { kind: action.kind, id };
+  }
 }
 
-function formOf({ fields, reference, clientDescription, material, prices }: Extract<TRequest, { kind: "create" }>) {
+const planoContent = ({ fileName, reference }: { fileName: string; reference: string }) =>
+  `%PDF ${fileName} ${reference}`;
+
+function planoOf(request: Extract<TRequest, { kind: "create" }>) {
+  const file = new File([planoContent(request)], "plan.pdf", { type: "application/pdf" });
+  if (request.plano === "unreadable") {
+    file.arrayBuffer = async () => Promise.reject(new Error("the upload was cut"));
+  }
+  return file;
+}
+
+function formOf(request: Extract<TRequest, { kind: "create" }>) {
+  const { fields, reference, clientDescription, material, prices } = request;
   const form = new FormData();
   const values = {
     clientDescription,
@@ -187,6 +242,16 @@ function formOf({ fields, reference, clientDescription, material, prices }: Extr
   for (const [key, value] of Object.entries(values)) {
     if (value !== null) form.append(key, String(value));
   }
+  if (request.plano !== "none") {
+    form.append("fileName", request.fileName);
+  }
+  if (request.plano === "sent" || request.plano === "unreadable") {
+    const file = planoOf(request);
+    // FormData copies the file it is given, so the faulty one is handed over as it is
+    const get = form.getAll.bind(form);
+    form.append("blueprint", file);
+    form.getAll = (key) => (key === "blueprint" ? [file] : get(key));
+  }
   return form;
 }
 
@@ -201,6 +266,24 @@ async function send(request: TRequest) {
       return part.delete({ id: request.id });
     case "restore":
       return part.restore({ id: request.id });
+    case "component":
+      return getCaller(true).partComponent.create({
+        parentPartId: request.id,
+        componentPartId: request.childId,
+        quantity: 1,
+      });
+    case "copy":
+      return part.copy({
+        filters: request.deleted === null ? [] : [{ id: "deletedAt", value: request.deleted }],
+      });
+    case "loseFile":
+      for (const { partId, fileName } of await db.select().from(schema.dbTableBlueprint)) {
+        if (partId !== request.id) continue;
+        for (const file of Object.keys(readFiles()).filter((path) => path.endsWith(`/${fileName}.pdf`))) {
+          if (Number.parseInt(file, 10) === partId) fs.rmSync(`${rootPath()}/${file}`);
+        }
+      }
+      return undefined;
     case "order":
       // Only an Artículo that is there gets an Orden
       return db.insert(schema.dbTableProductionOrder).select(
@@ -219,14 +302,40 @@ async function send(request: TRequest) {
   }
 }
 
+function readFiles() {
+  return Object.fromEntries(
+    fs
+      .readdirSync(rootPath(), { recursive: true, withFileTypes: true })
+      .filter((entry) => entry.isFile())
+      .map((entry) => {
+        const file = `${entry.parentPath}/${entry.name}`;
+        const name = file.slice(rootPath().length + 1).replaceAll("\\", "/");
+        // The date of a deletion differs between two runs of a history
+        return [
+          name.replace(/DELETED_\d{2}_\d{2}_\d{4}__\d{2}_\d{2}_\d{2}_/, "DELETED_date_"),
+          fs.readFileSync(file, "utf8"),
+        ];
+      })
+      .sort(([a], [b]) => a.localeCompare(b)),
+  );
+}
+
 async function readState(): Promise<TState> {
-  const parts = await db.query.dbTablePart.findMany({ orderBy: { id: "asc" } });
-  const coatings = await db.query.dbTableCoating.findMany({ orderBy: { id: "asc" } });
-  const materials = await db.query.dbTableMaterial.findMany({ orderBy: { id: "asc" } });
-  const raws = await db.query.dbTableRawMaterial.findMany({ orderBy: { id: "asc" } });
-  const references = await db.query.dbTablePartReference.findMany({ orderBy: { id: "asc" } });
-  const links = await db.query.dbTablePartMaterial.findMany({ orderBy: { partId: "asc", materialId: "asc" } });
-  const prices = await db.query.dbTablePartPrice.findMany({ orderBy: { id: "asc" } });
+  // All at once, as a mutant has little time to be caught
+  const [parts, coatings, materials, raws, references, links, prices, planos, components] = await Promise.all([
+    db.query.dbTablePart.findMany({ orderBy: { id: "asc" } }),
+    db.query.dbTableCoating.findMany({ orderBy: { id: "asc" } }),
+    db.query.dbTableMaterial.findMany({ orderBy: { id: "asc" } }),
+    db.query.dbTableRawMaterial.findMany({ orderBy: { id: "asc" } }),
+    db.query.dbTablePartReference.findMany({ orderBy: { id: "asc" } }),
+    db.query.dbTablePartMaterial.findMany({ orderBy: { partId: "asc", materialId: "asc" } }),
+    db.query.dbTablePartPrice.findMany({ orderBy: { id: "asc" } }),
+    db.query.dbTableBlueprint.findMany({ orderBy: { id: "asc" } }),
+    db
+      .select()
+      .from(schema.dbTablePartComponent)
+      .orderBy(schema.dbTablePartComponent.parentPartId, schema.dbTablePartComponent.componentPartId),
+  ]);
   return {
     references: references.map(({ partId, clientId, reference, clientDescription, deletedAt }) => ({
       partId,
@@ -253,14 +362,21 @@ async function readState(): Promise<TState> {
       shape: shapeId,
       deleted: deletedAt !== null,
     })),
-    coatings: coatings.map(({ id, deletedAt }) => ({ id, deleted: deletedAt !== null })),
-    materials: materials.map(({ id, rawMaterialId, deletedAt }) => ({
+    coatings: coatings.map(({ id, name, deletedAt }) => ({ id, name, deleted: deletedAt !== null })),
+    materials: materials.map(({ id, rawMaterialId, width, deletedAt }) => ({
       id,
       rawMaterialId,
+      width,
       deleted: deletedAt !== null,
     })),
-    raws: raws.map(({ id, deletedAt }) => ({ id, deleted: deletedAt !== null })),
+    raws: raws.map(({ id, name, deletedAt }) => ({ id, name, deleted: deletedAt !== null })),
+    planos: planos.map(({ id, partId, fileName }) => ({ id, partId, fileName })),
+    components: components.map(({ parentPartId, componentPartId }) => ({
+      parentId: parentPartId,
+      childId: componentPartId,
+    })),
     folders: fs.readdirSync(rootPath()).sort(),
+    files: readFiles(),
   };
 }
 
@@ -282,14 +398,19 @@ const PROCEDURES = {
   restore: "restore",
   setDeleted: null,
   order: null,
+  component: null,
+  loseFile: null,
+  copy: "copy",
 } satisfies Record<TRequest["kind"], string | null>;
 
 function getDeclared({ kind }: TRequest) {
   const procedure = PROCEDURES[kind];
   if (procedure === null) return null;
   // The type of appRouter nests the routers, but at runtime every procedure is in one record, by its full path
-  const procedures = (appRouter as AnyRouter)._def.procedures as Record<string, { _def: { meta?: TProcedureMeta } }>;
-  return (procedures[`part.${procedure}`]?._def.meta?.writes ?? []).map(getTableName);
+  const procedures = (appRouter as AnyRouter)._def.procedures as Partial<
+    Record<string, { _def: { meta?: Partial<TProcedureMeta> } }>
+  >;
+  return procedures[`part.${procedure}`]?._def.meta?.writes?.map(getTableName) ?? "missing";
 }
 
 async function createWorld() {
@@ -300,7 +421,7 @@ async function createWorld() {
     address: "a",
     city: "c",
     legalName: "l",
-    name: "n",
+    name: CLIENT_NAME,
     postalCode: "0",
     taxId: "t",
   });
@@ -321,8 +442,13 @@ async function driver(actions: Array<TAction>, observe: (checkpoint: string, val
     const before = state;
     const request = toRequest(before, action);
     let refusal: TStep["refusal"] = null;
+    let returned: unknown = null;
     try {
-      await send(request);
+      const answer = await send(request);
+      // As plain data, which leaves out the keys with no value
+      if (request.kind === "copy" || request.kind === "create") {
+        returned = JSON.parse(JSON.stringify(answer ?? null));
+      }
     } catch (error) {
       refusal =
         error instanceof TRPCError
@@ -340,6 +466,7 @@ async function driver(actions: Array<TAction>, observe: (checkpoint: string, val
       state,
       changed,
       declared: getDeclared(request),
+      returned,
     } satisfies TStep);
   }
 }
@@ -368,6 +495,9 @@ function isOutsideSchema({ request }: TStep) {
       return !isPositiveInteger(request.id);
     case "setDeleted":
     case "order":
+    case "component":
+    case "loseFile":
+    case "copy":
       return false;
   }
 }
@@ -396,6 +526,7 @@ function isValidCreation(step: TStep): step is TStep & { request: Extract<TReque
   );
   return (
     !taken &&
+    request.plano !== "unreadable" &&
     isLiveOrNoCoating(before, request.fields.coatingId) &&
     (request.material === null || isUsable(before, request.material))
   );
@@ -471,7 +602,8 @@ function notThereRefused(step: TJudged) {
 
 function refusedCreationLeft({ request, refusal, before, state, changed }: TJudged) {
   if (request.kind !== "create" || refusal === null) return null;
-  const folderChanged = !isDeepStrictEqual(state.folders, before.folders);
+  const folderChanged =
+    !isDeepStrictEqual(state.folders, before.folders) || !isDeepStrictEqual(state.files, before.files);
   return changed.length === 0 && !folderChanged
     ? null
     : `the refused creation changed ${JSON.stringify(changed)} and folders ${JSON.stringify(state.folders)}`;
@@ -492,6 +624,7 @@ function writesDeclared(step: TJudged) {
       : `the ${request.kind} outside the schema was ${refusal === null ? "accepted" : `refused with ${refusal.code}`} and changed ${JSON.stringify(changed)}`;
   }
   if (declared === null) return null;
+  if (declared === "missing") return `the procedure of the ${request.kind} declares no tables`;
   const undeclared = changed.filter((table) => !declared.includes(table));
   return undeclared.length === 0
     ? null
@@ -509,10 +642,213 @@ function missingTratamientoNamed(step: TJudged) {
     : `a request naming the missing tratamiento ${coatingId} was refused with ${refusal.code}: ${refusal.message}`;
 }
 
+interface TOwedRefusal {
+  code: "NOT_FOUND" | "BAD_REQUEST";
+  says: (message: string) => boolean;
+}
+
+const owed = (code: TOwedRefusal["code"], message: string): TOwedRefusal => ({
+  code,
+  says: (said) => said === message,
+});
+
+// The Artículos are named in no particular order
+function owedNaming(prefix: string, parts: Array<TPart>): TOwedRefusal {
+  const names = (list: Array<string>) => `${prefix} ${list.sort().join(", ")}`;
+  const expected = names(parts.map((part) => `"${part.description}"`));
+  return {
+    code: "BAD_REQUEST",
+    says: (said) => names(said.slice(prefix.length + 1).split(", ")) === expected,
+  };
+}
+
+const isMissingFile = ({ files, folders }: TState, { partId, fileName }: TState["planos"][number]) =>
+  !folders.some((folder) => Number.parseInt(folder, 10) === partId && `${folder}/${fileName}.pdf` in files);
+
+// Every rule the request breaks, any of which may be the one that refuses it
+function owedRefusals(step: TStep): Array<TOwedRefusal> {
+  const { request, before } = step;
+  if (isOutsideSchema(step)) return [];
+  const refusals: Array<TOwedRefusal> = [];
+  if (request.kind === "create" || request.kind === "update") {
+    const { coatingId } = request.fields;
+    const coating = coatingId === null ? undefined : coatingOf(before, coatingId);
+    if (coatingId !== null && coating === undefined) {
+      refusals.push(owed("NOT_FOUND", COATING_NOT_FOUND_MESSAGE(coatingId)));
+    }
+    if (coating?.deleted === true)
+      refusals.push(owed("BAD_REQUEST", DELETED_COATING_NOT_ASSIGNABLE_MESSAGE(coating.name)));
+  }
+  if (request.kind === "create" && request.material !== null && !isUsable(before, request.material)) {
+    const material = materialOf(before, request.material)!;
+    const message = formatInactiveMaterialMessage({
+      deletedAt: material.deleted ? DATE : null,
+      rawMaterial: { deletedAt: rawOf(before, material.rawMaterialId)!.deleted ? DATE : null },
+    });
+    refusals.push(owed("BAD_REQUEST", message!));
+  }
+  if (request.kind === "update" || request.kind === "delete") {
+    const part = findPart(before, request.id);
+    if (part === undefined || part.deleted) refusals.push(owed("NOT_FOUND", PART_NOT_FOUND_MESSAGE(request.id)));
+  }
+  if (request.kind === "delete") {
+    const sets = before.components
+      .filter(({ childId }) => childId === request.id)
+      .map(({ parentId }) => findPart(before, parentId)!)
+      .filter((set) => !set.deleted);
+    if (sets.length > 0) refusals.push(owedNaming(PART_IN_ACTIVE_SETS_ERROR_MESSAGE, sets));
+    for (const plano of before.planos) {
+      if (plano.partId === request.id && isMissingFile(before, plano)) {
+        refusals.push(owed("NOT_FOUND", BLUEPRINT_FILE_MISSING_MESSAGE(plano.id)));
+      }
+    }
+  }
+  if (request.kind === "restore") {
+    const components = before.components
+      .filter(({ parentId }) => parentId === request.id)
+      .map(({ childId }) => findPart(before, childId)!)
+      .filter((component) => component.deleted);
+    if (components.length > 0) {
+      refusals.push(owedNaming(PART_SET_HOLDS_DELETED_PARTS_ERROR_MESSAGE, components));
+    } else if (findPart(before, request.id)?.deleted !== true) {
+      refusals.push(owed("NOT_FOUND", PART_NOT_DELETED_MESSAGE(request.id)));
+    }
+  }
+  return refusals;
+}
+
+function refusalNamed(step: TJudged) {
+  const { request, refusal } = step;
+  const refusals = owedRefusals(step);
+  // The database refuses a taken Referencia, which the law leaves out
+  if (refusals.length === 0 || refusal?.code === "CONFLICT") return null;
+  if (refusal === null) return `a ${request.kind} that breaks a rule was accepted`;
+  return refusals.some(({ code, says }) => code === refusal.code && says(refusal.message))
+    ? null
+    : `the ${request.kind} was refused with ${refusal.code}: ${refusal.message}`;
+}
+
+// The folder of an Artículo: its id, and its name where the description can name one
+function folderOf(id: number, description: string) {
+  const name = description
+    .trim()
+    .replace(/[<>:"/\\|?*]/g, "")
+    .replace(/[ .]+$/, "");
+  return name.trim() === "" || /^(CON|PRN|AUX|NUL|COM[1-9]|LPT[1-9])$/i.test(name) ? String(id) : `${id} - ${name}`;
+}
+
+function planoKept(step: TJudged) {
+  const { request, refusal, before, state, changed } = step;
+  if (request.kind === "create") {
+    if (refusal !== null) return isValidCreation(step) ? `the valid creation was refused: ${refusal.message}` : null;
+    const part = state.parts.find(({ id }) => findPart(before, id) === undefined)!;
+    const folder = folderOf(part.id, request.fields.description);
+    const folders = state.folders.filter((each) => !before.folders.includes(each));
+    if (!isDeepStrictEqual(folders, [folder])) return `the creation added the folders ${JSON.stringify(folders)}`;
+    const sent = request.plano === "sent";
+    const owedFiles = {
+      ...before.files,
+      ...(sent && { [`${folder}/${request.fileName}.pdf`]: planoContent(request) }),
+    };
+    if (!isDeepStrictEqual({ ...state.files }, owedFiles)) return `the creation left ${JSON.stringify(state.files)}`;
+    const rows = state.planos.map(({ partId, fileName }) => ({ partId, fileName }));
+    const owedRows = [
+      ...before.planos.map(({ partId, fileName }) => ({ partId, fileName })),
+      ...(sent ? [{ partId: part.id, fileName: request.fileName }] : []),
+    ];
+    return isDeepStrictEqual(rows, owedRows) ? null : `the creation left the Planos ${JSON.stringify(rows)}`;
+  }
+  if (request.kind !== "delete" || isOutsideSchema(step)) return null;
+  const own = before.planos.filter(({ partId }) => partId === request.id);
+  if (own.some((plano) => isMissingFile(before, plano))) {
+    return refusal !== null && changed.length === 0 && isDeepStrictEqual(state.files, before.files)
+      ? null
+      : "a deletion with a missing Plano file went ahead";
+  }
+  if (owedRefusals(step).length > 0) return null;
+  if (refusal !== null) return `the valid deletion was refused with ${refusal.code}: ${refusal.message}`;
+  if (
+    !isDeepStrictEqual(
+      state.planos,
+      before.planos.filter(({ partId }) => partId !== request.id),
+    )
+  ) {
+    return `the deletion left the Planos ${JSON.stringify(state.planos)}`;
+  }
+  const left = { ...state.files };
+  for (const { fileName } of own) {
+    const path = Object.keys(before.files).find(
+      (each) => Number.parseInt(each, 10) === request.id && each.endsWith(`/${fileName}.pdf`),
+    )!;
+    const folder = path.slice(0, path.indexOf("/"));
+    const kept = Object.keys(left).find(
+      (each) => each.startsWith(`${folder}/DELETED_`) && each.endsWith(`_${fileName}.pdf`),
+    );
+    if (kept === undefined || left[kept] !== before.files[path]) return `the Plano ${path} was not kept`;
+    delete left[kept];
+  }
+  const untouched = Object.fromEntries(
+    Object.entries(before.files).filter(
+      ([path]) =>
+        !own.some(({ fileName }) => Number.parseInt(path, 10) === request.id && path.endsWith(`/${fileName}.pdf`)),
+    ),
+  );
+  return isDeepStrictEqual(left, untouched) ? null : `the deletion left ${JSON.stringify(state.files)}`;
+}
+
+const byWidth = <T extends { width: string | null }>(materials: Array<T>) =>
+  [...materials].sort((a, b) => String(a.width).localeCompare(String(b.width)));
+
+function creationReturned({ request, refusal, before, state, returned }: TJudged) {
+  if (request.kind !== "create" || refusal !== null) return null;
+  const [saved] = state.parts.filter(({ id }) => findPart(before, id) === undefined);
+  const { item } = (returned ?? {}) as { item?: Record<string, unknown> };
+  const seen = item && {
+    id: item.id,
+    description: item.description,
+    length: item.length,
+    width: item.width,
+    notes: item.notes,
+    coating: item.coatingId,
+    shape: item.shapeId,
+    deleted: item.deletedAt !== null,
+  };
+  return isDeepStrictEqual(seen, saved)
+    ? null
+    : `the creation returned ${JSON.stringify(seen)}, not ${JSON.stringify(saved)}`;
+}
+
+function copyReturned(step: TJudged) {
+  const { request, refusal, before, returned } = step;
+  if (request.kind !== "copy") return null;
+  if (refusal !== null) return `the copy was refused with ${refusal.code}: ${refusal.message}`;
+  const expected = before.parts
+    .filter((part) => request.deleted === true || !part.deleted)
+    .map((part) => ({
+      id: part.id,
+      description: part.description,
+      ...(part.coating !== null && { coating: { name: coatingOf(before, part.coating)!.name } }),
+      references: before.references
+        .filter(({ partId }) => partId === part.id)
+        .map(({ reference }) => ({ reference, client: { name: CLIENT_NAME } })),
+      materials: byWidth(
+        before.links
+          .filter(({ partId }) => partId === part.id)
+          .map(({ materialId }) => materialOf(before, materialId)!)
+          .map(({ width, rawMaterialId }) => ({ width, rawMaterial: { name: rawOf(before, rawMaterialId)!.name } })),
+      ),
+    }));
+  if (!Array.isArray(returned)) return `the copy returned ${JSON.stringify(returned)}, not a list`;
+  const copied = (returned as typeof expected).map((part) => ({ ...part, materials: byWidth(part.materials) }));
+  return isDeepStrictEqual(copied, expected)
+    ? null
+    : `the copy returned ${JSON.stringify(copied)}, not ${JSON.stringify(expected)}`;
+}
+
 // ---- The histories ----
 
 const position = fc.integer({ min: -1, max: 4 });
-const description = fc.constantFrom("a", " A ", "b", "c", " c ", "d", "  ");
+const description = fc.constantFrom("a", " A ", "b", "c", " c ", "d", "  ", 'e<f>: "g". ', "CON", "<>");
 const text = fc.constantFrom(null, "", " ", "x", " y ");
 const fields = fc.record({
   description,
@@ -526,11 +862,16 @@ const actionArbitrary: fc.Arbitrary<TAction> = fc.oneof(
   fc.record({
     kind: fc.constant("create" as const),
     fields,
-    reference: fc.constantFrom("R1", " R1 ", "R2", "R3", "  "),
+    reference: fc.constantFrom("R1", " R1 ", "R2", "R3", "R4", "  "),
     clientDescription: fc.constantFrom("x", " y "),
     material: fc.constantFrom(null, 1, 2),
     prices: fc.constantFrom(0, 1, 2),
+    plano: fc.constantFrom<TPlano>("none", "sent", "unreadable", "name"),
+    fileName: fc.constantFrom("front", "side"),
   }),
+  fc.record({ kind: fc.constant("component" as const), part: position, child: position }),
+  fc.record({ kind: fc.constant("loseFile" as const), part: position }),
+  fc.record({ kind: fc.constant("copy" as const), deleted: fc.constantFrom(null, true, false) }),
   fc.record({ kind: fc.constant("order" as const), part: position }),
   fc.record({ kind: fc.constant("update" as const), part: position, fields }),
   fc.record({ kind: fc.constantFrom("delete" as const, "restore" as const), part: position }),
@@ -557,6 +898,7 @@ const create = (
   material: number | null = null,
   prices = 0,
   clientDescription = "x",
+  plano: TPlano = "none",
 ): TAction => ({
   kind: "create",
   fields: fieldsOf(fieldOverrides),
@@ -564,7 +906,14 @@ const create = (
   clientDescription,
   material,
   prices,
+  plano,
+  fileName: "front",
 });
+const createWithPlano = (description: string, reference: string, plano: "sent" | "unreadable" = "sent"): TAction =>
+  create({ description }, reference, null, 0, "x", plano);
+const component = (part: number, child: number): TAction => ({ kind: "component", part, child });
+const loseFile = (part: number): TAction => ({ kind: "loseFile", part });
+const copy = (deleted: boolean | null): TAction => ({ kind: "copy", deleted });
 const order = (part: number): TAction => ({ kind: "order", part });
 const update = (part: number, fieldOverrides: Partial<TFields> = {}): TAction => ({
   kind: "update",
@@ -582,6 +931,19 @@ const setDeleted = (table: TTable, id: number, deleted: boolean): TAction => ({
 
 // ---- The laws, each a relation between the rows before and after one request ----
 
+const isRefusedAs = (step: TStep, kind: TRequest["kind"], code: TOwedRefusal["code"]) =>
+  step.request.kind === kind && owedRefusals(step).some((each) => each.code === code);
+
+const isValidDeletion = (step: TStep): step is TStep & { request: { kind: "delete"; id: number } } =>
+  step.request.kind === "delete" &&
+  findPart(step.before, step.request.id)?.deleted === false &&
+  owedRefusals(step).length === 0;
+
+const isValidRestore = (step: TStep): step is TStep & { request: { kind: "restore"; id: number } } =>
+  step.request.kind === "restore" &&
+  findPart(step.before, step.request.id)?.deleted === true &&
+  owedRefusals(step).length === 0;
+
 type TStates = Array<[string, (step: TJudged) => boolean]>;
 
 interface TLawProperty {
@@ -597,12 +959,51 @@ interface TLawProperty {
 
 const PROPERTIES: Array<TLawProperty> = [
   {
+    id: "part-creation-returns",
+    statement: "For every accepted creation of an Artículo, the request returns the Artículo it saved.",
+    authority: DECISION_23 + "this law.",
+    states: [["a valid creation", (step) => isValidCreation(step)]],
+    actions: [create({ description: " A ", notes: " ", coatingId: 1, shapeId: 2 })],
+    judge: creationReturned,
+    wrong: {
+      name: "a creation that returned nothing",
+      at: 0,
+      change: (step) => {
+        step.returned = {};
+      },
+    },
+  },
+  {
+    id: "part-restore-accepted",
+    statement:
+      "For every deleted Artículo whose components are all live, its restore is accepted and it is no longer deleted.",
+    authority: DECISION_23 + "this law.",
+    states: [
+      ["a restore of a deleted Artículo", (step) => isValidRestore(step)],
+      [
+        "a restore of a deleted Conjunto with live components",
+        (step) => isValidRestore(step) && step.before.components.some(({ parentId }) => parentId === step.request.id),
+      ],
+    ],
+    actions: [create(), create({}, "R2"), component(0, 1), remove(0), restore(0)],
+    judge: (step) => {
+      if (!isValidRestore(step)) return null;
+      if (step.refusal !== null) return `the restore was refused with ${step.refusal.code}: ${step.refusal.message}`;
+      return findPart(step.state, step.request.id)?.deleted === false ? null : "the restore left the Artículo deleted";
+    },
+    wrong: {
+      name: "a restore that leaves the Artículo deleted",
+      at: 4,
+      change: ({ state }) => (state.parts[0].deleted = true),
+    },
+  },
+  {
     id: "part-creation-saves-sent",
     statement:
       "For every creation inside the schema that names a free Referencia, no missing or deleted tratamiento and no " +
       "deleted Material or Materia prima, it is accepted, it adds one Artículo with its text trimmed with blank " +
       "optional text as none, its tratamiento and shape, with the Referencia, Material links, prices and folder sent, " +
-      "and nothing else changes.",
+      "and nothing else changes but its Plano.",
     authority: DECISION + "a valid creation saves what was sent.",
     states: [
       ["a valid creation", (step) => isValidCreation(step)],
@@ -699,6 +1100,9 @@ const PROPERTIES: Array<TLawProperty> = [
       update(1),
       remove(1),
       restore(1),
+      // A live Artículo to restore that no earlier restore has to bring back
+      create({}, "R2"),
+      restore(1),
     ],
     judge: notThereRefused,
     wrong: {
@@ -715,6 +1119,10 @@ const PROPERTIES: Array<TLawProperty> = [
     authority: DECISION + "a refused creation leaves no Artículo, reference, material link, price or folder.",
     states: [
       ["a refused creation", (step) => step.request.kind === "create" && step.refusal !== null],
+      [
+        "a creation whose upload fails",
+        (step) => step.request.kind === "create" && step.request.plano === "unreadable",
+      ],
       [
         "a refused creation that names Materials and prices",
         (step) =>
@@ -738,6 +1146,7 @@ const PROPERTIES: Array<TLawProperty> = [
       create({ description: "c", coatingId: 3 }, "R2", 2, 1),
       setDeleted("rawMaterial", 2, true),
       create({ description: "d" }, "R3", 2, 1),
+      createWithPlano("d", "R3", "unreadable"),
     ],
     judge: refusedCreationLeft,
     wrong: {
@@ -818,6 +1227,7 @@ const PROPERTIES: Array<TLawProperty> = [
       create({ description: "  " }),
       create({ description: "d" }, "  "),
       remove(-1),
+      copy(null),
       remove(0),
       restore(0),
       setDeleted("coating", 2, true),
@@ -879,6 +1289,145 @@ const PROPERTIES: Array<TLawProperty> = [
       },
     },
   },
+  {
+    id: "part-refusal-named",
+    statement:
+      "For every refused request inside the schema, the code is NOT_FOUND when what it names is not there and " +
+      "BAD_REQUEST when it breaks a rule, and the message is that rule's, naming the Artículos or the Tratamiento " +
+      "involved.",
+    authority: DECISION_23 + "this law. src/messages words each rule.",
+    states: [
+      ["a deletion of an Artículo a Conjunto holds", (step) => isRefusedAs(step, "delete", "BAD_REQUEST")],
+      ["a restore of a Conjunto with a deleted component", (step) => isRefusedAs(step, "restore", "BAD_REQUEST")],
+      ["an edit naming a deleted tratamiento", (step) => isRefusedAs(step, "update", "BAD_REQUEST")],
+      ["a creation naming a deleted Material", (step) => isRefusedAs(step, "create", "BAD_REQUEST")],
+      ["a restore of a live Artículo refused", (step) => isRefusedAs(step, "restore", "NOT_FOUND")],
+      ["a deletion with a lost Plano file", (step) => isRefusedAs(step, "delete", "NOT_FOUND")],
+    ],
+    actions: [
+      create({ description: "a" }, "R1"),
+      create({ description: "b" }, "R2"),
+      create({ description: "c" }, "R3"),
+      component(1, 0),
+      component(2, 0),
+      remove(0),
+      restore(1),
+      update(4),
+      remove(1),
+      remove(2),
+      remove(0),
+      restore(1),
+      restore(0),
+      setDeleted("coating", 1, true),
+      update(0, { coatingId: 1 }),
+      setDeleted("material", 1, true),
+      create({ description: "d" }, "R4", 1),
+      createWithPlano("d", "R4"),
+      loseFile(3),
+      remove(3),
+    ],
+    judge: refusalNamed,
+    wrong: {
+      name: "a refusal that names no Conjunto",
+      at: 5,
+      change: (step) => {
+        step.refusal = { code: "BAD_REQUEST", message: PART_IN_ACTIVE_SETS_ERROR_MESSAGE };
+      },
+    },
+  },
+  {
+    id: "part-plano-kept",
+    statement:
+      "For every accepted creation, its folder is named after its id and description and holds the bytes of the Plano " +
+      "sent; for every accepted deletion, its Plano files are kept renamed DELETED_<date>_<name> and no Plano row " +
+      "stays; and a deletion whose Plano file is missing is refused and changes nothing.",
+    authority: DECISION_23 + "this law.",
+    states: [
+      ["a creation with a Plano", (step) => isValidCreation(step) && step.request.plano === "sent"],
+      ["a file name sent with no file", (step) => isValidCreation(step) && step.request.plano === "name"],
+      [
+        "a deletion of an Artículo with a Plano",
+        (step) => isValidDeletion(step) && step.before.planos.some(({ partId }) => partId === step.request.id),
+      ],
+      [
+        "a deletion beside another Artículo's Plano",
+        (step) => isValidDeletion(step) && step.before.planos.some(({ partId }) => partId !== step.request.id),
+      ],
+      [
+        "a deletion with a missing Plano file",
+        (step) =>
+          step.request.kind === "delete" &&
+          step.before.planos.some(
+            (plano) => "id" in step.request && plano.partId === step.request.id && isMissingFile(step.before, plano),
+          ),
+      ],
+    ],
+    actions: [
+      createWithPlano('e<f>: "g". ', "R1"),
+      createWithPlano("CON", "R2"),
+      createWithPlano("<>", "R3"),
+      create({ description: "b" }, "R4", null, 0, "x", "name"),
+      remove(0),
+      loseFile(1),
+      remove(1),
+      remove(3),
+    ],
+    judge: planoKept,
+    wrong: {
+      name: "a deletion that lost its Plano file",
+      at: 4,
+      change: ({ state }) => {
+        state.files = {};
+      },
+    },
+  },
+  {
+    id: "part-copy-returns",
+    statement:
+      'For every copy with no filter, it returns the live Artículos by id, and with "show deleted" all of them, each ' +
+      "with its description, Tratamiento, Referencias with their Cliente and Materiales.",
+    authority: DECISION_23 + "this law.",
+    states: [
+      [
+        "a copy that leaves a deleted Artículo out",
+        (step) =>
+          step.request.kind === "copy" &&
+          step.request.deleted !== true &&
+          step.before.parts.some((part) => part.deleted),
+      ],
+      [
+        "a copy with the deleted Artículos",
+        (step) =>
+          step.request.kind === "copy" &&
+          step.request.deleted === true &&
+          step.before.parts.some((part) => part.deleted),
+      ],
+      [
+        "a copy of an Artículo with Materiales and a tratamiento",
+        (step) =>
+          step.request.kind === "copy" &&
+          step.before.links.length > 0 &&
+          step.before.parts.some((part) => part.coating !== null),
+      ],
+    ],
+    actions: [
+      create({ description: "a", coatingId: 1 }, "R1", 1),
+      create({ description: "b" }, "R2", 2),
+      create({ description: "c" }, "R3"),
+      remove(2),
+      copy(null),
+      copy(false),
+      copy(true),
+    ],
+    judge: copyReturned,
+    wrong: {
+      name: "a copy that holds nothing",
+      at: 4,
+      change: (step) => {
+        step.returned = [];
+      },
+    },
+  },
 ];
 
 const getSteps = (observations: ReadonlyArray<Observation>): Array<TJudged> =>
@@ -899,7 +1448,8 @@ for (const property of PROPERTIES) {
       authority: property.authority,
       limits:
         "Requests one after another, over a few Artículos, one client, two Tratamientos, two shapes, two Materiales " +
-        "with their Materias primas, and three Referencias. The procedures printTag and copy are not judged.",
+        "with their Materias primas, and three Referencias. A taken Referencia's refusal is not judged, the copy is " +
+        "judged only unfiltered and with deleted Artículos, and printTag is judged elsewhere.",
     },
     histories: {
       arbitrary: fc.array(actionArbitrary, { maxLength: 24, size: "max" }),
