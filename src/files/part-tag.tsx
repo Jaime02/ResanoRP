@@ -61,7 +61,7 @@ function TagPart({ reference, partDescription, coatingName }: TagPartProps) {
   return (
     // Safe, so a part too long for the tag is cut at the bottom and its label stays
     <div className="flex min-h-0 flex-1 flex-col justify-center-safe gap-2 overflow-hidden">
-      <TagLabel>{PART_LABEL}:</TagLabel>
+      <TagLabel className="-mb-1">{PART_LABEL}:</TagLabel>
       {heading !== undefined && (
         <AutoFitText
           className="leading-none font-extrabold"
@@ -74,16 +74,24 @@ function TagPart({ reference, partDescription, coatingName }: TagPartProps) {
       )}
       {description !== undefined && (
         <AutoFitText
-          className="leading-tight font-bold"
+          className={cn("leading-none font-bold", coating !== undefined && "truncate")}
           idealChars={60}
-          maxLines={coating !== undefined ? 1 : 2}
+          maxLines={2}
           maxPt={20}
           minPt={16}
           value={description}
+          wrap={coating === undefined}
         />
       )}
       {coating !== undefined && (
-        <AutoFitText className="truncate" idealChars={60} maxPt={16} minPt={12} value={coating} wrap={false} />
+        <AutoFitText
+          className="truncate leading-none"
+          idealChars={60}
+          maxPt={16}
+          minPt={12}
+          value={coating}
+          wrap={false}
+        />
       )}
     </div>
   );
@@ -96,21 +104,21 @@ interface TagSellOrdersProps {
   partQuantity: number;
 }
 
-// The more Pedidos share the box, the less height each row has, so its text shrinks
-const TAG_SELL_ORDER_SIZES = [
-  { idealChars: 20, maxPt: 20, minPt: 17 },
-  { idealChars: 24, maxPt: 18, minPt: 14 },
-] as const;
+const TAG_SELL_ORDER_SIZE = { idealChars: 20, maxPt: 20, minPt: 17 };
+
+// A box with more Pedidos than this has its rows and quantities at a smaller size, so they fit
+const TAG_SELL_ORDER_MANY_COUNT = 4;
+const TAG_SELL_ORDER_MANY_SIZE = { idealChars: 24, maxPt: 18, minPt: 14 };
 
 // More Pedidos than rows go in the next column
-const TAG_SELL_ORDER_ROWS = TAG_SELL_ORDER_SIZES.length;
+const TAG_SELL_ORDER_ROWS = 2;
 
 // Bigger than the rows of the Pedidos it adds up, yet not so tall that it stretches them
 const TAG_TOTAL_SIZE = { idealChars: 6, maxPt: 24, minPt: 18 };
 
 // One row per named Pedido in the box, and a mixed box shows the total of its units at the right
 function TagSellOrders({ sellOrders, hasUnnamed, partQuantity }: TagSellOrdersProps) {
-  const size = TAG_SELL_ORDER_SIZES[Math.min(sellOrders.length, TAG_SELL_ORDER_ROWS) - 1];
+  const size = sellOrders.length > TAG_SELL_ORDER_MANY_COUNT ? TAG_SELL_ORDER_MANY_SIZE : TAG_SELL_ORDER_SIZE;
   const columns = Array.from({ length: Math.ceil(sellOrders.length / TAG_SELL_ORDER_ROWS) }, (_, index) =>
     sellOrders.slice(index * TAG_SELL_ORDER_ROWS, (index + 1) * TAG_SELL_ORDER_ROWS),
   );
@@ -133,7 +141,7 @@ function TagSellOrders({ sellOrders, hasUnnamed, partQuantity }: TagSellOrdersPr
             {column.map((sellOrder, index) => (
               <Fragment key={index}>
                 <AutoFitText
-                  className="leading-tight font-bold text-ellipsis"
+                  className="max-w-[30ch] leading-tight font-bold text-ellipsis"
                   wrap={false}
                   value={longestReference}
                   {...size}
