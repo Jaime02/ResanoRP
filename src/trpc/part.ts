@@ -5,16 +5,11 @@ import { TRPCError } from "@trpc/server";
 import { and, eq, isNotNull, isNull } from "drizzle-orm";
 
 import { AdvisoryLock, takeAdvisoryLock } from "@/db/functions/advisory-lock";
-import { getClientById } from "@/db/functions/client";
-import { assertCoatingIsNotDeleted, getCoatingById, lockCoating } from "@/db/functions/coating";
-import { getDeliveryNote } from "@/db/functions/delivery-note";
-import { getDeliveryNoteLine } from "@/db/functions/delivery-note-line";
+import { assertCoatingIsNotDeleted, lockCoating } from "@/db/functions/coating";
+import { assertNotDeletedLinks } from "@/db/functions/deleted";
 import { assertMaterialIsActive } from "@/db/functions/material";
-import { getActivePartSetsUsingPart, getDeletedComponentsOfPart, getPartById } from "@/db/functions/part";
+import { getActivePartSetsUsingPart, getDeletedComponentsOfPart } from "@/db/functions/part";
 import { getPartsForCopy } from "@/db/functions/part-copy";
-import { getPartReferenceById } from "@/db/functions/part-reference";
-import { getSellOrderById } from "@/db/functions/sell-order";
-import { getSellOrderLineById } from "@/db/functions/sell-order-line";
 import { getCaller } from "@/db/functions/user";
 import {
   dbTableBlueprint,
@@ -33,8 +28,10 @@ import { getPartTagName, getTagSellOrder, PartTagSource } from "@/lib/part-tag";
 import type { TTagSellOrder } from "@/lib/part-tag";
 import logger from "@/logging/logger";
 import { LogMessages } from "@/logging/types";
+import { BLUEPRINT_FILE_MISSING_MESSAGE } from "@/messages/blueprint";
 import {
   PART_IN_ACTIVE_SETS_ERROR_MESSAGE,
+  PART_NOT_DELETED_MESSAGE,
   PART_NOT_FOUND_MESSAGE,
   PART_SET_HOLDS_DELETED_PARTS_ERROR_MESSAGE,
   TAG_DELIVERY_NOTE_LINE_NOT_FOUND_MESSAGE,
@@ -51,9 +48,9 @@ import { tagPrintIdSchema } from "@/schemas/printer";
 import { sanitizePath } from "@/schemas/utils";
 import { router, adminProcedure, procedure } from "@/trpc";
 import { createBlueprint } from "@/trpc/blueprint";
-import type { BaseCoating } from "@/types/coating";
-import type { BasePart } from "@/types/part";
-import type { BasePartReference } from "@/types/part-reference";
+
+// The Artículo of a Referencia and its tratamiento, which a tag states
+const WITH_TAG_PART = { with: { part: { with: { coating: true } } } } as const;
 
 function createPartFolder(part: { id: number; description: string }, createdPaths: Array<string>) {
   const partFolder = path.join(
@@ -81,22 +78,13 @@ export default router({
             if (partData.coatingId !== null) {
               assertCoatingIsNotDeleted(await lockCoating(partData.coatingId, tx));
             }
-            const newPart = (await tx.insert(dbTablePart).values(partData).returning()).at(0);
-            if (!newPart) {
-              throw new TRPCError({ code: "INTERNAL_SERVER_ERROR", message: "Error al crear el Artículo" });
+            for (const linked of [clientId, ...prices.map((price) => price.clientId)]) {
+              await assertNotDeletedLinks({ client: linked }, tx);
             }
-            const newPartReference = (
-              await tx
-                .insert(dbTablePartReference)
-                .values({ clientDescription, clientId, partId: newPart.id, reference })
-                .returning()
-            ).at(0);
-            if (!newPartReference) {
-              throw new TRPCError({
-                code: "INTERNAL_SERVER_ERROR",
-                message: "Error al crear la Referencia del Artículo",
-              });
-            }
+            const [newPart] = await tx.insert(dbTablePart).values(partData).returning();
+            await tx
+              .insert(dbTablePartReference)
+              .values({ clientDescription, clientId, partId: newPart.id, reference });
             for (const materialId of materialIds) {
               await assertMaterialIsActive(materialId, tx);
             }
@@ -176,7 +164,7 @@ export default router({
           if (blueprintWithoutFile !== undefined) {
             throw new TRPCError({
               code: "NOT_FOUND",
-              message: `No se encontró la ruta del archivo para el Plano con ID ${blueprintWithoutFile.id}`,
+              message: BLUEPRINT_FILE_MISSING_MESSAGE(blueprintWithoutFile.id),
             });
           }
           return { item: deletedPart };
@@ -210,7 +198,7 @@ export default router({
           if (!restoredPart) {
             throw new TRPCError({
               code: "NOT_FOUND",
-              message: `Artículo con ID ${input.id} no encontrado o no eliminado`,
+              message: PART_NOT_DELETED_MESSAGE(input.id),
             });
           }
           return { item: restoredPart };
@@ -224,15 +212,24 @@ export default router({
     .input(printTagPartSchema.and(tagPrintIdSchema))
     .mutation(async ({ ctx, input }) => {
       const startedAt = Date.now();
-      let reference: string | undefined;
-      let partReferenceId: number | null;
+      // Null only for a Línea with a Referencia, whose text replaces it
+      let reference: string | null;
+      let partReference;
       // A Línea del Albarán added by hand belongs to no Pedido de venta, so the tag is printed without it
       const sellOrders: Array<TTagSellOrder> = [];
       let tagName: string;
-      let clientId: number | undefined;
+      let clientName: string;
 
       if (input.deliveryNoteLineId !== undefined) {
-        const deliveryNoteLine = await getDeliveryNoteLine({ id: input.deliveryNoteLineId });
+        // One statement, so an Albarán deleted meanwhile leaves no tag half read
+        const deliveryNoteLine = await ctx.db.query.dbTableDeliveryNoteLine.findFirst({
+          where: { id: input.deliveryNoteLineId },
+          with: {
+            deliveryNote: { with: { client: true } },
+            partReference: WITH_TAG_PART,
+            sellOrderLine: { with: { sellOrder: true } },
+          },
+        });
         if (!deliveryNoteLine) {
           throw new TRPCError({
             code: "NOT_FOUND",
@@ -240,18 +237,24 @@ export default router({
           });
         }
 
-        if (deliveryNoteLine.sellOrderLineId !== null) {
-          const sellOrderLine = await getSellOrderLineById(deliveryNoteLine.sellOrderLineId);
-          const sellOrder = sellOrderLine && (await getSellOrderById(sellOrderLine.sellOrderId));
-          if (sellOrder) sellOrders.push(getTagSellOrder(sellOrder, sellOrderLine.requestedDeliveryDate, Infinity));
+        const { sellOrderLine } = deliveryNoteLine;
+        if (sellOrderLine) {
+          sellOrders.push(getTagSellOrder(sellOrderLine.sellOrder, sellOrderLine.requestedDeliveryDate, Infinity));
         }
 
-        clientId = (await getDeliveryNote({ id: deliveryNoteLine.deliveryNoteId }))?.clientId;
+        clientName = deliveryNoteLine.deliveryNote.client.name;
         reference = deliveryNoteLine.description;
-        partReferenceId = deliveryNoteLine.partReferenceId;
+        partReference = deliveryNoteLine.partReference;
         tagName = getPartTagName(PartTagSource.DeliveryNoteLine, deliveryNoteLine.id, input.printId);
       } else {
-        const sellOrderLines = await Promise.all(input.sellOrderLines.map(async ({ id }) => getSellOrderLineById(id)));
+        const sellOrderLines = await Promise.all(
+          input.sellOrderLines.map(async ({ id }) =>
+            ctx.db.query.dbTableSellOrderLine.findFirst({
+              where: { id },
+              with: { partReference: WITH_TAG_PART, sellOrder: { with: { client: true } } },
+            }),
+          ),
+        );
         if (sellOrderLines.some((sellOrderLine) => sellOrderLine === undefined)) {
           throw new TRPCError({
             code: "NOT_FOUND",
@@ -261,41 +264,17 @@ export default router({
         const definedSellOrderLines = sellOrderLines.filter((sellOrderLine) => sellOrderLine !== undefined);
 
         // One tag can only hold a single part, a line without one is printed on its own
-        const partReferenceIds = [
-          ...new Set(definedSellOrderLines.map((sellOrderLine) => sellOrderLine.partReferenceId)),
-        ];
-        const partReferenceById = new Map(
-          await Promise.all(
-            partReferenceIds.map(async (id) => [id, id === null ? null : await getPartReferenceById(id)] as const),
-          ),
-        );
-        const partIds = new Set(
-          [...partReferenceById.values()].map((found) => (found === null ? null : found?.partId)),
-        );
-        if (partIds.size !== 1 || (partIds.has(null) && definedSellOrderLines.length > 1)) {
+        const partIds = new Set(definedSellOrderLines.map((sellOrderLine) => sellOrderLine.partReference?.partId));
+        if (partIds.size !== 1 || (partIds.has(undefined) && definedSellOrderLines.length > 1)) {
           throw new TRPCError({
             code: "BAD_REQUEST",
             message: TAG_MIXED_PARTS_ERROR_MESSAGE,
           });
         }
 
-        const sellOrderIds = [...new Set(definedSellOrderLines.map((sellOrderLine) => sellOrderLine.sellOrderId))];
-        const sellOrderById = new Map(
-          (await Promise.all(sellOrderIds.map(async (id) => getSellOrderById(id))))
-            .filter((sellOrder) => sellOrder !== undefined)
-            .map((sellOrder) => [sellOrder.id, sellOrder]),
-        );
-        if (sellOrderById.size !== sellOrderIds.length) {
-          throw new TRPCError({
-            code: "NOT_FOUND",
-            message: "Pedido de Venta no encontrado",
-          });
-        }
-        const lineSellOrders = definedSellOrderLines.flatMap(
-          (sellOrderLine) => sellOrderById.get(sellOrderLine.sellOrderId) ?? [],
-        );
+        const sellOrderIds = new Set(definedSellOrderLines.map((sellOrderLine) => sellOrderLine.sellOrderId));
         for (const { partQuantity, sellOrders: units } of input.tagGroups) {
-          if (units.some(({ id }) => !sellOrderById.has(id))) {
+          if (units.some(({ id }) => !sellOrderIds.has(id))) {
             throw new TRPCError({ code: "BAD_REQUEST", message: TAG_UNKNOWN_SELL_ORDER_ERROR_MESSAGE });
           }
           if (units.reduce((total, { quantity }) => total + quantity, 0) !== partQuantity) {
@@ -303,77 +282,41 @@ export default router({
           }
         }
         // A box is sent to a single Cliente
-        const clientIds = new Set(lineSellOrders.map((sellOrder) => sellOrder.clientId));
+        const clientIds = new Set(definedSellOrderLines.map((sellOrderLine) => sellOrderLine.sellOrder.clientId));
         if (clientIds.size !== 1) {
           throw new TRPCError({
             code: "BAD_REQUEST",
             message: TAG_MIXED_CLIENTS_ERROR_MESSAGE,
           });
         }
-        [clientId] = clientIds;
 
-        for (const [index, sellOrder] of lineSellOrders.entries()) {
+        for (const [index, sellOrderLine] of definedSellOrderLines.entries()) {
           sellOrders.push({
             ...getTagSellOrder(
-              sellOrder,
-              definedSellOrderLines[index].requestedDeliveryDate,
+              sellOrderLine.sellOrder,
+              sellOrderLine.requestedDeliveryDate,
               input.sellOrderLines[index].quantity,
-              partReferenceById.get(definedSellOrderLines[index].partReferenceId)?.reference,
+              sellOrderLine.partReference?.reference,
             ),
-            sellOrderId: sellOrder.id,
+            sellOrderId: sellOrderLine.sellOrderId,
           });
         }
 
         const [sellOrderLine] = definedSellOrderLines;
-        reference = sellOrderLine.description ?? undefined;
-        partReferenceId = sellOrderLine.partReferenceId;
+        clientName = sellOrderLine.sellOrder.client.name;
+        reference = sellOrderLine.description;
+        partReference = sellOrderLine.partReference;
         tagName = getPartTagName(PartTagSource.SellOrderLine, sellOrderLine.id, input.printId);
       }
-
-      let partReference: BasePartReference | undefined;
-      let part: BasePart | undefined;
-      let coating: BaseCoating | undefined;
-
-      if (partReferenceId !== null) {
-        partReference = await getPartReferenceById(partReferenceId);
-        if (!partReference) {
-          throw new TRPCError({
-            code: "NOT_FOUND",
-            message: "Referencia de pieza no encontrada",
-          });
-        }
-
-        part = await getPartById(partReference.partId);
-        if (part === undefined) {
-          throw new TRPCError({
-            code: "NOT_FOUND",
-            message: "Pieza no encontrada",
-          });
-        }
-
-        if (part.coatingId !== null) {
-          coating = await getCoatingById(part.coatingId);
-        }
-        reference = partReference.reference;
-      }
-
-      if (reference === undefined) {
-        throw new TRPCError({
-          code: "INTERNAL_SERVER_ERROR",
-          message: "No se pudo determinar el artículo para el que generar la etiqueta",
-        });
-      }
-
-      const client = clientId !== undefined ? await getClientById(clientId) : undefined;
 
       const renderStartedAt = Date.now();
       const steps: Array<Record<string, unknown>> = [];
       await printTrace.run(steps, async () =>
         printTagPart({
-          clientName: client?.name,
-          coatingName: coating?.name,
-          partDescription: part?.description,
-          reference,
+          clientName,
+          coatingName: partReference?.part.coating?.name,
+          partDescription: partReference?.part.description,
+          reference: partReference?.reference ?? reference,
           sellOrders,
           labelSize: input.labelSize,
           tagGroups: input.tagGroups,

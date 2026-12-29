@@ -49,7 +49,7 @@ const toLayoutMm = (pageMm: number, scale: number) =>
   `${Math.floor((pageMm / scale) * LAYOUT_MM_PRECISION) / LAYOUT_MM_PRECISION}mm`;
 
 interface TagPartProps {
-  reference?: string;
+  reference?: string | null;
   partDescription?: string;
   coatingName?: string;
 }
@@ -275,7 +275,7 @@ function PartTagTemplate({ clientName, sellOrders, partQuantity, isLast, page, .
 
 // The heading of the tag is the reference or, without it, the description, so one of them is always needed
 export type TTagArticle =
-  | { reference: string; partDescription?: string }
+  | { reference: string | null; partDescription?: string }
   | { reference?: undefined; partDescription: string };
 
 type PrintTagPartProps = TTagArticle &

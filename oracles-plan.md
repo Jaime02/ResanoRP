@@ -260,18 +260,84 @@ Partly done:
 - [x] M10: a rate whose lines all have no price keeps its row, at 0 (decided 2026-12-21). State and history in `money-vat`; `lib/prices.ts` has 0 gaps.
 - [x] I6: a send of a Factura with an unpriced line is refused as BAD_REQUEST and changes nothing (decided 2026-12-21). Law `invoice-sent-unaccounted`, history "sending a Factura that lost a price", with a calibration. The guard's mutants are killed. Left in `trpc/invoice.ts`: the refusal messages (compared by code only), `?.` of line 162, `writes` of line 155, and the NOT_FOUND of a send of a Factura that is not there (no history sends a missing id).
 - [x] Q2: certificate removal on Lote deletion is a law of the material lot oracle (2026-12-20).
-- [ ] C8: `part-oracle.test.ts` (2026-12-22) holds laws approved by Jaime Resano that day: a valid creation saves
+- [x] C8: `part-oracle.test.ts` (2026-12-22) holds laws approved by Jaime Resano that day: a valid creation saves
       what was sent, an edit saves what was sent, a request for an Artículo not there is NOT_FOUND (a deleted one is not
       there, now fixed), a refused creation leaves nothing, deleted Materiales are refused on creation, writes are
-      declared, and a missing tratamiento is named (now fixed). `part.ts` with `db/functions/coating.ts`: 185 gaps of
-      305 mutants. printTag 129, createWithPartReference 15, delete 12, restore 9, copy 7, coating.ts 5, setup 4, update 4. Still to do: close them, and update the catalogue
-      limits.
+      declared, and a missing tratamiento is named (now fixed). Approved 2026-12-23: every refusal's code and message,
+      the Plano files on creation and deletion, the copy without filters and with deleted Artículos, and the file name
+      of a printed tag. `part.ts` with `db/functions/coating.ts` went to 56 gaps (2026-12-23): 2 mutants that stop the
+      module loading, the `coatingId !== null` guard of `printTag` (only saves a query) and 53 timeouts. The gap check
+      cuts a mutant at 10 s, which these database oracles often need more than; a hand sample of them is rejected with
+      no limit. Still open for certain: the timing log of `printTag` has no law, and no oracle reads its `writes`
+      declaration (`audit-router.test.ts` does).
+- [x] `relations-oracle.test.ts` never registered `catalogue-returned-part`, and every law after the second ran with
+      another law's owned files (fixed 2026-12-23). The gap check over `trpc/coating.ts`, `part-component.ts`,
+      `part-material.ts` and `part-price-estimator.ts` then has many gaps (create and update of a Tratamiento and the
+      removal of a Material from an Artículo have no law). Laws approved 2026-12-23, in
+      `catalogue-requests-oracle.test.ts`: an accepted request saves what was sent, a refusal has its code and message.
+      `relations-oracle.test.ts` (was `catalogue-oracle`) is named to sort after the faster files: a mutant has 10 s across its files, in name order.
+
+Decided by Jaime Resano, 2026-12-23: an edit or a deletion of a deleted record is refused as not there, for every model.
+Law `deleted-record-refused` (`deleted-record-oracle.test.ts`); 21 requests accepted it before, now fixed.
+
+The access law (T12) also covers values Postgres cannot store: `loadTableSubset` threw on them, now fixed (2026-12-23).
+`production-totals-oracle` now expects the refusal of a second deletion of a Tratamiento.
+
+Gaps left after 2026-12-23 (`part.ts` judged with a 120 s mutant limit set by hand, the rest with the real 10 s):
+`coating.ts` and `part-material.ts` 0; `part-component.ts` 1 (the advisory lock, the at-once history rejects it);
+`part-price-estimator.ts` 1 (`columns`, only reads more); `table-subset.ts` 13, of them 10 `refuse` calls reported
+`unreached` (false: removing each by hand fails the oracle), an unknown table, a database error (both outside the law),
+and `||` of the unknown table check. `part.ts`: tag timing logs, schema setup errors and `printTag`'s empty `writes`. The
+returned row of a creation and the restore of a deleted Artículo had no law, and now have one: laws `part-creation-returns` and
+`part-restore-accepted`, approved 2026-12-24.
+
+Approved by Jaime Resano, 2026-12-24, and done: every accepted stop or start of a Máquina answers with a value
+(`machine-answers-accepted`), every printed tag logs one line (`part-tag-log`), a receipt that fails at commit leaves
+nothing (`material-lot-failed-save`), a certificate that cannot be removed is logged and does not stop the deletion
+(`material-lot-certificate-removal`), and a database error of a subset request is thrown (`access-database-error-thrown`).
+
+Gap check of 2026-12-24 over `table-subset.ts`, `trpc/part.ts`, `part-component.ts`, `part-price-estimator.ts`,
+`machine.ts`, `treatment.ts`, `material-lot.ts` and `schemas/treatment.ts`, with `MUTANT_LIMIT_MS` of
+`oracle-gaps/plan.mjs` raised to 120 s by hand (at its 10 s these database oracles report about 1000 timeouts). It
+replaces the figures of 2026-12-23 and Q10 below. 20 gaps are left, every other file at 0:
+
+- `table-subset.ts`, 11: 10 `return refuse(...)` reported `unreached` (no test can detect that mutant, as `refuse` always throws; not calling it is caught. TanStack/oracles#468) and
+  the unknown table guard (left out, decided 2026-12-16).
+- `trpc/part.ts`, 2, and `schemas/treatment.ts`, 3: a mutant that stops the schema from loading is a `setup-error`.
+  Report to the framework.
+- `trpc/machine.ts`, 1: the guard of the next Orden only saves a query.
+- `trpc/treatment.ts`, 3: the `where` of the Órdenes read of `send` only saves rows (S6).
+
+The other files of the gap check line in CLAUDE.md were not checked that day: all of them together are 5415 mutants.
+The first 50 already showed gaps in `db/functions/configuration.ts` and `db/functions/delivery-note-line.ts`.
+
+Approved by Jaime Resano, 2026-12-24: a deleted record cannot be newly linked (law `deleted-record-not-linked`,
+`deleted-record-oracle.test.ts`). 20 links accepted it before, now refused by `src/db/functions/deleted.ts`; a record
+that already had the link can still be saved. A Factura of a deleted Cliente is refused too, and so is anything added to a
+deleted Artículo itself: price, stock, Plano, Característica, Material (both decided the same day).
+
+Approved by Jaime Resano, 2026-12-25: the two laws of the Tratamiento requests (an accepted request saves what was sent,
+returns the row and declares its tables; a refused one names its reason and changes nothing) hold for every other request.
+Cliente, Transporte, Forma de pago, Materia prima, Material and Referencia: `maintenance-requests-oracle.test.ts`. To do:
+Albarán, Factura, Pedido, Línea, Orden and the Máquina queue. Found by it: two Materiales without Forma, of the same
+Materia prima and width, were both accepted, as the unique index takes each empty Forma as different. Refused since
+2026-12-25 (decided by Jaime Resano) by a second index, part of the baseline migration.
+Gap check of those six routers: from 105 gaps to 0, after the driver recorded every failure, the histories told deleted
+rows apart, and the guards after an insert that returns its row were removed.
+
+Pedido and Línea: `sales-requests-oracle.test.ts`. Found by it, and decided by Jaime Resano on 2026-12-25: a Línea of a
+deleted Pedido could be edited, deleted and restored, and is now refused. Still to decide: a replaced or deleted file is
+kept under a name with its second, so two in the same second keep only one.
+
+Gap check of 2026-12-24 over every file of the gap line not measured before: 1500 gaps of 5207 mutants (590 unreached,
+414 not-distinguished, 288 setup-error, 279 of them in `db/schema.ts`), and 1428 mutants in code no oracle claims. Many
+are requests no law covers: Cliente, Transporte, Forma de pago, Materia prima, Material, Referencia.
 
 Work not done in app code:
 
 - [x] Q9: the guard of `removeFinishedProductionOrderFromQueues` is live (its mutants are killed). The dead one was the `length === 0` return of `removeProductionOrdersFromMachines`: drizzle writes `inArray([])` as `1 = 0`, so it only skipped two no-op queries. Removed 2026-12-21.
 - [x] R10: a mutant of the tag loop in `src/lib/part-tag.ts` hangs. The real loop ends on NaN (`unallocated` becomes NaN and `unallocated > 0` is false), so no guard is added. A mutant that loops forever synchronously is a known CLI limitation.
-- [ ] Q10: `trpc/machine.ts`, from 123 gaps to 4 (2026-12-22). Still open: the 4. `machine-oracle.test.ts` holds the laws approved by
+- [x] Q10: `trpc/machine.ts`, from 123 gaps to 4 (2026-12-22). Still open: the 4. `machine-oracle.test.ts` holds the laws approved by
       Jaime Resano on 2026-12-21, and on 2026-12-22: an edit or a deletion of a deleted Máquina is refused as NOT_FOUND
       (it was accepted, now fixed), a notes edit saves exactly those notes, and an accepted request returns the row it
       wrote. Left: `return {}` of stop and start (M138, M172), which no law sees, the guard of the next Orden (M134), which
@@ -296,8 +362,8 @@ to 17 (baseline passes, nothing nondeterministic). No law can see them:
 
 - [x] `!newMaterialLot`, `!updatedMaterialLot` and `!newMovement`, with their refusals: deleted 2026-12-21. The row is
       inserted, locked or returned a line before, so no history reaches them.
-- [ ] `saveCertificate` returns its path (line 70) for `removeOnRollback`, and nothing after the save can fail.
-- [ ] `delete` removes the file of a Lote that has a certificate (lines 162-166): `hasCertificate` → true, `force` and
+- [x] `saveCertificate` returns its path (line 70) for `removeOnRollback`, and nothing after the save can fail.
+- [x] `delete` removes the file of a Lote that has a certificate (lines 162-166): `hasCertificate` → true, `force` and
       the log of a failed removal change nothing a request can see.
 
 The gap check keeps an evidence store between runs, and a run with a different `--source` list reads stale evidence:
@@ -305,10 +371,17 @@ files that pass show as unreached and tests as nondeterministic. Run it with `--
 
 Framework:
 
-- [ ] Q8: a `startQueuedProductionOrder` return-value mutant looks invalid. Report it to the framework.
+- [x] Q8: no longer a gap in `trpc/machine.ts` (2026-12-24), nothing to report.
 
 Export (2026-12-21, decided by Jaime Resano): the file matches the old program's `ignore/FACTURAS.txt`, which credits the
 output VAT account for every rate, one that charges no VAT included (amount 0). `files/accounting-export.ts` no longer
 filters those rates; the content law, the amounts and latin1 models and the e2e test follow. Gap check: 0 gaps. A VAT record that
 charges none is written with the rate `2100`, as the old program did (decided 2026-12-22, checked against the whole
 file: it was the only difference).
+
+Approved by Jaime Resano, 2026-12-29: a Cliente saved while its default Transporte or Forma de pago is deleted never ends
+up holding it (law `deleted-record-not-held-at-once`, it failed before the Cliente row was locked), a Pedido file that
+fails as it is written leaves nothing behind (`sales-failed-upload`), and the Artículo router loads with its requests
+(`part-router-loads`).
+
+- [ ] Pending: no oracle claims `src/files/sell-order.ts` (the folder of a Cliente and the path of a Pedido file).

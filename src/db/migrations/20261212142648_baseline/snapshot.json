@@ -936,6 +936,27 @@
       "statementTarget": [
         "index",
         "public",
+        "material",
+        "material_combination_without_shape"
+      ],
+      "writes": [
+        "s|idx|public.material_combination_without_shape",
+        "n|idx|public.material_combination_without_shape",
+        "e|idx|public.material_combination_without_shape",
+        "n|rel|public.material_combination_without_shape"
+      ],
+      "reads": [
+        "n|tbl|public.material",
+        "n|sch|public",
+        "n|col|public.material.width",
+        "n|col|public.material.rawMaterialId"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
         "material_lot",
         "material_lot_materialId_index"
       ],
@@ -6291,6 +6312,33 @@
       ],
       "isUnique": true,
       "where": "\"deletedAt\" IS NULL",
+      "with": "",
+      "method": "btree",
+      "entityType": "indexes"
+    },
+    {
+      "schema": "public",
+      "table": "material",
+      "name": "material_combination_without_shape",
+      "nameExplicit": true,
+      "columns": [
+        {
+          "value": "width",
+          "isExpression": false,
+          "asc": true,
+          "nullsFirst": false,
+          "opclass": null
+        },
+        {
+          "value": "rawMaterialId",
+          "isExpression": false,
+          "asc": true,
+          "nullsFirst": false,
+          "opclass": null
+        }
+      ],
+      "isUnique": true,
+      "where": "\"deletedAt\" IS NULL AND \"shapeId\" IS NULL",
       "with": "",
       "method": "btree",
       "entityType": "indexes"

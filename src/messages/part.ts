@@ -99,5 +99,15 @@ export const TAG_UNKNOWN_SELL_ORDER_ERROR_MESSAGE = "El reparto nombra un Pedido
 export const PART_TAG_GENERATED_MESSAGE = "Etiqueta de Artículo generada";
 export const PART_RETURNED_MESSAGE = (quantity: number) => `Devueltos ${quantity} artículos`;
 export const PART_REFERENCE_TAKEN_MESSAGE = "El Cliente ya tiene una Referencia con ese nombre";
+export const PART_REFERENCE_NOT_FOUND_MESSAGE = (partReferenceId: number) =>
+  `Referencia del Artículo con ID ${partReferenceId} no encontrada`;
+export const PART_REFERENCE_NOT_DELETED_MESSAGE = (partReferenceId: number) =>
+  `Referencia del Artículo con ID ${partReferenceId} no encontrada o no eliminada`;
 export const PART_FEATURE_NAME_TAKEN_MESSAGE = "El Artículo ya tiene una Característica con ese nombre";
 export const PART_NOT_FOUND_MESSAGE = (partId: number) => `Artículo con ID ${partId} no encontrado`;
+export const PART_NOT_DELETED_MESSAGE = (partId: number) => `Artículo con ID ${partId} no encontrado o no eliminado`;
+export const PART_COMPONENT_NOT_FOUND_ERROR_MESSAGE = "El Conjunto no contiene ese Artículo";
+export const PART_MATERIAL_DUPLICATED_ERROR_MESSAGE = "El Artículo ya utiliza ese Material";
+export const PART_MISSING_MESSAGE = (partId: number) => `El Artículo con ID ${partId} no existe`;
+export const PART_MATERIAL_NOT_USED_MESSAGE = (description: string, materialId: number) =>
+  `El Artículo "${description}" no utiliza el Material ${materialId}`;

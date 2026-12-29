@@ -1,9 +1,11 @@
 import { differs, oracleProperty, pass, violation } from "@tanstack/oracles";
 import type { Observation } from "@tanstack/oracles";
+import type { AnyRouter } from "@trpc/server";
+import { getTableName } from "drizzle-orm";
 import fc from "fast-check";
 /*
-This oracle owns what each tag printed by `part.printTag` states, read from the document handed to the PDF renderer, and
-owns the procedure in src/trpc/part.ts.
+This oracle owns what each tag printed by `part.printTag` states, the file it is written to and how a print is refused,
+read from the document and path handed to the PDF renderer, and owns the procedure in src/trpc/part.ts.
 
 ```ts
 part.printTag({ sellOrderLines, tagGroups }) // → one tag per box asked, each with the units typed of each Pedido
@@ -34,8 +36,16 @@ The model lists the units of each box by the line they come from and writes the 
 texts is that of the tag from top to bottom.
 
 Refusals: for every print that mixes Artículos (two lines without one count as mixed) or Clientes, or names a line that
-does not exist, nothing is rendered and the refusal names a fault the print actually has. Decision by Jaime Resano
-(GitHub Jaime02), 2026-12-22.
+does not exist, nothing is rendered and the refusal names a fault the print actually has, as NOT_FOUND for what is not
+there and BAD_REQUEST for a broken rule. Decision by Jaime Resano (GitHub Jaime02), 2026-12-22 and, for the code,
+2026-12-23.
+
+File: every accepted print writes its PDF under the name the screen asks for, built by getPartTagName from the Albarán
+line or the first line of the Pedido and the print id. Decision by Jaime Resano (GitHub Jaime02), 2026-12-23.
+
+Log: every accepted print logs one line with the file name, how long the print and its rendering took, the steps of the
+printing and who printed it. Declared writes: the tables a print changes are among those its procedure declares. Decisions
+by Jaime Resano (GitHub Jaime02), 2026-12-24 and, for the writes, 2026-12-22.
 
 Limits: the layout and sizes are not judged, nor is printing something deleted. An Albarán line is printed for the
 Cliente of its Pedido.
@@ -44,11 +54,22 @@ import type { ReactNode } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { vi } from "vitest";
 
-// The texts of each tag of the last print
+import type { TProcedureMeta } from "@/trpc";
+
+// The texts of each tag of the last print, and the name of its file
 let printed: Array<Array<string>> = [];
+let printedFile: string | null = null;
+// The renderer takes a moment and records it as a step of the print, so the logged times and steps have something to state
+const RENDER_MS = 2;
+const RENDER_STEP = { step: "render" };
 vi.mock("@/files", async (importOriginal) => ({
   ...(await importOriginal<object>()),
-  renderPdf: async ({ document }: { document: Array<ReactNode> }) => {
+  renderPdf: async ({ document, path }: { document: Array<ReactNode>; path: string }) => {
+    printedFile = path.split(/[\\/]/).at(-1)!;
+    const until = Date.now() + RENDER_MS;
+    while (Date.now() < until);
+    const { printTrace } = await import("@/files/printer/common");
+    printTrace.getStore()?.push(RENDER_STEP);
     printed = document.map((tag) =>
       renderToStaticMarkup(tag)
         .replace(/<svg.*?<\/svg>/g, "")
@@ -59,9 +80,14 @@ vi.mock("@/files", async (importOriginal) => ({
   },
 }));
 
-const { db, getCaller, resetDatabase } = await import("./database");
+const { db, getCaller, readTables, resetDatabase } = await import("./database");
+const { appRouter } = await import("@/trpc/app-router");
+const { default: logger } = await import("@/logging/logger");
+const { LogMessages } = await import("@/logging/types");
 const schema = await import("@/db/schema");
 const { formatDate, formatPartUnits } = await import("@/lib/formatters");
+// The screen asks for the file by this name
+const { getPartTagName, PartTagSource } = await import("@/lib/part-tag");
 const { CLIENT_LABEL, COATING_LABEL, PART_LABEL, QUANTITY_LABEL, TOTAL_LABEL } = await import("@/messages/common");
 const { DELIVERY_LABEL, SELL_ORDER_LABEL } = await import("@/messages/sell-order");
 const {
@@ -78,7 +104,14 @@ const DESCRIPTION = "bracket";
 const COATING = "zinc";
 const REFERENCES = ["REF-A", "REF-B"];
 const LOOSE_TEXT = "loose work";
+const PRINT_ID = "00000000-0000-4000-8000-000000000000";
+// The Albarán line printed is the second, so a print that takes just any line shows
+const NOTE_LINE_ID = 2;
 const HEADING_LABEL = `${PART_LABEL}:`;
+const USER = { ip: "10.0.0.9", name: "Warehouse" };
+
+const logged = vi.spyOn(logger, "debug").mockImplementation(() => logger);
+const getPrintingCaller = () => appRouter.createCaller({ cookie: null, db, ip: USER.ip, isAdmin: false });
 
 interface TLine {
   sellOrder: number;
@@ -88,6 +121,8 @@ interface TLine {
 }
 
 interface THistory {
+  // Whether the Artículo has a tratamiento
+  coated: boolean;
   clientReferences: ReadonlyArray<string | null>;
   lines: ReadonlyArray<TLine>;
   // The units of each of the three Pedidos in each box
@@ -99,6 +134,7 @@ interface THistory {
 const getDate = (day: number | null) => (day === null ? null : new Date(Date.UTC(2026, 2, 1 + day, 12)));
 
 const historyArbitrary: fc.Arbitrary<THistory> = fc.record({
+  coated: fc.boolean(),
   clientReferences: fc.tuple(
     fc.constantFrom(null, "PO-1"),
     fc.constantFrom(null, "PO-2"),
@@ -211,7 +247,7 @@ function getContent(history: THistory, units: number, contributions: Array<TCont
     ...(times.length === 0 ? [] : [DELIVERY_LABEL, formatDate(new Date(Math.min(...times)))!]),
     `${CLIENT_LABEL}: ${CLIENT}`,
     HEADING_LABEL,
-    ...(hasReference(history) ? [DESCRIPTION, `${COATING_LABEL}: ${COATING}`] : []),
+    ...(hasReference(history) ? [DESCRIPTION, ...(history.coated ? [`${COATING_LABEL}: ${COATING}`] : [])] : []),
     ...(named.length === 0
       ? [QUANTITY_LABEL, String(units)]
       : [...rows, ...(isMixed ? [TOTAL_LABEL, String(units)] : [])]),
@@ -221,6 +257,7 @@ function getContent(history: THistory, units: number, contributions: Array<TCont
 interface TExpected {
   contents: Array<Array<string>>;
   headings: Array<string>;
+  file: string;
 }
 
 function model(history: THistory): TExpected {
@@ -228,18 +265,25 @@ function model(history: THistory): TExpected {
   return {
     contents: boxes.map(({ units, contributions }) => getContent(history, units, contributions)),
     headings: boxes.map(({ contributions }) => getHeading(history, contributions)),
+    // The first staged line is the one with id 1
+    file: `${
+      history.source === "note" || history.source === "hand"
+        ? getPartTagName(PartTagSource.DeliveryNoteLine, NOTE_LINE_ID, PRINT_ID)
+        : getPartTagName(PartTagSource.SellOrderLine, 1, PRINT_ID)
+    }.pdf`,
   };
 }
 
 // ---- The driver ----
 
-async function createWorld({ clientReferences, lines, source }: THistory) {
+async function createWorld({ coated, clientReferences, lines, source }: THistory) {
   await resetDatabase();
+  await db.insert(schema.dbTableUser).values(USER);
   await db
     .insert(schema.dbTableClient)
     .values({ address: "a", city: "c", legalName: "l", name: CLIENT, postalCode: "0", taxId: "t" });
   await db.insert(schema.dbTableCoating).values({ name: COATING });
-  await db.insert(schema.dbTablePart).values({ coatingId: 1, description: DESCRIPTION });
+  await db.insert(schema.dbTablePart).values({ coatingId: coated ? 1 : null, description: DESCRIPTION });
   await db
     .insert(schema.dbTablePartReference)
     .values(REFERENCES.map((reference) => ({ clientDescription: "x", clientId: 1, partId: 1, reference })));
@@ -261,19 +305,24 @@ async function createWorld({ clientReferences, lines, source }: THistory) {
   await db
     .insert(schema.dbTableDeliveryNote)
     .values({ clientId: 1, createdAt: getDate(0)!, deliveryDate: getDate(0)! });
-  await db.insert(schema.dbTableDeliveryNoteLine).values({
-    deliveryNoteId: 1,
-    description: source === "hand" ? LOOSE_TEXT : "of the Pedido",
-    partReferenceId: source === "note" ? lines[0].reference + 1 : null,
-    quantity: 1,
-    sellOrderLineId: source === "note" ? 1 : null,
-    vatPercentage: 21,
-  });
+  await db.insert(schema.dbTableDeliveryNoteLine).values([
+    { deliveryNoteId: 1, description: "another line", quantity: 1, vatPercentage: 21 },
+    {
+      deliveryNoteId: 1,
+      description: source === "hand" ? LOOSE_TEXT : "of the Pedido",
+      partReferenceId: source === "note" ? lines[0].reference + 1 : null,
+      quantity: 1,
+      sellOrderLineId: source === "note" ? 1 : null,
+      vatPercentage: 21,
+    },
+  ]);
 }
 
 async function driver(history: THistory, observe: (checkpoint: string, value: unknown) => void) {
   await createWorld(history);
   printed = [];
+  printedFile = null;
+  logged.mockClear();
   const { source, boxes } = history;
   const sent = getSent(history);
   const asked = getAsked(history);
@@ -287,16 +336,18 @@ async function driver(history: THistory, observe: (checkpoint: string, value: un
       sellOrders: own.map(({ sellOrder, units }) => ({ id: sellOrder + 1, quantity: units })),
     };
   });
-  const options = { labelSize: null, printId: "00000000-0000-4000-8000-000000000000" };
+  const options = { labelSize: null, printId: PRINT_ID };
   let error: string | null = null;
+  const before = await readTables();
+  const startedAt = Date.now();
   try {
-    await getCaller(false).part.printTag(
+    await getPrintingCaller().part.printTag(
       source === "note" || source === "hand"
         ? {
             ...options,
             // An Albarán line has no split to send
             tagGroups: boxGroups.map(({ partQuantity, tagQuantity }) => ({ partQuantity, tagQuantity })),
-            deliveryNoteLineId: 1,
+            deliveryNoteLineId: NOTE_LINE_ID,
           }
         : {
             ...options,
@@ -309,12 +360,37 @@ async function driver(history: THistory, observe: (checkpoint: string, value: un
   } catch (thrown) {
     error = String(thrown);
   }
-  observe("printed", { error, tags: printed });
+  const tookMs = Date.now() - startedAt;
+  const after = await readTables();
+  // The type of appRouter nests the routers, but at runtime every procedure is in one record, by its full path
+  const procedures = (appRouter as AnyRouter)._def.procedures as Record<
+    string,
+    { _def: { meta?: Partial<TProcedureMeta> } }
+  >;
+  const declared = procedures["part.printTag"]._def.meta?.writes?.map(getTableName);
+  observe("printed", {
+    error,
+    tags: printed,
+    file: printedFile,
+    logged: (logged.mock.calls as unknown as Array<[string, Record<string, number>]>)
+      .filter(([message]) => message === LogMessages.partTagRendered)
+      .map(([, { elapsedMs, renderElapsedMs, ...rest }]) => {
+        const timed = renderElapsedMs >= RENDER_MS && elapsedMs >= renderElapsedMs && elapsedMs <= tookMs;
+        return { ...rest, timed };
+      }),
+    undeclared:
+      declared === undefined
+        ? ["the procedure declares no tables"]
+        : Object.keys(before).filter((table) => before[table] !== after[table] && !declared.includes(table)),
+  });
 }
 
 interface TPrinted {
   error: string | null;
   tags: Array<Array<string>>;
+  file: string | null;
+  logged: Array<Record<string, unknown>>;
+  undeclared: Array<string>;
 }
 
 const headingOf = (tag: Array<string>) => tag[tag.indexOf(HEADING_LABEL) + 1];
@@ -331,6 +407,7 @@ const line = (sellOrder: number, quantity: number, day: number | null = sellOrde
 const box = (units: Array<number>, tagQuantity = 1) => ({ tagQuantity, units });
 const history = (lines: Array<TLine>, units: Array<number>, overrides: Partial<THistory> = {}): THistory => ({
   boxes: [box(units)],
+  coated: true,
   clientReferences: ["PO-1", "PO-2", "PO-3"],
   lines,
   source: "lines",
@@ -378,6 +455,7 @@ const CASES: Array<{ name: string; history: THistory }> = [
   },
   { name: "two undated lines of one Pedido", history: history([line(0, 5, null), line(0, 5, null)], [10, 0, 0]) },
   { name: "a box asked twice", history: history([line(0, 12)], [], { boxes: [box([4, 0, 0], 2)] }) },
+  { name: "an Artículo without tratamiento", history: history([line(0, 4)], [4, 0, 0], { coated: false }) },
 ];
 
 type TBoxes = ReturnType<typeof getBoxes>;
@@ -441,6 +519,7 @@ const STATES: Record<string, (history: THistory, boxes: TBoxes) => boolean> = {
   "an Albarán line of a Pedido": ({ source }) => source === "note",
   "an Albarán line typed by hand": ({ source }) => source === "hand",
   "a box asked twice": ({ boxes }) => boxes.some(({ tagQuantity }) => tagQuantity > 1),
+  "an Artículo without tratamiento": (built) => !built.coated && hasReference(built),
 };
 
 const histories = {
@@ -464,8 +543,9 @@ const LAWS = [
       "For every accepted print, there is one tag per box asked for, and each states the Cliente, the Artículo's " +
       "description and tratamiento, the box's units, the names and units of the Pedidos in that box (a Pedido without " +
       "client reference is never named), and the earliest requested delivery date among them.",
-    expected: ({ contents }: TExpected) => contents,
-    read: (tags: TPrinted["tags"]) => tags.map(contentOf),
+    authority: "Decision by Jaime Resano (GitHub Jaime02), 2026-12-22: this law.",
+    expected: ({ contents }: TExpected): unknown => contents,
+    read: ({ tags }: TPrinted): unknown => tags.map(contentOf),
     wrong: { from: "10 unidades", to: "11 unidades" },
     history: "a box for each Pedido and one of both",
   },
@@ -474,9 +554,42 @@ const LAWS = [
     statement:
       "For every accepted print, each tag is headed by every client reference among the units of its box, once each, " +
       "or by the line's text when there is none.",
-    expected: ({ headings }: TExpected) => headings,
-    read: (tags: TPrinted["tags"]) => tags.map(headingOf),
+    authority: "Decision by Jaime Resano (GitHub Jaime02), 2026-12-22: this law.",
+    expected: ({ headings }: TExpected): unknown => headings,
+    read: ({ tags }: TPrinted): unknown => tags.map(headingOf),
     wrong: { from: "REF-A, REF-B", to: "REF-A" },
+    history: "two references in one box",
+  },
+  {
+    id: "part-tag-file-name",
+    statement: "For every accepted print, the PDF is written under the name the screen asks for.",
+    authority: "Decision by Jaime Resano (GitHub Jaime02), 2026-12-23: this law.",
+    expected: ({ file }: TExpected): unknown => file,
+    read: ({ file }: TPrinted): unknown => file,
+    wrong: { from: PRINT_ID, to: "another print" },
+    history: "two references in one box",
+  },
+  {
+    id: "part-tag-log",
+    statement:
+      "For every accepted print, one line is logged with its file name, how long the print and its rendering took, the " +
+      "steps of the printing and who printed it.",
+    authority: "Decision by Jaime Resano (GitHub Jaime02), 2026-12-24: this law.",
+    expected: ({ file }: TExpected): unknown => [
+      { tagName: file.replace(/\.pdf$/, ""), steps: [RENDER_STEP], ip: USER.ip, userName: USER.name, timed: true },
+    ],
+    read: ({ logged: lines }: TPrinted): unknown => lines,
+    wrong: { from: USER.name, to: "someone else" },
+    history: "two references in one box",
+  },
+  {
+    id: "part-tag-writes-declared",
+    statement:
+      "For every accepted print, the tables it changes are among those its procedure declares in `meta.writes`.",
+    authority: 'Decision by Jaime Resano (GitHub Jaime02), 2026-12-22: writes are declared. README, "Audit checks".',
+    expected: (): unknown => [],
+    read: ({ undeclared }: TPrinted): unknown => undeclared,
+    wrong: { from: '"undeclared":[]', to: '"undeclared":["client"]' },
     history: "two references in one box",
   },
 ];
@@ -495,7 +608,7 @@ for (const law of LAWS) {
     ],
     law: {
       statement: law.statement,
-      authority: "Decision by Jaime Resano (GitHub Jaime02), 2026-12-22: this law.",
+      authority: law.authority,
       limits:
         "Up to four staged lines of three Pedidos and two references of one Artículo. The layout and printing something " +
         "deleted are not judged, and an Albarán line is printed for the Cliente of its Pedido.",
@@ -505,9 +618,9 @@ for (const law of LAWS) {
     reached,
     driver,
     check: (_history: THistory, observations: ReadonlyArray<Observation>, expected: TExpected) => {
-      const { error, tags } = observations[0].value as TPrinted;
-      if (error !== null) return violation("printed", `the print was refused: ${error}`, law.id);
-      return differs("printed", law.id, law.read(tags), law.expected(expected), "a tag states something else") ?? pass;
+      const seen = observations[0].value as TPrinted;
+      if (seen.error !== null) return violation("printed", `the print was refused: ${seen.error}`, law.id);
+      return differs("printed", law.id, law.read(seen), law.expected(expected), "the print differs") ?? pass;
     },
     calibrations: [
       {
@@ -545,6 +658,8 @@ function getFaults({ lines, missing, split }: TRefusedPrint) {
   ];
 }
 
+const NOT_THERE_MESSAGES = [TAG_DELIVERY_NOTE_LINE_NOT_FOUND_MESSAGE, TAG_SELL_ORDER_LINE_NOT_FOUND_MESSAGE];
+
 async function createRefusedWorld({ lines }: TRefusedPrint) {
   await resetDatabase();
   const client = { address: "a", city: "c", legalName: "l", postalCode: "0", taxId: "t" };
@@ -579,7 +694,7 @@ async function refusedDriver(refused: TRefusedPrint, observe: (checkpoint: strin
   const sent = [...lines.map((_, index) => index + 1), ...(missing === "line" ? [99] : [])];
   const options = {
     labelSize: null,
-    printId: "00000000-0000-4000-8000-000000000000",
+    printId: PRINT_ID,
     tagGroups: [
       {
         partQuantity: 1,
@@ -589,6 +704,7 @@ async function refusedDriver(refused: TRefusedPrint, observe: (checkpoint: strin
     ],
   };
   let error: string | null = null;
+  let errorCode: string | null = null;
   try {
     await getCaller(false).part.printTag(
       missing === "note"
@@ -596,9 +712,9 @@ async function refusedDriver(refused: TRefusedPrint, observe: (checkpoint: strin
         : { ...options, sellOrderLines: sent.map((id) => ({ id, quantity: 1 })) as [{ id: number; quantity: number }] },
     );
   } catch (thrown) {
-    error = (thrown as Error).message;
+    ({ code: errorCode, message: error } = thrown as Error & { code: string });
   }
-  observe("refused", { error, tags: printed });
+  observe("refused", { error, code: errorCode, tags: printed });
 }
 
 const refusedLine = (client = 0, part: number | null = 0) => ({ client, part });
@@ -642,9 +758,10 @@ oracleProperty({
     statement:
       "For every print that mixes Artículos (two lines without one count as mixed) or Clientes, or names a line that " +
       "does not exist, or whose split does not add up to the box's units or names a Pedido not among the lines, nothing " +
-      "is rendered and the refusal names a fault the print actually has.",
-    authority: "Decision by Jaime Resano (GitHub Jaime02), 2026-12-22: this law.",
-    limits: "Up to three lines of two Clientes and two Artículos. The error code is not judged.",
+      "is rendered and the refusal names a fault the print actually has, as NOT_FOUND for what is not there and " +
+      "BAD_REQUEST for a broken rule.",
+    authority: "Decision by Jaime Resano (GitHub Jaime02), 2026-12-22: this law, and 2026-12-23: its code.",
+    limits: "Up to three lines of two Clientes and two Artículos.",
   },
   histories: {
     arbitrary: fc
@@ -667,11 +784,17 @@ oracleProperty({
   reached: (generated: TRefusedPrint) => Object.keys(REFUSED_STATES).filter((name) => REFUSED_STATES[name](generated)),
   driver: refusedDriver,
   check: (_history: TRefusedPrint, observations: ReadonlyArray<Observation>, faults: Array<string>) => {
-    const { error, tags } = observations[0].value as { error: string | null; tags: Array<Array<string>> };
+    const { error, code, tags } = observations[0].value as {
+      error: string | null;
+      code: string | null;
+      tags: Array<Array<string>>;
+    };
     if (tags.length > 0) return violation("refused", "a tag was rendered", "part-tag-refusals");
     if (error === null || !faults.includes(error)) {
       return violation("refused", `refused with ${error}, the faults are ${faults.join(", ")}`, "part-tag-refusals");
     }
+    const owedCode = NOT_THERE_MESSAGES.includes(error) ? "NOT_FOUND" : "BAD_REQUEST";
+    if (code !== owedCode) return violation("refused", `refused as ${code}, not ${owedCode}`, "part-tag-refusals");
     return pass;
   },
   calibrations: [
@@ -680,7 +803,10 @@ oracleProperty({
       law: "part-tag-refusals",
       history: { constructed: "two Clientes" },
       corrupt: (trace: ReadonlyArray<Observation>) =>
-        trace.map((observation) => ({ ...observation, value: { error: TAG_MIXED_PARTS_ERROR_MESSAGE, tags: [] } })),
+        trace.map((observation) => ({
+          ...observation,
+          value: { error: TAG_MIXED_PARTS_ERROR_MESSAGE, code: "BAD_REQUEST", tags: [] },
+        })),
     },
   ],
 });

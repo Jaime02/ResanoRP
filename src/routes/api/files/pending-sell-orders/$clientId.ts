@@ -60,7 +60,7 @@ export const Route = createFileRoute("/api/files/pending-sell-orders/$clientId")
               quantity: line.quantity,
               reference: line.partReference?.reference ?? null,
               requestedDeliveryDate: formatDate(line.requestedDeliveryDate),
-              sellOrderReference: line.sellOrder?.clientReference ?? String(line.sellOrderId),
+              sellOrderReference: line.sellOrder.clientReference ?? String(line.sellOrderId),
               status: statuses.get(line.id)!,
             })),
             withCheckboxes,

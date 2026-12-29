@@ -354,6 +354,7 @@ CREATE INDEX "delivery_note_line_partReferenceId_index" ON "delivery_note_line" 
 CREATE INDEX "invoice_clientId_index" ON "invoice" ("clientId");--> statement-breakpoint
 CREATE UNIQUE INDEX "unique_machine_name_active" ON "machine" (lower("name")) WHERE "deletedAt" IS NULL;--> statement-breakpoint
 CREATE UNIQUE INDEX "material_combination" ON "material" ("width","shapeId","rawMaterialId") WHERE "deletedAt" IS NULL;--> statement-breakpoint
+CREATE UNIQUE INDEX "material_combination_without_shape" ON "material" ("width","rawMaterialId") WHERE "deletedAt" IS NULL AND "shapeId" IS NULL;--> statement-breakpoint
 CREATE INDEX "material_lot_materialId_index" ON "material_lot" ("materialId");--> statement-breakpoint
 CREATE INDEX "material_lot_movement_materialLotId_index" ON "material_lot_movement" ("materialLotId");--> statement-breakpoint
 CREATE INDEX "material_lot_movement_productionOrderId_index" ON "material_lot_movement" ("productionOrderId");--> statement-breakpoint
