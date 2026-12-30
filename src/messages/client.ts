@@ -35,4 +35,8 @@ export const CLIENT_INVOICE_EMAIL_DELETED_CLIENT_MESSAGE =
   "No se pueden añadir correos de facturación a un Cliente eliminado";
 export const CLIENT_PRISMA_ACCOUNT_ERROR_MESSAGE = "Debe empezar por 430 y tener como máximo 9 dígitos";
 export const CLIENT_NAME_TAKEN_MESSAGE = "Existe un Cliente con el mismo nombre";
+export const CLIENT_NOT_FOUND_MESSAGE = (clientId: number) => `Cliente con ID ${clientId} no encontrado`;
+export const CLIENT_NOT_DELETED_MESSAGE = (clientId: number) =>
+  `Cliente con ID ${clientId} no encontrado o no eliminado`;
 export const OPEN_CLIENT_LABEL = "Abrir Cliente";
+export const DELETED_CLIENT_NOT_ASSIGNABLE_MESSAGE = "El Cliente está eliminado";

@@ -1,10 +1,15 @@
 import { TRPCError } from "@trpc/server";
-import { and, eq, isNotNull } from "drizzle-orm";
+import { and, eq, isNotNull, isNull } from "drizzle-orm";
 
 import { hasMaterialStock } from "@/db/functions/material";
 import { RAW_MATERIAL_NAME_CONSTRAINT, dbTableMaterial, dbTableRawMaterial } from "@/db/schema";
 import { handleMutationError } from "@/lib/handlers";
-import { RAW_MATERIAL_NAME_TAKEN_MESSAGE, RAW_MATERIAL_NOT_DELETED_STOCK_MESSAGE } from "@/messages/material";
+import {
+  RAW_MATERIAL_NAME_TAKEN_MESSAGE,
+  RAW_MATERIAL_NOT_DELETED_MESSAGE,
+  RAW_MATERIAL_NOT_DELETED_STOCK_MESSAGE,
+  RAW_MATERIAL_NOT_FOUND_MESSAGE,
+} from "@/messages/material";
 import { requiredIdObjectSchema } from "@/schemas";
 import { createRawMaterialSchema, updateRawMaterialSchema } from "@/schemas/raw-material";
 import { router, adminProcedure } from "@/trpc";
@@ -23,14 +28,7 @@ export default router({
     .mutation(async ({ ctx, input }) =>
       ctx.db.transaction(async (tx) => {
         try {
-          const newRawMaterial = (await tx.insert(dbTableRawMaterial).values(input).returning()).at(0);
-          if (!newRawMaterial) {
-            throw new TRPCError({
-              code: "INTERNAL_SERVER_ERROR",
-              message: "Error al crear la Materia Prima",
-            });
-          }
-
+          const [newRawMaterial] = await tx.insert(dbTableRawMaterial).values(input).returning();
           return { item: newRawMaterial };
         } catch (error) {
           handleMutationError({ error, uniqueConstraints });
@@ -44,12 +42,16 @@ export default router({
       ctx.db.transaction(async (tx) => {
         try {
           const updatedRawMaterial = (
-            await tx.update(dbTableRawMaterial).set(input).where(eq(dbTableRawMaterial.id, input.id)).returning()
+            await tx
+              .update(dbTableRawMaterial)
+              .set(input)
+              .where(and(eq(dbTableRawMaterial.id, input.id), isNull(dbTableRawMaterial.deletedAt)))
+              .returning()
           ).at(0);
           if (!updatedRawMaterial) {
             throw new TRPCError({
               code: "NOT_FOUND",
-              message: `Materia Prima con ID ${input.id} no encontrada`,
+              message: RAW_MATERIAL_NOT_FOUND_MESSAGE(input.id),
             });
           }
           return { item: updatedRawMaterial };
@@ -68,13 +70,13 @@ export default router({
             await tx
               .update(dbTableRawMaterial)
               .set({ deletedAt: new Date() })
-              .where(eq(dbTableRawMaterial.id, input.id))
+              .where(and(eq(dbTableRawMaterial.id, input.id), isNull(dbTableRawMaterial.deletedAt)))
               .returning()
           ).at(0);
           if (!deletedRawMaterial) {
             throw new TRPCError({
               code: "NOT_FOUND",
-              message: `Materia Prima con ID ${input.id} no encontrada`,
+              message: RAW_MATERIAL_NOT_FOUND_MESSAGE(input.id),
             });
           }
           // Checked after the update, which locks the Materia prima against stock being added meanwhile
@@ -103,7 +105,7 @@ export default router({
           if (!restoredRawMaterial) {
             throw new TRPCError({
               code: "NOT_FOUND",
-              message: `Materia Prima con ID ${input.id} no encontrada o no eliminada`,
+              message: RAW_MATERIAL_NOT_DELETED_MESSAGE(input.id),
             });
           }
           return { item: restoredRawMaterial };

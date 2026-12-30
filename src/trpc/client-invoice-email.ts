@@ -4,7 +4,11 @@ import { eq } from "drizzle-orm";
 import { getClientById } from "@/db/functions/client";
 import { CLIENT_INVOICE_EMAIL_CONSTRAINT, dbTableClientInvoiceEmail } from "@/db/schema";
 import { handleMutationError } from "@/lib/handlers";
-import { CLIENT_INVOICE_EMAIL_DELETED_CLIENT_MESSAGE, CLIENT_INVOICE_EMAIL_TAKEN_MESSAGE } from "@/messages/client";
+import {
+  CLIENT_INVOICE_EMAIL_DELETED_CLIENT_MESSAGE,
+  CLIENT_INVOICE_EMAIL_TAKEN_MESSAGE,
+  CLIENT_NOT_FOUND_MESSAGE,
+} from "@/messages/client";
 import { requiredIdObjectSchema } from "@/schemas";
 import { createClientInvoiceEmailSchema } from "@/schemas/client-invoice-email";
 import { router, adminProcedure } from "@/trpc";
@@ -27,7 +31,7 @@ export default router({
           if (!client) {
             throw new TRPCError({
               code: "NOT_FOUND",
-              message: `Cliente con ID ${input.clientId} no encontrado`,
+              message: CLIENT_NOT_FOUND_MESSAGE(input.clientId),
             });
           }
           if (client.deletedAt !== null) {

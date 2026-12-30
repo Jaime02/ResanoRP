@@ -1,9 +1,14 @@
 import { TRPCError } from "@trpc/server";
-import { and, eq, isNotNull } from "drizzle-orm";
+import { and, eq, isNotNull, isNull } from "drizzle-orm";
 
+import { assertNotDeletedLinks } from "@/db/functions/deleted";
 import { PART_REFERENCE_CONSTRAINT, dbTablePartReference } from "@/db/schema";
 import { handleMutationError } from "@/lib/handlers";
-import { PART_REFERENCE_TAKEN_MESSAGE } from "@/messages/part";
+import {
+  PART_REFERENCE_NOT_DELETED_MESSAGE,
+  PART_REFERENCE_NOT_FOUND_MESSAGE,
+  PART_REFERENCE_TAKEN_MESSAGE,
+} from "@/messages/part";
 import { requiredIdObjectSchema } from "@/schemas";
 import { createPartReferenceSchema, updatePartReferenceSchema } from "@/schemas/part-reference";
 import { router, adminProcedure } from "@/trpc";
@@ -22,13 +27,8 @@ export default router({
     .mutation(async ({ ctx, input }) =>
       ctx.db.transaction(async (tx) => {
         try {
-          const newPartReference = (await tx.insert(dbTablePartReference).values(input).returning()).at(0);
-          if (!newPartReference) {
-            throw new TRPCError({
-              code: "INTERNAL_SERVER_ERROR",
-              message: "Error al crear la Referencia del Artículo",
-            });
-          }
+          await assertNotDeletedLinks({ client: input.clientId, part: input.partId }, tx);
+          const [newPartReference] = await tx.insert(dbTablePartReference).values(input).returning();
           return { item: newPartReference };
         } catch (error) {
           handleMutationError({ error, uniqueConstraints });
@@ -41,13 +41,21 @@ export default router({
     .mutation(async ({ ctx, input }) =>
       ctx.db.transaction(async (tx) => {
         try {
+          const previousPartReference = (
+            await tx.select().from(dbTablePartReference).where(eq(dbTablePartReference.id, input.id))
+          ).at(0);
+          await assertNotDeletedLinks({ client: input.clientId }, tx, { client: previousPartReference?.clientId });
           const updatedPartReference = (
-            await tx.update(dbTablePartReference).set(input).where(eq(dbTablePartReference.id, input.id)).returning()
+            await tx
+              .update(dbTablePartReference)
+              .set(input)
+              .where(and(eq(dbTablePartReference.id, input.id), isNull(dbTablePartReference.deletedAt)))
+              .returning()
           ).at(0);
           if (!updatedPartReference) {
             throw new TRPCError({
               code: "NOT_FOUND",
-              message: `Referencia del Artículo con ID ${input.id} no encontrada`,
+              message: PART_REFERENCE_NOT_FOUND_MESSAGE(input.id),
             });
           }
           return { item: updatedPartReference };
@@ -66,13 +74,13 @@ export default router({
             await tx
               .update(dbTablePartReference)
               .set({ deletedAt: new Date() })
-              .where(eq(dbTablePartReference.id, input.id))
+              .where(and(eq(dbTablePartReference.id, input.id), isNull(dbTablePartReference.deletedAt)))
               .returning()
           ).at(0);
           if (!deletedPartReference) {
             throw new TRPCError({
               code: "NOT_FOUND",
-              message: `Referencia del Artículo con ID ${input.id} no encontrada`,
+              message: PART_REFERENCE_NOT_FOUND_MESSAGE(input.id),
             });
           }
           return { item: deletedPartReference };
@@ -97,7 +105,7 @@ export default router({
           if (!restoredPartReference) {
             throw new TRPCError({
               code: "NOT_FOUND",
-              message: `Referencia del Artículo con ID ${input.id} no encontrada o no eliminada`,
+              message: PART_REFERENCE_NOT_DELETED_MESSAGE(input.id),
             });
           }
           return { item: restoredPartReference };
