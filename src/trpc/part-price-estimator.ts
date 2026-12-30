@@ -14,7 +14,6 @@ export default router({
           // The saved Material stays when it becomes inactive, so only a newly picked one must be active
           if (input.materialId !== null) {
             const partPriceEstimator = await tx.query.dbTablePartPriceEstimator.findFirst({
-              columns: { materialId: true },
               where: { partId: input.partId },
             });
             if (input.materialId !== partPriceEstimator?.materialId) {

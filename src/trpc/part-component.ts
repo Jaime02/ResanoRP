@@ -9,6 +9,7 @@ import {
   PART_COMPONENT_CYCLE_ERROR_MESSAGE,
   PART_COMPONENT_DELETED_ERROR_MESSAGE,
   PART_COMPONENT_DUPLICATED_ERROR_MESSAGE,
+  PART_COMPONENT_NOT_FOUND_ERROR_MESSAGE,
   PART_COMPONENT_SELF_ERROR_MESSAGE,
   PART_SET_DELETED_ERROR_MESSAGE,
 } from "@/messages/part";
@@ -76,7 +77,7 @@ export default router({
               .returning()
           ).at(0);
           if (!updatedPartComponent) {
-            throw new TRPCError({ code: "NOT_FOUND", message: "El Conjunto no contiene ese Artículo" });
+            throw new TRPCError({ code: "NOT_FOUND", message: PART_COMPONENT_NOT_FOUND_ERROR_MESSAGE });
           }
           return { item: updatedPartComponent };
         } catch (error) {
@@ -94,7 +95,7 @@ export default router({
             await tx.delete(dbTablePartComponent).where(wherePartComponent(input)).returning()
           ).at(0);
           if (!deletedPartComponent) {
-            throw new TRPCError({ code: "NOT_FOUND", message: "El Conjunto no contiene ese Artículo" });
+            throw new TRPCError({ code: "NOT_FOUND", message: PART_COMPONENT_NOT_FOUND_ERROR_MESSAGE });
           }
           return { item: deletedPartComponent };
         } catch (error) {

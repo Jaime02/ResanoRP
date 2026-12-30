@@ -16,3 +16,5 @@ export const BLUEPRINT_LABEL = "Plano";
 export const BLUEPRINT_FILE_NAME_TAKEN_MESSAGE = (fileName: string) =>
   `El Artículo ya tiene un Plano llamado ${fileName}`;
 export const PRINT_BLUEPRINT_LABEL = "Imprimir Plano";
+export const BLUEPRINT_FILE_MISSING_MESSAGE = (blueprintId: number) =>
+  `No se encontró la ruta del archivo para el Plano con ID ${blueprintId}`;
