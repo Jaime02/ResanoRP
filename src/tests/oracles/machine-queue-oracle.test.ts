@@ -26,9 +26,10 @@ after the other, in either order, a refused request leaves nothing behind, and n
 than a refusal.
 
 The model is a step function over two Máquinas, three Órdenes, three Líneas and two Pedidos, with its own reading of
-pending, finished and deleted. Sequences of calls are generated, and two scripted ones enter every state. For requests
-at once, the driver pauses the first one before each of its SQL statements in turn, runs the second until it ends or
-waits for a lock, and releases the first, with each request going first.
+pending, finished and deleted. The Líneas of a deleted Pedido are frozen: deleting or restoring one changes nothing
+(decided by Jaime Resano (GitHub Jaime02), 2026-12-29). Sequences of calls are generated, and scripted ones enter every
+state. For requests at once, the driver pauses the first one before each of its SQL statements in turn, runs the second
+until it ends or waits for a lock, and releases the first, with each request going first.
 
 Order: for every request, the queues keep their order, except that an Orden moved to the start, started, or started as the
 next one of a stop goes first (decided by Jaime Resano (GitHub Jaime02), 2026-12-21), the newest enqueued goes last,
@@ -138,7 +139,7 @@ function isFinished(orders: Array<TOrder>, state: TState, order: number) {
 }
 
 interface TStep {
-  // Null for the deletions and restores this model never refuses
+  // Null for the deletions and restores this model does not refuse
   accepted: boolean | null;
   state: TState;
 }
@@ -215,6 +216,8 @@ function step(orders: Array<TOrder>, before: TState, { kind, machine, id, produc
     }
     case "deleteLine":
     case "restoreLine": {
+      // Decision by Jaime Resano (GitHub Jaime02), 2026-12-29: the Líneas of a deleted Pedido are frozen
+      if (state.sellOrders[LINE_SELL_ORDERS[id]]) return answer(false);
       state.lines[id] = kind === "deleteLine";
       break;
     }
@@ -376,7 +379,21 @@ const MOVES: Array<TAction> = [
   act("first", 1, 2),
 ];
 
+// One Línea is deleted before its Pedido and stays so, the other is live and cannot be deleted while the Pedido is
+const FROZEN: Array<TAction> = [
+  act("deleteLine", 0, 0),
+  act("deleteSellOrder", 0, 0),
+  act("restoreLine", 0, 0),
+  act("deleteLine", 0, 1),
+  act("restoreSellOrder", 0, 0),
+  act("enqueue", 0, 1),
+  act("enqueue", 0, 0),
+  act("start", 0, 0),
+  act("stop", 0, 0, 1),
+];
+
 const WORKING = "a sequence of queueing, starts and stops";
+const FREEZING = "a sequence that changes the Líneas of a deleted Pedido";
 const MOVING = "a sequence of moves and starts";
 const DELETING = "a sequence of deletions and restores";
 
@@ -395,6 +412,7 @@ const REQUEUED = "an Orden queued again after a restore";
 const REFUSED_FINISHED = "an enqueue of a finished Orden";
 const REFUSED_DELETED = "an enqueue of a deleted Orden";
 const THIRD = "a third Orden in a queue";
+const FROZEN_LINE = "a restore of a Línea of a deleted Pedido";
 const MOVED = "an Orden moved to the start from behind";
 const STARTED_FROM_BEHIND = "an Orden started from behind another";
 const NEXT_FROM_BEHIND = "a next Orden started from behind another";
@@ -433,6 +451,7 @@ function getStates({ orders, actions }: THistory): Set<string> {
       if (kind === "deleteMachine" && target.queue.length > 0) states.add(DELETED_MACHINE);
       for (const each of before.machines) for (const order of each.queue) restored.add(order);
     }
+    if (kind === "restoreLine" && accepted === false) states.add(FROZEN_LINE);
     if (kind === "enqueue") {
       if (accepted === true && restored.has(id)) states.add(REQUEUED);
       if (accepted === true && state.machines[machine].queue.length > 2) states.add(THIRD);
@@ -458,6 +477,7 @@ const ALL_STATES = [
   REQUEUED,
   REFUSED_FINISHED,
   REFUSED_DELETED,
+  FROZEN_LINE,
   THIRD,
   MOVED,
   STARTED_FROM_BEHIND,
@@ -486,6 +506,11 @@ const sequences = (states: Array<string>) => ({
       name: MOVING,
       enters: states.filter((state) => getStates({ orders: ORDERS, actions: MOVES }).has(state)),
       build: (): THistory => ({ orders: ORDERS, actions: MOVES }),
+    },
+    {
+      name: FREEZING,
+      enters: states.filter((state) => getStates({ orders: ORDERS, actions: FROZEN }).has(state)),
+      build: (): THistory => ({ orders: ORDERS, actions: FROZEN }),
     },
   ],
 });
@@ -839,7 +864,7 @@ oracleProperty({
     limits: "The queue is read by the screen's sort, newest first, and the screen itself is not run.",
   },
   owns: ["src/trpc/machine-production-order-queue.ts", "src/db/functions/machine.ts#getMachineById"],
-  histories: sequences([REFUSED_FINISHED, REFUSED_DELETED, THIRD]),
+  histories: sequences([REFUSED_FINISHED, REFUSED_DELETED, FROZEN_LINE, THIRD]),
   model: () => undefined,
   reached: getStates,
   driver: driving(attempt),
