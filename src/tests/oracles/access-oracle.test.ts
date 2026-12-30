@@ -135,6 +135,8 @@ const NULLABLE_KEYS: Partial<Record<TTable, Array<string>>> = { client: ["defaul
 // A NUL and a lone surrogate are values no Postgres text holds
 const TEXT_VALUES = ["ES", "FR", "x", "😀x", "İstanbul", "Café", "a_b", "%", "", "a\u0000", "\uD800"];
 const PATTERNS = ["%_x%", "_x", "%_%", "%__%", "%_ _%", "%_stanbul%", "%__stanbul%", "%e%", "_", "%", "%é%", "İ%"];
+// JavaScript lowercases the Σ that ends a word to ς and Postgres to σ
+const SEARCHES = ["x", "e", "cafe", "CAFÉ", "ISTANBUL", "σ", "ς", "", "a\u0000", "\uD800"];
 // The integers of Postgres, and numbers its integer columns do not hold
 const MIN_INTEGER = -(2 ** 31);
 const MAX_INTEGER = 2 ** 31 - 1;
@@ -297,7 +299,8 @@ const isStorable = (type: TColumnType, value: unknown) =>
 
 // Whether Postgres returns exactly the rows the filter keeps, so that null would be a wrong answer. A comparison is only
 // translated where Postgres and TanStack DB compare the same values the same way: equality of text, integers and
-// booleans, order of integers and timestamps, ILIKE of an ASCII pattern on text, and membership of keys up to the limit
+// booleans, order of integers and timestamps, ILIKE of an ASCII pattern on text, accentContains of a text that is ASCII
+// without its accents, and membership of keys up to the limit
 function translatesExactly({ isAdmin, request }: TCall): boolean {
   const { table, where, orderBy, cursor } = request;
   if (!isAdmin && ADMIN_ONLY_TABLES.includes(table)) return true;
@@ -359,6 +362,18 @@ function translatesExactly({ isAdmin, request }: TCall): boolean {
           pair.operand.type === "val" &&
           typeof pair.operand.value === "string" &&
           ASCII_PATTERN.test(pair.operand.value)
+        );
+      }
+      case "accentContains": {
+        const pair = operandsOf(node.args);
+        if (pair === undefined) return false;
+        if (isNullValue(pair.operand)) return true;
+        return (
+          !pair.reversed &&
+          pair.type === "text" &&
+          pair.operand.type === "val" &&
+          typeof pair.operand.value === "string" &&
+          ASCII_PATTERN.test(pair.operand.value.normalize("NFD").replace(/\p{M}/gu, ""))
         );
       }
       case "gt":
@@ -451,7 +466,7 @@ async function createSubsetWorld() {
   await db.execute(sql`UPDATE delivery_note SET "deliveryDate" = '2026-05-01 10:00:00.123456+00' WHERE id = 1`);
   await db.insert(schema.dbTablePrinter).values([
     { address: "10.0.0.1", name: "Etiquetas", password: "x", forTags: true },
-    { address: "10.0.0.2", name: "Oficina", password: null, forTags: false },
+    { address: "10.0.0.2", name: "ΟΔΟΣ", password: null, forTags: false },
   ]);
   await db.insert(schema.dbTableAuditLog).values({
     ip: "10.0.0.9",
@@ -521,6 +536,8 @@ function leafFor(column: string, type: TColumnType): fc.Arbitrary<TExpression> {
       func("in", fc.tuple(ref, listArb([...TEXT_VALUES, 1, undefined]))),
       func("ilike", fc.tuple(ref, valueArb([...PATTERNS, null, 1, undefined]))),
       func("ilike", fc.tuple(valueArb(PATTERNS), ref)),
+      func("accentContains", fc.tuple(ref, valueArb([...SEARCHES, null, 1, undefined]))),
+      func("accentContains", fc.tuple(valueArb(SEARCHES), ref)),
       func("lower", fc.tuple(ref)),
       ...orderings(ref, valueArb([...TEXT_VALUES, null, undefined])),
       isNull,
@@ -536,6 +553,7 @@ function leafFor(column: string, type: TColumnType): fc.Arbitrary<TExpression> {
       func("in", fc.tuple(ref, listArb([1, 2, 3, null, "x", undefined, ...UNSTORABLE_NUMBERS]))),
       func("in", fc.tuple(ref, keyListArb)),
       func("ilike", fc.tuple(ref, valueArb(["1"]))),
+      func("accentContains", fc.tuple(ref, valueArb(["1"]))),
       ...orderings(ref, valueArb([1, 2, ROW_LIMIT, MAX_INTEGER, null, "x", undefined, ...UNSTORABLE_NUMBERS])),
       ...orderings(valueArb([1, 2]), ref),
       isNull,
@@ -704,6 +722,7 @@ const SUBSET_STATES: Array<[string, (call: TCall) => boolean]> = [
       request.table === "delivery_note" &&
       someNode(request, (node) => node.type === "date" && node.value === MICROSECOND_DATE),
   ],
+  ["an accent filter", ({ request }) => someNode(request, (node) => isFunc(node, "accentContains"))],
   ["an unfiltered request", ({ request }) => request.where === undefined],
   ["a plain equality", (call) => isPlainEquality(call)],
   [
@@ -871,6 +890,22 @@ const SUBSET_CONSTRUCTED = [
     enters: ["a timestamp at microseconds"],
     build: (): Array<TCall> => [
       subsetCall("delivery_note", fn("gt", ref("deliveryDate"), { type: "date", value: MICROSECOND_DATE })),
+    ],
+  },
+  {
+    name: "accent filters",
+    enters: ["an accent filter"],
+    build: (): Array<TCall> => [
+      subsetCall("client", fn("accentContains", ref("name"), val("cafe"))),
+      subsetCall("client", fn("not", fn("accentContains", ref("name"), val("CAFÉ")))),
+      subsetCall("client", fn("accentContains", ref("name"), val(null))),
+      subsetCall("client", fn("not", fn("accentContains", ref("name"), val(undefined)))),
+      subsetCall("client", fn("accentContains", ref("name"), val(1))),
+      subsetCall("client", fn("accentContains", val("e"), ref("name"))),
+      subsetCall("client", fn("accentContains", ref("id"), val("1"))),
+      subsetCall("client", fn("accentContains", ref("name"), val("a\u0000"))),
+      subsetCall("printer", fn("accentContains", ref("name"), val("σ")), {}, false),
+      subsetCall("printer", fn("not", fn("accentContains", ref("name"), val("ς"))), {}, false),
     ],
   },
   {

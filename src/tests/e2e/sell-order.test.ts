@@ -1559,14 +1559,12 @@ test("filter the sell orders by client name ignoring accents", async ({ page, db
 
   await test.step("the accented letters are found by their plain letters, in any case", async () => {
     for (const filter of ["Simon", "GASPAR", "Zofia"]) {
+      // Hidden first, so that the row found again is this filter's
+      await inputFilterClientName.fill(mockClients[0].name);
+      await expect(getTableRowByTestId(tableSellOrder, sellOrder.id)).not.toBeVisible();
       await inputFilterClientName.fill(filter);
       await expect(getTableRowByTestId(tableSellOrder, sellOrder.id)).toBeVisible();
     }
-  });
-
-  await test.step("the name of another client hides it", async () => {
-    await inputFilterClientName.fill(mockClients[0].name);
-    await expect(getTableRowByTestId(tableSellOrder, sellOrder.id)).not.toBeVisible();
   });
 });
 

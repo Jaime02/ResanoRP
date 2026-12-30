@@ -412,9 +412,11 @@ table, and from then on every subset is answered from memory.
   The query then waits for PowerSync. An extra row is as wrong as a missing one, since a `not` turns one into the other.
 - `accentContains` (added to TanStack DB by `patches/`) is the accent insensitive contains of a text filter. Its
   JavaScript evaluator is `includesIgnoringAccents`, and `loadTableSubset` translates it to
-  `strpos(lower(regexp_replace(normalize(…, NFD), COMBINING_MARKS, '', 'g')), …) > 0`, which keeps the same rows: the
-  marks are every `\p{M}` (`src/lib/combining-marks.ts`), and `normalize` needs PostgreSQL 13 or later. Checked on 4,000
-  random name pairs with marks and astral letters: no difference. On the benchmark data (13,022 Pedidos) the vowel-only
+  `strpos(lower(regexp_replace(normalize(…, NFD), COMBINING_MARKS, '', 'g')), …) > 0`, where the marks are every `\p{M}`
+  (`src/lib/combining-marks.ts`) and `normalize` needs PostgreSQL 13 or later. It is only translated for a search that is
+  ASCII once its accents are off: past ASCII the two lowercase some letters differently (the Σ that ends a word, and on
+  Windows also ẞ). Compared over every code point on PostgreSQL 16, on Linux and with the production Windows binaries
+  and `initdb` flags: no code point differs in or out of ASCII. On the benchmark data (13,022 Pedidos) the vowel-only
   `ilike` of master let `er` through 4,468 Pedidos for 12 real matches, and the every-letter `ilike` let all 13,022
   through, which is why it is not used.
 - `ilike` is translated to `ILIKE … ESCAPE ''` only on a text column with a printable ASCII pattern, which the accent

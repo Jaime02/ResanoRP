@@ -89,7 +89,7 @@ index 25271e41628263171938f14687c464fa0b3011d3..9d833190211f020acd8297ba6202effd
 +		const value = valueEvaluator(data);
 +		const search = searchEvaluator(data);
 +		if (isUnknown(value) || isUnknown(search)) return null;
-+		return removeAccentMarks(value).toLowerCase().includes(removeAccentMarks(search).toLowerCase());
++		return typeof value === `string` && typeof search === `string` && removeAccentMarks(value).toLowerCase().includes(removeAccentMarks(search).toLowerCase());
 +	};
 +}
  var builtInFuncCompilers = {
@@ -206,7 +206,7 @@ index 9ac7d9056221becca1aacfa883de447a50cd2f15..e562dd43ccd34cd4001b5efe375bacb7
 +		const value = valueEvaluator(data);
 +		const search = searchEvaluator(data);
 +		if (isUnknown(value) || isUnknown(search)) return null;
-+		return removeAccentMarks(value).toLowerCase().includes(removeAccentMarks(search).toLowerCase());
++		return typeof value === `string` && typeof search === `string` && removeAccentMarks(value).toLowerCase().includes(removeAccentMarks(search).toLowerCase());
 +	};
 +}
  var builtInFuncCompilers = {

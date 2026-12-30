@@ -7,6 +7,7 @@ import db from "@/db";
 import * as dbSchema from "@/db/schema";
 import { COMBINING_MARKS } from "@/lib/combining-marks";
 import type { TPlainExpression, TSubsetRequest } from "@/lib/table-subset-fns";
+import { removeAccents } from "@/lib/utils";
 
 // A join over many rows looks up the rows of the next table by their keys, and then the ones of the table after it, one
 // request after another. Past this many keys that chain took longer than waiting for PowerSync, which brings them anyway
@@ -51,7 +52,8 @@ const isOrderedValue = (column: PgColumn, value: unknown) =>
 const columnAsJavaScriptSql = (column: PgColumn) =>
   sql`replace(regexp_replace(${column}, ${"[\\U00010000-\\U0010FFFF]"}, ${"§§"}, 'g'), ${"İ"}, ${"İ".toLowerCase()})`;
 
-// The same as removeAccents and toLowerCase in JavaScript, which accentContains compares with
+// The same as removeAccents and toLowerCase in JavaScript, which accentContains compares with, for an ASCII search: past
+// ASCII the two lowercase some letters differently, such as the Σ that ends a word
 const withoutAccents = (text: SQL) =>
   sql`lower(regexp_replace(normalize(${text}, ${sql.raw("NFD")}), ${COMBINING_MARKS}, '', 'g'))`;
 
@@ -137,7 +139,12 @@ export async function loadTableSubset(request: TSubsetRequest, isAdmin: boolean,
     if (name === "accentContains") {
       const { column, reversed, value } = operands(args);
       if (value === null || value === undefined) return sql`NULL`;
-      if (reversed || column.columnType !== "PgText" || typeof value !== "string") {
+      if (
+        reversed ||
+        column.columnType !== "PgText" ||
+        typeof value !== "string" ||
+        !ASCII_PATTERN.test(removeAccents(value))
+      ) {
         return refuse(`accentContains on ${column.columnType}`);
       }
       return sql`(strpos(${withoutAccents(sql`${column}`)}, ${withoutAccents(sql`${value}`)}) > 0)`;
