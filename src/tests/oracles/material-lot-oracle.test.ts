@@ -41,7 +41,9 @@ message of a reason that applies, whichever of several the server names first. D
 tables it changes are among those its procedure declares in `meta.writes`. Outside the schema: a receipt or an edit of a
 quantity of zero or less, and a use of 0 without an Orden, are refused as a bad request. Certificate files: a Lote
 received or edited with a certificate has a file with those bytes, deleting the Lote removes it, and any other request,
-refused ones included, leaves the files as they were.
+refused ones included, leaves the files as they were. Failed saves: a receipt whose transaction fails at commit leaves
+no Lote and no certificate file. Certificate removal: a certificate that cannot be removed does not stop the deletion of
+its Lote and is logged, and a deletion that goes well logs no error.
 
 Each law is a relation between the rows before and after a request, so it holds whatever the server answers where the law
 leaves it free. The histories send every request with any quantity, the whole stock included, name Lotes, Órdenes and
@@ -62,8 +64,9 @@ import { differs, oracleProperty, pass, violation } from "@tanstack/oracles";
 import type { Observation } from "@tanstack/oracles";
 import { TRPCError } from "@trpc/server";
 import type { AnyRouter } from "@trpc/server";
-import { asc, eq, getTableName } from "drizzle-orm";
+import { asc, eq, getTableName, sql } from "drizzle-orm";
 import fc from "fast-check";
+import { vi } from "vitest";
 
 import type { TProcedureMeta } from "@/trpc";
 import { MaterialLotUnit } from "@/types/material-lot";
@@ -86,6 +89,10 @@ const { INACTIVE_MATERIAL_DELETED_MESSAGE, INACTIVE_RAW_MATERIAL_DELETED_MESSAGE
   await import("@/messages/material");
 const { PRODUCTION_ORDER_NOT_FOUND_MESSAGE } = await import("@/messages/production-order");
 const { appRouter } = await import("@/trpc/app-router");
+const { default: logger } = await import("@/logging/logger");
+const { LogMessages } = await import("@/logging/types");
+
+const loggedErrors = vi.spyOn(logger, "error").mockImplementation(() => logger);
 
 const UNITS = [MaterialLotUnit.Bar, MaterialLotUnit.Package];
 // Material n is of Materia prima n, and these are the Materiales of each Artículo
@@ -809,9 +816,14 @@ function certificateFiles({ request, accepted, returned, sent, before, state }: 
       (first, second) => first.lot - second.lot,
     );
   }
-  return isDeepStrictEqual(state.files, expected)
-    ? null
-    : `the files are ${JSON.stringify(state.files)}, not ${JSON.stringify(expected)}`;
+  if (!isDeepStrictEqual(state.files, expected)) {
+    return `the files are ${JSON.stringify(state.files)}, not ${JSON.stringify(expected)}`;
+  }
+  // The screen offers the file of a Lote only when the Lote says it has one
+  const hidden = state.lots.find(
+    ({ id, certificate }) => certificate !== (state.files.find((file) => file.lot === id)?.text ?? null),
+  );
+  return hidden === undefined ? null : `Lote ${hidden.id} does not say it has its certificate file`;
 }
 
 // ---- The histories ----
@@ -1810,6 +1822,119 @@ oracleProperty({
       law: AT_ONCE_LAW,
       history: { enumerated: AT_ONCE.indexOf(UNIT_CHANGE) },
       corrupt: (trace: ReadonlyArray<Observation>) => [{ ...trace[0], value: [false] }],
+    },
+  ],
+});
+
+// ---- A receipt that fails at commit ----
+
+// A deferred trigger fails the transaction after every statement of the request has run
+async function failAtCommit(run: () => Promise<unknown>) {
+  const table = sql.identifier(getTableName(schema.dbTableMaterialLot));
+  await db.execute(
+    sql`CREATE OR REPLACE FUNCTION fail_commit() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN RAISE 'commit fault'; END $$`,
+  );
+  await db.execute(
+    sql`CREATE CONSTRAINT TRIGGER fail_commit AFTER INSERT ON ${table} DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION fail_commit()`,
+  );
+  try {
+    return await accepts(run());
+  } finally {
+    await db.execute(sql`DROP TRIGGER fail_commit ON ${table}`);
+  }
+}
+
+const RECEIPTS = ["with a certificate", "without a certificate"] as const;
+const FAILED_SAVE_LAW = "material-lot-failed-save";
+const NOTHING_SAVED = { accepted: false, lots: 0, files: 0 };
+
+oracleProperty({
+  id: FAILED_SAVE_LAW,
+  owns: ["src/trpc/material-lot.ts"],
+  law: {
+    statement: "For every receipt whose transaction fails at commit, no Lote and no certificate file are left.",
+    authority: "Decision by Jaime Resano (GitHub Jaime02), 2026-12-24: this law.",
+    limits: "A receipt only, with one failure at commit.",
+  },
+  histories: [...RECEIPTS],
+  model: () => NOTHING_SAVED,
+  driver: async (name: (typeof RECEIPTS)[number], observe: (checkpoint: string, value: unknown) => void) => {
+    await createWorld();
+    const certificate = name === "with a certificate";
+    let accepted = true;
+    try {
+      accepted = await failAtCommit(async () =>
+        send({ kind: "receive", material: 1, quantity: 3, unit: 0, certificate }, 1),
+      );
+    } catch {
+      accepted = false;
+    }
+    observe(name, { accepted, lots: (await readState()).lots.length, files: readFiles().length });
+  },
+  check: (name: string, [observation]: ReadonlyArray<Observation>, expected: typeof NOTHING_SAVED) =>
+    differs(name, FAILED_SAVE_LAW, observation.value, expected, "the failed receipt left something") ?? pass,
+  calibrations: [
+    {
+      name: "a certificate left behind",
+      law: FAILED_SAVE_LAW,
+      history: { enumerated: 0 },
+      corrupt: (trace: ReadonlyArray<Observation>) => [{ ...trace[0], value: { ...NOTHING_SAVED, files: 1 } }],
+    },
+  ],
+});
+
+// ---- The removal of the certificate of a deleted Lote ----
+
+const REMOVALS = ["a certificate", "no certificate", "a certificate that cannot be removed"] as const;
+type TRemoval = (typeof REMOVALS)[number];
+const STUCK: TRemoval = "a certificate that cannot be removed";
+const REMOVAL_LAW = "material-lot-certificate-removal";
+
+oracleProperty({
+  id: REMOVAL_LAW,
+  owns: ["src/trpc/material-lot.ts"],
+  law: {
+    statement:
+      "For every deletion of a Lote, a certificate that cannot be removed does not stop it and is logged with its file " +
+      "and the error, and a deletion that goes well logs no error.",
+    authority: "Decision by Jaime Resano (GitHub Jaime02), 2026-12-24: this law.",
+    limits: "The removal fails as the path holds a folder; other failures of the disk are not run.",
+  },
+  histories: [...REMOVALS],
+  model: (name: TRemoval) => ({
+    accepted: true,
+    lots: 0,
+    errors: name === STUCK ? [{ message: LogMessages.fileRemoveFailed, file: "1.pdf", failed: true }] : [],
+  }),
+  driver: async (name: TRemoval, observe: (checkpoint: string, value: unknown) => void) => {
+    await createWorld();
+    const certificate = name !== "no certificate";
+    await send({ kind: "receive", material: 1, quantity: 3, unit: 0, certificate }, 1);
+    if (name === STUCK) {
+      fs.rmSync(certificatePath(1));
+      fs.mkdirSync(certificatePath(1));
+    }
+    loggedErrors.mockClear();
+    const accepted = await accepts(send({ kind: "deleteLot", lot: 1 }, 2));
+    const errors = loggedErrors.mock.calls.map((call) => {
+      const [message, details] = call as unknown as [string, { filePath?: string; rmError?: unknown }];
+      return {
+        message,
+        file: details.filePath === undefined ? null : path.basename(details.filePath),
+        failed: details.rmError instanceof Error,
+      };
+    });
+    const lots = await db.query.dbTableMaterialLot.findMany();
+    observe(name, { accepted, lots: lots.length, errors });
+  },
+  check: (name: TRemoval, [observation]: ReadonlyArray<Observation>, expected: unknown) =>
+    differs(name, REMOVAL_LAW, observation.value, expected, "the deletion or its log differs") ?? pass,
+  calibrations: [
+    {
+      name: "a failed removal that is not logged",
+      law: REMOVAL_LAW,
+      history: { enumerated: REMOVALS.indexOf(STUCK) },
+      corrupt: (trace: ReadonlyArray<Observation>) => [{ ...trace[0], value: { accepted: true, lots: 0, errors: [] } }],
     },
   ],
 });

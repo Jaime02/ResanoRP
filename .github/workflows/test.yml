@@ -27,8 +27,6 @@ jobs:
 
       - run: bun install --frozen-lockfile
 
-      - run: bunx playwright install --with-deps chromium
-
       # Created before Docker does, otherwise the bind mounts leave them owned by root
       - run: mkdir -p envs/test/caddy
 
@@ -37,7 +35,11 @@ jobs:
 
       # Runs a bundle, built in development mode, instead of the dev server, which loads every module on each navigation.
       # Playwright reuses this stack instead of starting its own webServer.
-      - run: docker compose -p resanorp-test --project-directory . -f docker/docker-compose.base.yml -f docker/docker-compose.test.yml -f docker/docker-compose.test-production.yml --env-file ./envs/.env.test --profile test up -d --wait
+      # The browser of the tests is installed meanwhile
+      - run: |
+          bunx playwright install --with-deps chromium &
+          docker compose -p resanorp-test --project-directory . -f docker/docker-compose.base.yml -f docker/docker-compose.test.yml -f docker/docker-compose.test-production.yml --env-file ./envs/.env.test --profile test up -d --wait
+          wait $!
 
       - run: bun --env-file=./envs/.env.test ./src/scripts/wait-for-url.ts
 
