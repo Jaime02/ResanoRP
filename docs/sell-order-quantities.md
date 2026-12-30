@@ -31,8 +31,8 @@ the clamp cuts off. Example: order 10, deliver 7, take 3 back, then delete the d
 were taken back than delivered. Summing the changes and clamping leaves 7 pending after the last deletion, with nothing
 delivered. Recomputing gives 10.
 
-`updateSellOrderLinePendingQuantity` is the only writer after an Albarán change. Its callers pass the delivered quantity
-read after their own write.
+`updateSellOrderLinesPendingQuantity` is the only writer after an Albarán change (`updateSellOrderLinePendingQuantity`
+calls it for one Línea). Its callers pass delivered quantities that include their own write.
 
 ## Guards
 
