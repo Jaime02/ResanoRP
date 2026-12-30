@@ -8,6 +8,7 @@ import {
   dbTableSellOrder,
   dbTableTreatmentReception,
 } from "@/db/schema";
+import { PRELOAD_TIMEOUT_MS } from "@/lib/preload-live-queries";
 import {
   BUTTON_DELETE_TEST_ID,
   COMBOBOX_ASSIGN_MACHINE_TEST_ID,
@@ -33,6 +34,8 @@ import {
   getTableTreatmentBatchTestId,
 } from "@/lib/test-ids";
 import { BLUEPRINTS_TITLE } from "@/messages/blueprint";
+import { PARTS_LABEL } from "@/messages/common";
+import { DELIVERY_NOTES_LABEL } from "@/messages/delivery-note";
 import { NO_PARTS_IN_TREATMENT_MESSAGE } from "@/messages/treatment";
 import { mockParts, mockSellOrderLines } from "@/tests/mock-data";
 import {
@@ -41,7 +44,7 @@ import {
   getTableRows,
   getTableSkeletonRows,
 } from "@/tests/utils/components/table";
-import { test } from "@/tests/utils/fixtures";
+import { SERVER_FUNCTIONS_URL, expectFailedRequests, test } from "@/tests/utils/fixtures";
 import { getMockActivePartSetsOfPart } from "@/tests/utils/mock-data-utils";
 import { holdSyncStream } from "@/tests/utils/powersync";
 import { workflowDeletePart } from "@/tests/workflows/part";
@@ -175,5 +178,26 @@ test("the lists count their rows before PowerSync brings their table, and follow
     )!;
     await workflowDeletePart(page, part.id, undefined, { isPageOpen: true });
     await assertTableRowCount(page.getByTestId(TABLE_PART_TEST_ID), activePartCount - 1);
+  });
+});
+
+// Only the count of a list is asked for while its loader runs, and the page does without it
+test("a list opens while the server does not answer", async ({ page }) => {
+  expectFailedRequests();
+  await holdSyncStream(page);
+  await page.goto("/");
+
+  await test.step("with requests that fail", async () => {
+    await page.route(SERVER_FUNCTIONS_URL, async (route) => route.abort());
+    await page.getByRole("link", { name: PARTS_LABEL, exact: true }).click();
+    await expect(page.getByTestId(TABLE_PART_TEST_ID)).toBeVisible();
+  });
+
+  await test.step("with requests that never get a response", async () => {
+    await page.goBack();
+    await page.unroute(SERVER_FUNCTIONS_URL);
+    await page.route(SERVER_FUNCTIONS_URL, () => undefined);
+    await page.getByRole("link", { name: DELIVERY_NOTES_LABEL, exact: true }).click();
+    await expect(page.getByTestId(TABLE_DELIVERY_NOTE_TEST_ID)).toBeVisible({ timeout: 2 * PRELOAD_TIMEOUT_MS });
   });
 });

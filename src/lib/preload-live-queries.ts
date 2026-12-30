@@ -9,7 +9,7 @@ import log from "@/logging/log";
 import { LogMessages, LoggerLevels } from "@/logging/types";
 
 // A slow Postgres subset would otherwise hold back the whole server render
-const PRELOAD_TIMEOUT_MS = 5000;
+export const PRELOAD_TIMEOUT_MS = 5000;
 
 /**
  * The live query a loader preloads, for a hook that may have nothing to query yet. With options it keeps their key and
