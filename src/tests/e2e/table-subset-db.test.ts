@@ -193,6 +193,8 @@ test("the rows a query loads from Postgres before PowerSync brings its table, wi
 
 test("the SQL pattern of an accent-insensitive search keeps a text with a backslash", async () => {
   const text = "PIEZA\\R2";
-  const { rows } = await db.execute(sql`select ${text}::text ilike ${getAccentInsensitiveLikePattern(text)} as "kept"`);
-  expect(rows).toEqual([{ kept: true }]);
+  const result: { rows: Array<{ kept: boolean }> } = await db.execute(
+    sql`select ${text}::text ilike ${getAccentInsensitiveLikePattern(text)} as "kept"`,
+  );
+  expect(result.rows).toEqual([{ kept: true }]);
 });
