@@ -2,9 +2,11 @@ import * as fs from "node:fs";
 import promises from "node:fs/promises";
 import path from "node:path";
 
+import { eq } from "drizzle-orm";
+
 import type { TDatabase } from "@/db";
 import db from "@/db";
-import { getClientById } from "@/db/functions/client";
+import { dbTableClient } from "@/db/schema";
 import { findFolderById } from "@/files/functions";
 import logger from "@/logging/logger";
 import { LogMessages } from "@/logging/types";
@@ -31,18 +33,29 @@ export function createClientFolder(client: { id: number; name: string }) {
   return clientFolder;
 }
 
+// Where an upload goes. Clients inserted outside the app, as the migrated ones, never got their folder from client.create
+export async function createSellOrderPath(
+  { clientId, sellOrderId }: { clientId: number; sellOrderId: number },
+  dbConnection: TDatabase,
+) {
+  let clientFolder = await findFolderById(getSellOrderRootPath(), clientId);
+  if (clientFolder === null) {
+    const [client] = await dbConnection.select().from(dbTableClient).where(eq(dbTableClient.id, clientId));
+    clientFolder = createClientFolder(client);
+  }
+  return path.join(clientFolder, `${sellOrderId}.pdf`);
+}
+
 export async function getSellOrderPath(
   {
     clientId,
     sellOrderId,
     checkIfFileExists = false,
-    createFoldersIfNotExist = false,
     logErrors = true,
   }: {
     clientId?: number;
     sellOrderId: number;
     checkIfFileExists?: boolean;
-    createFoldersIfNotExist?: boolean;
     logErrors?: boolean;
   },
   dbConnection: TDatabase = db,
@@ -63,14 +76,7 @@ export async function getSellOrderPath(
     return null;
   }
 
-  let clientFolder = await findFolderById(sellOrderDir, clientId);
-  if (clientFolder === null && createFoldersIfNotExist) {
-    // Clients inserted outside the app, as the migrated ones, never got their folder from client.create
-    const client = await getClientById(clientId, dbConnection);
-    if (client !== undefined) {
-      clientFolder = createClientFolder(client);
-    }
-  }
+  const clientFolder = await findFolderById(sellOrderDir, clientId);
   if (clientFolder === null) {
     if (logErrors) {
       logger.error(LogMessages.clientFolderNotFound, { clientId, sellOrderId });

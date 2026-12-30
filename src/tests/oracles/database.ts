@@ -6,13 +6,14 @@ test process gets its own database, cloned from a migrated template, so parallel
 import { execFileSync } from "node:child_process";
 import { createHash, randomUUID } from "node:crypto";
 import fs from "node:fs";
-import os from "node:os";
 import path from "node:path";
 
 import { Client } from "pg";
 import { afterAll } from "vitest";
 
 import { MIGRATIONS_FOLDER, migrateDatabase } from "@/db/migrate";
+
+import { files } from "./environment";
 
 const CONTAINER = "resanorp-oracles-db";
 const PORT = 54329;
@@ -69,20 +70,7 @@ await admin.query(`CREATE DATABASE ${database} TEMPLATE ${template}`);
 await admin.query("SELECT pg_advisory_unlock(1)");
 await admin.end();
 
-const files = fs.mkdtempSync(path.join(os.tmpdir(), "resanorp-oracle-"));
 process.env.DATABASE_URL = getUrl(database);
-process.env.VITE_ENV_NAME = "oracle";
-for (const name of [
-  "LOGS_PATH",
-  "BLUEPRINT_ROOT_PATH",
-  "DELIVERY_NOTE_ROOT_PATH",
-  "INVOICE_ROOT_PATH",
-  "MATERIAL_CERTIFICATE_ROOT_PATH",
-  "SELL_ORDER_ROOT_PATH",
-  "TAGS_ROOT_PATH",
-]) {
-  process.env[name] = path.join(files, name);
-}
 
 // Imported after the environment is set, which both read when they load
 const { default: db, cleanDatabase } = await import("@/db");
@@ -101,3 +89,19 @@ afterAll(async () => {
   await client.end();
   fs.rmSync(files, { force: true, recursive: true });
 });
+
+// The rows of every table but the audit log, read in one query, as a mutant has little time to be caught
+export async function readTables(): Promise<Record<string, string | null>> {
+  tableNames ??= (
+    await db.$client.query<{ tablename: string }>(
+      "SELECT tablename FROM pg_tables WHERE schemaname = 'public' AND tablename <> 'audit_log' ORDER BY tablename",
+    )
+  ).rows.map(({ tablename }) => tablename);
+  const { rows } = await db.$client.query<{ name: string; rows: string | null }>(
+    tableNames
+      .map((name) => `SELECT '${name}' AS name, (SELECT json_agg(t)::text FROM "${name}" t) AS rows`)
+      .join(" UNION ALL "),
+  );
+  return Object.fromEntries(rows.map((table) => [table.name, table.rows]));
+}
+let tableNames: Array<string> | undefined;

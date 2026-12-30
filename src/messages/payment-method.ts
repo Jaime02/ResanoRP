@@ -15,3 +15,8 @@ export const PAYMENT_METHOD_GENERATES_RECEIPT_LABEL = "Genera recibo";
 export const PAYMENT_METHOD_CREATED_MESSAGE = "Forma de pago creada";
 export const PAYMENT_METHOD_EDITED_MESSAGE = "Forma de pago editada";
 export const PAYMENT_METHOD_NAME_TAKEN_MESSAGE = "Existe una Forma de pago con el mismo nombre";
+export const DELETED_PAYMENT_METHOD_NOT_ASSIGNABLE_MESSAGE = "La Forma de pago está eliminada";
+export const PAYMENT_METHOD_NOT_FOUND_MESSAGE = (paymentMethodId: number) =>
+  `Forma de pago con ID ${paymentMethodId} no encontrada`;
+export const PAYMENT_METHOD_NOT_DELETED_MESSAGE = (paymentMethodId: number) =>
+  `Forma de pago con ID ${paymentMethodId} no encontrada o no eliminada`;

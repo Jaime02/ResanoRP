@@ -150,7 +150,7 @@ export default router({
             await tx
               .update(dbTableProductionOrder)
               .set(input)
-              .where(eq(dbTableProductionOrder.id, input.id))
+              .where(and(eq(dbTableProductionOrder.id, input.id), isNull(dbTableProductionOrder.deletedAt)))
               .returning()
           ).at(0);
           if (!updatedProductionOrder) {
@@ -176,7 +176,7 @@ export default router({
             await tx
               .update(dbTableProductionOrder)
               .set({ deletedAt: new Date() })
-              .where(eq(dbTableProductionOrder.id, input.id))
+              .where(and(eq(dbTableProductionOrder.id, input.id), isNull(dbTableProductionOrder.deletedAt)))
               .returning()
           ).at(0);
           if (!deletedProductionOrder) {

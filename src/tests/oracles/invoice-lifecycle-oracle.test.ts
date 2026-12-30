@@ -1089,7 +1089,7 @@ const setDate = (note: number, date: number, asAdmin = true): TAction => ({
   at: date,
   admin: asAdmin,
 });
-const setMethod = (note: number): TAction => ({ kind: "setMethod", note, admin: true });
+const setMethod = (note: number, asAdmin = true): TAction => ({ kind: "setMethod", note, admin: asAdmin });
 const stage = (note: number, asAdmin = true): TAction => ({
   kind: "stage",
   note,
@@ -1565,6 +1565,8 @@ oracleProperty({
     "src/db/functions/invoice.ts#resetInvoiceStatus",
     "src/db/functions/invoice.ts#resetChangedDeliveryNoteInvoice",
     "src/db/functions/invoice.ts#resetSellOrderLineInvoices",
+    "src/trpc/delivery-note.ts",
+    "src/trpc/delivery-note-line.ts",
     "src/trpc/invoice.ts",
     "src/trpc/sell-order-line.ts",
   ],
@@ -1646,7 +1648,11 @@ const unchanged = oracle({
   ],
 });
 oracleProperty({
-  owns: ["src/db/functions/invoice.ts#resetSellOrderLineInvoices", "src/trpc/sell-order-line.ts"],
+  owns: [
+    "src/db/functions/invoice.ts#resetSellOrderLineInvoices",
+    "src/trpc/delivery-note.ts",
+    "src/trpc/sell-order-line.ts",
+  ],
   ...unchanged,
 });
 
@@ -1728,6 +1734,7 @@ const nonAdmin = oracle({
       dropLine: 1,
       dropNote: 1,
       setDate: 1,
+      setMethod: 1,
       createInvoice: 4,
       send: 2,
       account: 3,
@@ -1749,8 +1756,10 @@ const nonAdmin = oracle({
             dropLine(0, false),
             dropNote(0, false),
             setDate(1, 4, false),
+            setMethod(0, false),
             unaccount,
             send,
+            setMethod(0, false),
             setQuantity(0, 3, false),
           ),
       },
@@ -1773,7 +1782,11 @@ const nonAdmin = oracle({
   ],
 });
 oracleProperty({
-  owns: ["src/db/functions/invoice.ts#resetChangedDeliveryNoteInvoice"],
+  owns: [
+    "src/db/functions/invoice.ts#resetChangedDeliveryNoteInvoice",
+    "src/trpc/delivery-note.ts",
+    "src/trpc/delivery-note-line.ts",
+  ],
   ...nonAdmin,
 });
 

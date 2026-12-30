@@ -1,7 +1,8 @@
 import { TRPCError } from "@trpc/server";
-import { and, eq, isNotNull } from "drizzle-orm";
+import { and, eq, isNotNull, isNull } from "drizzle-orm";
 
 import { AdvisoryLock, takeAdvisoryLock } from "@/db/functions/advisory-lock";
+import { assertNotDeletedLinks } from "@/db/functions/deleted";
 import { assertSellOrderLineKeepsSign, getSellOrderLineDeliveredQuantity } from "@/db/functions/delivery-note-line";
 import { resetSellOrderLineInvoices } from "@/db/functions/invoice";
 import { removeProductionOrdersFromMachines } from "@/db/functions/machine-production-order-queue";
@@ -16,6 +17,7 @@ import {
 import { handleMutationError } from "@/lib/handlers";
 import { isSamePrice } from "@/lib/prices";
 import { getPendingQuantity } from "@/lib/sell-order-line";
+import { SELL_ORDER_LINE_NOT_DELETED_MESSAGE, SELL_ORDER_LINE_NOT_FOUND_MESSAGE } from "@/messages/sell-order";
 import { requiredIdObjectSchema } from "@/schemas";
 import { createSellOrderLineSchema, updateSellOrderLineSchema } from "@/schemas/sell-order-line";
 import { adminProcedure, router } from "@/trpc";
@@ -27,22 +29,11 @@ export default router({
     .mutation(async ({ ctx, input }) =>
       ctx.db.transaction(async (tx) => {
         try {
-          const newSellOrderLine = (
-            await tx
-              .insert(dbTableSellOrderLine)
-              .values({
-                ...input,
-                pendingQuantity: input.quantity,
-              })
-              .returning()
-          ).at(0);
-          if (!newSellOrderLine) {
-            throw new TRPCError({
-              code: "INTERNAL_SERVER_ERROR",
-              message: "Error al crear la línea del Pedido de venta",
-            });
-          }
-
+          await assertNotDeletedLinks({ sellOrder: input.sellOrderId, partReference: input.partReferenceId }, tx);
+          const [newSellOrderLine] = await tx
+            .insert(dbTableSellOrderLine)
+            .values({ ...input, pendingQuantity: input.quantity })
+            .returning();
           return { item: newSellOrderLine };
         } catch (error) {
           handleMutationError({ error });
@@ -57,12 +48,14 @@ export default router({
         try {
           // Locked, so an Albarán sent at the same time changes the pending quantity before or after this edit
           const previousSellOrderLine = await getSellOrderLineForUpdate(input.id, tx);
-          if (!previousSellOrderLine) {
+          if (!previousSellOrderLine || previousSellOrderLine.deletedAt !== null) {
             throw new TRPCError({
               code: "NOT_FOUND",
-              message: `Línea del Pedido de venta con ID ${input.id} no encontrada`,
+              message: SELL_ORDER_LINE_NOT_FOUND_MESSAGE(input.id),
             });
           }
+          // The Líneas of a deleted Pedido are frozen, here and in restore and delete
+          await assertNotDeletedLinks({ sellOrder: previousSellOrderLine.sellOrderId }, tx);
           if (input.quantity !== undefined) {
             assertSellOrderLineKeepsSign(previousSellOrderLine, input.quantity);
           }
@@ -108,9 +101,10 @@ export default router({
           if (!restoredSellOrderLine) {
             throw new TRPCError({
               code: "NOT_FOUND",
-              message: `Línea del Pedido de venta con ID ${input.id} no encontrada o no eliminada`,
+              message: SELL_ORDER_LINE_NOT_DELETED_MESSAGE(input.id),
             });
           }
+          await assertNotDeletedLinks({ sellOrder: restoredSellOrderLine.sellOrderId }, tx);
           return { item: restoredSellOrderLine };
         } catch (error) {
           handleMutationError({ error });
@@ -128,15 +122,16 @@ export default router({
             await tx
               .update(dbTableSellOrderLine)
               .set({ deletedAt: new Date() })
-              .where(eq(dbTableSellOrderLine.id, input.id))
+              .where(and(eq(dbTableSellOrderLine.id, input.id), isNull(dbTableSellOrderLine.deletedAt)))
               .returning()
           ).at(0);
           if (!deletedSellOrderLine) {
             throw new TRPCError({
               code: "NOT_FOUND",
-              message: `Línea del Pedido de venta con ID ${input.id} no encontrada`,
+              message: SELL_ORDER_LINE_NOT_FOUND_MESSAGE(input.id),
             });
           }
+          await assertNotDeletedLinks({ sellOrder: deletedSellOrderLine.sellOrderId }, tx);
           const productionOrders = await tx
             .select({ id: dbTableProductionOrder.id })
             .from(dbTableProductionOrder)
