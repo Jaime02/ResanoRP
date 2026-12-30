@@ -26,7 +26,7 @@ Tratamientos and two Materiales, and set Artículos, Materiales and Materias pri
 oracles own. The driver reads the rows and which tables changed.
 
 Limits: one request at a time. Adding a Material or saving an estimate for an Artículo that does not exist is not sent.
-A request for a deleted Artículo is taken, as the price calculator saves the estimate of one. The two requests that
+A deleted Artículo takes no new Material, but its estimate is saved, as the price calculator does. The two requests that
 restore or create a Material or a Materia prima are not sent.
 */
 import { differs, oracleProperty, pass, violation } from "@tanstack/oracles";
@@ -238,6 +238,7 @@ function step(world: TWorld, action: TAction): { refusal?: [string, string]; ret
       return { returned: world.components.splice(index, 1)[0] };
     }
     case "addMaterial": {
+      if (isRetired(world, "part", action.part)) return badRequest(partMessages.PART_DELETED_TOOLTIP_MESSAGE);
       const reason = inactive(world, action.material);
       if (reason !== null) return { refusal: reason };
       const row = { partId: action.part, materialId: action.material };
@@ -552,12 +553,13 @@ const REFUSED: Array<TAction> = [
   deleteMaterial(MISSING, 1),
   estimate(2, MISSING),
   estimate(1, 1),
+  retire("part", 3),
+  addMaterial(3, 1),
   retire("material", 1),
   addMaterial(2, 1),
   estimate(2, 1),
   retire("rawMaterial", 2),
   addMaterial(2, 2),
-  retire("part", 3),
   addComponent(3, 1),
   addComponent(1, 3),
   addComponent(3, 2),
@@ -630,7 +632,7 @@ oracleProperty({
       DECISION +
       "the law above, with a deleted Tratamiento also cleared from its Artículos (src/trpc/coating.ts). A name loses " +
       "its surrounding spaces, as src/schemas/index.ts trims it.",
-    limits: "One request at a time. A request for a deleted Artículo is taken.",
+    limits: "One request at a time. An estimate for a deleted Artículo is saved.",
   },
   ...getOptions("catalogue-request-saves-sent", acceptedKinds, ACCEPTED, false),
   calibrations: [
@@ -654,7 +656,10 @@ oracleProperty({
   ],
   law: {
     statement: "For every refused request, it answers with the code and message of its reason and changes nothing.",
-    authority: DECISION + "every refused request answers with the code and message it has, and changes nothing.",
+    authority:
+      DECISION +
+      "every refused request answers with the code and message it has, and changes nothing. A deleted Artículo takes " +
+      "no new Material (decided 2026-12-24).",
     limits:
       "One request at a time. Adding a Material or saving an estimate for an Artículo that does not exist is not sent.",
   },
