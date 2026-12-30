@@ -65,6 +65,8 @@ interface TRow {
 
 interface TState {
   coatings: Array<number | null>;
+  // The tratamientos deleted through the router, which refuses to delete them again
+  deletedCoatings: Array<number>;
   orders: Array<{ id: number; part: number }>;
   productions: Array<TRow>;
   shipments: Array<TRow>;
@@ -77,6 +79,7 @@ interface TState {
 // Every Artículo starts without Tratamiento, with one Orden of the first
 const initialState = (): TState => ({
   coatings: Array<number | null>(PARTS).fill(null),
+  deletedCoatings: [],
   orders: [{ id: 1, part: 0 }],
   productions: [],
   shipments: [],
@@ -140,9 +143,12 @@ function toWrite(state: TState, action: TAction) {
 }
 type TWrite = NonNullable<ReturnType<typeof toWrite>>;
 
-// The foreign key of a reception keeps its shipment outside replica mode (src/db/schema.ts), and replica mode skips it
+// Outside replica mode, the foreign key of a reception keeps its shipment (src/db/schema.ts), and the router refuses a
+// deleted tratamiento (src/trpc/coating.ts)
 const isRefused = (state: TState, write: TWrite) =>
-  write.kind === "deleteShipment" && !write.replica && state.receptions.some(({ parent }) => parent === write.id);
+  !write.replica &&
+  ((write.kind === "deleteShipment" && state.receptions.some(({ parent }) => parent === write.id)) ||
+    (write.kind === "deleteCoating" && state.deletedCoatings.includes(write.coating)));
 
 const replace = (rows: Array<TRow>, row: TRow) => rows.map((each) => (each.id === row.id ? row : each));
 const remove = (rows: Array<TRow>, id: number) => rows.filter((each) => each.id !== id);
@@ -196,7 +202,11 @@ function apply(state: TState, write: TWrite): TState {
         coatings: state.coatings.map((each, index) => (index === write.part ? write.coating : each)),
       };
     case "deleteCoating":
-      return { ...state, coatings: state.coatings.map((each) => (each === write.coating ? null : each)) };
+      return {
+        ...state,
+        coatings: state.coatings.map((each) => (each === write.coating ? null : each)),
+        deletedCoatings: write.replica ? state.deletedCoatings : [...state.deletedCoatings, write.coating],
+      };
   }
 }
 
@@ -275,7 +285,7 @@ function getStates(steps: ReturnType<typeof model>): Set<string> {
   const states = new Set<string>();
   for (const { write, refused, before, totals } of steps) {
     if (!write) continue;
-    if (refused) states.add(REFUSED);
+    if (refused && write.kind === "deleteShipment") states.add(REFUSED);
     if (write.replica) states.add(REPLICA);
     const rows = [...before.productions, ...before.shipments, ...before.receptions];
     if (

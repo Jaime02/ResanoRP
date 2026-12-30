@@ -1,10 +1,11 @@
 import { TRPCError } from "@trpc/server";
-import { and, eq, isNotNull } from "drizzle-orm";
+import { and, eq, isNotNull, isNull } from "drizzle-orm";
 
+import { assertNotDeletedLinks } from "@/db/functions/deleted";
 import { CLIENT_NAME_CONSTRAINT, dbTableClient, dbTableClientInvoiceEmail } from "@/db/schema";
 import { createClientFolder } from "@/files/sell-order";
 import { handleMutationError } from "@/lib/handlers";
-import { CLIENT_NAME_TAKEN_MESSAGE } from "@/messages/client";
+import { CLIENT_NAME_TAKEN_MESSAGE, CLIENT_NOT_DELETED_MESSAGE, CLIENT_NOT_FOUND_MESSAGE } from "@/messages/client";
 import { requiredIdObjectSchema } from "@/schemas";
 import { createClientSchema, updateClientSchema } from "@/schemas/client";
 import { router, adminProcedure } from "@/trpc";
@@ -23,13 +24,11 @@ export default router({
     .mutation(async ({ ctx, input }) =>
       ctx.db.transaction(async (tx) => {
         try {
-          const newClient = (await tx.insert(dbTableClient).values(input).returning()).at(0);
-          if (!newClient) {
-            throw new TRPCError({
-              code: "INTERNAL_SERVER_ERROR",
-              message: "Error al crear el Cliente",
-            });
-          }
+          await assertNotDeletedLinks(
+            { deliveryMethod: input.defaultDeliveryMethodId, paymentMethod: input.defaultPaymentMethodId },
+            tx,
+          );
+          const [newClient] = await tx.insert(dbTableClient).values(input).returning();
           createClientFolder(newClient);
 
           return { item: newClient };
@@ -44,13 +43,29 @@ export default router({
     .mutation(async ({ ctx, input }) =>
       ctx.db.transaction(async (tx) => {
         try {
+          // Locked, or a deletion of a default it keeps could clear it before this save writes it back
+          const previousClient = (
+            await tx.select().from(dbTableClient).where(eq(dbTableClient.id, input.id)).for("no key update")
+          ).at(0);
+          await assertNotDeletedLinks(
+            { deliveryMethod: input.defaultDeliveryMethodId, paymentMethod: input.defaultPaymentMethodId },
+            tx,
+            {
+              deliveryMethod: previousClient?.defaultDeliveryMethodId,
+              paymentMethod: previousClient?.defaultPaymentMethodId,
+            },
+          );
           const updatedClient = (
-            await tx.update(dbTableClient).set(input).where(eq(dbTableClient.id, input.id)).returning()
+            await tx
+              .update(dbTableClient)
+              .set(input)
+              .where(and(eq(dbTableClient.id, input.id), isNull(dbTableClient.deletedAt)))
+              .returning()
           ).at(0);
           if (!updatedClient) {
             throw new TRPCError({
               code: "NOT_FOUND",
-              message: `Cliente con ID ${input.id} no encontrado`,
+              message: CLIENT_NOT_FOUND_MESSAGE(input.id),
             });
           }
           return { item: updatedClient };
@@ -69,13 +84,13 @@ export default router({
             await tx
               .update(dbTableClient)
               .set({ deletedAt: new Date() })
-              .where(eq(dbTableClient.id, input.id))
+              .where(and(eq(dbTableClient.id, input.id), isNull(dbTableClient.deletedAt)))
               .returning()
           ).at(0);
           if (!deletedClient) {
             throw new TRPCError({
               code: "NOT_FOUND",
-              message: `Cliente con ID ${input.id} no encontrado`,
+              message: CLIENT_NOT_FOUND_MESSAGE(input.id),
             });
           }
           await tx.delete(dbTableClientInvoiceEmail).where(eq(dbTableClientInvoiceEmail.clientId, input.id));
@@ -101,7 +116,7 @@ export default router({
           if (!restoredClient) {
             throw new TRPCError({
               code: "NOT_FOUND",
-              message: `Cliente con ID ${input.id} no encontrado o no eliminado`,
+              message: CLIENT_NOT_DELETED_MESSAGE(input.id),
             });
           }
           return { item: restoredClient };

@@ -148,13 +148,11 @@ export default router({
           handleMutationError({ error });
         }
       });
-      // After the commit, as a rollback could not bring the certificate back
-      if (deleted.item.hasCertificate) {
-        const filePath = getMaterialCertificatePath(deleted.item.id);
-        await fs
-          .rm(filePath, { force: true })
-          .catch((rmError: unknown) => logger.error(LogMessages.fileRemoveFailed, { filePath, rmError }));
-      }
+      // After the commit, as a rollback could not bring the certificate back. Forced, as a Lote may have none
+      const filePath = getMaterialCertificatePath(deleted.item.id);
+      await fs
+        .rm(filePath, { force: true })
+        .catch((rmError: unknown) => logger.error(LogMessages.fileRemoveFailed, { filePath, rmError }));
       return deleted;
     }),
   move: procedure

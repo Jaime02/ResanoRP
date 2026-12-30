@@ -35,6 +35,7 @@ export const PAYMENT_METHOD_NAME_CONSTRAINT = activeNameIndex("payment_method");
 export const DELIVERY_METHOD_NAME_CONSTRAINT = activeNameIndex("delivery_method");
 export const CLIENT_NAME_CONSTRAINT = activeNameIndex("client");
 export const MATERIAL_COMBINATION_CONSTRAINT = "material_combination";
+export const MATERIAL_WITHOUT_SHAPE_CONSTRAINT = "material_combination_without_shape";
 export const SELL_ORDER_REFERENCE_CONSTRAINT = "sell_order_reference_by_client";
 export const PART_MATERIAL_CONSTRAINT = "part_material_pkey";
 export const MACHINE_PRODUCTION_ORDER_QUEUE_CONSTRAINT = "machine_production_order_queue_pkey";
@@ -104,6 +105,10 @@ export const dbTableMaterial = pgTable(
     uniqueIndex(MATERIAL_COMBINATION_CONSTRAINT)
       .on(table.width, table.shapeId, table.rawMaterialId)
       .where(sql`${table.deletedAt} IS NULL`),
+    // The index above takes every empty Forma as a different one
+    uniqueIndex(MATERIAL_WITHOUT_SHAPE_CONSTRAINT)
+      .on(table.width, table.rawMaterialId)
+      .where(sql`${table.deletedAt} IS NULL AND ${table.shapeId} IS NULL`),
   ],
 );
 

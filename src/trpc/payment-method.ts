@@ -1,9 +1,13 @@
 import { TRPCError } from "@trpc/server";
-import { and, eq, isNotNull } from "drizzle-orm";
+import { and, eq, isNotNull, isNull } from "drizzle-orm";
 
 import { PAYMENT_METHOD_NAME_CONSTRAINT, dbTableClient, dbTablePaymentMethod } from "@/db/schema";
 import { handleMutationError } from "@/lib/handlers";
-import { PAYMENT_METHOD_NAME_TAKEN_MESSAGE } from "@/messages/payment-method";
+import {
+  PAYMENT_METHOD_NAME_TAKEN_MESSAGE,
+  PAYMENT_METHOD_NOT_DELETED_MESSAGE,
+  PAYMENT_METHOD_NOT_FOUND_MESSAGE,
+} from "@/messages/payment-method";
 import { requiredIdObjectSchema } from "@/schemas";
 import { createPaymentMethodSchema, updatePaymentMethodSchema } from "@/schemas/payment-method";
 import { router, adminProcedure } from "@/trpc";
@@ -22,13 +26,7 @@ export default router({
     .mutation(async ({ ctx, input }) =>
       ctx.db.transaction(async (tx) => {
         try {
-          const newPaymentMethod = (await tx.insert(dbTablePaymentMethod).values(input).returning()).at(0);
-          if (!newPaymentMethod) {
-            throw new TRPCError({
-              code: "INTERNAL_SERVER_ERROR",
-              message: "Error al crear la Forma de pago",
-            });
-          }
+          const [newPaymentMethod] = await tx.insert(dbTablePaymentMethod).values(input).returning();
           return { item: newPaymentMethod };
         } catch (error) {
           handleMutationError({ error, uniqueConstraints });
@@ -42,12 +40,16 @@ export default router({
       ctx.db.transaction(async (tx) => {
         try {
           const updatedPaymentMethod = (
-            await tx.update(dbTablePaymentMethod).set(input).where(eq(dbTablePaymentMethod.id, input.id)).returning()
+            await tx
+              .update(dbTablePaymentMethod)
+              .set(input)
+              .where(and(eq(dbTablePaymentMethod.id, input.id), isNull(dbTablePaymentMethod.deletedAt)))
+              .returning()
           ).at(0);
           if (!updatedPaymentMethod) {
             throw new TRPCError({
               code: "NOT_FOUND",
-              message: `Forma de pago con ID ${input.id} no encontrada`,
+              message: PAYMENT_METHOD_NOT_FOUND_MESSAGE(input.id),
             });
           }
           return { item: updatedPaymentMethod };
@@ -66,13 +68,13 @@ export default router({
             await tx
               .update(dbTablePaymentMethod)
               .set({ deletedAt: new Date() })
-              .where(eq(dbTablePaymentMethod.id, input.id))
+              .where(and(eq(dbTablePaymentMethod.id, input.id), isNull(dbTablePaymentMethod.deletedAt)))
               .returning()
           ).at(0);
           if (!deletedPaymentMethod) {
             throw new TRPCError({
               code: "NOT_FOUND",
-              message: `Forma de pago con ID ${input.id} no encontrada`,
+              message: PAYMENT_METHOD_NOT_FOUND_MESSAGE(input.id),
             });
           }
           await tx
@@ -101,7 +103,7 @@ export default router({
           if (!restoredPaymentMethod) {
             throw new TRPCError({
               code: "NOT_FOUND",
-              message: `Forma de pago con ID ${input.id} no encontrada o no eliminada`,
+              message: PAYMENT_METHOD_NOT_DELETED_MESSAGE(input.id),
             });
           }
           return { item: restoredPaymentMethod };

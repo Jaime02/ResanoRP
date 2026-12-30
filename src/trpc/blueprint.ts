@@ -3,11 +3,12 @@ import { eq } from "drizzle-orm";
 
 import type { TDatabase } from "@/db";
 import { getBlueprintById } from "@/db/functions/blueprint";
+import { assertNotDeletedLinks } from "@/db/functions/deleted";
 import { dbTableBlueprint } from "@/db/schema";
 import { archiveBlueprintFiles, getBlueprintPath } from "@/files/blueprint";
 import { removeOnRollback, renameFile, saveUpload } from "@/files/functions";
 import { handleMutationError } from "@/lib/handlers";
-import { BLUEPRINT_FILE_NAME_TAKEN_MESSAGE } from "@/messages/blueprint";
+import { BLUEPRINT_FILE_MISSING_MESSAGE, BLUEPRINT_FILE_NAME_TAKEN_MESSAGE } from "@/messages/blueprint";
 import { requiredIdObjectSchema } from "@/schemas";
 import { updateBlueprintSchema, createBlueprintFormDataSchema } from "@/schemas/blueprint";
 import { router, adminProcedure } from "@/trpc";
@@ -69,6 +70,7 @@ export default router({
       removeOnRollback(async (createdPaths) =>
         ctx.db.transaction(async (tx) => {
           try {
+            await assertNotDeletedLinks({ part: input.partId }, tx);
             await assertBlueprintFileNameIsFree(input);
             const newBlueprint = await createBlueprint(tx, input, createdPaths);
             return { item: newBlueprint };
@@ -99,7 +101,7 @@ export default router({
           if (filePath === null) {
             throw new TRPCError({
               code: "NOT_FOUND",
-              message: `No se encontró la ruta del archivo para el Plano con ID ${input.id}`,
+              message: BLUEPRINT_FILE_MISSING_MESSAGE(input.id),
             });
           }
           await assertBlueprintFileNameIsFree({ fileName: input.fileName, partId: blueprint.partId });
@@ -147,7 +149,7 @@ export default router({
           if ((await archiveBlueprintFiles([deletedBlueprint])) !== undefined) {
             throw new TRPCError({
               code: "NOT_FOUND",
-              message: `No se encontró la ruta del archivo para el Plano con ID ${input.id}`,
+              message: BLUEPRINT_FILE_MISSING_MESSAGE(input.id),
             });
           }
           return { item: deletedBlueprint };

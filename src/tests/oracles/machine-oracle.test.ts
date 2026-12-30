@@ -26,7 +26,8 @@ is accepted and exactly that Orden has them, blank text saved as none. Declared 
 changes are among those its procedure declares in `meta.writes`. Outside the schema: a blank name, a diameter that is
 not a positive integer, a minimum above the maximum, an id that is not a positive integer or a produced quantity that is
 not an integer is refused as a bad request. Returns: for every accepted create, update, delete, restore or notes edit,
-it returns the row it wrote.
+it returns the row it wrote. Answers: for every accepted stop or start, it answers with a value, as the screen only
+waits for the new data after an answer.
 
 The histories run every request with ids of rows that are not there, and put Órdenes in queues straight in the database,
 as they are only the state a request meets.
@@ -94,6 +95,8 @@ interface TStep {
   request: TRequest;
   // The row the router returned as its item, or null when it returned none
   returned: object | null;
+  // Whether the request came back with anything but undefined
+  answered: boolean;
   refusal: { code: string; message: string } | null;
   state: TState;
   changed: Array<string>;
@@ -229,8 +232,11 @@ async function driver(actions: Array<TAction>, observe: (checkpoint: string, val
     const request = toRequest(state, action);
     let refusal: TStep["refusal"] = null;
     let returned: TStep["returned"] = null;
+    let answered = false;
     try {
-      returned = getReturned(await send(request, state));
+      const answer: unknown = await send(request, state);
+      answered = answer !== undefined;
+      returned = getReturned(answer);
     } catch (error) {
       refusal =
         error instanceof TRPCError
@@ -244,6 +250,7 @@ async function driver(actions: Array<TAction>, observe: (checkpoint: string, val
     observe(`after action ${index + 1} (${action.kind})`, {
       request,
       returned,
+      answered,
       refusal,
       state,
       changed,
@@ -484,6 +491,11 @@ function returnsWritten(step: TJudged) {
   return written === null || isDeepStrictEqual(step.returned, written)
     ? null
     : `the ${step.request.kind} returned ${JSON.stringify(step.returned)}, not ${JSON.stringify(written)}`;
+}
+
+function answersAccepted({ request, refusal, answered }: TJudged) {
+  const owesAnswer = (request.kind === "stop" || request.kind === "start") && refusal === null;
+  return owesAnswer && !answered ? `the accepted ${request.kind} answered nothing` : null;
 }
 
 function writesDeclared({ changed, declared }: TJudged) {
@@ -730,6 +742,21 @@ const PROPERTIES: Array<TLawProperty> = [
       at: 0,
       change: (step) => {
         step.returned = null;
+      },
+    },
+  },
+  {
+    id: "machine-answers-accepted",
+    statement: "For every accepted stop or start, it answers with a value.",
+    authority: DECISION + "2026-12-24: every accepted stop or start answers with a value.",
+    states: [taken("stop"), taken("start")],
+    actions: WRITES_ACTIONS,
+    judge: answersAccepted,
+    wrong: {
+      name: "a start that answered nothing",
+      at: 3,
+      change: (step) => {
+        step.answered = false;
       },
     },
   },

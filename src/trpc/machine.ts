@@ -43,23 +43,25 @@ const uniqueConstraints = [
 
 // The machine filter of the Órdenes de producción only looks at the queue, so only a queued Orden can be started
 async function startQueuedProductionOrder(machineId: number, productionOrderId: number, tx: TDatabase) {
-  const updatedQueueRows = await tx
-    .update(dbTableMachineProductionOrderQueue)
-    .set({ timestamp: new Date() })
-    .where(
-      and(
-        eq(dbTableMachineProductionOrderQueue.machineId, machineId),
-        eq(dbTableMachineProductionOrderQueue.productionOrderId, productionOrderId),
-      ),
-    )
-    .returning();
-  if (updatedQueueRows.length === 0) return false;
-
-  await tx
-    .update(dbTableMachine)
-    .set({ activeProductionOrderId: productionOrderId })
-    .where(eq(dbTableMachine.id, machineId));
-  return true;
+  const queued = (
+    await tx
+      .update(dbTableMachineProductionOrderQueue)
+      .set({ timestamp: new Date() })
+      .where(
+        and(
+          eq(dbTableMachineProductionOrderQueue.machineId, machineId),
+          eq(dbTableMachineProductionOrderQueue.productionOrderId, productionOrderId),
+        ),
+      )
+      .returning()
+  ).at(0);
+  if (queued) {
+    await tx
+      .update(dbTableMachine)
+      .set({ activeProductionOrderId: productionOrderId })
+      .where(eq(dbTableMachine.id, machineId));
+  }
+  return queued;
 }
 
 export default router({
@@ -268,7 +270,9 @@ export default router({
             await tx
               .update(dbTableProductionOrder)
               .set(input)
-              .where(eq(dbTableProductionOrder.id, input.productionOrderId))
+              .where(
+                and(eq(dbTableProductionOrder.id, input.productionOrderId), isNull(dbTableProductionOrder.deletedAt)),
+              )
               .returning()
           ).at(0);
 
