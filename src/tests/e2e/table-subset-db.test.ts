@@ -1,6 +1,6 @@
 import { expect } from "@playwright/test";
 import { compileSingleRowExpression, IR, toBooleanPredicate } from "@tanstack/react-db";
-import { getTableName } from "drizzle-orm";
+import { getTableName, sql } from "drizzle-orm";
 
 import db from "@/db";
 import { loadTableSubset, MAX_LOOKUP_KEYS, MAX_SUBSET_ROWS } from "@/db/functions/table-subset";
@@ -189,4 +189,10 @@ test("the rows a query loads from Postgres before PowerSync brings its table, wi
     expect(await loadTableSubset(request, false)).toEqual([]);
     expect((await loadTableSubset(request, true))!.length).toBeGreaterThan(0);
   });
+});
+
+test("the SQL pattern of an accent-insensitive search keeps a text with a backslash", async () => {
+  const text = "PIEZA\\R2";
+  const { rows } = await db.execute(sql`select ${text}::text ilike ${getAccentInsensitiveLikePattern(text)} as "kept"`);
+  expect(rows).toEqual([{ kept: true }]);
 });
