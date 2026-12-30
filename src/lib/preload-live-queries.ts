@@ -8,8 +8,24 @@ import { countTableSubsetFn, toCountRequest } from "@/lib/table-subset-fns";
 import log from "@/logging/log";
 import { LogMessages, LoggerLevels } from "@/logging/types";
 
-// A slow Postgres subset would otherwise hold back the whole server render
+// A slow Postgres, or a request that never gets a response, would otherwise hold back the whole page
 export const PRELOAD_TIMEOUT_MS = 5000;
+
+async function withPreloadTimeout<TResult>(load: Promise<TResult>) {
+  let timeout: ReturnType<typeof setTimeout> | undefined;
+  try {
+    return await Promise.race([
+      load,
+      new Promise<never>((_, reject) => {
+        timeout = setTimeout(() => {
+          reject(new Error(`The preload took longer than ${PRELOAD_TIMEOUT_MS}ms`));
+        }, PRELOAD_TIMEOUT_MS);
+      }),
+    ]);
+  } finally {
+    clearTimeout(timeout);
+  }
+}
 
 /**
  * The live query a loader preloads, for a hook that may have nothing to query yet. With options it keeps their key and
@@ -66,11 +82,11 @@ export async function preloadRowCount(
   if (source === undefined) return undefined;
   if (!import.meta.env.SSR && isPowerSynced([dbClient.collection(source.descriptor)])) return undefined;
   try {
-    const count = await countTableSubsetFn({ data: source.request });
+    const count = await withPreloadTimeout(countTableSubsetFn({ data: source.request }));
     return count === null ? undefined : { count, queryKey: countQuery.queryKey };
   } catch (error) {
-    // The page still works: the browser counts the table itself
-    await log(LoggerLevels.info, LogMessages.liveQueriesPreloadFailed, { error: formatClientError(error) });
+    // The page still works: the browser counts the table itself. Not awaited, as the log may get no response either
+    void log(LoggerLevels.info, LogMessages.liveQueriesPreloadFailed, { error: formatClientError(error) });
     return undefined;
   }
 }
@@ -113,16 +129,8 @@ export const loadLiveQueryRows = createIsomorphicFn().server(
 
 async function loadLiveQueries(queries: Array<LiveQueryOptions>) {
   const loadingDbClient = new DbClient();
-  let timeout: ReturnType<typeof setTimeout> | undefined;
   try {
-    await Promise.race([
-      Promise.all(queries.map(async (query) => loadingDbClient.preloadLiveQuery(query))),
-      new Promise((_, reject) => {
-        timeout = setTimeout(() => {
-          reject(new Error(`The live queries took longer than ${PRELOAD_TIMEOUT_MS}ms to load`));
-        }, PRELOAD_TIMEOUT_MS);
-      }),
-    ]);
+    await withPreloadTimeout(Promise.all(queries.map(async (query) => loadingDbClient.preloadLiveQuery(query))));
     return loadingDbClient.dehydrate({ shouldDehydrateCollection: () => false });
   } catch (error) {
     // The page still renders, and the browser loads the queries itself, as it does for a filter Postgres cannot answer
@@ -131,7 +139,6 @@ async function loadLiveQueries(queries: Array<LiveQueryOptions>) {
     });
     return undefined;
   } finally {
-    clearTimeout(timeout);
     await loadingDbClient.cleanup();
   }
 }
