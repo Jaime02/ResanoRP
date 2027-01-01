@@ -1,9 +1,9 @@
 import { TRPCError } from "@trpc/server";
-import { and, eq, isNotNull } from "drizzle-orm";
+import { and, eq, isNotNull, isNull } from "drizzle-orm";
 
 import { COATING_NAME_CONSTRAINT, dbTableCoating, dbTablePart, dbTableProductionOrder } from "@/db/schema";
 import { handleMutationError } from "@/lib/handlers";
-import { COATING_NAME_TAKEN_MESSAGE } from "@/messages/coating";
+import { COATING_NAME_TAKEN_MESSAGE, COATING_NOT_DELETED_MESSAGE, COATING_NOT_FOUND_MESSAGE } from "@/messages/coating";
 import { createModelWithNameSchema, requiredIdObjectSchema, updateModelWithNameSchema } from "@/schemas";
 import { router, adminProcedure } from "@/trpc";
 
@@ -21,13 +21,7 @@ export default router({
     .mutation(async ({ ctx, input }) =>
       ctx.db.transaction(async (tx) => {
         try {
-          const newCoating = (await tx.insert(dbTableCoating).values(input).returning()).at(0);
-          if (!newCoating) {
-            throw new TRPCError({
-              code: "INTERNAL_SERVER_ERROR",
-              message: "Error al crear el Tratamiento",
-            });
-          }
+          const [newCoating] = await tx.insert(dbTableCoating).values(input).returning();
           return { item: newCoating };
         } catch (error) {
           handleMutationError({ error, uniqueConstraints });
@@ -41,13 +35,14 @@ export default router({
       ctx.db.transaction(async (tx) => {
         try {
           const updatedCoating = (
-            await tx.update(dbTableCoating).set(input).where(eq(dbTableCoating.id, input.id)).returning()
+            await tx
+              .update(dbTableCoating)
+              .set(input)
+              .where(and(eq(dbTableCoating.id, input.id), isNull(dbTableCoating.deletedAt)))
+              .returning()
           ).at(0);
           if (!updatedCoating) {
-            throw new TRPCError({
-              code: "NOT_FOUND",
-              message: `Tratamiento con ID ${input.id} no encontrado`,
-            });
+            throw new TRPCError({ code: "NOT_FOUND", message: COATING_NOT_FOUND_MESSAGE(input.id) });
           }
           return { item: updatedCoating };
         } catch (error) {
@@ -65,14 +60,11 @@ export default router({
             await tx
               .update(dbTableCoating)
               .set({ deletedAt: new Date() })
-              .where(eq(dbTableCoating.id, input.id))
+              .where(and(eq(dbTableCoating.id, input.id), isNull(dbTableCoating.deletedAt)))
               .returning()
           ).at(0);
           if (!deletedCoating) {
-            throw new TRPCError({
-              code: "NOT_FOUND",
-              message: `Tratamiento con ID ${input.id} no encontrado`,
-            });
+            throw new TRPCError({ code: "NOT_FOUND", message: COATING_NOT_FOUND_MESSAGE(input.id) });
           }
           await tx.update(dbTablePart).set({ coatingId: null }).where(eq(dbTablePart.coatingId, input.id));
           return { item: deletedCoating };
@@ -95,10 +87,7 @@ export default router({
               .returning()
           ).at(0);
           if (!restoredCoating) {
-            throw new TRPCError({
-              code: "NOT_FOUND",
-              message: `Tratamiento con ID ${input.id} no encontrado o no eliminado`,
-            });
+            throw new TRPCError({ code: "NOT_FOUND", message: COATING_NOT_DELETED_MESSAGE(input.id) });
           }
           return { item: restoredCoating };
         } catch (error) {

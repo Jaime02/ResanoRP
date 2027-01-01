@@ -2,10 +2,11 @@ import fs from "node:fs";
 import path from "node:path";
 
 import { TRPCError } from "@trpc/server";
-import { and, eq, isNotNull } from "drizzle-orm";
+import { and, eq, isNotNull, isNull } from "drizzle-orm";
 
 import type { TDatabase } from "@/db";
 import { AdvisoryLock, takeAdvisoryLock } from "@/db/functions/advisory-lock";
+import { assertNotDeletedLinks } from "@/db/functions/deleted";
 import { removeProductionOrdersFromMachines } from "@/db/functions/machine-production-order-queue";
 import {
   SELL_ORDER_REFERENCE_CONSTRAINT,
@@ -16,14 +17,18 @@ import {
   dbTableSellOrderLine,
 } from "@/db/schema";
 import { removeOnRollback, renameFile, saveUpload } from "@/files/functions";
-import { getSellOrderPath } from "@/files/sell-order";
+import { createSellOrderPath, getSellOrderPath } from "@/files/sell-order";
 import { handleMutationError } from "@/lib/handlers";
-import { SELL_ORDER_REFERENCE_TAKEN_MESSAGE } from "@/messages/sell-order";
+import {
+  SELL_ORDER_FILE_PATH_NOT_FOUND_MESSAGE,
+  SELL_ORDER_NOT_DELETED_MESSAGE,
+  SELL_ORDER_NOT_FOUND_MESSAGE,
+  SELL_ORDER_REFERENCE_TAKEN_MESSAGE,
+} from "@/messages/sell-order";
 import { requiredIdObjectSchema, requiredIdSchema } from "@/schemas";
 import { createSellOrderFormDataSchema, updateSellOrderFormDataSchema } from "@/schemas/sell-order";
 import { dateToFileName } from "@/schemas/utils";
 import { adminProcedure, router } from "@/trpc";
-import type { BaseSellOrder } from "@/types/sell-order";
 
 const uniqueConstraints = [
   {
@@ -33,25 +38,12 @@ const uniqueConstraints = [
 ];
 
 async function saveSellOrderFile(
-  sellOrder: BaseSellOrder,
+  { id, clientId }: { id: number; clientId: number },
   sellOrderFile: File,
   tx: TDatabase,
   createdPaths: Array<string>,
 ) {
-  const filePath = await getSellOrderPath(
-    {
-      clientId: sellOrder.clientId,
-      sellOrderId: sellOrder.id,
-      createFoldersIfNotExist: true,
-    },
-    tx,
-  );
-  if (filePath === null) {
-    throw new TRPCError({
-      code: "INTERNAL_SERVER_ERROR",
-      message: "Error al guardar el archivo del Pedido de venta",
-    });
-  }
+  const filePath = await createSellOrderPath({ clientId, sellOrderId: id }, tx);
   // Saved apart first, so an upload that fails leaves the current file where it is
   const uploadPath = `${filePath}.upload`;
   createdPaths.push(uploadPath);
@@ -61,7 +53,7 @@ async function saveSellOrderFile(
   });
   // A replaced file is kept, renamed as deleteFile does
   if (fs.existsSync(filePath)) {
-    await renameFile({ filePath, newFileName: `DELETED_${dateToFileName(new Date())}.${sellOrder.id}.pdf` });
+    await renameFile({ filePath, newFileName: `DELETED_${dateToFileName(new Date())}.${id}.pdf` });
   }
   await renameFile({ filePath: uploadPath, newFileName: path.basename(filePath) });
 }
@@ -75,19 +67,11 @@ export default router({
         ctx.db.transaction(async (tx) => {
           try {
             const { sellOrderFile, ...sellOrder } = input;
-            const newSellOrder = (
-              await tx
-                .insert(dbTableSellOrder)
-                .values({ ...sellOrder, fileUploadedAt: sellOrderFile != null ? new Date() : null })
-                .returning()
-            ).at(0);
-
-            if (!newSellOrder) {
-              throw new TRPCError({
-                code: "INTERNAL_SERVER_ERROR",
-                message: "Error al crear el Pedido de venta",
-              });
-            }
+            await assertNotDeletedLinks({ paymentMethod: sellOrder.paymentMethodId, client: sellOrder.clientId }, tx);
+            const [newSellOrder] = await tx
+              .insert(dbTableSellOrder)
+              .values({ ...sellOrder, fileUploadedAt: sellOrderFile != null ? new Date() : null })
+              .returning();
 
             if (sellOrderFile != null) {
               await saveSellOrderFile(newSellOrder, sellOrderFile, tx, createdPaths);
@@ -107,17 +91,23 @@ export default router({
         ctx.db.transaction(async (tx) => {
           try {
             const { sellOrderFile, ...sellOrder } = input;
+            const previousSellOrder = (
+              await tx.select().from(dbTableSellOrder).where(eq(dbTableSellOrder.id, input.id))
+            ).at(0);
+            await assertNotDeletedLinks({ paymentMethod: sellOrder.paymentMethodId }, tx, {
+              paymentMethod: previousSellOrder?.paymentMethodId,
+            });
             const updatedSellOrder = (
               await tx
                 .update(dbTableSellOrder)
                 .set({ ...sellOrder, ...(sellOrderFile != null ? { fileUploadedAt: new Date() } : {}) })
-                .where(eq(dbTableSellOrder.id, input.id))
+                .where(and(eq(dbTableSellOrder.id, input.id), isNull(dbTableSellOrder.deletedAt)))
                 .returning()
             ).at(0);
             if (!updatedSellOrder) {
               throw new TRPCError({
                 code: "NOT_FOUND",
-                message: `Pedido de venta con ID ${input.id} no encontrado`,
+                message: SELL_ORDER_NOT_FOUND_MESSAGE(input.id),
               });
             }
             if (sellOrderFile != null) {
@@ -141,13 +131,13 @@ export default router({
             await tx
               .update(dbTableSellOrder)
               .set({ deletedAt: new Date() })
-              .where(eq(dbTableSellOrder.id, input.id))
+              .where(and(eq(dbTableSellOrder.id, input.id), isNull(dbTableSellOrder.deletedAt)))
               .returning()
           ).at(0);
           if (!deletedSellOrder) {
             throw new TRPCError({
               code: "NOT_FOUND",
-              message: `Pedido de venta con ID ${input.id} no encontrado`,
+              message: SELL_ORDER_NOT_FOUND_MESSAGE(input.id),
             });
           }
           const productionOrders = await tx
@@ -181,7 +171,7 @@ export default router({
           if (!restoredSellOrder) {
             throw new TRPCError({
               code: "NOT_FOUND",
-              message: `Pedido de venta con ID ${input} no encontrado o no eliminado`,
+              message: SELL_ORDER_NOT_DELETED_MESSAGE(input),
             });
           }
           return { item: restoredSellOrder };
@@ -200,20 +190,20 @@ export default router({
             await tx
               .update(dbTableSellOrder)
               .set({ fileUploadedAt: null })
-              .where(eq(dbTableSellOrder.id, sellOrderId))
+              .where(and(eq(dbTableSellOrder.id, sellOrderId), isNull(dbTableSellOrder.deletedAt)))
               .returning()
           ).at(0);
           if (!updatedSellOrder) {
             throw new TRPCError({
               code: "NOT_FOUND",
-              message: `Pedido de venta con ID ${sellOrderId} no encontrado`,
+              message: SELL_ORDER_NOT_FOUND_MESSAGE(sellOrderId),
             });
           }
-          const filePath = await getSellOrderPath({ clientId: updatedSellOrder.clientId, sellOrderId }, tx);
+          const filePath = await getSellOrderPath({ sellOrderId }, tx);
           if (filePath === null) {
             throw new TRPCError({
               code: "NOT_FOUND",
-              message: `No se encontró la ruta del archivo para el Pedido de venta con ID ${sellOrderId}`,
+              message: SELL_ORDER_FILE_PATH_NOT_FOUND_MESSAGE(sellOrderId),
             });
           }
           await renameFile({

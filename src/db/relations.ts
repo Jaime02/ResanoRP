@@ -208,6 +208,7 @@ export default defineRelations(
       sellOrder: r.one.dbTableSellOrder({
         from: r.dbTableSellOrderLine.sellOrderId,
         to: r.dbTableSellOrder.id,
+        optional: false,
       }),
     },
     dbTableInvoice: {

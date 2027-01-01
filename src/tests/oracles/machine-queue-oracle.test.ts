@@ -1092,7 +1092,12 @@ oracleProperty({
 });
 
 oracleProperty({
-  owns: ["src/trpc/machine.ts", "src/db/functions/machine-production-order-queue.ts"],
+  owns: [
+    "src/trpc/machine.ts",
+    "src/trpc/sell-order.ts",
+    "src/trpc/sell-order-line.ts",
+    "src/db/functions/machine-production-order-queue.ts",
+  ],
   ...overlaps(
     DELETION_LAW,
     "machine-queue-deletion-at-once",

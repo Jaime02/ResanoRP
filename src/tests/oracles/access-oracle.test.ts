@@ -29,7 +29,8 @@ For every mutation that adminProcedure builds, a non-admin call is refused with 
 every table but the audit log. For every subset request, the rows are exactly the visible rows that the collection's own
 filter keeps, in the requested window and order when the order can be matched exactly (the rows of the cursor first, ties by id), or null, and never null for an equality of
 a visible column with a value of its type. For every non-admin, the columns that Postgres hands over are the ones the
-sync stream of the table hands over, and the stream keeps back the same columns.
+sync stream of the table hands over, and the stream keeps back the same columns. For every subset request that the
+database fails, the error is thrown, never answered as null, which would read as a filter left to PowerSync.
 
 Limits: the admin law runs on the mutations that adminProcedure builds, read from the router when the file loads: each
 is called once as a non-admin, the four the UI shows with a valid input and the others with an empty one. Mutations built
@@ -131,8 +132,14 @@ const TABLE_NAMES = Object.keys(SUBSET_TABLES) as Array<TTable>;
 // The columns that the fixed world leaves null on some client, so an order by them puts nulls first or last
 const NULLABLE_KEYS: Partial<Record<TTable, Array<string>>> = { client: ["defaultPaymentMethodId", "deletedAt"] };
 
-const TEXT_VALUES = ["ES", "FR", "x", "😀x", "İstanbul", "Café", "a_b", "%", ""];
-const PATTERNS = ["%_x%", "_x", "%_%", "%__%", "%_ _%", "%_stanbul%", "%__stanbul%", "%e%", "_", "%", "%é%"];
+// A NUL and a lone surrogate are values no Postgres text holds
+const TEXT_VALUES = ["ES", "FR", "x", "😀x", "İstanbul", "Café", "a_b", "%", "", "a\u0000", "\uD800"];
+const PATTERNS = ["%_x%", "_x", "%_%", "%__%", "%_ _%", "%_stanbul%", "%__stanbul%", "%e%", "_", "%", "%é%", "İ%"];
+// The integers of Postgres, and numbers its integer columns do not hold
+const MIN_INTEGER = -(2 ** 31);
+const MAX_INTEGER = 2 ** 31 - 1;
+const UNSTORABLE_NUMBERS = [1.5, MIN_INTEGER - 1, MAX_INTEGER + 1, Number.NaN];
+const UNSTORABLE_TEXT = /[\0\p{Cs}]/u;
 const DATES = ["2026-05-01T10:00:00.123Z", "2026-05-01T10:00:00.122Z", "2026-05-01T10:00:00.000Z"];
 // Postgres keeps microseconds past this millisecond in the row, so only this date tells a truncated timestamp from a whole one
 const MICROSECOND_DATE = DATES[0];
@@ -279,6 +286,15 @@ function isPlainEquality({ request }: TCall): boolean {
 const TRANSLATED_EQUALITY = new Set<TColumnType>(["text", "integer", "boolean"]);
 const ASCII_PATTERN = /^[ -~]*$/;
 
+const isInteger = (value: unknown) =>
+  typeof value === "number" && Number.isInteger(value) && value >= MIN_INTEGER && value <= MAX_INTEGER;
+
+// Whether a column of a type can be compared with a value in Postgres at all
+const isStorable = (type: TColumnType, value: unknown) =>
+  typeof value === JS_TYPES[type] &&
+  (type !== "integer" || isInteger(value)) &&
+  (typeof value !== "string" || !UNSTORABLE_TEXT.test(value));
+
 // Whether Postgres returns exactly the rows the filter keeps, so that null would be a wrong answer. A comparison is only
 // translated where Postgres and TanStack DB compare the same values the same way: equality of text, integers and
 // booleans, order of integers and timestamps, ILIKE of an ASCII pattern on text, and membership of keys up to the limit
@@ -320,7 +336,7 @@ function translatesExactly({ isAdmin, request }: TCall): boolean {
           isNullValue(pair.operand) ||
           (pair.operand.type === "val" &&
             TRANSLATED_EQUALITY.has(pair.type) &&
-            typeof pair.operand.value === JS_TYPES[pair.type])
+            isStorable(pair.type, pair.operand.value))
         );
       }
       case "in": {
@@ -330,8 +346,7 @@ function translatesExactly({ isAdmin, request }: TCall): boolean {
         const items = list.value.filter((item) => item !== null && item !== undefined);
         if (items.length > LOOKUP_KEY_LIMIT) return false;
         return (
-          items.length === 0 ||
-          (TRANSLATED_EQUALITY.has(column) && items.every((item) => typeof item === JS_TYPES[column]))
+          items.length === 0 || (TRANSLATED_EQUALITY.has(column) && items.every((item) => isStorable(column, item)))
         );
       }
       case "ilike": {
@@ -358,7 +373,7 @@ function translatesExactly({ isAdmin, request }: TCall): boolean {
         const pair = operandsOf(node.args);
         if (pair === undefined) return false;
         if (isNullValue(pair.operand)) return true;
-        if (pair.type === "integer") return pair.operand.type === "val" && typeof pair.operand.value === "number";
+        if (pair.type === "integer") return pair.operand.type === "val" && isInteger(pair.operand.value);
         return pair.type === "timestamp" && pair.operand.type === "date";
       }
       default:
@@ -461,6 +476,7 @@ async function addBulkRows() {
 async function observeSubset(call: TCall) {
   try {
     const result = await loadTableSubset(call.request, call.isAdmin);
+    if ((result as unknown) === undefined) return { result: null, failure: "gave undefined, not rows or null" };
     const rows = result?.map(plainRow) ?? null;
     const ordered = isExactOrder(call.request.table, call.request.orderBy);
     return { result: rows === null || ordered ? rows : byId(rows), failure: null };
@@ -513,10 +529,14 @@ function leafFor(column: string, type: TColumnType): fc.Arbitrary<TExpression> {
   }
   if (type === "integer") {
     return fc.oneof(
-      func("eq", fc.tuple(ref, valueArb([1, 2, 3, null, "x", undefined]))),
-      func("in", fc.tuple(ref, listArb([1, 2, 3, null, "x", undefined]))),
+      func(
+        "eq",
+        fc.tuple(ref, valueArb([1, 2, 3, MIN_INTEGER, MAX_INTEGER, null, "x", undefined, ...UNSTORABLE_NUMBERS])),
+      ),
+      func("in", fc.tuple(ref, listArb([1, 2, 3, null, "x", undefined, ...UNSTORABLE_NUMBERS]))),
       func("in", fc.tuple(ref, keyListArb)),
-      ...orderings(ref, valueArb([1, 2, ROW_LIMIT, null, "x", undefined])),
+      func("ilike", fc.tuple(ref, valueArb(["1"]))),
+      ...orderings(ref, valueArb([1, 2, ROW_LIMIT, MAX_INTEGER, null, "x", undefined, ...UNSTORABLE_NUMBERS])),
       ...orderings(valueArb([1, 2]), ref),
       isNull,
       isUndefined,
@@ -552,6 +572,8 @@ function expressionOfTable(table: TTable): fc.Arbitrary<TExpression> {
     func("isNull", fc.tuple(valueArb([null, 1]))),
     func("isUndefined", fc.tuple(valueArb([1, null, undefined]))),
     func("eq", fc.tuple(refTo(names), refTo(names))),
+    func("in", fc.tuple(refTo(names), valueArb([1, "x", null]))),
+    func("in", fc.tuple(valueArb([1]), listArb([1]))),
     ...orderings(refTo(integers), refTo(names)),
     ...orderings(refTo(names), refTo(names)),
   );
@@ -574,9 +596,9 @@ const cursorOf = (): fc.Arbitrary<NonNullable<TRequest["cursor"]>> =>
   fc.record({
     whereCurrent: fc.oneof(
       func("eq", fc.tuple(refTo(["id"]), valueArb([1, 2]))),
-      func("lte", fc.tuple(refTo(["id"]), valueArb([1, 2, 3]))),
+      func("lte", fc.tuple(refTo(["id"]), valueArb([1, 2, 3, ROW_LIMIT]))),
     ),
-    whereFrom: func("gt", fc.tuple(refTo(["id"]), valueArb([1, 2, 3]))),
+    whereFrom: func("gt", fc.tuple(refTo(["id"]), valueArb([1, 2, 3, ROW_LIMIT + 2]))),
   });
 
 const requestOf = (table: TTable): fc.Arbitrary<TRequest> =>
@@ -624,6 +646,7 @@ const isCountryNullUnderNot = (node: TExpression) => {
   const [column] = inner.args;
   return column.type === "ref" && column.path[0] === "country" && listLength(inner) === 0;
 };
+const isRefPair = (node: Extract<TExpression, { type: "func" }>) => node.args.every((arg) => arg.type === "ref");
 const SUBSET_STATES: Array<[string, (call: TCall) => boolean]> = [
   [
     "a null under not against an empty list",
@@ -686,6 +709,15 @@ const SUBSET_STATES: Array<[string, (call: TCall) => boolean]> = [
   [
     "an admin table asked by a non-admin",
     ({ isAdmin, request }) => !isAdmin && ADMIN_ONLY_TABLES.includes(request.table),
+  ],
+  ["a filter of two columns", ({ request }) => someNode(request, (node) => isFunc(node, "eq") && isRefPair(node))],
+  [
+    "a number Postgres cannot store",
+    ({ request }) =>
+      someNode(
+        request,
+        (node) => node.type === "val" && UNSTORABLE_NUMBERS.some((each) => Object.is(each, node.value)),
+      ),
   ],
   ["a request over the row limit", ({ bulk, request }) => bulk === true && request.where === undefined],
   [
@@ -822,7 +854,12 @@ const SUBSET_CONSTRUCTED = [
   {
     name: "more keys than the lookup limit",
     enters: ["more keys than the lookup limit"],
-    build: (): Array<TCall> => [subsetCall("client", fn("in", ref("id"), val(LOOKUP_KEYS)))],
+    build: (): Array<TCall> => [
+      subsetCall("client", fn("in", ref("id"), val(LOOKUP_KEYS))),
+      subsetCall("client", fn("in", ref("id"), val(KEYS_AT_LIMIT))),
+      subsetCall("client", fn("in", ref("id"), val(KEYS_WITH_NULL))),
+      subsetCall("client", fn("in", ref("id"), val([1, null]))),
+    ],
   },
   {
     name: "a secret column filtered",
@@ -861,6 +898,80 @@ const SUBSET_CONSTRUCTED = [
     enters: ["a request keeping the row limit"],
     build: (): Array<TCall> => [{ ...subsetCall("delivery_note", fn("lte", ref("id"), val(ROW_LIMIT))), bulk: true }],
   },
+  // Each is a filter the subset refuses or reads as unknown, chosen so that reading it any other way changes the rows
+  {
+    name: "filters of no plain column and value",
+    enters: ["a filter of two columns"],
+    build: (): Array<TCall> => [
+      subsetCall("client", fn("eq", ref("id"), ref("id"))),
+      subsetCall("printer", ref("forTags")),
+      subsetCall("client", fn("isUndefined", ref("name"))),
+      subsetCall("client", fn("isUndefined", val(undefined))),
+      subsetCall("client", fn("not", fn("isUndefined", val(undefined)))),
+      subsetCall("client", fn("in", ref("id"), val(1))),
+      subsetCall("client", fn("in", val(1), val([1]))),
+      subsetCall("client", fn("gt", ref("id"), ref("name"))),
+      subsetCall("client", fn("lower", ref("name"))),
+      subsetCall("client", fn("gt", ref("name"), val("x"))),
+      subsetCall("client", fn("isNull", ref("country"))),
+      subsetCall("client", fn("gte", ref("id"), ref("id"))),
+    ],
+  },
+  {
+    name: "comparisons with a missing value or a value of another type",
+    enters: ["an integer ordered against text"],
+    build: (): Array<TCall> => [
+      subsetCall("client", fn("eq", ref("name"), val(null))),
+      subsetCall("client", fn("gt", ref("id"), val(null))),
+      subsetCall("client", fn("lt", ref("id"), val(undefined))),
+      subsetCall("client", fn("eq", ref("id"), val("x"))),
+      subsetCall("client", fn("in", ref("id"), val(["x"]))),
+      subsetCall("client", fn("gt", ref("id"), val("x"))),
+      subsetCall("client", fn("ilike", ref("name"), val(null))),
+      subsetCall("client", fn("ilike", ref("name"), val("%_x%"))),
+      subsetCall("client", fn("ilike", val("%e%"), ref("name"))),
+      subsetCall("client", fn("ilike", ref("id"), val("1"))),
+      subsetCall("client", fn("ilike", ref("name"), val("İ%"))),
+    ],
+  },
+  {
+    name: "values Postgres cannot store",
+    enters: ["a number Postgres cannot store"],
+    build: (): Array<TCall> => [
+      subsetCall("client", fn("eq", ref("id"), val(MIN_INTEGER))),
+      subsetCall("client", fn("gt", ref("id"), val(MAX_INTEGER))),
+      subsetCall("client", fn("eq", ref("id"), val(1.5))),
+      subsetCall("client", fn("eq", ref("id"), val(MAX_INTEGER + 1))),
+      subsetCall("client", fn("gt", ref("id"), val(MIN_INTEGER - 1))),
+      subsetCall("client", fn("in", ref("id"), val([1, Number.NaN]))),
+      subsetCall("client", fn("eq", ref("name"), val("a\u0000"))),
+      subsetCall("client", fn("in", ref("name"), val(["\uD800"]))),
+      subsetCall(
+        "printer",
+        undefined,
+        { orderBy: [...idOrder, { ...nameOrder[0], expression: ref("password") }] },
+        false,
+      ),
+    ],
+  },
+  {
+    name: "a window and a cursor page over the row limit",
+    enters: ["a request over the row limit"],
+    build: (): Array<TCall> => [
+      { ...subsetCall("delivery_note", undefined), bulk: true },
+      { ...subsetCall("delivery_note", undefined, { orderBy: idOrder }), bulk: true },
+      {
+        ...subsetCall("delivery_note", undefined, {
+          orderBy: idOrder,
+          cursor: {
+            whereCurrent: fn("lte", ref("id"), val(ROW_LIMIT)),
+            whereFrom: fn("gt", ref("id"), val(ROW_LIMIT + 2)),
+          },
+        }),
+        bulk: true,
+      },
+    ],
+  },
 ];
 
 const SUBSET_CALIBRATION = "an id window with a limit";
@@ -884,17 +995,17 @@ oracleProperty({
       "performance limit, because PowerSync brings those rows. Decision by Jaime Resano (GitHub Jaime02), 2026-12-21: a " +
       "window comes in the requested order, ties by id, so that a cursor page never repeats or skips a row.",
     limits:
-      "Requests of up to four calls on a fixed world of four clients, two delivery notes, two printers and one audit " +
+      "Histories of up to twelve requests on a fixed world of four clients, two delivery notes, two printers and one audit " +
       "entry. A call marked bulk first adds 20,000 delivery notes, the only way the row limit of 20,000 is reached. An " +
       "unfiltered request and an equality of a visible column with a value of its " +
       "type must not be null. A null for other filters is accepted when this model does not independently establish " +
       "that Postgres can return the exact rows. A text order gets every visible row, as the code documents. The flag " +
       "comes from the driver. The secret columns are the ones the sync config keeps back. A table name the app does not " +
       "have is not in the law: loadTableSubset throws for it before any filter, and the decision of 2026-12-16 leaves " +
-      "that error out, so its two lines in table-subset.ts stay open with that reason.",
+      "that error out, so its guard in table-subset.ts stays open with that reason.",
   },
   histories: {
-    arbitrary: fc.array(callArbitrary, { maxLength: 4 }),
+    arbitrary: fc.array(callArbitrary, { maxLength: 12 }),
     states: SUBSET_STATES.map(([name]) => name),
     runs: 30,
     bases: 1,
@@ -1314,6 +1425,45 @@ oracleProperty({
           checkpoint,
           value: { ...(value as object), unchanged: false },
         })),
+    },
+  ],
+});
+
+// ---- A database that fails a subset request ----
+
+const LAW_DATABASE_ERROR = "access-database-error-thrown";
+
+oracleProperty({
+  id: LAW_DATABASE_ERROR,
+  owns: ["src/db/functions/table-subset.ts#loadTableSubset"],
+  law: {
+    statement: "For every subset request that the database fails, the error is thrown, never answered as null.",
+    authority: "Decision by Jaime Resano (GitHub Jaime02), 2026-12-24: this law.",
+    limits: "One failure, a table that is not in the database, on an unfiltered request.",
+  },
+  histories: ["client"],
+  model: () => "thrown",
+  driver: async (table: string, observe: (checkpoint: string, value: unknown) => void) => {
+    await resetDatabase();
+    await db.execute(sql`ALTER TABLE ${sql.identifier(table)} RENAME TO gone`);
+    let outcome: string;
+    try {
+      outcome = (await loadTableSubset({ table }, true)) === null ? "null" : "rows";
+    } catch {
+      outcome = "thrown";
+    } finally {
+      await db.execute(sql`ALTER TABLE gone RENAME TO ${sql.identifier(table)}`);
+    }
+    observe("the subset of a failing database", outcome);
+  },
+  check: (_table: string, [{ checkpoint, value }]: ReadonlyArray<Observation>, expected: string) =>
+    differs(checkpoint, LAW_DATABASE_ERROR, value, expected, "the database error was not thrown") ?? pass,
+  calibrations: [
+    {
+      name: "a failure answered as null",
+      law: LAW_DATABASE_ERROR,
+      history: { enumerated: 0 },
+      corrupt: (trace: ReadonlyArray<Observation>) => [{ ...trace[0], value: "null" }],
     },
   ],
 });

@@ -1,9 +1,13 @@
 import { TRPCError } from "@trpc/server";
-import { and, eq, isNotNull } from "drizzle-orm";
+import { and, eq, isNotNull, isNull } from "drizzle-orm";
 
 import { DELIVERY_METHOD_NAME_CONSTRAINT, dbTableClient, dbTableDeliveryMethod } from "@/db/schema";
 import { handleMutationError } from "@/lib/handlers";
-import { DELIVERY_METHOD_NAME_TAKEN_MESSAGE } from "@/messages/delivery-method";
+import {
+  DELIVERY_METHOD_NAME_TAKEN_MESSAGE,
+  DELIVERY_METHOD_NOT_DELETED_MESSAGE,
+  DELIVERY_METHOD_NOT_FOUND_MESSAGE,
+} from "@/messages/delivery-method";
 import { createModelWithNameSchema, requiredIdObjectSchema, updateModelWithNameSchema } from "@/schemas";
 import { router, adminProcedure } from "@/trpc";
 
@@ -21,13 +25,7 @@ export default router({
     .mutation(async ({ ctx, input }) =>
       ctx.db.transaction(async (tx) => {
         try {
-          const newDeliveryMethod = (await tx.insert(dbTableDeliveryMethod).values(input).returning()).at(0);
-          if (!newDeliveryMethod) {
-            throw new TRPCError({
-              code: "INTERNAL_SERVER_ERROR",
-              message: "Error al crear el Transporte",
-            });
-          }
+          const [newDeliveryMethod] = await tx.insert(dbTableDeliveryMethod).values(input).returning();
           return { item: newDeliveryMethod };
         } catch (error) {
           handleMutationError({ error, uniqueConstraints });
@@ -41,12 +39,16 @@ export default router({
       ctx.db.transaction(async (tx) => {
         try {
           const updatedDeliveryMethod = (
-            await tx.update(dbTableDeliveryMethod).set(input).where(eq(dbTableDeliveryMethod.id, input.id)).returning()
+            await tx
+              .update(dbTableDeliveryMethod)
+              .set(input)
+              .where(and(eq(dbTableDeliveryMethod.id, input.id), isNull(dbTableDeliveryMethod.deletedAt)))
+              .returning()
           ).at(0);
           if (!updatedDeliveryMethod) {
             throw new TRPCError({
               code: "NOT_FOUND",
-              message: `Transporte con ID ${input.id} no encontrado`,
+              message: DELIVERY_METHOD_NOT_FOUND_MESSAGE(input.id),
             });
           }
           return { item: updatedDeliveryMethod };
@@ -66,13 +68,13 @@ export default router({
             await tx
               .update(dbTableDeliveryMethod)
               .set({ deletedAt: new Date() })
-              .where(eq(dbTableDeliveryMethod.id, input.id))
+              .where(and(eq(dbTableDeliveryMethod.id, input.id), isNull(dbTableDeliveryMethod.deletedAt)))
               .returning()
           ).at(0);
           if (!deletedDeliveryMethod) {
             throw new TRPCError({
               code: "NOT_FOUND",
-              message: `Transporte con ID ${input.id} no encontrado`,
+              message: DELIVERY_METHOD_NOT_FOUND_MESSAGE(input.id),
             });
           }
           await tx
@@ -101,7 +103,7 @@ export default router({
           if (!restoredDeliveryMethod) {
             throw new TRPCError({
               code: "NOT_FOUND",
-              message: `Transporte con ID ${input.id} no encontrado o no eliminado`,
+              message: DELIVERY_METHOD_NOT_DELETED_MESSAGE(input.id),
             });
           }
           return { item: restoredDeliveryMethod };

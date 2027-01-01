@@ -2,6 +2,7 @@ import { TRPCError } from "@trpc/server";
 import { eq } from "drizzle-orm";
 
 import { getConfigurationVatPercentage } from "@/db/functions/configuration";
+import { assertNotDeletedLinks } from "@/db/functions/deleted";
 import {
   assertNoUndeliveredTakeBack,
   deleteDeliveryNoteLine,
@@ -43,6 +44,7 @@ export default router({
             });
           }
           await resetChangedDeliveryNoteInvoice({ deliveryNoteId: input.deliveryNoteId, isAdmin: ctx.isAdmin }, tx);
+          await assertNotDeletedLinks({ partReference: input.partReferenceId }, tx);
           const vatPercentage = await getConfigurationVatPercentage(tx);
           const newDeliveryNoteLine = (
             await tx

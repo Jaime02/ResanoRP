@@ -92,3 +92,14 @@ export const WITH_COLUMNS_LABEL = "Con columnas";
 export const WITHOUT_COLUMNS_LABEL = "Sin columnas";
 export const SELL_ORDER_REFERENCE_TAKEN_MESSAGE = "El Cliente ya tiene un Pedido de venta con esa referencia";
 export const COPY_PENDING_SELL_ORDERS_LABEL = "Copiar Pedidos pendientes";
+export const DELETED_SELL_ORDER_NOT_ASSIGNABLE_MESSAGE = "El Pedido de venta está eliminado";
+export const SELL_ORDER_NOT_FOUND_MESSAGE = (sellOrderId: number) =>
+  `Pedido de venta con ID ${sellOrderId} no encontrado`;
+export const SELL_ORDER_NOT_DELETED_MESSAGE = (sellOrderId: number) =>
+  `Pedido de venta con ID ${sellOrderId} no encontrado o no eliminado`;
+export const SELL_ORDER_FILE_PATH_NOT_FOUND_MESSAGE = (sellOrderId: number) =>
+  `No se encontró la ruta del archivo para el Pedido de venta con ID ${sellOrderId}`;
+export const SELL_ORDER_LINE_NOT_FOUND_MESSAGE = (sellOrderLineId: number) =>
+  `Línea del Pedido de venta con ID ${sellOrderLineId} no encontrada`;
+export const SELL_ORDER_LINE_NOT_DELETED_MESSAGE = (sellOrderLineId: number) =>
+  `Línea del Pedido de venta con ID ${sellOrderLineId} no encontrada o no eliminada`;

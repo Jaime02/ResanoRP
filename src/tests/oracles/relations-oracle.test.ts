@@ -33,12 +33,11 @@ restoring a Conjunto parent. Each observation is read from the rows after the re
 a row shows.
 
 Limits: the histories run one request after another. Two requests at once are run, the first interrupted once before
-each of its statements, only for a deletion of an Artículo beside its addition to a Conjunto or the restore of its
-Conjunto, and for an edit beside the deletion of one tratamiento. "Used in a live Conjunto" is read as a direct
+each of its statements, only for two additions that would close a cycle, a deletion of an Artículo beside its addition
+to a Conjunto or the restore of its Conjunto, and for an edit beside the deletion of one tratamiento. "Used in a live Conjunto" is read as a direct
 component, as the message in src/messages/part.ts words it; a Conjunto under a deleted one is not counted. Lote receipts
-are checked by the material-lot oracle, and createWithPartReference is not run. The procedures of src/trpc/part.ts are
-written inline, so owning the file owns printTag, and the fields of update other than the tratamiento, which the histories
-set to fixed values, as well. Their gaps stay open until those procedures are named functions.
+are checked by the material-lot oracle. createWithPartReference, copy, the other fields of an edit and how a request is
+refused are judged by the part oracle, and printTag by the print tag oracle.
 */
 import { oracleProperty, pass, violation } from "@tanstack/oracles";
 import type { Observation } from "@tanstack/oracles";
@@ -163,13 +162,16 @@ async function accepts(request: Promise<unknown>) {
 }
 
 async function readState(): Promise<TState> {
-  const parts = await db.query.dbTablePart.findMany({ orderBy: { id: "asc" } });
-  const coatings = await db.query.dbTableCoating.findMany({ orderBy: { id: "asc" } });
-  const components = await db.select().from(schema.dbTablePartComponent);
-  const materials = await db.query.dbTableMaterial.findMany({ orderBy: { id: "asc" } });
-  const rawMaterials = await db.query.dbTableRawMaterial.findMany({ orderBy: { id: "asc" } });
-  const links = await db.select().from(schema.dbTablePartMaterial);
-  const estimators = await db.select().from(schema.dbTablePartPriceEstimator);
+  // All at once, as a mutant has little time to be caught
+  const [parts, coatings, components, materials, rawMaterials, links, estimators] = await Promise.all([
+    db.query.dbTablePart.findMany({ orderBy: { id: "asc" } }),
+    db.query.dbTableCoating.findMany({ orderBy: { id: "asc" } }),
+    db.select().from(schema.dbTablePartComponent),
+    db.query.dbTableMaterial.findMany({ orderBy: { id: "asc" } }),
+    db.query.dbTableRawMaterial.findMany({ orderBy: { id: "asc" } }),
+    db.select().from(schema.dbTablePartMaterial),
+    db.select().from(schema.dbTablePartPriceEstimator),
+  ]);
   return {
     parts: parts.map(({ id, coatingId, deletedAt }) => ({ id, coating: coatingId, deleted: deletedAt !== null })),
     coatings: coatings.map(({ id, deletedAt }) => ({ id, deleted: deletedAt !== null })),
@@ -865,7 +867,8 @@ const getOptions = (property: TLawProperty) => ({
   ],
 });
 
-const [conjunctoTree, usedPart, deletedTratamiento, deletedMaterial, restoredSet, returnedPartLaw] = PROPERTIES;
+const [conjunctoTree, usedPart, unusedPart, deletedTratamiento, deletedMaterial, restoredSet, returnedPartLaw] =
+  PROPERTIES;
 
 oracleProperty({
   id: restoredSet.id,
@@ -897,6 +900,13 @@ oracleProperty({
   owns: ["src/trpc/part.ts", "src/db/functions/part.ts#getActivePartSetsUsingPart"],
   law: { statement: usedPart.statement, authority: usedPart.authority, limits: usedPart.limits },
   ...getOptions(usedPart),
+});
+
+oracleProperty({
+  id: unusedPart.id,
+  owns: ["src/trpc/part.ts", "src/db/functions/part.ts#getActivePartSetsUsingPart"],
+  law: { statement: unusedPart.statement, authority: unusedPart.authority, limits: unusedPart.limits },
+  ...getOptions(unusedPart),
 });
 
 oracleProperty({
@@ -997,6 +1007,19 @@ oracleProperty({
     (state) => {
       state.components.push({ parent: 3, component: 4 });
       state.parts.find(({ id }) => id === 4)!.deleted = true;
+    },
+  ),
+});
+
+oracleProperty({
+  owns: ["src/trpc/part-component.ts"],
+  ...overlaps(
+    "catalogue-conjunto-tree-at-once",
+    "For every two Artículos added to each other at once, neither ends up containing itself.",
+    { name: "add two components that close a cycle", a: addComponent(1, 2), b: addComponent(2, 1) },
+    (state) => state.parts.some(({ id }) => leadsTo(state, id, id)),
+    (state) => {
+      state.components.push({ parent: 3, component: 3 });
     },
   ),
 });

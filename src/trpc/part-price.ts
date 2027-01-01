@@ -1,6 +1,7 @@
 import { TRPCError } from "@trpc/server";
 import { eq } from "drizzle-orm";
 
+import { assertNotDeletedLinks } from "@/db/functions/deleted";
 import { dbTablePartPrice } from "@/db/schema";
 import { handleMutationError } from "@/lib/handlers";
 import { requiredIdObjectSchema } from "@/schemas";
@@ -14,6 +15,7 @@ export default router({
     .mutation(async ({ ctx, input }) =>
       ctx.db.transaction(async (tx) => {
         try {
+          await assertNotDeletedLinks({ client: input.clientId, part: input.partId }, tx);
           const newPartPrice = (await tx.insert(dbTablePartPrice).values(input).returning()).at(0);
           if (!newPartPrice) {
             throw new TRPCError({
@@ -33,6 +35,10 @@ export default router({
     .mutation(async ({ ctx, input }) =>
       ctx.db.transaction(async (tx) => {
         try {
+          const previousPartPrice = (
+            await tx.select().from(dbTablePartPrice).where(eq(dbTablePartPrice.id, input.id))
+          ).at(0);
+          await assertNotDeletedLinks({ client: input.clientId }, tx, { client: previousPartPrice?.clientId });
           const updatedPartPrice = (
             await tx.update(dbTablePartPrice).set(input).where(eq(dbTablePartPrice.id, input.id)).returning()
           ).at(0);

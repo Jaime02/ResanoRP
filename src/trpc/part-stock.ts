@@ -1,5 +1,6 @@
 import { TRPCError } from "@trpc/server";
 
+import { assertNotDeletedLinks } from "@/db/functions/deleted";
 import { dbTablePartStock } from "@/db/schema";
 import { handleMutationError } from "@/lib/handlers";
 import { createPartStockSchema } from "@/schemas/part-stock";
@@ -12,6 +13,7 @@ export default router({
     .mutation(async ({ ctx, input }) =>
       ctx.db.transaction(async (tx) => {
         try {
+          await assertNotDeletedLinks({ part: input.partId }, tx);
           const newPartStock = (
             await tx
               .insert(dbTablePartStock)

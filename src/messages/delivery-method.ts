@@ -12,3 +12,8 @@ export const SHOW_DELETED_DELIVERY_METHODS_LABEL = "Ver Transportes eliminados";
 export const DELIVERY_METHOD_CREATED_MESSAGE = "Transporte creado";
 export const DELIVERY_METHOD_EDITED_MESSAGE = "Transporte editado";
 export const DELIVERY_METHOD_NAME_TAKEN_MESSAGE = "Existe un Transporte con el mismo nombre";
+export const DELETED_DELIVERY_METHOD_NOT_ASSIGNABLE_MESSAGE = "El Transporte está eliminado";
+export const DELIVERY_METHOD_NOT_FOUND_MESSAGE = (deliveryMethodId: number) =>
+  `Transporte con ID ${deliveryMethodId} no encontrado`;
+export const DELIVERY_METHOD_NOT_DELETED_MESSAGE = (deliveryMethodId: number) =>
+  `Transporte con ID ${deliveryMethodId} no encontrado o no eliminado`;

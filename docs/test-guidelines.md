@@ -86,3 +86,18 @@ Aborting every server-function POST made the client's own log request fail too, 
 
 - **Abort only the request the test is about.** Use a flag so that the route aborts the first matching request and lets the rest through.
 - **Unroute the request once the test has checked the result,** so later steps in the same test are not affected.
+
+## Full page loads are 39% of the test time
+
+### What was measured
+
+From the reports of one CI run (2026-12-23, 3 shards, about 16 minutes): the 224 tests took 1,636 s in total, and 633 s of them went to 1,443 `page.goto` calls, about 440 ms each. More than half of each call is the wait for hydration in `src/tests/utils/fixtures.ts`. The rest of the time is spread over thousands of short clicks and assertions, with no other hot spot of that size.
+
+### Rules for test code
+
+- **Use `page.goto` to start a test, or when the URL or the first load is what it checks.** To reach another page in the middle of a test, click through the app, which does not load it again.
+
+### Already ruled out
+
+- **A smaller JavaScript bundle.** The routes are already split. Running the shared file, about 2.3 MB in the test build, is about a quarter of a page load, so even removing all of it would save under a minute per run. Leaving out the unused zod locales made it 8% smaller, with no measurable change in its start time.
+- **Blacksmith or Depot runners.** Their GitHub Actions runners only support repositories owned by an organization.

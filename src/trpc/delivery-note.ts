@@ -4,6 +4,7 @@ import { eq } from "drizzle-orm";
 import type { TDatabase } from "@/db";
 import { AdvisoryLock, takeAdvisoryLock } from "@/db/functions/advisory-lock";
 import { getConfiguration, getConfigurationVatPercentage } from "@/db/functions/configuration";
+import { assertNotDeletedLinks } from "@/db/functions/deleted";
 import {
   assertDeliveryDateInOrder,
   assertDeliveryNoteGap,
@@ -62,6 +63,7 @@ async function insertDeliveryNote(
   const deliveryDate = requestedDeliveryDate ?? (nextDeliveryDate < now ? nextDeliveryDate : now);
   await assertDeliveryDateInOrder({ id, deliveryDate }, tx);
 
+  await assertNotDeletedLinks({ deliveryMethod: values.deliveryMethodId, client: values.clientId }, tx);
   const deliveryNote = (
     await tx
       .insert(dbTableDeliveryNote)
@@ -239,6 +241,9 @@ export default router({
               tx,
             );
           }
+          await assertNotDeletedLinks({ deliveryMethod: input.deliveryMethodId }, tx, {
+            deliveryMethod: previousDeliveryNote?.deliveryMethodId,
+          });
           const updatedDeliveryNote = (
             await tx
               .update(dbTableDeliveryNote)
