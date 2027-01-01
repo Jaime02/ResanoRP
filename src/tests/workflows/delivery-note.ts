@@ -86,10 +86,9 @@ export async function workflowOpenEditDeliveryNote(page: Page, deliveryNoteId: n
   const tableLines = dialogCreateEditDeliveryNote.getByTestId(TABLE_DELIVERY_NOTE_LINE_TEST_ID);
   const productionOrders = await getProductionOrders({ filters: [{ id: "deliveryNoteId", value: deliveryNoteId }] });
   for (const line of await getDeliveryNoteLinesByDeliveryNoteId(deliveryNoteId)) {
-    if (!productionOrders.some((order) => order.deletedAt === null && order.sellOrderLineId === line.sellOrderLineId)) {
-      continue;
+    if (productionOrders.some((order) => order.deletedAt === null && order.sellOrderLineId === line.sellOrderLineId)) {
+      await expect(getTableRowByTestId(tableLines, line.id).getByTestId("productionOrders")).not.toBeEmpty();
     }
-    await expect(getTableRowByTestId(tableLines, line.id).getByTestId("productionOrders")).not.toBeEmpty();
   }
   return dialogCreateEditDeliveryNote;
 }

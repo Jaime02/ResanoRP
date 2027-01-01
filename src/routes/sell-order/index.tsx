@@ -29,7 +29,6 @@ export const Route = createFileRoute("/sell-order/")({
 
 function RouteComponent() {
   const { [TABLE_SELL_ORDER_TEST_ID]: tableSellOrderState } = Route.useSearch();
-  const { preloadedRowCount } = Route.useLoaderData();
 
-  return <TableSellOrder className="mx-auto" state={tableSellOrderState} preloadedRowCount={preloadedRowCount} />;
+  return <TableSellOrder className="mx-auto" state={tableSellOrderState} />;
 }

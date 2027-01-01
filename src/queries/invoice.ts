@@ -9,7 +9,6 @@ import invoiceCollection from "@/collections/invoice";
 import partReferenceCollection from "@/collections/part-reference";
 import sellOrderCollection from "@/collections/sell-order";
 import sellOrderLineCollection from "@/collections/sell-order-line";
-import type { TPreloadedRowCount } from "@/lib/preload-live-queries";
 import { getDeliveryNoteLineUnitPrice, getLinesTotalInCents, getTotalWithVatInCents } from "@/lib/prices";
 import { useRowCount } from "@/lib/use-row-count";
 import type { TSort } from "@/schemas";
@@ -101,9 +100,9 @@ export function invoiceTableQueries({
   };
 }
 
-export function useQueryInvoiceTable(state: TTableInvoiceState = {}, preloadedRowCount?: TPreloadedRowCount) {
+export function useQueryInvoiceTable(state: TTableInvoiceState = {}) {
   const queries = invoiceTableQueries(state);
-  const rowCount = useRowCount(queries.count, invoiceCollection, preloadedRowCount);
+  const rowCount = useRowCount(queries.count, invoiceCollection);
   const { data, ...rest } = useLiveQuery(queries.invoices);
 
   const invoices = useMemo(

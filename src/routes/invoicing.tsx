@@ -31,17 +31,11 @@ export const Route = createFileRoute("/invoicing")({
 
 function RouteComponent() {
   const { createInvoice, [TABLE_INVOICE_TEST_ID]: tableInvoiceState } = Route.useSearch();
-  const { preloadedRowCount } = Route.useLoaderData();
 
   return (
     <>
       <DeliveryNoteGapsWarning />
-      <TableInvoice
-        className="mx-auto"
-        state={tableInvoiceState}
-        createInvoice={createInvoice}
-        preloadedRowCount={preloadedRowCount}
-      />
+      <TableInvoice className="mx-auto" state={tableInvoiceState} createInvoice={createInvoice} />
     </>
   );
 }

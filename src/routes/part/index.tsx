@@ -36,7 +36,6 @@ export const Route = createFileRoute("/part/")({
 
 function RouteComponent() {
   const { createPart, [TABLE_PART_TEST_ID]: tablePartState } = Route.useSearch();
-  const { preloadedRowCount } = Route.useLoaderData();
   const { isAdmin } = useAppContext();
   const navigate = useNavigate();
 
@@ -64,7 +63,6 @@ function RouteComponent() {
       tableMode={isAdmin ? TableMode.Editable : TableMode.ReadOnly}
       className="mx-auto"
       state={tablePartState}
-      preloadedRowCount={preloadedRowCount}
     />
   );
 }

@@ -26,7 +26,6 @@ import sellOrderCollection from "@/collections/sell-order";
 import sellOrderLineCollection from "@/collections/sell-order-line";
 import { endOfAppDay, startOfAppDay } from "@/lib/dates";
 import { optionalLiveQuery, preloadLiveQueries, preloadLiveQueryRows } from "@/lib/preload-live-queries";
-import type { TPreloadedRowCount } from "@/lib/preload-live-queries";
 import { useRowCount } from "@/lib/use-row-count";
 import { includesIgnoringAccents } from "@/lib/utils";
 import { deliveryNoteLinesBySellOrderLineIdsQuery } from "@/queries/delivery-note";
@@ -283,12 +282,9 @@ export function sellOrderTableQueries({
   };
 }
 
-export function useQuerySellOrders(
-  state: TBaseQueryProps<TSellOrderFilters> = {},
-  preloadedRowCount?: TPreloadedRowCount,
-) {
+export function useQuerySellOrders(state: TBaseQueryProps<TSellOrderFilters> = {}) {
   const queries = sellOrderTableQueries(state);
-  const rowCount = useRowCount(queries.count, sellOrderCollection, preloadedRowCount);
+  const rowCount = useRowCount(queries.count, sellOrderCollection);
   const result = useLiveQuery(queries.sellOrders);
 
   return { ...result, rowCount };

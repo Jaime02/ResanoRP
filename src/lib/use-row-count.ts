@@ -1,11 +1,10 @@
 import type { CollectionConfig, Context, InitialQueryBuilder, QueryBuilder } from "@tanstack/react-db";
 import { useLiveQuery } from "@tanstack/react-db";
-import { useHydrated } from "@tanstack/react-router";
+import { useHydrated, useMatch } from "@tanstack/react-router";
 import { useEffect, useEffectEvent, useMemo, useState } from "react";
 
 import type { powerSyncCollection } from "@/collections/base";
 import { loadRowCount, optionalLiveQuery } from "@/lib/preload-live-queries";
-import type { TPreloadedRowCount } from "@/lib/preload-live-queries";
 import { toCountRequest } from "@/lib/table-subset-fns";
 import { usePowerSynced } from "@/lib/use-power-synced";
 
@@ -18,12 +17,12 @@ import { usePowerSynced } from "@/lib/use-power-synced";
 export function useRowCount(
   countQuery: { queryKey: Array<unknown>; query: (q: InitialQueryBuilder) => QueryBuilder<Context> },
   collection: ReturnType<typeof powerSyncCollection<CollectionConfig<any, any, any, any> & { schema: any }>>,
-  preloaded?: TPreloadedRowCount,
-) {
+): number | null {
   const isPowerSynced = usePowerSynced(useMemo(() => [collection], [collection]));
   const request = toCountRequest(countQuery.query);
   const requestId = JSON.stringify(request ?? null);
   const isHydrated = useHydrated();
+  const preloaded = useMatch({ strict: false, select: ({ loaderData }) => loaderData?.preloadedRowCount });
   // The router keeps the server's count, which may be old when the user comes back to the list
   const [loaded, setLoaded] = useState(isHydrated ? undefined : preloaded);
   // Nothing until it is counted, and null when Postgres could not count it

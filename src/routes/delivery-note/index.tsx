@@ -46,7 +46,6 @@ function RouteComponent() {
     [TABLE_DELIVERY_NOTE_TEST_ID]: tableDeliveryNoteState,
     printTagDeliveryNoteLineId,
   } = Route.useSearch();
-  const { preloadedRowCount } = Route.useLoaderData();
   const { userMode } = useAppContext();
   // A Máquina only looks the Albaranes up
   const isMachine = userMode === UserMode.Machine;
@@ -59,7 +58,6 @@ function RouteComponent() {
       <TableDeliveryNote
         tableMode={isMachine ? TableMode.ReadOnly : TableMode.Editable}
         state={tableDeliveryNoteState}
-        preloadedRowCount={preloadedRowCount}
         {...(!isMachine && { createDeliveryNote, createDeliveryNoteLine, editDeliveryNoteId, fillDeliveryNoteGapId })}
         printTagDeliveryNoteLineId={printTagDeliveryNoteLineId}
         className="self-center"

@@ -19,7 +19,6 @@ import { FormContextProvider } from "@/form";
 import FormDeliveryNote from "@/form/forms/delivery-note";
 import useDeliveryNoteForm from "@/form/hooks/use-delivery-note";
 import { formatDate } from "@/lib/formatters";
-import type { TPreloadedRowCount } from "@/lib/preload-live-queries";
 import { serializeDeliveryNote } from "@/lib/serializers";
 import {
   COMBOBOX_FILTER_CLIENT_TEST_ID,
@@ -50,7 +49,6 @@ interface TableMaintenanceDeliveryNoteProps extends PublicBaseTableProps<TDelive
   fillDeliveryNoteGapId?: number;
   printTagDeliveryNoteLineId?: number;
   tableClassName?: string;
-  preloadedRowCount?: TPreloadedRowCount;
 }
 
 const columnHelper = createTableColumnHelper<TDeliveryNote>();
@@ -64,7 +62,6 @@ export default function TableDeliveryNote({
   editDeliveryNoteId,
   fillDeliveryNoteGapId,
   printTagDeliveryNoteLineId,
-  preloadedRowCount,
   ...props
 }: TableMaintenanceDeliveryNoteProps) {
   const navigate = useNavigate();
@@ -81,7 +78,7 @@ export default function TableDeliveryNote({
     [navigate],
   );
 
-  const { data: deliveryNotes, isLoading, rowCount } = useQueryDeliveryNotes(state, preloadedRowCount);
+  const { data: deliveryNotes, isLoading, rowCount } = useQueryDeliveryNotes(state);
 
   const columns = useMemo(
     () => [

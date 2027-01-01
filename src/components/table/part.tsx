@@ -24,7 +24,6 @@ import { Popover, PopoverContent } from "@/components/ui/popover";
 import { useAppContext } from "@/contexts/app-context";
 import { tableToClipboard } from "@/lib/clipboard";
 import { formatMaterial } from "@/lib/formatters";
-import type { TPreloadedRowCount } from "@/lib/preload-live-queries";
 import { serializePart } from "@/lib/serializers";
 import {
   BUTTON_COPY_PARTS_TEST_ID,
@@ -74,7 +73,6 @@ interface TablePartProps extends PublicBaseTableProps<TPartForm, TTablePartState
   currentClientId?: number | null;
   onRowSelect?: (params: TPartTableOnRowSelectParams) => void;
   pickerMode?: TablePartPickerMode;
-  preloadedRowCount?: TPreloadedRowCount;
 }
 
 const DEFAULT_STATE: TTablePartState = { sorts: DEFAULT_PART_SORTING };
@@ -92,7 +90,6 @@ export default function TablePart({
   currentClientId,
   onRowSelect,
   pickerMode,
-  preloadedRowCount,
   ...props
 }: TablePartProps) {
   const { showToastOnTransaction, showToastOnTRPCMutation } = useAppContext();
@@ -129,14 +126,11 @@ export default function TablePart({
     rowCount,
     isLoading: isLoadingParts,
     isReady: isPartsReady,
-  } = useQueryPartTable(
-    {
-      filters,
-      pagination: state?.pagination ?? props.defaultState?.pagination,
-      sorts: state?.sorts ?? props.defaultState?.sorts,
-    },
-    preloadedRowCount,
-  );
+  } = useQueryPartTable({
+    filters,
+    pagination: state?.pagination ?? props.defaultState?.pagination,
+    sorts: state?.sorts ?? props.defaultState?.sorts,
+  });
   const getAllPartsClipboardContent = useCallback(async () => {
     const allParts = sortPartsForCopy(await trpc.part.copy.query({ filters }), state?.sorts);
     const clipboardContent = tableToClipboard(

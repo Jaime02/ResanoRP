@@ -21,7 +21,6 @@ import { ModelActions } from "@/components/ui/model-actions";
 import { TableCell, TableRow } from "@/components/ui/table";
 import { useAppContext } from "@/contexts/app-context";
 import { formatDate } from "@/lib/formatters";
-import type { TPreloadedRowCount } from "@/lib/preload-live-queries";
 import { formatCents } from "@/lib/prices";
 import { downloadUrl } from "@/lib/print";
 import { serializeInvoice } from "@/lib/serializers";
@@ -57,7 +56,6 @@ const DEFAULT_STATE: TTableInvoiceState = { sorts: DEFAULT_INVOICE_SORTING };
 
 interface TableInvoiceProps extends PublicBaseTableProps<TInvoiceTableRow, TTableInvoiceState> {
   createInvoice?: boolean;
-  preloadedRowCount?: TPreloadedRowCount;
 }
 
 const INVOICE_ACTIONS_COLUMN_SIZE = 190;
@@ -68,7 +66,6 @@ export default function TableInvoice({
   testId = TABLE_INVOICE_TEST_ID,
   state,
   createInvoice,
-  preloadedRowCount,
   ...props
 }: TableInvoiceProps) {
   const { isAdmin, showToastOnTRPCMutation } = useAppContext();
@@ -77,14 +74,11 @@ export default function TableInvoice({
     data: invoices,
     rowCount,
     isLoading: isLoadingInvoices,
-  } = useQueryInvoiceTable(
-    {
-      filters: state?.filters ?? DEFAULT_STATE.filters,
-      pagination: state?.pagination ?? DEFAULT_STATE.pagination,
-      sorts: state?.sorts ?? DEFAULT_STATE.sorts,
-    },
-    preloadedRowCount,
-  );
+  } = useQueryInvoiceTable({
+    filters: state?.filters ?? DEFAULT_STATE.filters,
+    pagination: state?.pagination ?? DEFAULT_STATE.pagination,
+    sorts: state?.sorts ?? DEFAULT_STATE.sorts,
+  });
 
   const columns = useMemo(
     () => [

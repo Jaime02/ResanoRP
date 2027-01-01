@@ -123,7 +123,6 @@ function RouteComponent() {
     printTagSellOrderLineId,
     [TABLE_PENDING_SELL_ORDERS_TEST_ID]: tablePendingSellOrderLineState,
   } = Route.useSearch();
-  const { preloadedRowCount } = Route.useLoaderData();
   const navigate = useNavigate();
 
   const [tableState, setTableState] = useState<TTableState | undefined>(LATEST_DELIVERY_NOTES_TABLE_STATE);
@@ -372,7 +371,6 @@ function RouteComponent() {
       <TableDeliveryNote
         title={LAST_DELIVERY_NOTES_TITLE}
         state={tableDeliveryNoteState}
-        preloadedRowCount={preloadedRowCount}
         onStateChange={setTableState}
         tableMode={TableMode.ReadOnly}
         createDeliveryNoteLine={createDeliveryNoteLine}

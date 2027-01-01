@@ -21,7 +21,6 @@ import sellOrderCollection from "@/collections/sell-order";
 import sellOrderLineCollection from "@/collections/sell-order-line";
 import shapeCollection from "@/collections/shape";
 import { optionalLiveQuery } from "@/lib/preload-live-queries";
-import type { TPreloadedRowCount } from "@/lib/preload-live-queries";
 import { useRowCount } from "@/lib/use-row-count";
 import { getAccentInsensitiveLikePattern, includesIgnoringAccents } from "@/lib/utils";
 import { partComponentsQuery } from "@/queries/part-component";
@@ -365,9 +364,9 @@ export function partTableQueries({
   };
 }
 
-export function useQueryPartTable(state: TTablePartState = {}, preloadedRowCount?: TPreloadedRowCount) {
+export function useQueryPartTable(state: TTablePartState = {}) {
   const queries = partTableQueries(state);
-  const rowCount = useRowCount(queries.count, partCollection, preloadedRowCount);
+  const rowCount = useRowCount(queries.count, partCollection);
   const { data: partsData, ...rest } = useLiveQuery(queries.parts);
 
   // Replace each row's raw transaction streams with the computed running-balance ledger.
