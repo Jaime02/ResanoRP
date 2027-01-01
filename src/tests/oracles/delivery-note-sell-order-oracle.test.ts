@@ -10,6 +10,7 @@ appendLines({ deliveryNoteId, stagedSellOrderLines }) // → refused: another Cl
 createWithLines(staged) // → new lines carry the VAT and the Referencia's client description of that moment
 deliveryNoteLine.updatePrice({ id, unitPrice }) // → refused when not the Administrador
 sellOrderLine.update({ id, quantity: -5 }) // → refused: an order never becomes a return
+sellOrderLine.delete({ id }) // → refused: the Líneas of a deleted Pedido are frozen
 ```
 
 A request lists several Líneas and the server takes them one at a time, so a refusal of the third must also undo the
@@ -23,8 +24,9 @@ everything it may do.
 
 In step: the pending quantity is the ordered one minus the delivered one, kept between 0 and the ordered one, and an
 accepted request moves the delivered quantity by what it asked for. Refused: parts taken back that were never
-delivered, a Línea with nothing pending, a deleted Línea or Pedido delivered, and a quantity that changes sign; nothing
-is refused without a reason, and the message is one that applies. Cliente: every delivered Línea is of the Albarán's
+delivered, a Línea with nothing pending, a deleted Línea or Pedido delivered, a quantity that changes sign, the
+quantity of a deleted Línea changed, and a Línea of a deleted Pedido changed, deleted or restored; nothing is refused
+without a reason, and the message is one that applies. Cliente: every delivered Línea is of the Albarán's
 Cliente, an Albarán of a Cliente that splits Pedidos holds one, and a refused request writes nothing. New lines: on
 the Albarán of the request, with the configured VAT, never changed later, and the Referencia's client description,
 else the Línea's. Price: only the Administrador sets one. At once: two requests sent together end as one after the
@@ -56,7 +58,11 @@ import {
   SELL_ORDER_LINE_DELETED_NOT_DELIVERABLE_MESSAGE,
   SELL_ORDER_LINE_NOT_OF_CLIENT_MESSAGE,
 } from "@/messages/delivery-note";
-import { SELL_ORDER_LINE_QUANTITY_SIGN_CHANGED_MESSAGE } from "@/messages/sell-order";
+import {
+  DELETED_SELL_ORDER_NOT_ASSIGNABLE_MESSAGE,
+  SELL_ORDER_LINE_NOT_FOUND_MESSAGE,
+  SELL_ORDER_LINE_QUANTITY_SIGN_CHANGED_MESSAGE,
+} from "@/messages/sell-order";
 import { MAX_VAT_PERCENTAGE } from "@/schemas";
 
 const { db, getCaller, resetDatabase } = await import("./database");
@@ -256,7 +262,14 @@ function getReasons(state: TState, request: TRequest): Array<string> {
     case "deleteNote":
       if (!request.admin) reasons.push(ADMIN_ONLY_MESSAGE);
       break;
+    case "setDeleted":
+      if (request.target === "line" && request.line.orderDeleted) {
+        reasons.push(DELETED_SELL_ORDER_NOT_ASSIGNABLE_MESSAGE);
+      }
+      break;
     case "editQuantity":
+      if (request.line.lineDeleted) reasons.push(SELL_ORDER_LINE_NOT_FOUND_MESSAGE(request.line.id));
+      if (request.line.orderDeleted) reasons.push(DELETED_SELL_ORDER_NOT_ASSIGNABLE_MESSAGE);
       if (Math.sign(request.quantity) !== Math.sign(request.line.quantity)) {
         reasons.push(SELL_ORDER_LINE_QUANTITY_SIGN_CHANGED_MESSAGE(request.line.id));
       }
@@ -351,6 +364,8 @@ const ADMIN_ON_ACCOUNTED = "the Administrador changes an accounted Factura's Alb
 const EDIT_TAKES_BACK = "an edit of a later line takes back more than delivered";
 const DELETED_BESIDE_ANOTHER = "an Albarán deleted beside another with lines";
 const HAND_TYPED_CHANGED = "a hand-typed line edited and deleted";
+const DELETED_QUANTITY_EDITED = "the quantity of a deleted Línea changed";
+const FROZEN_LINE = "a Línea of a deleted Pedido changed, deleted or restored";
 const STATES = [
   ADMIN_ON_ACCOUNTED,
   EDIT_TAKES_BACK,
@@ -373,6 +388,8 @@ const STATES = [
   TAKES_BACK,
   SIGN_CHANGE,
   DELIVERED_QUANTITY_SET,
+  DELETED_QUANTITY_EDITED,
+  FROZEN_LINE,
 ];
 
 function getStates(steps: Array<TStep>): Set<string> {
@@ -430,9 +447,13 @@ function getStates(steps: Array<TStep>): Set<string> {
     }
     if (setsPrice(request) && "admin" in request && !request.admin) states.add(PRICE_BY_NON_ADMIN);
     if (has(reasons, PENDING_QUANTITY_EXCEEDED_MESSAGE)) states.add(TAKES_BACK);
+    const changesLine = request.kind === "editQuantity" || (request.kind === "setDeleted" && request.target === "line");
+    if (changesLine && request.line.orderDeleted) states.add(FROZEN_LINE);
     if (request.kind === "editQuantity") {
-      if (reasons.length > 0) states.add(SIGN_CHANGE);
-      else if (request.quantity === getDelivered(before.noteLines, request.line.id)) states.add(DELIVERED_QUANTITY_SET);
+      if (request.line.lineDeleted) states.add(DELETED_QUANTITY_EDITED);
+      if (has(reasons, SELL_ORDER_LINE_QUANTITY_SIGN_CHANGED_MESSAGE)) states.add(SIGN_CHANGE);
+      else if (reasons.length === 0 && request.quantity === getDelivered(before.noteLines, request.line.id))
+        states.add(DELIVERED_QUANTITY_SET);
     }
   }
   return states;
@@ -532,6 +553,7 @@ const OVER_TAKE_BACK = "deliver 4 of 8, take 5 back";
 const NON_ADMIN_PRICE = "a non-admin prices a line";
 const DELETED = "delete the Pedido, deliver";
 const SIGN = "turn a delivered order into a return";
+const FROZEN = "change a deleted Línea, and the Líneas of a deleted Pedido";
 
 const histories = {
   arbitrary: historyArbitrary,
@@ -579,6 +601,21 @@ const histories = {
       name: SIGN,
       enters: [SIGN_CHANGE],
       build: () => scenario([create([[0, 4]]), editQuantity(0, -5)]),
+    },
+    {
+      name: FROZEN,
+      enters: [DELETED_QUANTITY_EDITED, FROZEN_LINE],
+      build: () =>
+        scenario([
+          { kind: "setDeleted", line: 0, target: "order", deleted: true },
+          { kind: "setDeleted", line: 1, target: "line", deleted: true },
+          editQuantity(1, -6),
+          { kind: "setDeleted", line: 0, target: "order", deleted: false },
+          { kind: "setDeleted", line: 0, target: "line", deleted: true },
+          editQuantity(0, 6),
+          { kind: "setDeleted", line: 0, target: "order", deleted: true },
+          { kind: "setDeleted", line: 0, target: "line", deleted: false },
+        ]),
     },
     {
       name: "zeros, a return, one Línea twice, delete the Albarán",
@@ -1047,11 +1084,14 @@ oracleProperty({
     statement:
       "For every request, it is refused when it would add to the parts taken back beyond what was delivered, deliver " +
       "a Línea with nothing pending, a deleted Línea or Pedido, another Cliente's Línea or a second Pedido to a " +
-      "splitting Cliente, turn an order into a return or back, or needs the Administrador; nothing is refused " +
-      "without a reason, and the message is one that applies.",
+      "splitting Cliente, turn an order into a return or back, change the quantity of a deleted Línea, change, " +
+      "delete or restore a Línea of a deleted Pedido, or needs the Administrador; nothing is refused without a " +
+      "reason, and the message is one that applies.",
     authority:
       PENDING_AUTHORITY +
-      'src/db/functions/delivery-note-line.ts: "a Línea that is already delivered must not be delivered again".',
+      'src/db/functions/delivery-note-line.ts: "a Línea that is already delivered must not be delivered again". ' +
+      "Decision by Jaime Resano (GitHub Jaime02), 2026-12-23: a request that edits or deletes a deleted record is " +
+      "refused.",
     limits: LIMITS,
   },
   owns: [
@@ -1095,6 +1135,12 @@ oracleProperty({
       law: REFUSALS,
       history: { constructed: DELETED },
       ...corrupt<TStepObservation>(2, (value) => ({ ...value, outcome: "accepted" })),
+    },
+    {
+      name: "a Línea of a deleted Pedido restored",
+      law: REFUSALS,
+      history: { constructed: FROZEN },
+      ...corrupt<TStepObservation>(-1, (value) => ({ ...value, outcome: "accepted" })),
     },
     {
       name: "an order turned into a return",
