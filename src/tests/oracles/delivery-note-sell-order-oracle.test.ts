@@ -8,6 +8,7 @@ createWithLines({ stagedSellOrderLines }) // → pending = ordered − delivered
 appendLines({ deliveryNoteId, stagedSellOrderLines }) // → refused: another Cliente's Línea, nothing written
 //                                                    // → refused: a second Pedido for a Cliente that splits them
 createWithLines(staged) // → new lines carry the VAT and the Referencia's client description of that moment
+createWithLines(staged) // → reads no Pedido or Referencia of a Línea that is not staged
 deliveryNoteLine.updatePrice({ id, unitPrice }) // → refused when not the Administrador
 sellOrderLine.update({ id, quantity: -5 }) // → refused: an order never becomes a return
 ```
@@ -30,21 +31,27 @@ the Albarán of the request, with the configured VAT, never changed later, and t
 else the Línea's. Price: only the Administrador sets one. At once: two requests sent together end as one after the
 other would. That extends to edits and deletions sent at the same time, to the Albarán a new line lands on, and to
 "admin only" and "accounted Factura" as reasons to refuse (approved by Jaime Resano (GitHub Jaime02), 2026-12-14).
+Reads: a delivery reads no Pedido or Referencia other than those of its staged Líneas. A query that lost its filter
+would accept and write the same things, and get slower with every Pedido the company takes.
 
 The model reads only the rows as they were before each request, so a wrong row is judged where it is written and does
 not spread to later requests. Every law is a relation between those rows and the rows after. The request positions are
-resolved against the same rows, so no history asks for a row the screens could not show.
+resolved against the same rows, so no history asks for a row the screens could not show. Reads are what comes back
+to the server while a delivery runs: each Pedido and Referencia is seeded with a mark, looked for in every result.
 
 Limits: ordered and staged quantities stay between -8 and 8. A request that names one Línea twice is read as two
 deliveries in its order; the screens can not send it. The races are the ones listed in
 RACES, with both requests alike enough that either order ends the same. Each race runs with either request paused before
-each of its statements, the other running to its end or to a lock, so one history pauses one request once. The deletion of an Albarán and a line added to it at once are run paused at every statement of the first one. Albarán numbering and dates, Factura state after a change, printing and the audit log are other contracts.
+each of its statements, the other running to its end or to a lock, so one history pauses one request once. The deletion of an Albarán and a line added to it at once are run paused at every statement of the first one. Albarán numbering and dates, Factura state after a change, printing and the audit log are other contracts. A read is
+seen only if its result holds the Pedido's notes or the Referencia's code, rows Postgres scans without returning are
+not reads, and the reads of requests sent at once are not judged.
 */
 import { differs, oracleProperty, pass, violation } from "@tanstack/oracles";
 import type { Observation, Verdict } from "@tanstack/oracles";
 import { TRPCError } from "@trpc/server";
 import { eq } from "drizzle-orm";
 import fc from "fast-check";
+import { Client } from "pg";
 
 import { ADMIN_ONLY_MESSAGE } from "@/messages/common";
 import {
@@ -62,6 +69,32 @@ import { MAX_VAT_PERCENTAGE } from "@/schemas";
 const { db, getCaller, resetDatabase } = await import("./database");
 const schema = await import("@/db/schema");
 const { interleave } = await import("./interleave");
+
+// The results that come back to the server while a delivery runs, whether it asked with a promise or a callback
+let results: Array<unknown> | undefined;
+const query = Reflect.get(Client.prototype, "query") as (...args: Array<unknown>) => unknown;
+Client.prototype.query = function (this: Client, ...args: Array<unknown>) {
+  const received = results;
+  if (received === undefined) return query.apply(this, args);
+  const keep = (result: { rows: unknown } | undefined) => received.push(result?.rows);
+  const callback = args.at(-1);
+  if (typeof callback === "function") {
+    return query.apply(this, [
+      ...args.slice(0, -1),
+      (error: unknown, result: { rows: unknown }) => {
+        keep(result);
+        callback(error, result);
+      },
+    ]);
+  }
+  const answer = query.apply(this, args) as Promise<{ rows: unknown }>;
+  // Registered before the caller's, so it runs first, and the caller sees the rejection
+  void answer.then(keep, () => undefined);
+  return answer;
+} as typeof Client.prototype.query;
+
+const markOrder = (order: number) => `<pedido ${order}>`;
+const markReference = (line: number) => `<referencia ${line}>`;
 
 // Two Pedidos of each Cliente, so either one can be refused a second Pedido. The first Pedido has two Líneas
 const ORDER_CLIENTS = [1, 1, 2, 2];
@@ -140,6 +173,8 @@ interface TStepObservation {
   refusal?: string;
   // The tables with a row added, changed or removed
   changed: Array<string>;
+  // The Pedidos, and the Líneas whose Referencia, a delivery read
+  read: { orders: Array<number>; references: Array<number> };
   state: TState;
 }
 
@@ -803,7 +838,9 @@ async function seed(split: Array<boolean>, lines: THistory["lines"]) {
   await db.insert(schema.dbTablePart).values({ description: "part" });
   await db
     .insert(schema.dbTableSellOrder)
-    .values(ORDER_CLIENTS.map((clientId) => ({ clientId, receptionDate: new Date(0) })));
+    .values(
+      ORDER_CLIENTS.map((clientId, index) => ({ clientId, notes: markOrder(index + 1), receptionDate: new Date(0) })),
+    );
   for (const [index, { quantity, referenced }] of lines.entries()) {
     const sellOrderId = LINE_ORDERS[index];
     const reference = referenced
@@ -814,7 +851,7 @@ async function seed(split: Array<boolean>, lines: THistory["lines"]) {
               clientDescription: `referencia ${index}`,
               clientId: ORDER_CLIENTS[sellOrderId - 1],
               partId: 1,
-              reference: `${index}`,
+              reference: markReference(index + 1),
             })
             .returning()
         )[0]
@@ -894,7 +931,7 @@ async function send(request: TRequest, step: number) {
       return db
         .update(schema.dbTablePartReference)
         .set({ clientDescription: `referencia cambiada en ${step}` })
-        .where(eq(schema.dbTablePartReference.reference, `${request.line.id - 1}`));
+        .where(eq(schema.dbTablePartReference.reference, markReference(request.line.id)));
   }
 }
 
@@ -915,17 +952,25 @@ async function driver(history: THistory, observe: (checkpoint: string, value: un
   await seed(history.split, history.lines);
   let rows = await readRows();
   let state = toState(rows.tables);
-  observe("start", { outcome: "skipped", changed: [], state });
+  observe("start", { outcome: "skipped", changed: [], read: { orders: [], references: [] }, state });
   for (const [index, action] of history.actions.entries()) {
     const request = resolve(state, action);
+    const received: Array<unknown> = [];
+    results = request && isDelivery(request) ? received : undefined;
     const result = request ? await getOutcome(async () => send(request, index)) : { outcome: "skipped" as const };
+    results = undefined;
+    const text = JSON.stringify(received);
+    const read = {
+      orders: ORDER_CLIENTS.map((_, at) => at + 1).filter((order) => text.includes(markOrder(order))),
+      references: LINE_ORDERS.map((_, at) => at + 1).filter((line) => text.includes(markReference(line))),
+    };
     const after = await readRows();
     const changed = [...new Set([...Object.keys(rows.text), ...Object.keys(after.text)])].filter(
       (table) => rows.text[table] !== after.text[table],
     );
     rows = after;
     state = toState(rows.tables);
-    observe(`after action ${index + 1} (${action.kind})`, { ...result, changed, state });
+    observe(`after action ${index + 1} (${action.kind})`, { ...result, changed, read, state });
   }
 }
 
@@ -1257,6 +1302,49 @@ oracleProperty({
       law: PRICE_LAW,
       history: { constructed: NON_ADMIN_PRICE },
       ...corrupt<TStepObservation>(2, (value) => ({ ...value, outcome: "accepted" })),
+    },
+  ],
+});
+
+const READS = "only the staged Líneas' Pedidos and Referencias are read";
+oracleProperty({
+  ...shared,
+  id: "delivery-note-reads",
+  law: {
+    statement: "For every delivery, the server reads no Pedido or Referencia other than those of the staged Líneas.",
+    authority: "Decision by Jaime Resano (GitHub Jaime02), 2026-12-31: the law above.",
+    limits:
+      "A read is seen only if its result holds the Pedido's notes or the Referencia's code. Deliveries sent at once " +
+      "are not judged.",
+  },
+  owns: ["src/trpc/delivery-note.ts"],
+  check: (history, _observations, steps) =>
+    firstWrong(history, steps, READS, ({ checkpoint, before, observation: { read }, request }) => {
+      if (request === undefined || !isDelivery(request)) return undefined;
+      const staged = getStaged(before, request.staged).map(({ line }) => line);
+      return differs(
+        checkpoint,
+        READS,
+        {
+          orders: read.orders.filter((order) => !staged.some((line) => line.order === order)),
+          references: read.references.filter((id) => !staged.some((line) => line.id === id)),
+        },
+        { orders: [], references: [] },
+        "read a Pedido or Referencia of no staged Línea",
+      );
+    }),
+  calibrations: [
+    {
+      name: "another Pedido read",
+      law: READS,
+      history: { constructed: PLAIN },
+      ...corrupt<TStepObservation>(1, (value) => ({ ...value, read: { ...value.read, orders: [1, 2] } })),
+    },
+    {
+      name: "another Referencia read",
+      law: READS,
+      history: { constructed: PLAIN },
+      ...corrupt<TStepObservation>(1, (value) => ({ ...value, read: { ...value.read, references: [1, 2] } })),
     },
   ],
 });

@@ -85,6 +85,7 @@ out-of-order migrated dates, midnight UTC vs Madrid.
 3. For every new line, VAT is the configured one at that time and never changes later; its description is the
    Referencia's client description, else the Línea's.
 4. For every non-admin, a hand-set price is refused.
+5. For every delivery, the server reads no Pedido or Referencia other than those of the staged Líneas (2026-12-31).
 
 Edges: staged lines all 0, some 0, same Línea twice in one request, deleted Línea or Pedido staged, returns, deleting
 a whole Albarán with several lines of one Línea, two deliveries at once.

@@ -87,10 +87,10 @@ async function insertStagedSellOrderLines(
 ): Promise<void> {
   const vatPercentage = await getConfigurationVatPercentage(tx);
   const client = await tx.query.dbTableClient.findFirst({ where: { id: deliveryNote.clientId } });
-  const splitsSellOrders = client?.splitSellOrdersInDeliveryNotes === true;
-  if (splitsSellOrders) {
-    await lockDeliveryNote(deliveryNote.id, tx, "no key update");
-  }
+  // Locked only for a Cliente that splits Pedidos, so two additions can not both pass the check below
+  const splitDeliveryNote = client!.splitSellOrdersInDeliveryNotes
+    ? await lockDeliveryNote(deliveryNote.id, tx, "no key update")
+    : undefined;
   const sellOrderLines = await lockSellOrderLines(
     stagedSellOrderLines.map((line) => line.id),
     tx,
@@ -132,8 +132,13 @@ async function insertStagedSellOrderLines(
     assertNoUndeliveredTakeBack(sellOrderLine, deliveredQuantity, newDeliveredQuantity);
     assertSellOrderLineNotDelivered(sellOrderLine);
     assertSellOrderLineNotDeleted(sellOrderLine, sellOrder);
-    if (splitsSellOrders) {
-      await assertDeliveryNoteHasNoOtherSellOrder(deliveryNote.id, sellOrderLine.sellOrderId, stagedSellOrderIds, tx);
+    if (splitDeliveryNote) {
+      await assertDeliveryNoteHasNoOtherSellOrder(
+        splitDeliveryNote.id,
+        sellOrderLine.sellOrderId,
+        stagedSellOrderIds,
+        tx,
+      );
       stagedSellOrderIds.add(sellOrderLine.sellOrderId);
     }
 
