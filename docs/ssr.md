@@ -17,7 +17,7 @@ does. The machine page preloads its machine. The
 pending prices of the price calculator and the table of the shown tab of the maintenance page arrive with rows too, and
 so does the production orders list (`productionOrderTableQueries` through `loadLiveQueryRows`; until PowerSync
 has its tables it cannot delete, `docs/query-performance.md` §10).
-Each loader calls `preloadLiveQueries` with a builder that the hook of the component builds its query from too:
+Each loader calls `preloadLiveQueries`, or `preloadTableQueries` for a list with a count (below), with a builder that the hook of the component builds its query from too:
 `partTableQueries`, `sellOrderTableQueries`, `deliveryNoteTableQueries`, `invoiceTableQueries`, `partFormQuery`,
 `deliveryNoteByIdQuery`, `sellOrderByIdQuery`, `pendingSellOrderLinesQuery`, `clientByIdQuery`, `machineByIdQuery`,
 `machineActiveProductionOrderQuery`, `machineProductionOrderQueueQuery`, `machinesQuery`, `pendingPartPricesQuery`, and the maintenance tables' `clientsQuery`, `deliveryMethodsQuery`,
@@ -44,7 +44,9 @@ top of what PowerSync downloads. `preloadTableQueries` (`src/lib/preload-live-qu
 and its access rules), through a server function so in-app navigation gets it too, and hands it to the table, which
 shows it until PowerSync has brought the table and only then runs its count query (`useRowCount`). A query over more
 than one table, a functional filter or a filter Postgres cannot translate (statuses, client name, part, accents)
-keeps the count as a live query. The rows query is untouched, so a row edited or deleted before PowerSync has synced
+keeps the count as a live query. The count and the rows load at the same time, so a slow Postgres holds the page back
+for one timeout, and a count that fails is left to the browser. A page or sort change reuses the count on screen
+(`keepShownRowCount`), as only the filters change it. The rows query is untouched, so a row edited or deleted before PowerSync has synced
 is in the collection. Until PowerSync has brought the table the count does not follow the user's own changes or other
 users', and a table over `MAX_SUBSET_ROWS` still arrives with its rows. The gaps warning still loads every delivery
 note by itself, on the delivery notes and invoicing pages.

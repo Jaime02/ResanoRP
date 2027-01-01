@@ -1,10 +1,12 @@
 import { DbClient, Query } from "@tanstack/react-db";
 import type { BaseQueryBuilder, InitialQueryBuilder, LiveQueryOptions, QueryResult } from "@tanstack/react-db";
 import { createIsomorphicFn } from "@tanstack/react-start";
+import { deepEqual } from "fast-equals";
 
 import { isPowerSynced } from "@/collections/base";
 import { formatClientError } from "@/lib/formatters";
 import { countTableSubsetFn, toCountRequest } from "@/lib/table-subset-fns";
+import type { TCountRequest } from "@/lib/table-subset-fns";
 import log from "@/logging/log";
 import { LogMessages, LoggerLevels } from "@/logging/types";
 
@@ -65,43 +67,58 @@ export const preloadLiveQueryRows = createIsomorphicFn().server(
   },
 );
 
-export type TPreloadedRowCount = { count: number; queryKey: Array<unknown> };
+// Nothing in count when Postgres could not count the query
+export type TPreloadedRowCount = { count: number | null; queryKey: Array<unknown> };
 type TCountQuery = LiveQueryOptions & { queryKey: Array<unknown>; query: (q: InitialQueryBuilder) => unknown };
 
+// The count of the list on screen. Only an effect sets it, so the server never shares one user's count with another
+let shownRowCount: TPreloadedRowCount | undefined;
+
 /**
- * What a count query over one table keeps, counted by Postgres, for a table that shows it until PowerSync has brought
- * the table (`useRowCount`). Preloaded as a live query, the count read the whole table: the server loaded and counted it
- * in TanStack DB and the browser then downloaded it again. Nothing when Postgres cannot count it exactly, or when this
- * browser already has the table, which counts it in memory
+ * Keeps the count of the list on screen for its loader, which runs again on every page or sort change, until the
+ * returned function is called
  */
-export async function preloadRowCount(
-  dbClient: DbClient,
-  countQuery: TCountQuery,
-): Promise<TPreloadedRowCount | undefined> {
-  const source = toCountRequest((countQuery.query(new Query()) as BaseQueryBuilder)._getQuery());
-  if (source === undefined) return undefined;
-  if (!import.meta.env.SSR && isPowerSynced([dbClient.collection(source.descriptor)])) return undefined;
+export function keepShownRowCount(rowCount: TPreloadedRowCount | undefined) {
+  if (rowCount === undefined) return undefined;
+  shownRowCount = rowCount;
+  return () => {
+    shownRowCount = undefined;
+  };
+}
+
+async function preloadRowCount({ queryKey }: TCountQuery, request: TCountRequest): Promise<TPreloadedRowCount> {
+  if (shownRowCount !== undefined && deepEqual(shownRowCount.queryKey, queryKey)) return shownRowCount;
   try {
-    const count = await withPreloadTimeout(countTableSubsetFn({ data: source.request }));
-    return count === null ? undefined : { count, queryKey: countQuery.queryKey };
+    return { count: await withPreloadTimeout(countTableSubsetFn({ data: request })), queryKey };
   } catch (error) {
     // The page still works: the browser counts the table itself. Not awaited, as the log may get no response either
     void log(LoggerLevels.info, LogMessages.liveQueriesPreloadFailed, { error: formatClientError(error) });
-    return undefined;
+    return { count: null, queryKey };
   }
 }
 
 /**
- * Preloads the rows of a table like `preloadLiveQueries`, and its count from Postgres when it can count it
- * (`preloadRowCount`). Only a count Postgres cannot answer is preloaded as a live query
+ * Preloads the rows of a table like `preloadLiveQueries`, and its count from Postgres, for a table that shows it until
+ * PowerSync has brought the table (`useRowCount`). Preloaded as a live query, the count read the whole table: the server
+ * loaded and counted it in TanStack DB and the browser then downloaded it again. Only a count
+ * `toCountRequest` refuses is preloaded that way. Nothing when this browser already has the table, which counts it in memory
  */
 export async function preloadTableQueries(
   dbClient: DbClient,
   countQuery: TCountQuery,
   rowsQuery: LiveQueryOptions,
 ): Promise<TPreloadedRowCount | undefined> {
-  const rowCount = await preloadRowCount(dbClient, countQuery);
-  await preloadLiveQueries(dbClient, rowCount === undefined ? [countQuery, rowsQuery] : [rowsQuery]);
+  const source = toCountRequest((countQuery.query(new Query()) as BaseQueryBuilder)._getQuery());
+  if (source === undefined) {
+    await preloadLiveQueries(dbClient, [countQuery, rowsQuery]);
+    return undefined;
+  }
+  if (!import.meta.env.SSR && isPowerSynced([dbClient.collection(source.descriptor)])) return undefined;
+  // Together, so that a slow Postgres holds the page back for one timeout, not two
+  const [rowCount] = await Promise.all([
+    preloadRowCount(countQuery, source.request),
+    preloadLiveQueries(dbClient, [rowsQuery]),
+  ]);
   return rowCount;
 }
 

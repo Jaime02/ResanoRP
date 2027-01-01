@@ -1,5 +1,5 @@
 import { expect, type Page } from "@playwright/test";
-import { isNull } from "drizzle-orm";
+import { eq, isNull } from "drizzle-orm";
 
 import {
   dbTableDeliveryNote,
@@ -12,6 +12,7 @@ import { PRELOAD_TIMEOUT_MS } from "@/lib/preload-live-queries";
 import {
   BUTTON_DELETE_TEST_ID,
   COMBOBOX_ASSIGN_MACHINE_TEST_ID,
+  COMBOBOX_FILTER_CLIENT_TEST_ID,
   TABLE_CLIENT_TEST_ID,
   TABLE_COATING_TEST_ID,
   TABLE_DELIVERY_NOTE_TEST_ID,
@@ -31,13 +32,15 @@ import {
   SECTION_TREATMENT_HISTORY_TEST_ID,
   SECTION_TREATMENT_OUT_TEST_ID,
   TABLE_TREATMENT_PENDING_TEST_ID,
+  getButtonSortTestId,
   getTableTreatmentBatchTestId,
 } from "@/lib/test-ids";
 import { BLUEPRINTS_TITLE } from "@/messages/blueprint";
 import { PARTS_LABEL } from "@/messages/common";
 import { DELIVERY_NOTES_LABEL } from "@/messages/delivery-note";
 import { NO_PARTS_IN_TREATMENT_MESSAGE } from "@/messages/treatment";
-import { mockParts, mockSellOrderLines } from "@/tests/mock-data";
+import { mockClients, mockParts, mockSellOrderLines } from "@/tests/mock-data";
+import { selectComboboxOption } from "@/tests/utils/components/combobox";
 import {
   assertTableRowCount,
   getTableNoDataRow,
@@ -157,7 +160,6 @@ test("the lists count their rows before PowerSync brings their table, and follow
   const deliveryNoteCount = await db.$count(dbTableDeliveryNote);
   const activePartCount = await db.$count(dbTablePart, isNull(dbTablePart.deletedAt));
 
-  // The Artículos last, so that page is the open one when PowerSync is let through
   for (const [path, tableTestId, rowCount] of [
     ["/sell-order", TABLE_SELL_ORDER_TEST_ID, await db.$count(dbTableSellOrder)],
     ["/delivery-note", TABLE_DELIVERY_NOTE_TEST_ID, deliveryNoteCount],
@@ -171,7 +173,27 @@ test("the lists count their rows before PowerSync brings their table, and follow
     });
   }
 
+  // Its table state is not in the URL, so the loader does not count again and only the filter of the count tells
+  await test.step("a filter does not keep the count of every Albarán", async () => {
+    const client = mockClients.find(({ deletedAt }) => deletedAt === null)!;
+    const clientDeliveryNoteCount = await db.$count(dbTableDeliveryNote, eq(dbTableDeliveryNote.clientId, client.id));
+    expect(clientDeliveryNoteCount).toBeLessThan(deliveryNoteCount);
+
+    await page.goto("/create-delivery-note");
+    const tableDeliveryNotes = page.getByTestId(TABLE_DELIVERY_NOTE_TEST_ID);
+    await assertTableRowCount(tableDeliveryNotes, deliveryNoteCount);
+    await selectComboboxOption(
+      page,
+      tableDeliveryNotes.getByTestId(COMBOBOX_FILTER_CLIENT_TEST_ID),
+      client.name,
+      String(client.id),
+    );
+    await assertTableRowCount(tableDeliveryNotes, clientDeliveryNoteCount);
+  });
+
   await test.step("the count follows a deleted Artículo once PowerSync has the table", async () => {
+    await page.goto("/part");
+    await assertTableRowCount(page.getByTestId(TABLE_PART_TEST_ID), activePartCount);
     releaseSync();
     const part = mockParts.find(
       ({ id, deletedAt }) => deletedAt === null && getMockActivePartSetsOfPart(id).length === 0,
@@ -199,5 +221,13 @@ test("a list opens while the server does not answer", async ({ page }) => {
     await page.route(SERVER_FUNCTIONS_URL, () => undefined);
     await page.getByRole("link", { name: DELIVERY_NOTES_LABEL, exact: true }).click();
     await expect(page.getByTestId(TABLE_DELIVERY_NOTE_TEST_ID)).toBeVisible({ timeout: 2 * PRELOAD_TIMEOUT_MS });
+  });
+
+  await test.step("a sort does not wait for the count again", async () => {
+    await page.goto("/sell-order");
+    const tableSellOrders = page.getByTestId(TABLE_SELL_ORDER_TEST_ID);
+    await expect(getTableRows(tableSellOrders).first()).toBeVisible();
+    await tableSellOrders.getByTestId(getButtonSortTestId("receptionDate")).click();
+    await expect(getTableSkeletonRows(tableSellOrders).first()).toBeVisible({ timeout: PRELOAD_TIMEOUT_MS / 2 });
   });
 });

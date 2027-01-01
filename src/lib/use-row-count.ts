@@ -1,10 +1,10 @@
 import type { CollectionConfig, Context, InitialQueryBuilder, QueryBuilder } from "@tanstack/react-db";
 import { useLiveQuery } from "@tanstack/react-db";
 import { deepEqual } from "fast-equals";
-import { useMemo } from "react";
+import { useEffect, useMemo } from "react";
 
 import type { powerSyncCollection } from "@/collections/base";
-import { optionalLiveQuery } from "@/lib/preload-live-queries";
+import { keepShownRowCount, optionalLiveQuery } from "@/lib/preload-live-queries";
 import type { TPreloadedRowCount } from "@/lib/preload-live-queries";
 import { usePowerSynced } from "@/lib/use-power-synced";
 
@@ -19,10 +19,11 @@ export function useRowCount(
   preloaded?: TPreloadedRowCount,
 ) {
   const isPowerSynced = usePowerSynced(useMemo(() => [collection], [collection]));
-  const shown = preloaded !== undefined && deepEqual(preloaded.queryKey, countQuery.queryKey) ? preloaded : undefined;
-  const canQuery = shown === undefined || isPowerSynced;
+  useEffect(() => keepShownRowCount(preloaded), [preloaded]);
+  const shown = preloaded !== undefined && deepEqual(preloaded.queryKey, countQuery.queryKey) ? preloaded.count : null;
+  const canQuery = shown === null || isPowerSynced;
   const { data, isReady } = useLiveQuery(optionalLiveQuery(canQuery ? countQuery : undefined));
   const countData = (data ?? []) as Array<{ count: number }>;
 
-  return canQuery && isReady ? (countData[0]?.count ?? 0) : (shown?.count ?? null);
+  return canQuery && isReady ? (countData[0]?.count ?? 0) : shown;
 }
