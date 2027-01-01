@@ -1,5 +1,5 @@
 import { TRPCError } from "@trpc/server";
-import { and, eq, inArray, ne, sql } from "drizzle-orm";
+import { eq, inArray, sql } from "drizzle-orm";
 
 import type { TDatabase } from "@/db";
 import db from "@/db";
@@ -7,7 +7,6 @@ import { getSellOrderLineForUpdate } from "@/db/functions/sell-order-line";
 import { dbTableDeliveryNote, dbTableDeliveryNoteLine, dbTableSellOrderLine } from "@/db/schema";
 import { getPendingQuantity } from "@/lib/sell-order-line";
 import {
-  CLIENT_SPLITS_SELL_ORDERS_MESSAGE,
   PENDING_QUANTITY_EXCEEDED_MESSAGE,
   SELL_ORDER_LINE_ALREADY_DELIVERED_MESSAGE,
   SELL_ORDER_LINE_DELETED_NOT_DELIVERABLE_MESSAGE,
@@ -92,31 +91,14 @@ export function assertSellOrderLineNotDelivered(sellOrderLine: { id: number; pen
   }
 }
 
-// The caller must hold lockDeliveryNote, or two Pedidos added at the same time both pass against the old lines. The
-// Líneas staged before this one are not written yet, so their Pedidos come with it
-export async function assertDeliveryNoteHasNoOtherSellOrder(
-  deliveryNoteId: number,
-  sellOrderId: number,
-  stagedSellOrderIds: Set<number>,
-  tx: TDatabase,
-) {
-  const lineOfOtherSellOrder = await tx
-    .select({ id: dbTableDeliveryNoteLine.id })
+// A caller that checks them must hold lockDeliveryNote, or two Pedidos added at the same time would both pass
+export async function getDeliveryNoteSellOrderIds(deliveryNoteId: number, tx: TDatabase): Promise<Set<number>> {
+  const lines = await tx
+    .select({ sellOrderId: dbTableSellOrderLine.sellOrderId })
     .from(dbTableDeliveryNoteLine)
     .innerJoin(dbTableSellOrderLine, eq(dbTableDeliveryNoteLine.sellOrderLineId, dbTableSellOrderLine.id))
-    .where(
-      and(
-        eq(dbTableDeliveryNoteLine.deliveryNoteId, deliveryNoteId),
-        ne(dbTableSellOrderLine.sellOrderId, sellOrderId),
-      ),
-    )
-    .limit(1);
-  if (lineOfOtherSellOrder.length > 0 || [...stagedSellOrderIds].some((id) => id !== sellOrderId)) {
-    throw new TRPCError({
-      code: "BAD_REQUEST",
-      message: CLIENT_SPLITS_SELL_ORDERS_MESSAGE,
-    });
-  }
+    .where(eq(dbTableDeliveryNoteLine.deliveryNoteId, deliveryNoteId));
+  return new Set(lines.map((line) => line.sellOrderId));
 }
 
 // Locked until the transaction ends. Taken before any Línea de pedido is locked, so transactions lock in one order.

@@ -13,10 +13,10 @@ import {
   restartDeliveryNoteIdSequence,
 } from "@/db/functions/delivery-note";
 import {
-  assertDeliveryNoteHasNoOtherSellOrder,
   assertNoUndeliveredTakeBack,
   assertSellOrderLineNotDeleted,
   assertSellOrderLineNotDelivered,
+  getDeliveryNoteSellOrderIds,
   getSellOrderLinesDeliveredQuantities,
   lockDeliveryNote,
   updateSellOrderLinesPendingQuantity,
@@ -32,7 +32,11 @@ import { formatDate } from "@/lib/formatters";
 import { handleMutationError } from "@/lib/handlers";
 import { getPendingQuantity } from "@/lib/sell-order-line";
 import { ADMIN_ONLY_MESSAGE } from "@/messages/common";
-import { DELIVERY_NOTE_NOT_FOUND_MESSAGE, SELL_ORDER_LINE_NOT_OF_CLIENT_MESSAGE } from "@/messages/delivery-note";
+import {
+  CLIENT_SPLITS_SELL_ORDERS_MESSAGE,
+  DELIVERY_NOTE_NOT_FOUND_MESSAGE,
+  SELL_ORDER_LINE_NOT_OF_CLIENT_MESSAGE,
+} from "@/messages/delivery-note";
 import { requiredIdObjectSchema } from "@/schemas";
 import {
   appendLinesToDeliveryNoteSchema,
@@ -87,10 +91,12 @@ async function insertStagedSellOrderLines(
 ): Promise<void> {
   const vatPercentage = await getConfigurationVatPercentage(tx);
   const client = await tx.query.dbTableClient.findFirst({ where: { id: deliveryNote.clientId } });
-  // Locked only for a Cliente that splits Pedidos, so two additions can not both pass the check below
-  const splitDeliveryNote = client!.splitSellOrdersInDeliveryNotes
-    ? await lockDeliveryNote(deliveryNote.id, tx, "no key update")
-    : undefined;
+  let deliveryNoteSellOrderIds: Set<number> | undefined;
+  if (client!.splitSellOrdersInDeliveryNotes) {
+    // Locked so two additions can not both pass the check below
+    await lockDeliveryNote(deliveryNote.id, tx, "no key update");
+    deliveryNoteSellOrderIds = await getDeliveryNoteSellOrderIds(deliveryNote.id, tx);
+  }
   const sellOrderLines = await lockSellOrderLines(
     stagedSellOrderLines.map((line) => line.id),
     tx,
@@ -105,7 +111,6 @@ async function insertStagedSellOrderLines(
     sellOrderLines.map((line) => line.id),
     tx,
   );
-  const stagedSellOrderIds = new Set<number>();
   // A Línea staged twice sees what its first staging did, so these are copies that the loop updates
   const sellOrderLineById = new Map(sellOrderLines.map((line) => [line.id, { ...line }]));
   const sellOrderById = new Map(sellOrders.map((sellOrder) => [sellOrder.id, sellOrder]));
@@ -132,14 +137,11 @@ async function insertStagedSellOrderLines(
     assertNoUndeliveredTakeBack(sellOrderLine, deliveredQuantity, newDeliveredQuantity);
     assertSellOrderLineNotDelivered(sellOrderLine);
     assertSellOrderLineNotDeleted(sellOrderLine, sellOrder);
-    if (splitDeliveryNote) {
-      await assertDeliveryNoteHasNoOtherSellOrder(
-        splitDeliveryNote.id,
-        sellOrderLine.sellOrderId,
-        stagedSellOrderIds,
-        tx,
-      );
-      stagedSellOrderIds.add(sellOrderLine.sellOrderId);
+    if (deliveryNoteSellOrderIds && deliveryNoteSellOrderIds.add(sellOrderLine.sellOrderId).size > 1) {
+      throw new TRPCError({
+        code: "BAD_REQUEST",
+        message: CLIENT_SPLITS_SELL_ORDERS_MESSAGE,
+      });
     }
 
     let description = sellOrderLine.description;

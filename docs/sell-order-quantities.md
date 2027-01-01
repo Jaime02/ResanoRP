@@ -51,7 +51,8 @@ A delivery, an Albarán line edit and a quantity edit are checked before anythin
 - **No change of sign** (`assertSellOrderLineKeepsSign`). A quantity edit from positive to negative, or back, is refused,
   delivered or not. A mistyped sign is fixed by deleting the Línea and creating it again. Message:
   `SELL_ORDER_LINE_QUANTITY_SIGN_CHANGED_MESSAGE`.
-- **One Pedido per Albarán** when the Cliente has `splitSellOrdersInDeliveryNotes` (`assertDeliveryNoteHasNoOtherSellOrder`).
+- **One Pedido per Albarán** when the Cliente has `splitSellOrdersInDeliveryNotes` (`getDeliveryNoteSellOrderIds`). Message:
+  `CLIENT_SPLITS_SELL_ORDERS_MESSAGE`.
 
 ## What each action does
 
