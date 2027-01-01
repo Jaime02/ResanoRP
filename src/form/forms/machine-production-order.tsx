@@ -163,7 +163,7 @@ export default function FormMachineProductionOrder({
               isLoading={isLoading}
               open={dialogMachineProductionOrderQueueOpen === true && Boolean(userModeMachine)}
               onOpenChange={async (open) => {
-                if (!open && !activeProductionOrder && !isLoading) {
+                if (!open && userModeMachine?.activeProductionOrderId === null) {
                   await navigate({ to: "/" });
                   return;
                 }
