@@ -41,7 +41,7 @@ import { selectDateInputDate } from "@/tests/utils/components/date-input";
 import { InputElementType, assertFormLoaded, getFormInputByLabel } from "@/tests/utils/components/form";
 import { getEditableCellById, getTableRowByTestId, getTableRows } from "@/tests/utils/components/table";
 import { expectSingleSuccessOrErrorToast, expectSingleSuccessToast } from "@/tests/utils/components/toast";
-import { getSellOrderLinesByDeliveryNoteId } from "@/tests/utils/db-readers";
+import { getProductionOrders, getSellOrderLinesByDeliveryNoteId } from "@/tests/utils/db-readers";
 import type { BaseClient } from "@/types/client";
 
 export async function workflowDeleteDeliveryNote(page: Page, deliveryNoteId: number, { isPageOpen = false } = {}) {
@@ -82,6 +82,15 @@ export async function workflowOpenEditDeliveryNote(page: Page, deliveryNoteId: n
   await page.goto(`/delivery-note?editDeliveryNoteId=${deliveryNoteId}`);
   await expect(dialogCreateEditDeliveryNote).toBeVisible();
   await assertFormLoaded(dialogCreateEditDeliveryNote);
+  // The dialog grows when the production orders of its lines arrive, which would move its fields away from the mouse
+  const tableLines = dialogCreateEditDeliveryNote.getByTestId(TABLE_DELIVERY_NOTE_LINE_TEST_ID);
+  const productionOrders = await getProductionOrders({ filters: [{ id: "deliveryNoteId", value: deliveryNoteId }] });
+  for (const line of await getDeliveryNoteLinesByDeliveryNoteId(deliveryNoteId)) {
+    if (!productionOrders.some((order) => order.deletedAt === null && order.sellOrderLineId === line.sellOrderLineId)) {
+      continue;
+    }
+    await expect(getTableRowByTestId(tableLines, line.id).getByTestId("productionOrders")).not.toBeEmpty();
+  }
   return dialogCreateEditDeliveryNote;
 }
 
