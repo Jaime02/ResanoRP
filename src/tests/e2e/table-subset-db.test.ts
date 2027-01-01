@@ -1,14 +1,6 @@
 import { expect } from "@playwright/test";
-import {
-  compileSingleRowExpression,
-  count as countOf,
-  eq,
-  IR,
-  Query,
-  sum,
-  toBooleanPredicate,
-} from "@tanstack/react-db";
-import type { BaseQueryBuilder, InitialQueryBuilder } from "@tanstack/react-db";
+import { compileSingleRowExpression, count as countOf, eq, IR, sum, toBooleanPredicate } from "@tanstack/react-db";
+import type { InitialQueryBuilder } from "@tanstack/react-db";
 import { getTableName } from "drizzle-orm";
 
 import sellOrderCollection from "@/collections/sell-order";
@@ -189,8 +181,8 @@ test("the rows a query loads from Postgres before PowerSync brings its table, wi
   await test.step("a count query over one table is counted by Postgres, any other waits for PowerSync", async () => {
     type TCountQuery = { query: (q: InitialQueryBuilder) => unknown };
     const countedInPostgres = async ({ query }: TCountQuery) => {
-      const source = toCountRequest((query(new Query()) as BaseQueryBuilder)._getQuery());
-      return source === undefined ? undefined : countTableSubset(source.request, false);
+      const request = toCountRequest(query);
+      return request === undefined ? undefined : countTableSubset(request, false);
     };
     const sellOrders = await db.select().from(dbTableSellOrder);
     const deliveryNotes = await db.select().from(dbTableDeliveryNote);

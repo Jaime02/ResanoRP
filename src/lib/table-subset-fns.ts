@@ -1,5 +1,5 @@
-import { IR } from "@tanstack/react-db";
-import type { LoadSubsetOptions } from "@tanstack/react-db";
+import { IR, Query } from "@tanstack/react-db";
+import type { BaseQueryBuilder, InitialQueryBuilder, LoadSubsetOptions } from "@tanstack/react-db";
 import { createServerFn, createServerOnlyFn } from "@tanstack/react-start";
 import { getCookie } from "@tanstack/react-start/server";
 import { z } from "zod";
@@ -116,10 +116,8 @@ function countedRows(query: IR.QueryIR) {
  * the query is anything else than a count of the rows of that table its filter keeps: a join, a functional filter or a
  * limit change what is counted, and so does counting another column, which may be null or repeated
  */
-export function toCountRequest(
-  query: IR.QueryIR,
-): { request: TCountRequest; descriptor: IR.DescriptorRef["descriptor"] } | undefined {
-  const rows = countedRows(query);
+export function toCountRequest(countQuery: (q: InitialQueryBuilder) => unknown): TCountRequest | undefined {
+  const rows = countedRows((countQuery(new Query()) as BaseQueryBuilder)._getQuery());
   if (rows === undefined) return undefined;
   const { from, where = [] } = rows;
   if (from.type !== "descriptorRef") return undefined;
@@ -128,10 +126,7 @@ export function toCountRequest(
   const filters = where.map((filter) =>
     withoutAlias(toPlainExpression("expression" in filter ? filter.expression : filter)),
   );
-  return {
-    descriptor: from.descriptor,
-    request: { table, where: filters.length === 0 ? undefined : { args: filters, name: "and", type: "func" } },
-  };
+  return { table, where: filters.length === 0 ? undefined : { args: filters, name: "and", type: "func" } };
 }
 
 // The rows of a collection's loadSubset from Postgres, or null when the collection must wait for PowerSync instead
