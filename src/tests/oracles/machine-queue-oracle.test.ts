@@ -27,7 +27,7 @@ than a refusal.
 
 The model is a step function over two Máquinas, three Órdenes, three Líneas and two Pedidos, with its own reading of
 pending, finished and deleted. The Líneas of a deleted Pedido are frozen: deleting or restoring one changes nothing
-(decided by Jaime Resano (GitHub Jaime02), 2026-12-29). Sequences of calls are generated, and scripted ones enter every
+(decided by Jaime Resano (GitHub Jaime02), 2026-12-25). Sequences of calls are generated, and scripted ones enter every
 state. For requests at once, the driver pauses the first one before each of its SQL statements in turn, runs the second
 until it ends or waits for a lock, and releases the first, with each request going first.
 
@@ -216,7 +216,7 @@ function step(orders: Array<TOrder>, before: TState, { kind, machine, id, produc
     }
     case "deleteLine":
     case "restoreLine": {
-      // Decision by Jaime Resano (GitHub Jaime02), 2026-12-29: the Líneas of a deleted Pedido are frozen
+      // Decision by Jaime Resano (GitHub Jaime02), 2026-12-25: the Líneas of a deleted Pedido are frozen
       if (state.sellOrders[LINE_SELL_ORDERS[id]]) return answer(false);
       state.lines[id] = kind === "deleteLine";
       break;

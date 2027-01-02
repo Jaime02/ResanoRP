@@ -31,8 +31,8 @@ the clamp cuts off. Example: order 10, deliver 7, take 3 back, then delete the d
 were taken back than delivered. Summing the changes and clamping leaves 7 pending after the last deletion, with nothing
 delivered. Recomputing gives 10.
 
-`updateSellOrderLinePendingQuantity` is the only writer after an Albarán change. Its callers pass the delivered quantity
-read after their own write.
+`updateSellOrderLinesPendingQuantity` is the only writer after an Albarán change (`updateSellOrderLinePendingQuantity`
+calls it for one Línea). Its callers pass delivered quantities that include their own write.
 
 ## Guards
 
@@ -51,7 +51,8 @@ A delivery, an Albarán line edit and a quantity edit are checked before anythin
 - **No change of sign** (`assertSellOrderLineKeepsSign`). A quantity edit from positive to negative, or back, is refused,
   delivered or not. A mistyped sign is fixed by deleting the Línea and creating it again. Message:
   `SELL_ORDER_LINE_QUANTITY_SIGN_CHANGED_MESSAGE`.
-- **One Pedido per Albarán** when the Cliente has `splitSellOrdersInDeliveryNotes` (`assertDeliveryNoteHasNoOtherSellOrder`).
+- **One Pedido per Albarán** when the Cliente has `splitSellOrdersInDeliveryNotes` (`getDeliveryNoteSellOrderIds`). Message:
+  `CLIENT_SPLITS_SELL_ORDERS_MESSAGE`.
 
 ## What each action does
 

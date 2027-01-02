@@ -17,3 +17,7 @@ GRANT SELECT ON ALL TABLES IN SCHEMA public TO powersync_role;
 -- Not limited to the public schema: reset-env.ts drops and recreates it, which would drop those defaults with it
 ALTER DEFAULT PRIVILEGES GRANT USAGE ON SCHEMAS TO powersync_role;
 ALTER DEFAULT PRIVILEGES GRANT SELECT ON TABLES TO powersync_role;
+-- A save waits for a PowerSync checkpoint, a WAL message that replication only sends once flushed. Nothing flushes it but
+-- the WAL writer, every 200 ms by default. Here, so Docker and the native Windows production share it
+ALTER SYSTEM SET wal_writer_delay = '10ms';
+SELECT pg_reload_conf();
