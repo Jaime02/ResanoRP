@@ -1,17 +1,17 @@
-import { getTableColumns, getTableName, inArray, is, sql } from "drizzle-orm";
+import { count, getTableColumns, getTableName, inArray, is, sql } from "drizzle-orm";
 import type { SQL } from "drizzle-orm";
 import { PgTable } from "drizzle-orm/pg-core";
 import type { PgColumn } from "drizzle-orm/pg-core";
 
 import db from "@/db";
 import * as dbSchema from "@/db/schema";
-import type { TPlainExpression, TSubsetRequest } from "@/lib/table-subset-fns";
+import type { TCountRequest, TPlainExpression, TSubsetRequest } from "@/lib/table-subset-fns";
 
 // A join over many rows looks up the rows of the next table by their keys, and then the ones of the table after it, one
 // request after another. Past this many keys that chain took longer than waiting for PowerSync, which brings them anyway
 export const MAX_LOOKUP_KEYS = 100;
-// shortcut: above the 13,022 Pedidos the sell order list counts in full on a first load; derive it from the data if a
-// table that size grows past it or a page reads larger tables whole
+// shortcut: a sell order list filtered by status or Cliente still counts all 13,022 Pedidos on a first load; derive it
+// from the data if a table that size grows past it or a page reads larger tables whole
 export const MAX_SUBSET_ROWS = 20_000;
 
 // The JavaScript type of each column the app compares as Postgres does. Numerics are strings in the app, so '1.5' and
@@ -54,17 +54,12 @@ const columnAsJavaScriptSql = (column: PgColumn) =>
 const columnSql = (column: PgColumn) =>
   column.columnType === "PgTimestamp" ? sql`date_trunc('milliseconds', ${column})` : sql`${column}`;
 
-/**
- * The rows of a TanStack DB loadSubset, or null when Postgres would not return exactly the rows the collection's own
- * filter keeps, or more than MAX_SUBSET_ROWS. An extra row is as wrong as a missing one, since a `not` turns one into
- * the other, so a filter is only translated where Postgres and TanStack DB compare the same values the same way
- */
-export async function loadTableSubset(request: TSubsetRequest, isAdmin: boolean, maxLookupKeys = MAX_LOOKUP_KEYS) {
+// What a filter of a table may read, and its translation to SQL
+function translatorOf(table: string, maxLookupKeys: number) {
   const dbTable = Object.values(dbSchema)
     .filter((value) => is(value, PgTable))
-    .find((table) => getTableName(table) === request.table);
-  if (dbTable === undefined) throw new Error(`Unknown table ${request.table}`);
-  if (ADMIN_ONLY_TABLES.has(dbTable) && !isAdmin) return [];
+    .find((candidate) => getTableName(candidate) === table);
+  if (dbTable === undefined) throw new Error(`Unknown table ${table}`);
   // The filters only read these too, as a filter on another column would tell its value by the rows it keeps
   const selectedColumns: Record<string, PgColumn> = PUBLIC_COLUMNS.get(dbTable) ?? getTableColumns(dbTable);
   const columns: Partial<Record<string, PgColumn>> = selectedColumns;
@@ -150,6 +145,18 @@ export async function loadTableSubset(request: TSubsetRequest, isAdmin: boolean,
     return refuse(`function ${name}`);
   };
 
+  return { columnOf, columns, compile, dbTable, selectedColumns };
+}
+
+/**
+ * The rows of a TanStack DB loadSubset, or null when Postgres would not return exactly the rows the collection's own
+ * filter keeps, or more than MAX_SUBSET_ROWS. An extra row is as wrong as a missing one, since a `not` turns one into
+ * the other, so a filter is only translated where Postgres and TanStack DB compare the same values the same way
+ */
+export async function loadTableSubset(request: TSubsetRequest, isAdmin: boolean, maxLookupKeys = MAX_LOOKUP_KEYS) {
+  const { columnOf, columns, compile, dbTable, selectedColumns } = translatorOf(request.table, maxLookupKeys);
+  if (ADMIN_ONLY_TABLES.has(dbTable) && !isAdmin) return [];
+
   try {
     const where = request.where === undefined ? undefined : compile(request.where);
     // With the unique id among its columns, Postgres puts the rows in the order TanStack DB does, ties included.
@@ -189,6 +196,23 @@ export async function loadTableSubset(request: TSubsetRequest, isAdmin: boolean,
             ])
           ).flat();
     return rows.length > MAX_SUBSET_ROWS ? null : rows;
+  } catch (error) {
+    if (error instanceof UntranslatableError) return null;
+    throw error;
+  }
+}
+
+/**
+ * How many rows a TanStack DB query over one table keeps, counted by Postgres, or null when it would not keep exactly
+ * the rows the collection's own filter keeps. Unlike loadTableSubset it reads no rows, so a table of any size is counted
+ */
+export async function countTableSubset(request: TCountRequest, isAdmin: boolean) {
+  const { compile, dbTable } = translatorOf(request.table, MAX_LOOKUP_KEYS);
+  if (ADMIN_ONLY_TABLES.has(dbTable) && !isAdmin) return 0;
+  try {
+    const where = request.where === undefined ? undefined : compile(request.where);
+    const [{ rowCount }] = await db.select({ rowCount: count() }).from(dbTable).where(where);
+    return rowCount;
   } catch (error) {
     if (error instanceof UntranslatableError) return null;
     throw error;

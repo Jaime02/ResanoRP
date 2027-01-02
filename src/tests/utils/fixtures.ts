@@ -48,12 +48,18 @@ export const TestAnnotations: Record<string, TestAnnotation> = {
 
 // Each worker runs a single test at a time, so the events expected by the current test can live in the module
 let expectedErrorsLogEvents: Array<Record<string, unknown>> = [];
+let areFailedRequestsExpected = false;
 
 // The events, in any order, that the current test must log in the errors log file, and nothing else
 export function expectErrorsLog(...events: Array<Record<string, unknown>>) {
   expectedErrorsLogEvents.push(
     ...events.map((event) => ({ timestamp: expect.stringMatching(LOG_TIMESTAMP_PATTERN), ...event })),
   );
+}
+
+// For requests whose failure the server never hears about, so there is no errors log event to expect
+export function expectFailedRequests() {
+  areFailedRequestsExpected = true;
 }
 
 function readErrorsLog(): Array<unknown> {
@@ -68,6 +74,9 @@ export interface TUserConfig {
   userMode: UserMode;
   machineId?: number;
 }
+
+// The default base of the server functions of TanStack Start, which the app keeps
+export const SERVER_FUNCTIONS_URL = "**/_serverFn/**";
 
 const FAILED_REQUEST_CONSOLE_MESSAGE = "Failed to load resource";
 // The PowerSync client restarts its sync stream whenever a page changes the tables it needs. Caddy aborts the response it
@@ -157,6 +166,7 @@ export const test = base.extend<TestFixture>({
 
       fs.truncateSync(errorsLogFilePath);
       expectedErrorsLogEvents = [];
+      areFailedRequestsExpected = false;
       await resetAuditLog();
       await use();
     },
@@ -283,7 +293,7 @@ async function preparePage(page: Page) {
     // The browser logs every failed request on its own, and it cannot be silenced from the page, so
     // a test that expects a request to be rejected also expects those messages
     const unexpectedConsoleMessages =
-      expectedErrorsLogEvents.length > 0
+      expectedErrorsLogEvents.length > 0 || areFailedRequestsExpected
         ? consoleMessages.filter((consoleMessage) => !consoleMessage.text.startsWith(FAILED_REQUEST_CONSOLE_MESSAGE))
         : consoleMessages;
     expect.soft(unexpectedConsoleMessages, "Console should not have warnings or errors").toEqual([]);

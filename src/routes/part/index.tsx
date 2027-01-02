@@ -6,7 +6,7 @@ import TablePart from "@/components/table/part";
 import { useAppContext } from "@/contexts/app-context";
 import FormPart from "@/form/forms/part";
 import usePartForm from "@/form/hooks/use-part";
-import { preloadLiveQueries } from "@/lib/preload-live-queries";
+import { preloadTableQueries } from "@/lib/preload-live-queries";
 import { TABLE_PART_TEST_ID } from "@/lib/test-ids";
 import { PARTS_LABEL } from "@/messages/common";
 import { PART_CREATE_TITLE } from "@/messages/part";
@@ -26,10 +26,9 @@ export const Route = createFileRoute("/part/")({
   }),
   loaderDeps: ({ search }) => ({ createPart: search.createPart, tablePartState: search[TABLE_PART_TEST_ID] }),
   loader: async ({ context, deps }) => {
-    if (deps.createPart !== true) {
-      const { count, parts } = partTableQueries(deps.tablePartState);
-      await preloadLiveQueries(context.dbClient, [count, parts]);
-    }
+    if (deps.createPart === true) return { preloadedRowCount: undefined };
+    const { count, parts } = partTableQueries(deps.tablePartState);
+    return { preloadedRowCount: await preloadTableQueries(context.dbClient, count, parts) };
   },
   component: RouteComponent,
   validateSearch: routeSearchSchema,

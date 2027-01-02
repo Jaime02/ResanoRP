@@ -21,6 +21,7 @@ import sellOrderCollection from "@/collections/sell-order";
 import sellOrderLineCollection from "@/collections/sell-order-line";
 import shapeCollection from "@/collections/shape";
 import { optionalLiveQuery } from "@/lib/preload-live-queries";
+import { useRowCount } from "@/lib/use-row-count";
 import { getAccentInsensitiveLikePattern, includesIgnoringAccents } from "@/lib/utils";
 import { partComponentsQuery } from "@/queries/part-component";
 import { buildStockLedger } from "@/queries/part-stock";
@@ -365,7 +366,7 @@ export function partTableQueries({
 
 export function useQueryPartTable(state: TTablePartState = {}) {
   const queries = partTableQueries(state);
-  const { data: countData, isReady: isCountReady } = useLiveQuery(queries.count);
+  const rowCount = useRowCount(queries.count, partCollection);
   const { data: partsData, ...rest } = useLiveQuery(queries.parts);
 
   // Replace each row's raw transaction streams with the computed running-balance ledger.
@@ -383,7 +384,7 @@ export function useQueryPartTable(state: TTablePartState = {}) {
     [partsData],
   );
 
-  return { ...rest, data, rowCount: isCountReady ? (countData[0]?.count ?? 0) : null };
+  return { ...rest, data, rowCount };
 }
 
 type TPartTableRow = NonNullable<ReturnType<typeof useQueryPartTable>["data"][number]>;

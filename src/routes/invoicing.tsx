@@ -4,7 +4,7 @@ import { z } from "zod";
 import DeliveryNoteGapsWarning from "@/components/delivery-note-gaps-warning";
 import TableInvoice from "@/components/table/invoice";
 import { UserMode } from "@/contexts/app-context";
-import { preloadLiveQueries } from "@/lib/preload-live-queries";
+import { preloadTableQueries } from "@/lib/preload-live-queries";
 import { TABLE_INVOICE_TEST_ID } from "@/lib/test-ids";
 import { INVOICING_LABEL } from "@/messages/invoice";
 import { invoiceTableQueries } from "@/queries/invoice";
@@ -22,7 +22,7 @@ export const Route = createFileRoute("/invoicing")({
   loaderDeps: ({ search }) => ({ tableInvoiceState: search[TABLE_INVOICE_TEST_ID] }),
   loader: async ({ context, deps }) => {
     const { count, invoices } = invoiceTableQueries(deps.tableInvoiceState);
-    await preloadLiveQueries(context.dbClient, [count, invoices]);
+    return { preloadedRowCount: await preloadTableQueries(context.dbClient, count, invoices) };
   },
   component: RouteComponent,
   staticData: { userModes: [UserMode.Admin] },

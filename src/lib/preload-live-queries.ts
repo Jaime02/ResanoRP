@@ -3,11 +3,29 @@ import type { InitialQueryBuilder, LiveQueryOptions, QueryResult } from "@tansta
 import { createIsomorphicFn } from "@tanstack/react-start";
 
 import { formatClientError } from "@/lib/formatters";
+import { countTableSubsetFn, toCountRequest } from "@/lib/table-subset-fns";
+import type { TCountRequest } from "@/lib/table-subset-fns";
 import log from "@/logging/log";
 import { LogMessages, LoggerLevels } from "@/logging/types";
 
-// A slow Postgres subset would otherwise hold back the whole server render
-const PRELOAD_TIMEOUT_MS = 5000;
+// A slow Postgres, or a request that never gets a response, would otherwise hold back the server render or a count
+export const PRELOAD_TIMEOUT_MS = 5000;
+
+async function withPreloadTimeout<TResult>(load: Promise<TResult>) {
+  let timeout: ReturnType<typeof setTimeout> | undefined;
+  try {
+    return await Promise.race([
+      load,
+      new Promise<never>((_, reject) => {
+        timeout = setTimeout(() => {
+          reject(new Error(`The preload took longer than ${PRELOAD_TIMEOUT_MS}ms`));
+        }, PRELOAD_TIMEOUT_MS);
+      }),
+    ]);
+  } finally {
+    clearTimeout(timeout);
+  }
+}
 
 /**
  * The live query a loader preloads, for a hook that may have nothing to query yet. With options it keeps their key and
@@ -47,6 +65,44 @@ export const preloadLiveQueryRows = createIsomorphicFn().server(
   },
 );
 
+// Nothing in count when Postgres could not count the query
+export type TPreloadedRowCount = { count: number | null; requestId: string };
+type TCountQuery = LiveQueryOptions & { query: (q: InitialQueryBuilder) => unknown };
+
+export async function loadRowCount(request: TCountRequest) {
+  try {
+    return await withPreloadTimeout(countTableSubsetFn({ data: request }));
+  } catch (error) {
+    // The page still works: the browser counts the table itself. Not awaited, as the log may get no response either
+    void log(LoggerLevels.info, LogMessages.liveQueriesPreloadFailed, { error: formatClientError(error) });
+    return null;
+  }
+}
+
+/**
+ * Preloads the rows of a table like `preloadLiveQueries`, and its count from Postgres, for a table that shows it until
+ * PowerSync has brought the table (`useRowCount`). Preloaded as a live query, the count read the whole table: the server
+ * loaded and counted it in TanStack DB and the browser then downloaded it again. Only a count
+ * `toCountRequest` refuses is preloaded that way. Nothing in the browser, so that a navigation does not wait for the
+ * server
+ */
+export const preloadTableQueries = createIsomorphicFn().server(
+  async (
+    dbClient: DbClient,
+    countQuery: TCountQuery,
+    rowsQuery: LiveQueryOptions,
+  ): Promise<TPreloadedRowCount | undefined> => {
+    const request = toCountRequest(countQuery.query);
+    if (request === undefined) {
+      await preloadLiveQueries(dbClient, [countQuery, rowsQuery]);
+      return undefined;
+    }
+    // Together, so that a slow Postgres holds the page back for one timeout, not two
+    const [count] = await Promise.all([loadRowCount(request), preloadLiveQueries(dbClient, [rowsQuery])]);
+    return { count, requestId: JSON.stringify(request) };
+  },
+);
+
 type TNamedLiveQueries = Record<string, { queryKey: Array<unknown>; query: (q: InitialQueryBuilder) => unknown }>;
 export type TLiveQueriesRows<TQueries extends TNamedLiveQueries> = {
   [TName in keyof TQueries]: Array<QueryResult<ReturnType<TQueries[TName]["query"]>>>;
@@ -71,16 +127,8 @@ export const loadLiveQueryRows = createIsomorphicFn().server(
 
 async function loadLiveQueries(queries: Array<LiveQueryOptions>) {
   const loadingDbClient = new DbClient();
-  let timeout: ReturnType<typeof setTimeout> | undefined;
   try {
-    await Promise.race([
-      Promise.all(queries.map(async (query) => loadingDbClient.preloadLiveQuery(query))),
-      new Promise((_, reject) => {
-        timeout = setTimeout(() => {
-          reject(new Error(`The live queries took longer than ${PRELOAD_TIMEOUT_MS}ms to load`));
-        }, PRELOAD_TIMEOUT_MS);
-      }),
-    ]);
+    await withPreloadTimeout(Promise.all(queries.map(async (query) => loadingDbClient.preloadLiveQuery(query))));
     return loadingDbClient.dehydrate({ shouldDehydrateCollection: () => false });
   } catch (error) {
     // The page still renders, and the browser loads the queries itself, as it does for a filter Postgres cannot answer
@@ -89,7 +137,6 @@ async function loadLiveQueries(queries: Array<LiveQueryOptions>) {
     });
     return undefined;
   } finally {
-    clearTimeout(timeout);
     await loadingDbClient.cleanup();
   }
 }

@@ -415,7 +415,7 @@ test("manage the parts", { annotation: TestAnnotations.ResetBlueprints }, async 
 
     await page.getByTestId(BUTTON_COPY_PARTS_TEST_ID).click();
     await expect(page.getByText(PARTS_COPIED_MESSAGE)).toBeVisible();
-    const [header, ...rows] = (await page.evaluate(async () => navigator.clipboard.readText())).split("\n");
+    const [header, ...rows] = (await page.evaluate(async () => navigator.clipboard.readText())).split(/\r?\n/);
     expect(header).toBe([REFERENCE_LABEL, DESCRIPTION_LABEL, MATERIALS_LABEL, COATING_LABEL, STOCK_LABEL].join("\t"));
     expect(rows.map((row) => row.split("\t")[1]).sort()).toEqual(listedParts.map((part) => part.description).sort());
 

@@ -299,7 +299,7 @@ stream leased at ~230, token server function 5–8 ms, sync request from ~240 to
 
 - **Compression: nothing to do.** The service compresses the stream itself, by the request's `Accept-Encoding`: the 7
   tables of the sell orders page are 16.3 MB plain, 2.1 MB with gzip and 2.0 MB with zstd (what Chrome asks for). Caddy
-  needs no `encode`.
+  needs no `encode` on `/powersync/sync/*`. The app route has `encode zstd gzip` (scripts, CSS, server functions, tRPC).
 - **The download is limited by the service's CPU**, not by the network or the browser: while it streams, its Node
   process sits at 110–130% CPU and Postgres at 18%. It sends about 60,000 operations per second, and the 7 tables take
   the same 730–870 ms with zstd, gzip or no compression.
@@ -493,10 +493,9 @@ query shows rows the browser does not have yet when it hydrates. A preload that 
   so the production order page waited for PowerSync. Joining from the production orders or through a subquery of their
   ids loaded the whole table too. The page, 5 cold loads on the benchmark stacks: 2,078 → 496 ms (medians; the
   benchmark does not include it).
-- Not done: after a server render the browser still loads every row a count reads (the whole `delivery_note` table on
-  the delivery notes pages, about 2.2 MB), as a collection cannot tell which query a subset is for. It costs bandwidth
-  and CPU after the rows show, not time until they show. Making those queries wait for PowerSync was tried and rejected
-  (below).
+- A count over one table is counted by Postgres (`countTableSubset`) and shown until PowerSync has brought the table, so
+  the lists no longer load every row they count, on the server or in the browser (`docs/ssr.md`). Making the rows
+  queries wait for PowerSync was tried and rejected (below); only the count waits.
 - Runs 31 to 41 measured the warm loads of the pages that wait for PowerSync 300–600 ms slower than their cold loads
   (production orders +390 to +625 ms, treatment +310 to +575). The benchmark's warm loads are reloads in the same tab.
   On 2026-11-29 the gap did not come back on two stacks of `cab8c1c`, the code run 40 measured an hour earlier, with
