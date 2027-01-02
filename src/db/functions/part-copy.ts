@@ -1,4 +1,4 @@
-import { and, asc, eq, ilike, inArray, isNull, isNotNull, or } from "drizzle-orm";
+import { and, asc, eq, inArray, isNull, isNotNull, or } from "drizzle-orm";
 
 import type { TDatabase } from "@/db";
 import {
@@ -15,7 +15,7 @@ import {
   dbTableProductionOrder,
   dbTableRawMaterial,
 } from "@/db/schema";
-import { getAccentInsensitiveLikePattern, includesIgnoringAccents } from "@/lib/utils";
+import { includesIgnoringAccents } from "@/lib/utils";
 import { buildStockLedger } from "@/queries/part-stock";
 import type { TPartFilters } from "@/schemas/part";
 import { getFilterValue } from "@/schemas/utils";
@@ -43,9 +43,6 @@ export async function getPartsForCopy({ filters }: { filters?: TPartFilters }, d
         and(
           isNull(dbTablePartReference.deletedAt),
           or(isNull(dbTableClient.id), isNull(dbTableClient.deletedAt)),
-          reference != null
-            ? ilike(dbTablePartReference.reference, getAccentInsensitiveLikePattern(reference))
-            : undefined,
           clientId != null
             ? getFilterValue(filters, "includePartReferenceNullClientId") === true
               ? or(eq(dbTablePartReference.clientId, clientId), isNull(dbTablePartReference.clientId))
@@ -99,7 +96,6 @@ export async function getPartsForCopy({ filters }: { filters?: TPartFilters }, d
       and(
         referencedPartIds === undefined ? undefined : inArray(dbTablePart.id, referencedPartIds),
         materialPartIds === undefined ? undefined : inArray(dbTablePart.id, materialPartIds),
-        description == null ? undefined : ilike(dbTablePart.description, getAccentInsensitiveLikePattern(description)),
         coatingId == null ? undefined : eq(dbTablePart.coatingId, coatingId),
         getFilterValue(filters, "hasCoating") === true ? isNotNull(dbTablePart.coatingId) : undefined,
         getFilterValue(filters, "deletedAt") === true ? undefined : isNull(dbTablePart.deletedAt),

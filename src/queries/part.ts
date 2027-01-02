@@ -1,5 +1,16 @@
 import type { InitialQueryBuilder } from "@tanstack/react-db";
-import { and, eq, useLiveQuery, materialize, ilike, not, or, isNull, isUndefined, count } from "@tanstack/react-db";
+import {
+  and,
+  eq,
+  useLiveQuery,
+  materialize,
+  accentContains,
+  not,
+  or,
+  isNull,
+  isUndefined,
+  count,
+} from "@tanstack/react-db";
 import { useMemo } from "react";
 
 import blueprintCollection from "@/collections/blueprint";
@@ -22,7 +33,6 @@ import sellOrderLineCollection from "@/collections/sell-order-line";
 import shapeCollection from "@/collections/shape";
 import { optionalLiveQuery } from "@/lib/preload-live-queries";
 import { useRowCount } from "@/lib/use-row-count";
-import { getAccentInsensitiveLikePattern, includesIgnoringAccents } from "@/lib/utils";
 import { partComponentsQuery } from "@/queries/part-component";
 import { buildStockLedger } from "@/queries/part-stock";
 import type { TSort } from "@/schemas";
@@ -67,11 +77,7 @@ function referencedPartIds(q: InitialQueryBuilder, filters?: TPartFilters) {
       ),
     );
   if (reference != null) {
-    query = query
-      .where(({ referenceCandidate }) =>
-        ilike(referenceCandidate.reference, getAccentInsensitiveLikePattern(reference)),
-      )
-      .fn.where(({ referenceCandidate }) => includesIgnoringAccents(referenceCandidate.reference, reference));
+    query = query.where(({ referenceCandidate }) => accentContains(referenceCandidate.reference, reference));
   }
   if (clientId != null && getFilterValue(filters, "includePartReferenceNullClientId") == true) {
     query = query.where(({ referenceCandidate }) =>
@@ -94,9 +100,7 @@ function buildFilteredParts(q: InitialQueryBuilder, filters?: TPartFilters) {
   }
   const description = getFilterValue(filters, "description");
   if (description != null) {
-    query = query
-      .where(({ part }) => ilike(part.description, getAccentInsensitiveLikePattern(description)))
-      .fn.where(({ part }) => includesIgnoringAccents(part.description, description));
+    query = query.where(({ part }) => accentContains(part.description, description));
   }
   if (partsRequireMaterialJoin(filters)) {
     const materialId = getFilterValue(filters, "materialId");

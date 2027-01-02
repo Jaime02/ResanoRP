@@ -5,12 +5,14 @@ import type { PgColumn } from "drizzle-orm/pg-core";
 
 import db from "@/db";
 import * as dbSchema from "@/db/schema";
+import { COMBINING_MARKS } from "@/lib/combining-marks";
 import type { TCountRequest, TPlainExpression, TSubsetRequest } from "@/lib/table-subset-fns";
+import { removeAccents } from "@/lib/utils";
 
 // A join over many rows looks up the rows of the next table by their keys, and then the ones of the table after it, one
 // request after another. Past this many keys that chain took longer than waiting for PowerSync, which brings them anyway
 export const MAX_LOOKUP_KEYS = 100;
-// shortcut: a sell order list filtered by status or Cliente still counts all 13,022 Pedidos on a first load; derive it
+// shortcut: a sell order list filtered by status still counts all 13,022 Pedidos on a first load; derive it
 // from the data if a table that size grows past it or a page reads larger tables whole
 export const MAX_SUBSET_ROWS = 20_000;
 
@@ -49,6 +51,11 @@ const isOrderedValue = (column: PgColumn, value: unknown) =>
 // way TanStack DB does. The patterns are ASCII, so only their wildcards can match what stands in for such a character
 const columnAsJavaScriptSql = (column: PgColumn) =>
   sql`replace(regexp_replace(${column}, ${"[\\U00010000-\\U0010FFFF]"}, ${"§§"}, 'g'), ${"İ"}, ${"İ".toLowerCase()})`;
+
+// The same as removeAccents and toLowerCase in JavaScript, which accentContains compares with, for an ASCII search: past
+// ASCII the two lowercase some letters differently, such as the Σ that ends a word
+const withoutAccents = (text: SQL) =>
+  sql`lower(regexp_replace(normalize(${text}, ${sql.raw("NFD")}), ${COMBINING_MARKS}, '', 'g'))`;
 
 // A Date has milliseconds, and Postgres keeps microseconds
 const columnSql = (column: PgColumn) =>
@@ -114,8 +121,8 @@ function translatorOf(table: string, maxLookupKeys: number) {
       // A null is in no list and not out of one either, not even an empty one
       return items.length === 0 ? sql`(${column} <> ${column})` : inArray(column, items);
     }
-    // TanStack DB lowercases with JavaScript and has no escape character. With an ASCII pattern, which the accent
-    // insensitive patterns are, only letters JavaScript and Postgres lowercase differently could tell the two apart
+    // TanStack DB lowercases with JavaScript and has no escape character. With an ASCII pattern, only letters JavaScript
+    // and Postgres lowercase differently could tell the two apart
     if (name === "ilike") {
       const { column, reversed, value } = operands(args);
       if (value === null || value === undefined) return sql`NULL`;
@@ -123,6 +130,19 @@ function translatorOf(table: string, maxLookupKeys: number) {
         return refuse(`ilike on ${column.columnType}`);
       }
       return sql`(${columnAsJavaScriptSql(column)} ILIKE ${value} ESCAPE '')`;
+    }
+    if (name === "accentContains") {
+      const { column, reversed, value } = operands(args);
+      if (value === null || value === undefined) return sql`NULL`;
+      if (
+        reversed ||
+        column.columnType !== "PgText" ||
+        typeof value !== "string" ||
+        !ASCII_PATTERN.test(removeAccents(value))
+      ) {
+        return refuse(`accentContains on ${column.columnType}`);
+      }
+      return sql`(strpos(${withoutAccents(sql`${column}`)}, ${withoutAccents(sql`${value}`)}) > 0)`;
     }
     const operator = ORDER_OPERATORS[name];
     const [firstColumn, secondColumn] = args.map(columnOf);

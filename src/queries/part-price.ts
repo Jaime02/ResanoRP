@@ -3,7 +3,7 @@ import {
   and,
   eq,
   gte,
-  ilike,
+  accentContains,
   lte,
   materialize,
   min,
@@ -18,7 +18,7 @@ import clientCollection from "@/collections/client";
 import partCollection from "@/collections/part";
 import partPriceCollection from "@/collections/part-price";
 import { endOfAppDay, startOfAppDay } from "@/lib/dates";
-import { getAccentInsensitiveLikePattern, includesIgnoringAccents } from "@/lib/utils";
+import { includesIgnoringAccents } from "@/lib/utils";
 import type { TSort } from "@/schemas";
 import type { TPendingPartPriceFilters } from "@/schemas/part-price";
 import { getFilterValue } from "@/schemas/utils";
@@ -108,9 +108,7 @@ export function pendingPartPricesQuery({
 
       const description = getFilterValue(filters, "description");
       if (description != null) {
-        query = query
-          .where(({ part }) => ilike(part.description, getAccentInsensitiveLikePattern(description)))
-          .fn.where(({ part }) => includesIgnoringAccents(part.description, description));
+        query = query.where(({ part }) => accentContains(part.description, description));
       }
 
       for (const sort of sorts) {

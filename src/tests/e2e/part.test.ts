@@ -25,7 +25,10 @@ import {
   dbTablePartPrice,
   dbTablePartProduction,
   dbTablePartReference,
+  dbTableProductionOrder,
   dbTableRawMaterial,
+  dbTableSellOrder,
+  dbTableSellOrderLine,
   dbTableShape,
 } from "@/db/schema";
 import { getBlueprintPath } from "@/files/blueprint";
@@ -103,6 +106,7 @@ import {
   TABLE_PART_PRODUCTION_HISTORY_TEST_ID,
   TABLE_PART_REFERENCES_TEST_ID,
   TABLE_PART_TEST_ID,
+  TABLE_PENDING_PART_PRICE_TEST_ID,
   TABLE_PRODUCTION_ORDER_TEST_ID,
   TABLE_SELL_ORDER_LINE_TEST_ID,
   TOOLTIP_DELETED_TEST_ID,
@@ -225,6 +229,7 @@ import { openPartPicker } from "@/tests/utils/components/picker";
 import { closePopover, getPopoverContent, openPopover } from "@/tests/utils/components/popover";
 import {
   assertTableRowCount,
+  expectFilterFindsRow,
   getEditableCellById,
   getTableNoDataRow,
   getTableRowByPosition,
@@ -741,6 +746,65 @@ test("manage the parts", { annotation: TestAnnotations.ResetBlueprints }, async 
         expect.objectContaining({ clientId: client.id, partId: newPartId, reference: newReference }),
       ]);
     }
+  });
+});
+
+test("find a part by the plain letters of its accented texts in every list", async ({ page, db }) => {
+  const [client] = await db
+    .insert(dbTableClient)
+    .values({
+      address: "Calle Mayor 4",
+      city: "Pamplona",
+      legalName: "Šimon Žofía S.L.",
+      name: "Šimon Žofía",
+      postalCode: "31002",
+      taxId: "B31000003",
+    })
+    .returning();
+  const description = "Šarža Ğaspar";
+  const [part] = await db.insert(dbTablePart).values({ description }).returning();
+  const [partReference] = await db
+    .insert(dbTablePartReference)
+    .values({ clientDescription: description, clientId: client.id, partId: part.id, reference: "ŽŠ\\1" })
+    .returning();
+  await db.insert(dbTablePartPrice).values({ clientId: client.id, partId: part.id, quantity: 10 });
+  const [sellOrder] = await db
+    .insert(dbTableSellOrder)
+    .values({ clientId: client.id, receptionDate: new Date() })
+    .returning();
+  const [sellOrderLine] = await db
+    .insert(dbTableSellOrderLine)
+    .values({ partReferenceId: partReference.id, pendingQuantity: 10, quantity: 10, sellOrderId: sellOrder.id })
+    .returning();
+  const [productionOrder] = await db
+    .insert(dbTableProductionOrder)
+    .values({ createdAt: new Date(), partId: part.id, quantity: 10, sellOrderLineId: sellOrderLine.id })
+    .returning();
+
+  await test.step("the parts, and their copy with both filters", async () => {
+    await page.context().grantPermissions(["clipboard-read", "clipboard-write"]);
+    await page.goto("/part");
+    await expectFilterFindsRow(tablePart, "description", "sarza gaspar", part.id);
+    await expectFilterFindsRow(tablePart, "reference", "zs\\1", part.id);
+
+    await page.getByTestId(BUTTON_COPY_PARTS_TEST_ID).click();
+    await expect(page.getByText(PARTS_COPIED_MESSAGE)).toBeVisible();
+    const [, ...rows] = (await page.evaluate(async () => navigator.clipboard.readText())).split(/\r?\n/);
+    expect(rows.map((row) => row.split("\t")[1])).toEqual([description]);
+  });
+
+  await test.step("the production orders", async () => {
+    const tableProductionOrders = page.getByTestId(TABLE_PRODUCTION_ORDER_TEST_ID);
+    await page.goto("/production-order");
+    await expectFilterFindsRow(tableProductionOrders, "partReference", "zs\\1", productionOrder.id);
+    await expectFilterFindsRow(tableProductionOrders, DESCRIPTION_LABEL, "sarza gaspar", productionOrder.id);
+    await expectFilterFindsRow(tableProductionOrders, "clientName", "simon zofia", productionOrder.id);
+  });
+
+  await test.step("the pending prices", async () => {
+    await page.goto("/price-calculator");
+    const tablePendingPartPrice = page.getByTestId(TABLE_PENDING_PART_PRICE_TEST_ID);
+    await expectFilterFindsRow(tablePendingPartPrice, "description", "sarza gaspar", part.id);
   });
 });
 

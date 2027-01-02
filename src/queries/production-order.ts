@@ -3,7 +3,7 @@ import {
   sum,
   useLiveQuery,
   materialize,
-  ilike,
+  accentContains,
   count,
   and,
   or,
@@ -48,7 +48,7 @@ import type { TLiveQueriesRows } from "@/lib/preload-live-queries";
 import { computeProductionOrderStatus } from "@/lib/production-order";
 import type { TProductionOrderStatusInput } from "@/lib/production-order";
 import { usePowerSynced } from "@/lib/use-power-synced";
-import { getAccentInsensitiveLikePattern, includesIgnoringAccents } from "@/lib/utils";
+import { includesIgnoringAccents } from "@/lib/utils";
 import type { TSort } from "@/schemas";
 import type { TProductionOrder, TProductionOrderFilters, TTableProductionOrderState } from "@/schemas/production-order";
 import { ASSIGNABLE_PRODUCTION_ORDER_STATUSES, ProductionOrderStatus } from "@/schemas/production-order";
@@ -596,10 +596,7 @@ function referencedProductionOrderIds(q: InitialQueryBuilder, reference: string)
       {
         referenceCandidate: q
           .from({ matchedReference: partReferenceCollection })
-          .where(({ matchedReference }) =>
-            ilike(matchedReference.reference, getAccentInsensitiveLikePattern(reference)),
-          )
-          .fn.where(({ matchedReference }) => includesIgnoringAccents(matchedReference.reference, reference))
+          .where(({ matchedReference }) => accentContains(matchedReference.reference, reference))
           .select(({ matchedReference }) => ({ id: matchedReference.id, partId: matchedReference.partId })),
       },
       ({ referenceCandidate, referenceOrder }) => eq(referenceOrder.partId, referenceCandidate.partId),
@@ -655,10 +652,7 @@ export function filterProductionOrders(q: InitialQueryBuilder, filters?: TProduc
         sellOrderQuery = sellOrderQuery
           // Without a reference the id stands in for it, which only the functional filter matches
           .where(({ sellOrder }) =>
-            or(
-              isNull(sellOrder.clientReference),
-              ilike(sellOrder.clientReference, getAccentInsensitiveLikePattern(sellOrderReference)),
-            ),
+            or(isNull(sellOrder.clientReference), accentContains(sellOrder.clientReference, sellOrderReference)),
           )
           .fn.where(({ sellOrder }) =>
             includesIgnoringAccents(sellOrder.clientReference ?? String(sellOrder.id), sellOrderReference),
@@ -667,8 +661,7 @@ export function filterProductionOrders(q: InitialQueryBuilder, filters?: TProduc
       if (clientName != null) {
         sellOrderQuery = sellOrderQuery
           .innerJoin({ client: clientCollection }, ({ sellOrder, client }) => eq(sellOrder.clientId, client.id))
-          .where(({ client }) => ilike(client.name, getAccentInsensitiveLikePattern(clientName)))
-          .fn.where(({ client }) => includesIgnoringAccents(client.name, clientName));
+          .where(({ client }) => accentContains(client.name, clientName));
       }
       joinedQuery = sellOrderQuery;
     }
@@ -692,9 +685,7 @@ export function filterProductionOrders(q: InitialQueryBuilder, filters?: TProduc
       eq(productionOrder.partId, filterPart.id),
     );
     if (partDescription != null) {
-      partQuery = partQuery
-        .where(({ filterPart }) => ilike(filterPart.description, getAccentInsensitiveLikePattern(partDescription)))
-        .fn.where(({ filterPart }) => includesIgnoringAccents(filterPart.description, partDescription));
+      partQuery = partQuery.where(({ filterPart }) => accentContains(filterPart.description, partDescription));
     }
     if (partShapeId != null) {
       partQuery = partQuery.where(({ filterPart }) => eq(filterPart.shapeId, partShapeId));

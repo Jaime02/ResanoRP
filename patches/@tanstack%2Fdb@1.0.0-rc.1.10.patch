@@ -1,8 +1,16 @@
 diff --git a/dist/cjs/index.cjs b/dist/cjs/index.cjs
-index 7bed73fba114f8c28fa40ad2b8a82373a6ae5e01..d1f702f1c0f1b8ac19a33eacf8e8d2d6198648bf 100644
+index 7bed73fba114f8c28fa40ad2b8a82373a6ae5e01..5fbb5c0bd754461c4b15de32f55b3e419c7eae85 100644
 --- a/dist/cjs/index.cjs	
 +++ b/dist/cjs/index.cjs
-@@ -319,3 +319,4 @@ exports.withCollectionConfigFactory = require_client.withCollectionConfigFactory
+@@ -256,6 +256,7 @@ exports.gte = require_functions.gte;
+ exports.hasVirtualProps = require_virtual_props.hasVirtualProps;
+ exports.identifyLiveQuery = require_live_query_adapter.identifyLiveQuery;
+ exports.ilike = require_functions.ilike;
++exports.accentContains = require_functions.accentContains;
+ exports.inArray = require_functions.inArray;
+ exports.include = require_include_functions.include;
+ exports.includesRuntime = require_includes_runtime.includesRuntime;
+@@ -319,3 +320,4 @@ exports.withCollectionConfigFactory = require_client.withCollectionConfigFactory
  exports.withCollectionSyncConfigCleanup = require_index.withCollectionSyncConfigCleanup;
  exports.withCollectionSyncConfigFactory = require_index.withCollectionSyncConfigFactory;
  exports.withFlatChangeTracking = require_proxy.withFlatChangeTracking;
@@ -29,6 +37,85 @@ index 66a125d34744ebe0869051d0bdd1c18ec1330315..15b96524e2af6c097301477334104a7c
  			const waiting = this.client._waitForSsrLiveQuery(this.queryHash, true);
  			if (waiting) throw waiting;
  			const query = this.client._getLiveQuery(this.queryHash, true);
+diff --git a/dist/cjs/query/builder/functions.cjs b/dist/cjs/query/builder/functions.cjs
+index 9d2e47a39e18fd9fd59ba46521bebb8e5452faba..52bdfbb728a03b892d9c4148f05f712b82c42b95 100644
+--- a/dist/cjs/query/builder/functions.cjs	
++++ b/dist/cjs/query/builder/functions.cjs
+@@ -53,6 +53,9 @@ function like(left, right) {
+ function ilike(left, right) {
+ 	return new require_ir.Func(`ilike`, [require_ref_proxy.toExpression(left), require_ref_proxy.toExpression(right)]);
+ }
++function accentContains(left, right) {
++	return new require_ir.Func(`accentContains`, [require_ref_proxy.toExpression(left), require_ref_proxy.toExpression(right)]);
++}
+ function upper(arg) {
+ 	return new require_ir.Func(`upper`, [require_ref_proxy.toExpression(arg)]);
+ }
+@@ -224,6 +227,7 @@ exports.eq = eq;
+ exports.gt = gt;
+ exports.gte = gte;
+ exports.ilike = ilike;
++exports.accentContains = accentContains;
+ exports.inArray = inArray;
+ exports.indexableOperations = indexableOperations;
+ exports.isNull = isNull;
+diff --git a/dist/cjs/query/builder/functions.d.cts b/dist/cjs/query/builder/functions.d.cts
+index 6ac69ac67aac18cabf9157437e5574f9725785f4..98d75f165f73cd5cd7ee83e39ae10be78b51c0be 100644
+--- a/dist/cjs/query/builder/functions.d.cts	
++++ b/dist/cjs/query/builder/functions.d.cts
+@@ -147,6 +147,7 @@ export declare function like<L extends StringLike, R extends StringLike>(left: L
+     R
+ ]>;
+ export declare function like(left: StringLike, right: StringLike): BasicExpression<boolean>;
++export declare function accentContains<L extends StringLike, R extends StringLike>(left: L, right: R): WithAggregate<BasicExpression<boolean>, [L, R]>;
+ export declare function ilike<L extends StringLike, R extends StringLike>(left: L, right: R): WithAggregate<BasicExpression<boolean>, [
+     L,
+     R
+diff --git a/dist/cjs/query/compiler/func-evaluators.cjs b/dist/cjs/query/compiler/func-evaluators.cjs
+index 25271e41628263171938f14687c464fa0b3011d3..9d833190211f020acd8297ba6202effd81463afe 100644
+--- a/dist/cjs/query/compiler/func-evaluators.cjs	
++++ b/dist/cjs/query/compiler/func-evaluators.cjs
+@@ -184,6 +184,19 @@ function compileStrftime(compiledArgs) {
+ 		return evaluateStrftime(format, dateValue);
+ 	};
+ }
++function removeAccentMarks(text) {
++	return text.normalize("NFD").replace(/\p{M}/gu, "");
++}
++function compileAccentContains(compiledArgs) {
++	const valueEvaluator = compiledArgs[0];
++	const searchEvaluator = compiledArgs[1];
++	return (data) => {
++		const value = valueEvaluator(data);
++		const search = searchEvaluator(data);
++		if (isUnknown(value) || isUnknown(search)) return null;
++		return typeof value === `string` && typeof search === `string` && removeAccentMarks(value).toLowerCase().includes(removeAccentMarks(search).toLowerCase());
++	};
++}
+ var builtInFuncCompilers = {
+ 	__proto__: null,
+ 	array: (args) => (data) => args.map((evaluate) => evaluate(data)),
+@@ -198,6 +211,7 @@ var builtInFuncCompilers = {
+ 	in: compileIn,
+ 	like: compileLikePattern(false),
+ 	ilike: compileLikePattern(true),
++	accentContains: compileAccentContains,
+ 	upper: unary((value) => typeof value === `string` ? value.toUpperCase() : value),
+ 	lower: unary((value) => typeof value === `string` ? value.toLowerCase() : value),
+ 	length: unary((value) => typeof value === `string` || Array.isArray(value) ? value.length : 0),
+diff --git a/dist/cjs/query/index.d.cts b/dist/cjs/query/index.d.cts
+index 07644aa9c8ba0e3b1e73f695a736edf24717f976..50655eea03cd8b9787c38a6bc3dc5c1f8689d176 100644
+--- a/dist/cjs/query/index.d.cts	
++++ b/dist/cjs/query/index.d.cts
+@@ -4,7 +4,7 @@ export { groupKeys, type GroupKeys } from "./builder/group-keys.cjs";
+ export type { OperatorCallback } from "./builder/types.cjs";
+ export { grouping as groupingCompiler, type Grouping, } from "./compiler/grouping.cjs";
+ export { includesRuntime, type IncludesRuntime, } from "./live/includes-runtime.cjs";
+-export { eq, gt, gte, lt, lte, and, or, not, inArray, like, ilike, isUndefined, isNull, upper, lower, length, concat, coalesce, caseWhen, add, subtract, multiply, divide, count, avg, sum, min, max, } from "./builder/functions.cjs";
++export { eq, gt, gte, lt, lte, and, or, not, inArray, like, ilike, accentContains, isUndefined, isNull, upper, lower, length, concat, coalesce, caseWhen, add, subtract, multiply, divide, count, avg, sum, min, max, } from "./builder/functions.cjs";
+ export { include, materialize, toArray } from "./builder/include-functions.cjs";
+ export type { Ref } from "./builder/types.cjs";
+ export { compileQuery } from "./compiler/public-compiler.cjs";
 diff --git a/dist/esm/index.d.ts b/dist/esm/index.d.ts
 index 53dc921c0eb2b1fde168ed3fd6e6b232ba33828e..b213d6b409973cecf5c811deb1a8e02364d0993c 100644
 --- a/dist/esm/index.d.ts	
@@ -39,13 +126,19 @@ index 53dc921c0eb2b1fde168ed3fd6e6b232ba33828e..b213d6b409973cecf5c811deb1a8e023
  export { devBuild } from './error-message.js';
 +export { withPublicationContext } from './scheduler.js';
 diff --git a/dist/esm/index.js b/dist/esm/index.js
-index c186f83ea28a3f73ad4fc9d913e1502370d6befc..7f5667eabbbfd3a36031e23168b642b5fc982db6 100644
+index c186f83ea28a3f73ad4fc9d913e1502370d6befc..305f34243f630924a85f1522ce25d7cddf1e545f 100644
 --- a/dist/esm/index.js	
 +++ b/dist/esm/index.js
-@@ -52,3 +52,4 @@ import { add, and, avg, caseWhen, coalesce, concat, count, divide, eq, gt, gte,
+@@ -48,7 +48,8 @@ import { clearQueryPatterns, configureIndexDevMode, getIndexDevModeConfig, getQu
+ import { extractFieldPath, extractSimpleComparisons, extractValue, parseLoadSubsetOptions, parseOrderByExpression, parseWhereExpression, walkExpression } from "./query/expression-helpers.js";
+ import { createEffect } from "./query/effect.js";
+ import { safeRandomUUID } from "./utils/uuid.js";
+-import { add, and, avg, caseWhen, coalesce, concat, count, divide, eq, gt, gte, ilike, inArray, isNull, isUndefined, length, like, lower, lt, lte, max, min, multiply, not, operators, or, subtract, sum, upper } from "./query/builder/functions.js";
++import { accentContains, add, and, avg, caseWhen, coalesce, concat, count, divide, eq, gt, gte, ilike, inArray, isNull, isUndefined, length, like, lower, lt, lte, max, min, multiply, not, operators, or, subtract, sum, upper } from "./query/builder/functions.js";
  import { compareTemporalValues, makeComparator } from "./utils/comparison.js";
  import { devBuild } from "./error-message.js";
- export { AggregateFunctionNotInSelectError, BTreeIndex, BaseIndex, BaseQueryBuilder, BasicIndex, CannotCombineEmptyExpressionListError, CollectionConfigurationError, CollectionHasSubscribersError, CollectionImpl, CollectionInErrorStateError, CollectionInputNotFoundError, CollectionIsInErrorStateError, CollectionOperationError, CollectionPreloadAbortedError, CollectionReloadCrashedError, CollectionReloadDuringSyncEntryError, CollectionRequiresConfigError, CollectionRequiresSyncConfigError, CollectionStateError, DatabaseRequiredError, DbClient, DebounceCallDroppedError, DeduplicatedLoadSubset, DeleteKeyNotFoundError, DistinctRequiresSelectError, DuplicateDbInstanceError, DuplicateKeyError, DuplicateKeySyncError, DuplicateTransactionIdError, EmptyReferencePathError, FnSelectWithGroupByError, GetKeyRequiredError, GroupByError, GroupingOperatorRequiredError, HavingRequiresGroupByError, public_ir_exports as IR, IncludeOperatorRequiredError, InvalidCollectionStatusTransitionError, InvalidJoinCondition, InvalidJoinConditionLeftSourceError, InvalidJoinConditionRightSourceError, InvalidJoinConditionSameSourceError, InvalidJoinConditionSourceMismatchError, InvalidKeyError, InvalidPoolOptionError, InvalidSchemaError, InvalidSourceError, InvalidSourceTypeError, InvalidStorageDataFormatError, InvalidStorageObjectFormatError, InvalidSyncPersistenceCapabilityError, InvalidWhereExpressionError, JoinCollectionNotFoundError, JoinConditionMustBeEqualityError, JoinError, KeyUpdateNotAllowedError, LimitOffsetRequireOrderByError, LiveQueryObserverDisposedError, LiveQueryWindowControllerDisposedError, LoadSubsetOperationAbortedError, LocalStorageCollectionError, MissingAliasInputsError, MissingDeleteHandlerError, MissingHandlerError, MissingInsertHandlerError, MissingMutationFunctionError, MissingUpdateArgumentError, MissingUpdateHandlerError, NameRequiredError, NegativeActiveSubscribersError, NoKeysPassedToDeleteError, NoKeysPassedToUpdateError, NoPendingSyncTransactionCommitError, NoPendingSyncTransactionWriteError, NonAggregateExpressionNotInGroupByError, NonRetriableError, ObjectStoreNotFoundError, OnMutateMustBeSynchronousError, OnlyOneSourceAllowedError, PacedTransactionManualCommitError, Query, QueryBuilderError, QueryCompilationError, QueryMustHaveFromClauseError, QueryOptimizerError, QueueCapacityExceededError, QueueDisposedError, ReverseIndex, SYNC_PERSISTENCE_PROTOCOL, SYNC_PERSISTENCE_VERSION, SchemaMustBeSynchronousError, SchemaValidationError, SerializationError, SetWindowFindOneLimitError, SetWindowReentrancyError, SetWindowRequiresOrderByError, SourceCollectionIdReuseError, StorageError, StorageKeyRequiredError, SubQueryMustHaveFromClauseError, SyncCleanupError, SyncQueueInvariantError, SyncRowReusedWithoutPreviousValueError, SyncTransactionAbortedError, SyncTransactionAlreadyCommittedError, SyncTransactionAlreadyCommittedWriteError, TanStackDBError, ThrottleCallDroppedError, TransactionAlreadyCompletedRollbackError, TransactionError, TransactionNotPendingCommitError, TransactionNotPendingMutateError, TransactionScope, UndefinedKeyError, UnhashableQueryIRError, UnknownExpressionTypeError, UnknownFunctionError, UnknownHavingExpressionTypeError, UnsafeAliasPathError, UnsupportedAggregateFunctionError, UnsupportedFnSelectResultError, UnsupportedFromTypeError, UnsupportedJoinSourceTypeError, UnsupportedJoinTypeError, UnsupportedRootScalarSelectError, UpdateKeyNotFoundError, add, and, avg, bindLiveQueryWindow, canonicalizeQueryIR, caseWhen, claimLiveQuerySourceIds, clear, clearQueryPatterns, coalesce, collectionOptions, collectionOptionsClaim, compareTemporalValues, compileExpression, compileQuery, compileSingleRowExpression, concat, configPool, configureIndexDevMode, count, createArrayChangeProxy, createChangeProxy, createCollection, createEffect, createIndexedDB, createLiveQueryCollection, createLiveQueryObserver, createLiveQuerySourceIdClaims, createLiveQueryWindowController, createObjectStore, createOptimisticAction, createPacedMutations, createTransaction, debounceStrategy, deepEquals, deleteByKey, deleteDatabase, devBuild, divide, eq, equalPersistedSnapshotValues, executeTransaction, extractFieldPath, extractSimpleComparisons, extractValue, fetchNextLiveQueryWindowPage, findIndexForField, findProblems, getActiveTransaction, getAll, getAllKeys, getByKey, getIndexDevModeConfig, getLiveQueryHash, getLiveQueryKey, getLiveQueryStatusFlags, getLoadSubsetDemandKey, getPreparedLiveQueryIdentity, getPreparedLiveQuerySources, getPublicCollection, getQueryIdentity, getQueryPatterns, getSourceObjectToken, getStableQueryBuilderHash, getStableQueryIRHash, getStableValueHash, groupKeys, grouping as groupingCompiler, gt, gte, hasVirtualProps, identifyLiveQuery, ilike, inArray, include, includesRuntime, indexedDBCollectionOptions, isCollection, isCollectionOptions, isDevModeEnabled, isFailedStatus, isNull, isSingleResultCollection, isUndefined, length, like, liveQueryCollectionOptions, localOnlyCollectionOptions, localStorageCollectionOptions, lower, lt, lte, makeComparator, materialize, max, min, multiply, not, openDatabase, operators, optimizeExpressionWithIndexes, or, parseLoadSubsetOptions, parseOrderByExpression, parseWhereExpression, pooledLiveQueries, prepareLiveQueryValue, put, queryOnce, queueStrategy, readLiveQueryWindowPageShape, rejectLiveQueryInput, releaseDeferredOnReclaim, reportUncaught, resolveLiveQueryValue, resumeDeferredLiveQueryCollections, safeRandomUUID, subtract, sum, syncWriteNamesWholeRow, throttleStrategy, toArray, toBooleanPredicate, toBoundaryError, trackQuery, upper, validateSyncPersistenceCapability, walkExpression, whenSyncAccepted, withAcceptedReceipt, withArrayChangeTracking, withChangeTracking, withCollectionConfigFactory, withCollectionSyncConfigCleanup, withCollectionSyncConfigFactory, withFlatChangeTracking };
+-export { AggregateFunctionNotInSelectError, BTreeIndex, BaseIndex, BaseQueryBuilder, BasicIndex, CannotCombineEmptyExpressionListError, CollectionConfigurationError, CollectionHasSubscribersError, CollectionImpl, CollectionInErrorStateError, CollectionInputNotFoundError, CollectionIsInErrorStateError, CollectionOperationError, CollectionPreloadAbortedError, CollectionReloadCrashedError, CollectionReloadDuringSyncEntryError, CollectionRequiresConfigError, CollectionRequiresSyncConfigError, CollectionStateError, DatabaseRequiredError, DbClient, DebounceCallDroppedError, DeduplicatedLoadSubset, DeleteKeyNotFoundError, DistinctRequiresSelectError, DuplicateDbInstanceError, DuplicateKeyError, DuplicateKeySyncError, DuplicateTransactionIdError, EmptyReferencePathError, FnSelectWithGroupByError, GetKeyRequiredError, GroupByError, GroupingOperatorRequiredError, HavingRequiresGroupByError, public_ir_exports as IR, IncludeOperatorRequiredError, InvalidCollectionStatusTransitionError, InvalidJoinCondition, InvalidJoinConditionLeftSourceError, InvalidJoinConditionRightSourceError, InvalidJoinConditionSameSourceError, InvalidJoinConditionSourceMismatchError, InvalidKeyError, InvalidPoolOptionError, InvalidSchemaError, InvalidSourceError, InvalidSourceTypeError, InvalidStorageDataFormatError, InvalidStorageObjectFormatError, InvalidSyncPersistenceCapabilityError, InvalidWhereExpressionError, JoinCollectionNotFoundError, JoinConditionMustBeEqualityError, JoinError, KeyUpdateNotAllowedError, LimitOffsetRequireOrderByError, LiveQueryObserverDisposedError, LiveQueryWindowControllerDisposedError, LoadSubsetOperationAbortedError, LocalStorageCollectionError, MissingAliasInputsError, MissingDeleteHandlerError, MissingHandlerError, MissingInsertHandlerError, MissingMutationFunctionError, MissingUpdateArgumentError, MissingUpdateHandlerError, NameRequiredError, NegativeActiveSubscribersError, NoKeysPassedToDeleteError, NoKeysPassedToUpdateError, NoPendingSyncTransactionCommitError, NoPendingSyncTransactionWriteError, NonAggregateExpressionNotInGroupByError, NonRetriableError, ObjectStoreNotFoundError, OnMutateMustBeSynchronousError, OnlyOneSourceAllowedError, PacedTransactionManualCommitError, Query, QueryBuilderError, QueryCompilationError, QueryMustHaveFromClauseError, QueryOptimizerError, QueueCapacityExceededError, QueueDisposedError, ReverseIndex, SYNC_PERSISTENCE_PROTOCOL, SYNC_PERSISTENCE_VERSION, SchemaMustBeSynchronousError, SchemaValidationError, SerializationError, SetWindowFindOneLimitError, SetWindowReentrancyError, SetWindowRequiresOrderByError, SourceCollectionIdReuseError, StorageError, StorageKeyRequiredError, SubQueryMustHaveFromClauseError, SyncCleanupError, SyncQueueInvariantError, SyncRowReusedWithoutPreviousValueError, SyncTransactionAbortedError, SyncTransactionAlreadyCommittedError, SyncTransactionAlreadyCommittedWriteError, TanStackDBError, ThrottleCallDroppedError, TransactionAlreadyCompletedRollbackError, TransactionError, TransactionNotPendingCommitError, TransactionNotPendingMutateError, TransactionScope, UndefinedKeyError, UnhashableQueryIRError, UnknownExpressionTypeError, UnknownFunctionError, UnknownHavingExpressionTypeError, UnsafeAliasPathError, UnsupportedAggregateFunctionError, UnsupportedFnSelectResultError, UnsupportedFromTypeError, UnsupportedJoinSourceTypeError, UnsupportedJoinTypeError, UnsupportedRootScalarSelectError, UpdateKeyNotFoundError, add, and, avg, bindLiveQueryWindow, canonicalizeQueryIR, caseWhen, claimLiveQuerySourceIds, clear, clearQueryPatterns, coalesce, collectionOptions, collectionOptionsClaim, compareTemporalValues, compileExpression, compileQuery, compileSingleRowExpression, concat, configPool, configureIndexDevMode, count, createArrayChangeProxy, createChangeProxy, createCollection, createEffect, createIndexedDB, createLiveQueryCollection, createLiveQueryObserver, createLiveQuerySourceIdClaims, createLiveQueryWindowController, createObjectStore, createOptimisticAction, createPacedMutations, createTransaction, debounceStrategy, deepEquals, deleteByKey, deleteDatabase, devBuild, divide, eq, equalPersistedSnapshotValues, executeTransaction, extractFieldPath, extractSimpleComparisons, extractValue, fetchNextLiveQueryWindowPage, findIndexForField, findProblems, getActiveTransaction, getAll, getAllKeys, getByKey, getIndexDevModeConfig, getLiveQueryHash, getLiveQueryKey, getLiveQueryStatusFlags, getLoadSubsetDemandKey, getPreparedLiveQueryIdentity, getPreparedLiveQuerySources, getPublicCollection, getQueryIdentity, getQueryPatterns, getSourceObjectToken, getStableQueryBuilderHash, getStableQueryIRHash, getStableValueHash, groupKeys, grouping as groupingCompiler, gt, gte, hasVirtualProps, identifyLiveQuery, ilike, inArray, include, includesRuntime, indexedDBCollectionOptions, isCollection, isCollectionOptions, isDevModeEnabled, isFailedStatus, isNull, isSingleResultCollection, isUndefined, length, like, liveQueryCollectionOptions, localOnlyCollectionOptions, localStorageCollectionOptions, lower, lt, lte, makeComparator, materialize, max, min, multiply, not, openDatabase, operators, optimizeExpressionWithIndexes, or, parseLoadSubsetOptions, parseOrderByExpression, parseWhereExpression, pooledLiveQueries, prepareLiveQueryValue, put, queryOnce, queueStrategy, readLiveQueryWindowPageShape, rejectLiveQueryInput, releaseDeferredOnReclaim, reportUncaught, resolveLiveQueryValue, resumeDeferredLiveQueryCollections, safeRandomUUID, subtract, sum, syncWriteNamesWholeRow, throttleStrategy, toArray, toBooleanPredicate, toBoundaryError, trackQuery, upper, validateSyncPersistenceCapability, walkExpression, whenSyncAccepted, withAcceptedReceipt, withArrayChangeTracking, withChangeTracking, withCollectionConfigFactory, withCollectionSyncConfigCleanup, withCollectionSyncConfigFactory, withFlatChangeTracking };
++export { accentContains, AggregateFunctionNotInSelectError, BTreeIndex, BaseIndex, BaseQueryBuilder, BasicIndex, CannotCombineEmptyExpressionListError, CollectionConfigurationError, CollectionHasSubscribersError, CollectionImpl, CollectionInErrorStateError, CollectionInputNotFoundError, CollectionIsInErrorStateError, CollectionOperationError, CollectionPreloadAbortedError, CollectionReloadCrashedError, CollectionReloadDuringSyncEntryError, CollectionRequiresConfigError, CollectionRequiresSyncConfigError, CollectionStateError, DatabaseRequiredError, DbClient, DebounceCallDroppedError, DeduplicatedLoadSubset, DeleteKeyNotFoundError, DistinctRequiresSelectError, DuplicateDbInstanceError, DuplicateKeyError, DuplicateKeySyncError, DuplicateTransactionIdError, EmptyReferencePathError, FnSelectWithGroupByError, GetKeyRequiredError, GroupByError, GroupingOperatorRequiredError, HavingRequiresGroupByError, public_ir_exports as IR, IncludeOperatorRequiredError, InvalidCollectionStatusTransitionError, InvalidJoinCondition, InvalidJoinConditionLeftSourceError, InvalidJoinConditionRightSourceError, InvalidJoinConditionSameSourceError, InvalidJoinConditionSourceMismatchError, InvalidKeyError, InvalidPoolOptionError, InvalidSchemaError, InvalidSourceError, InvalidSourceTypeError, InvalidStorageDataFormatError, InvalidStorageObjectFormatError, InvalidSyncPersistenceCapabilityError, InvalidWhereExpressionError, JoinCollectionNotFoundError, JoinConditionMustBeEqualityError, JoinError, KeyUpdateNotAllowedError, LimitOffsetRequireOrderByError, LiveQueryObserverDisposedError, LiveQueryWindowControllerDisposedError, LoadSubsetOperationAbortedError, LocalStorageCollectionError, MissingAliasInputsError, MissingDeleteHandlerError, MissingHandlerError, MissingInsertHandlerError, MissingMutationFunctionError, MissingUpdateArgumentError, MissingUpdateHandlerError, NameRequiredError, NegativeActiveSubscribersError, NoKeysPassedToDeleteError, NoKeysPassedToUpdateError, NoPendingSyncTransactionCommitError, NoPendingSyncTransactionWriteError, NonAggregateExpressionNotInGroupByError, NonRetriableError, ObjectStoreNotFoundError, OnMutateMustBeSynchronousError, OnlyOneSourceAllowedError, PacedTransactionManualCommitError, Query, QueryBuilderError, QueryCompilationError, QueryMustHaveFromClauseError, QueryOptimizerError, QueueCapacityExceededError, QueueDisposedError, ReverseIndex, SYNC_PERSISTENCE_PROTOCOL, SYNC_PERSISTENCE_VERSION, SchemaMustBeSynchronousError, SchemaValidationError, SerializationError, SetWindowFindOneLimitError, SetWindowReentrancyError, SetWindowRequiresOrderByError, SourceCollectionIdReuseError, StorageError, StorageKeyRequiredError, SubQueryMustHaveFromClauseError, SyncCleanupError, SyncQueueInvariantError, SyncRowReusedWithoutPreviousValueError, SyncTransactionAbortedError, SyncTransactionAlreadyCommittedError, SyncTransactionAlreadyCommittedWriteError, TanStackDBError, ThrottleCallDroppedError, TransactionAlreadyCompletedRollbackError, TransactionError, TransactionNotPendingCommitError, TransactionNotPendingMutateError, TransactionScope, UndefinedKeyError, UnhashableQueryIRError, UnknownExpressionTypeError, UnknownFunctionError, UnknownHavingExpressionTypeError, UnsafeAliasPathError, UnsupportedAggregateFunctionError, UnsupportedFnSelectResultError, UnsupportedFromTypeError, UnsupportedJoinSourceTypeError, UnsupportedJoinTypeError, UnsupportedRootScalarSelectError, UpdateKeyNotFoundError, add, and, avg, bindLiveQueryWindow, canonicalizeQueryIR, caseWhen, claimLiveQuerySourceIds, clear, clearQueryPatterns, coalesce, collectionOptions, collectionOptionsClaim, compareTemporalValues, compileExpression, compileQuery, compileSingleRowExpression, concat, configPool, configureIndexDevMode, count, createArrayChangeProxy, createChangeProxy, createCollection, createEffect, createIndexedDB, createLiveQueryCollection, createLiveQueryObserver, createLiveQuerySourceIdClaims, createLiveQueryWindowController, createObjectStore, createOptimisticAction, createPacedMutations, createTransaction, debounceStrategy, deepEquals, deleteByKey, deleteDatabase, devBuild, divide, eq, equalPersistedSnapshotValues, executeTransaction, extractFieldPath, extractSimpleComparisons, extractValue, fetchNextLiveQueryWindowPage, findIndexForField, findProblems, getActiveTransaction, getAll, getAllKeys, getByKey, getIndexDevModeConfig, getLiveQueryHash, getLiveQueryKey, getLiveQueryStatusFlags, getLoadSubsetDemandKey, getPreparedLiveQueryIdentity, getPreparedLiveQuerySources, getPublicCollection, getQueryIdentity, getQueryPatterns, getSourceObjectToken, getStableQueryBuilderHash, getStableQueryIRHash, getStableValueHash, groupKeys, grouping as groupingCompiler, gt, gte, hasVirtualProps, identifyLiveQuery, ilike, inArray, include, includesRuntime, indexedDBCollectionOptions, isCollection, isCollectionOptions, isDevModeEnabled, isFailedStatus, isNull, isSingleResultCollection, isUndefined, length, like, liveQueryCollectionOptions, localOnlyCollectionOptions, localStorageCollectionOptions, lower, lt, lte, makeComparator, materialize, max, min, multiply, not, openDatabase, operators, optimizeExpressionWithIndexes, or, parseLoadSubsetOptions, parseOrderByExpression, parseWhereExpression, pooledLiveQueries, prepareLiveQueryValue, put, queryOnce, queueStrategy, readLiveQueryWindowPageShape, rejectLiveQueryInput, releaseDeferredOnReclaim, reportUncaught, resolveLiveQueryValue, resumeDeferredLiveQueryCollections, safeRandomUUID, subtract, sum, syncWriteNamesWholeRow, throttleStrategy, toArray, toBooleanPredicate, toBoundaryError, trackQuery, upper, validateSyncPersistenceCapability, walkExpression, whenSyncAccepted, withAcceptedReceipt, withArrayChangeTracking, withChangeTracking, withCollectionConfigFactory, withCollectionSyncConfigCleanup, withCollectionSyncConfigFactory, withFlatChangeTracking };
 +export { withPublicationContext } from "./scheduler.js";
 diff --git a/dist/esm/live-query-observer-client.js b/dist/esm/live-query-observer-client.js
 index 2a325462a7e3ae0820c793e01d85ec84a34e4404..b82b06141d7de06e1a1e9c3f417cb4677f5965eb 100644
@@ -60,3 +153,83 @@ index 2a325462a7e3ae0820c793e01d85ec84a34e4404..b82b06141d7de06e1a1e9c3f417cb467
  			const waiting = this.client._waitForSsrLiveQuery(this.queryHash, true);
  			if (waiting) throw waiting;
  			const query = this.client._getLiveQuery(this.queryHash, true);
+diff --git a/dist/esm/query/builder/functions.d.ts b/dist/esm/query/builder/functions.d.ts
+index 2dfe1b784d5cb4e70ddd05397859432335d13144..de14486b1d85c1afa66c0cd2941457c4cb4a08a1 100644
+--- a/dist/esm/query/builder/functions.d.ts	
++++ b/dist/esm/query/builder/functions.d.ts
+@@ -69,6 +69,7 @@ export declare function isNull<T extends ExpressionLike>(value: T): WithAggregat
+ export declare function inArray<L extends ExpressionLike, R extends ExpressionLike>(left: L, right: R): WithAggregate<BasicExpression<boolean>, [L, R]>;
+ export declare function like<L extends StringLike, R extends StringLike>(left: L, right: R): WithAggregate<BasicExpression<boolean>, [L, R]>;
+ export declare function like(left: StringLike, right: StringLike): BasicExpression<boolean>;
++export declare function accentContains<L extends StringLike, R extends StringLike>(left: L, right: R): WithAggregate<BasicExpression<boolean>, [L, R]>;
+ export declare function ilike<L extends StringLike, R extends StringLike>(left: L, right: R): WithAggregate<BasicExpression<boolean>, [L, R]>;
+ export declare function upper<T extends ExpressionLike>(arg: T): WithAggregate<StringFunctionReturnType<T>, T>;
+ export declare function lower<T extends ExpressionLike>(arg: T): WithAggregate<StringFunctionReturnType<T>, T>;
+diff --git a/dist/esm/query/builder/functions.js b/dist/esm/query/builder/functions.js
+index 4bcda1daec04cee261a82ffa9c86f3531d1fc9ec..c228689f5211d8226267921dbfa41eae7125b599 100644
+--- a/dist/esm/query/builder/functions.js	
++++ b/dist/esm/query/builder/functions.js
+@@ -53,6 +53,9 @@ function like(left, right) {
+ function ilike(left, right) {
+ 	return new Func(`ilike`, [toExpression(left), toExpression(right)]);
+ }
++function accentContains(left, right) {
++	return new Func(`accentContains`, [toExpression(left), toExpression(right)]);
++}
+ function upper(arg) {
+ 	return new Func(`upper`, [toExpression(arg)]);
+ }
+@@ -207,6 +210,6 @@ var IncludeWrapper = class {
+ 		registerIncludeWrapper(this, `include()`, `include`, query, runtime);
+ 	}
+ };
+-export { CaseWhenWrapper, ConcatToArrayWrapper, IncludeWrapper, MaterializeWrapper, ToArrayWrapper, add, and, avg, caseWhen, coalesce, concat, count, divide, eq, gt, gte, ilike, inArray, indexableOperations, isNull, isUndefined, length, like, lower, lt, lte, max, min, multiply, not, operators, or, subtract, sum, upper };
++export { accentContains, CaseWhenWrapper, ConcatToArrayWrapper, IncludeWrapper, MaterializeWrapper, ToArrayWrapper, add, and, avg, caseWhen, coalesce, concat, count, divide, eq, gt, gte, ilike, inArray, indexableOperations, isNull, isUndefined, length, like, lower, lt, lte, max, min, multiply, not, operators, or, subtract, sum, upper };
+ 
+ //# sourceMappingURL=functions.js.map
+\ No newline at end of file
+diff --git a/dist/esm/query/compiler/func-evaluators.js b/dist/esm/query/compiler/func-evaluators.js
+index 9ac7d9056221becca1aacfa883de447a50cd2f15..e562dd43ccd34cd4001b5efe375bacb730ff5a02 100644
+--- a/dist/esm/query/compiler/func-evaluators.js	
++++ b/dist/esm/query/compiler/func-evaluators.js
+@@ -184,6 +184,19 @@ function compileStrftime(compiledArgs) {
+ 		return evaluateStrftime(format, dateValue);
+ 	};
+ }
++function removeAccentMarks(text) {
++	return text.normalize("NFD").replace(/\p{M}/gu, "");
++}
++function compileAccentContains(compiledArgs) {
++	const valueEvaluator = compiledArgs[0];
++	const searchEvaluator = compiledArgs[1];
++	return (data) => {
++		const value = valueEvaluator(data);
++		const search = searchEvaluator(data);
++		if (isUnknown(value) || isUnknown(search)) return null;
++		return typeof value === `string` && typeof search === `string` && removeAccentMarks(value).toLowerCase().includes(removeAccentMarks(search).toLowerCase());
++	};
++}
+ var builtInFuncCompilers = {
+ 	__proto__: null,
+ 	array: (args) => (data) => args.map((evaluate) => evaluate(data)),
+@@ -198,6 +211,7 @@ var builtInFuncCompilers = {
+ 	in: compileIn,
+ 	like: compileLikePattern(false),
+ 	ilike: compileLikePattern(true),
++	accentContains: compileAccentContains,
+ 	upper: unary((value) => typeof value === `string` ? value.toUpperCase() : value),
+ 	lower: unary((value) => typeof value === `string` ? value.toLowerCase() : value),
+ 	length: unary((value) => typeof value === `string` || Array.isArray(value) ? value.length : 0),
+diff --git a/dist/esm/query/index.d.ts b/dist/esm/query/index.d.ts
+index c8b5fe28b7ca23ab1f180897aaaf33c9524325eb..f313d57aec48f4261da807f867c47ddf13aa17be 100644
+--- a/dist/esm/query/index.d.ts	
++++ b/dist/esm/query/index.d.ts
+@@ -4,7 +4,7 @@ export { groupKeys, type GroupKeys } from './builder/group-keys.js';
+ export type { OperatorCallback } from './builder/types.js';
+ export { grouping as groupingCompiler, type Grouping, } from './compiler/grouping.js';
+ export { includesRuntime, type IncludesRuntime, } from './live/includes-runtime.js';
+-export { eq, gt, gte, lt, lte, and, or, not, inArray, like, ilike, isUndefined, isNull, upper, lower, length, concat, coalesce, caseWhen, add, subtract, multiply, divide, count, avg, sum, min, max, } from './builder/functions.js';
++export { eq, gt, gte, lt, lte, and, or, not, inArray, like, ilike, accentContains, isUndefined, isNull, upper, lower, length, concat, coalesce, caseWhen, add, subtract, multiply, divide, count, avg, sum, min, max, } from './builder/functions.js';
+ export { include, materialize, toArray } from './builder/include-functions.js';
+ export type { Ref } from './builder/types.js';
+ export { compileQuery } from './compiler/public-compiler.js';

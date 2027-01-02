@@ -1,5 +1,6 @@
 import type { DbClient, InitialQueryBuilder } from "@tanstack/react-db";
 import {
+  accentContains,
   and,
   count,
   eq,
@@ -81,20 +82,23 @@ function buildFilteredSellOrders(q: InitialQueryBuilder, filters?: TSellOrderFil
   }
 
   const clientName = getFilterValue(filters, "clientName");
-  const statuses = getStatuses(filters);
-  const hasClientName = ({ statusClient }: { statusClient: { name: string } | undefined }) =>
-    clientName != null && includesIgnoringAccents(statusClient?.name ?? null, clientName);
-  // Every Pedido goes through each join, so the pending Líneas and the Cliente are only joined when a filter reads
-  // them. Named apart from the `client` include of the projection below, since an alias shared with an include leaks
-  // into it
-  if (!readsJoinedTables(filters)) return query;
-  if (statuses.length === 0) {
-    return query
-      .leftJoin({ statusClient: clientCollection }, ({ sellOrder, statusClient }) =>
-        eq(sellOrder.clientId, statusClient.id),
-      )
-      .fn.where(hasClientName);
+  if (clientName != null) {
+    // Starts from the few matching Clientes, so only their Pedidos go through the joins. Postgres runs the filter too,
+    // before PowerSync has the Clientes
+    const matchingClients = q
+      .from({ clientCandidate: clientCollection })
+      .where(({ clientCandidate }) => accentContains(clientCandidate.name, clientName))
+      .select(({ clientCandidate }) => ({ id: clientCandidate.id }));
+    query = query.innerJoin({ matchingClient: matchingClients }, ({ sellOrder, matchingClient }) =>
+      eq(sellOrder.clientId, matchingClient.id),
+    );
   }
+
+  const statuses = getStatuses(filters);
+  // Every Pedido goes through each join, so the pending Líneas and the Cliente are only joined when a status is
+  // filtered. Named apart from the `client` include of the projection below, since an alias shared with an include leaks
+  // into it
+  if (statuses.length === 0) return query;
 
   const pendingLineCounts = q
     .from({ pendingLine: sellOrderLineCollection })
@@ -106,7 +110,7 @@ function buildFilteredSellOrders(q: InitialQueryBuilder, filters?: TSellOrderFil
     .where(({ liveLine }) => isNull(liveLine.deletedAt))
     .groupBy(({ liveLine }) => liveLine.sellOrderId)
     .select(({ liveLine }) => ({ sellOrderId: liveLine.sellOrderId, lineCount: count(liveLine.id) }));
-  let statusQuery = query
+  const statusQuery = query
     .leftJoin({ pendingLines: pendingLineCounts }, ({ sellOrder, pendingLines }) =>
       eq(sellOrder.id, pendingLines.sellOrderId),
     )
@@ -114,9 +118,6 @@ function buildFilteredSellOrders(q: InitialQueryBuilder, filters?: TSellOrderFil
     .leftJoin({ statusClient: clientCollection }, ({ sellOrder, statusClient }) =>
       eq(sellOrder.clientId, statusClient.id),
     );
-  if (clientName != null) {
-    statusQuery = statusQuery.fn.where(hasClientName);
-  }
   return statusQuery.where(({ sellOrder, pendingLines, lineCounts, statusClient }) => {
     const isClientDeleted = and(not(isUndefined(statusClient)), not(isNull(statusClient.deletedAt)));
     return statuses

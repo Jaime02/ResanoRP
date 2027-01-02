@@ -18,7 +18,7 @@ import {
 import { startOfAppDay } from "@/lib/dates";
 import type { TSubsetRequest } from "@/lib/table-subset-fns";
 import { toCountRequest, toPlainExpression } from "@/lib/table-subset-fns";
-import { getAccentInsensitiveLikePattern } from "@/lib/utils";
+import { includesIgnoringAccents } from "@/lib/utils";
 import { deliveryNoteTableQueries } from "@/queries/delivery-note";
 import { invoiceTableQueries } from "@/queries/invoice";
 import { partTableQueries } from "@/queries/part";
@@ -95,12 +95,12 @@ test("the rows a query loads from Postgres before PowerSync brings its table, wi
       fn("gt", ref("requestedDeliveryDate"), val(withDate!.requestedDeliveryDate)),
       fn("not", fn("gte", ref("requestedDeliveryDate"), val(withDate!.requestedDeliveryDate))),
       fn("lte", val(withDate!.requestedDeliveryDate), ref("requestedDeliveryDate")),
-      fn(
-        "ilike",
-        ref("description"),
-        val(getAccentInsensitiveLikePattern(withDescription!.description!.toUpperCase())),
-      ),
-      fn("not", fn("ilike", ref("description"), val(getAccentInsensitiveLikePattern(withDescription!.description!)))),
+      fn("ilike", ref("description"), val(`%${withDescription!.description!.toUpperCase()}%`)),
+      fn("not", fn("ilike", ref("description"), val(`%${withDescription!.description!}%`))),
+      fn("accentContains", ref("description"), val(withDescription!.description!.toUpperCase())),
+      fn("not", fn("accentContains", ref("description"), val(withDescription!.description!.toLowerCase()))),
+      fn("accentContains", ref("description"), val("ñ")),
+      fn("accentContains", ref("description"), val(null)),
       fn("ilike", ref("description"), val("%a_%")),
       fn("ilike", ref("description"), val("%\\%")),
       fn("ilike", ref("description"), val(null)),
@@ -131,6 +131,7 @@ test("the rows a query loads from Postgres before PowerSync brings its table, wi
       fn("ilike", ref("description"), val("%ñ%")),
       fn("ilike", ref("partPrice"), val("%1%")),
       fn("ilike", val("a"), ref("description")),
+      fn("accentContains", val("a"), ref("description")),
       fn("gt", ref("partPrice"), ref("quantity")),
       tooManyKeys,
     ]) {
@@ -207,6 +208,10 @@ test("the rows a query loads from Postgres before PowerSync brings its table, wi
     );
     expect(await countedInPostgres(partTableQueries().count)).toBe(
       parts.filter(({ deletedAt }) => deletedAt === null).length,
+    );
+    expect(await countedInPostgres(partTableQueries({ filters: [{ id: "description", value: "a" }] }).count)).toBe(
+      parts.filter(({ deletedAt, description }) => deletedAt === null && includesIgnoringAccents(description, "a"))
+        .length,
     );
 
     for (const waiting of [

@@ -415,10 +415,19 @@ table, and from then on every subset is answered from memory.
 - `loadTableSubset` answers `null` for a filter Postgres would not keep exactly the same rows for (numerics, text order,
   functions it does not translate, `in` with more than `MAX_LOOKUP_KEYS` keys) or for more than `MAX_SUBSET_ROWS` rows.
   The query then waits for PowerSync. An extra row is as wrong as a missing one, since a `not` turns one into the other.
-- `ilike` is translated to `ILIKE … ESCAPE ''` only on a text column with a printable ASCII pattern, which the accent
-  insensitive prefilters (`getAccentInsensitiveLikePattern`) are. A text filter that ignores accents runs in JavaScript
-  (`fn.where`), which Postgres cannot read, so each one also gets that `ilike` prefilter: without it, a Pedido filter on
-  the production history loaded every Pedido and then every Línea de pedido, more than `MAX_SUBSET_ROWS`. Checked on the
+- `accentContains` (added to TanStack DB by `patches/`) is the accent insensitive contains of a text filter. Its
+  JavaScript evaluator is `includesIgnoringAccents`, and `loadTableSubset` translates it to
+  `strpos(lower(regexp_replace(normalize(…, NFD), COMBINING_MARKS, '', 'g')), …) > 0`, where the marks are every `\p{M}`
+  (`src/lib/combining-marks.ts`) and `normalize` needs PostgreSQL 13 or later. It is only translated for a search that is
+  ASCII once its accents are off: past ASCII the two lowercase some letters differently (the Σ that ends a word, and on
+  Windows also ẞ). Compared over every code point on PostgreSQL 16, on Linux and with the production Windows binaries
+  and `initdb` flags: no code point differs in or out of ASCII. On the benchmark data (13,022 Pedidos) the vowel-only
+  `ilike` of master let `er` through 4,468 Pedidos for 12 real matches, and the every-letter `ilike` let all 13,022
+  through, which is why it is not used.
+- `ilike` is translated to `ILIKE … ESCAPE ''` only on a text column with a printable ASCII pattern. A text
+  filter that only runs in JavaScript (`fn.where`, such as the Pedido client reference) has no prefilter at all, so the
+  subset holds every row the other filters keep. Without a prefilter, a Pedido filter on the production history loaded
+  every Pedido and then every Línea de pedido, more than `MAX_SUBSET_ROWS`. Checked on the
   production data (2026-12-11): 15,484 patterns over every text column, `ilike` and `not ilike`, kept the same rows in
   Postgres as in TanStack DB. Filtered production history reloads showed their rows in 0.12–0.19 s instead of 0.9–2.4 s.
 - **The production orders table waits for PowerSync** (`usePowerSynced`, `src/lib/use-power-synced.ts`), unless a
