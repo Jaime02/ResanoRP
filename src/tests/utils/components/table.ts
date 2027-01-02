@@ -8,6 +8,7 @@ import {
   INPUT_PART_PRICE_TEST_ID,
   TR_NO_DATA_TEST_ID,
   TR_SKELETON_TEST_ID,
+  getInputFilterTestId,
 } from "@/lib/test-ids";
 import type { FIRST_PAGE_LABEL, LAST_PAGE_LABEL, PREVIOUS_PAGE_LABEL } from "@/messages/common";
 import { NEXT_PAGE_LABEL } from "@/messages/common";
@@ -96,6 +97,15 @@ export function getTableRowByPosition(table: Locator, position: number): Locator
 export async function assertTableRowCount(table: Locator, count: number, options?: { timeout?: number }) {
   await expect(table.locator(":scope > table")).toHaveAttribute("data-row-count", String(count), options);
   if (count === 0) await expect(getTableNoDataRow(table)).toBeVisible();
+}
+
+/** Another text empties the table first, so that it is this text which finds the row */
+export async function expectFilterFindsRow(table: Locator, columnId: string, text: string, rowId: number) {
+  const input = table.getByTestId(getInputFilterTestId(columnId));
+  await input.fill(text.repeat(2));
+  await assertTableRowCount(table, 0);
+  await input.fill(text);
+  await expect(getTableRowByTestId(table, rowId)).toBeVisible();
 }
 
 export async function getElementCenter(element: Locator): Promise<{ x: number; y: number }> {

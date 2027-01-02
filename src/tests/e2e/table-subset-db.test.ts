@@ -1,13 +1,12 @@
 import { expect } from "@playwright/test";
 import { compileSingleRowExpression, IR, toBooleanPredicate } from "@tanstack/react-db";
-import { getTableName, sql } from "drizzle-orm";
+import { getTableName } from "drizzle-orm";
 
 import db from "@/db";
 import { loadTableSubset, MAX_LOOKUP_KEYS, MAX_SUBSET_ROWS } from "@/db/functions/table-subset";
 import { dbTableAuditLog, dbTablePrinter, dbTableSellOrderLine } from "@/db/schema";
 import type { TSubsetRequest } from "@/lib/table-subset-fns";
 import { toPlainExpression } from "@/lib/table-subset-fns";
-import { getAccentInsensitiveLikePattern } from "@/lib/utils";
 import { test } from "@/tests/utils/fixtures";
 import {
   getMockPrinterShareCredentials,
@@ -77,12 +76,8 @@ test("the rows a query loads from Postgres before PowerSync brings its table, wi
       fn("gt", ref("requestedDeliveryDate"), val(withDate!.requestedDeliveryDate)),
       fn("not", fn("gte", ref("requestedDeliveryDate"), val(withDate!.requestedDeliveryDate))),
       fn("lte", val(withDate!.requestedDeliveryDate), ref("requestedDeliveryDate")),
-      fn(
-        "ilike",
-        ref("description"),
-        val(getAccentInsensitiveLikePattern(withDescription!.description!.toUpperCase())),
-      ),
-      fn("not", fn("ilike", ref("description"), val(getAccentInsensitiveLikePattern(withDescription!.description!)))),
+      fn("ilike", ref("description"), val(`%${withDescription!.description!.toUpperCase()}%`)),
+      fn("not", fn("ilike", ref("description"), val(`%${withDescription!.description!}%`))),
       fn("accentContains", ref("description"), val(withDescription!.description!.toUpperCase())),
       fn("not", fn("accentContains", ref("description"), val(withDescription!.description!.toLowerCase()))),
       fn("accentContains", ref("description"), val("ñ")),
@@ -189,12 +184,4 @@ test("the rows a query loads from Postgres before PowerSync brings its table, wi
     expect(await loadTableSubset(request, false)).toEqual([]);
     expect((await loadTableSubset(request, true))!.length).toBeGreaterThan(0);
   });
-});
-
-test("the SQL pattern of an accent-insensitive search keeps a text with a backslash", async () => {
-  const text = "PIEZA\\R2";
-  const result: { rows: Array<{ kept: boolean }> } = await db.execute(
-    sql`select ${text}::text ilike ${getAccentInsensitiveLikePattern(text)} as "kept"`,
-  );
-  expect(result.rows).toEqual([{ kept: true }]);
 });

@@ -151,6 +151,7 @@ import {
 import { closePopover, getPopoverContent } from "@/tests/utils/components/popover";
 import {
   assertTableRowCount,
+  expectFilterFindsRow,
   getDivDisabledMessage,
   getEditableCellById,
   getTableNoDataRow,
@@ -1554,16 +1555,11 @@ test("filter the sell orders by client name ignoring accents", async ({ page, db
     .values({ clientId: client.id, clientReference: "ACENTOS-1", receptionDate: new Date() })
     .returning();
   const tableSellOrder = page.getByTestId(TABLE_SELL_ORDER_TEST_ID);
-  const inputFilterClientName = tableSellOrder.getByTestId(getInputFilterTestId("clientName"));
   await page.goto("/sell-order");
 
   await test.step("the accented letters are found by their plain letters, in any case", async () => {
     for (const filter of ["Simon", "GASPAR", "Zofia"]) {
-      // Hidden first, so that the row found again is this filter's
-      await inputFilterClientName.fill(mockClients[0].name);
-      await expect(getTableRowByTestId(tableSellOrder, sellOrder.id)).not.toBeVisible();
-      await inputFilterClientName.fill(filter);
-      await expect(getTableRowByTestId(tableSellOrder, sellOrder.id)).toBeVisible();
+      await expectFilterFindsRow(tableSellOrder, "clientName", filter, sellOrder.id);
     }
   });
 });

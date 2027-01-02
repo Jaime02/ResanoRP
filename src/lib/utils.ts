@@ -35,10 +35,3 @@ export function removeAccents(text: string): string {
 export function includesIgnoringAccents(text: string | null, search: string): boolean {
   return text !== null && removeAccents(text).toLowerCase().includes(removeAccents(search).toLowerCase());
 }
-
-// Drizzle has no accentContains, so on the server this pattern narrows the rows in SQL, every letter matching any
-// character as it may carry an accent (a backslash too, as LIKE reads it as an escape), and includesIgnoringAccents
-// decides
-export function getAccentInsensitiveLikePattern(search: string): string {
-  return `%${removeAccents(search).replace(/[\p{L}\\]/gu, "_")}%`;
-}

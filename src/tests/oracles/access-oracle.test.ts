@@ -136,7 +136,7 @@ const NULLABLE_KEYS: Partial<Record<TTable, Array<string>>> = { client: ["defaul
 const TEXT_VALUES = ["ES", "FR", "x", "😀x", "İstanbul", "Café", "a_b", "%", "", "a\u0000", "\uD800"];
 const PATTERNS = ["%_x%", "_x", "%_%", "%__%", "%_ _%", "%_stanbul%", "%__stanbul%", "%e%", "_", "%", "%é%", "İ%"];
 // JavaScript lowercases the Σ that ends a word to ς and Postgres to σ
-const SEARCHES = ["x", "e", "cafe", "CAFÉ", "ISTANBUL", "σ", "ς", "", "a\u0000", "\uD800"];
+const SEARCHES = ["x", "e", "cafe", "CAFÉ", "ISTANBUL", "σ", "ς", "%", "_", "", "a\u0000", "\uD800"];
 // The integers of Postgres, and numbers its integer columns do not hold
 const MIN_INTEGER = -(2 ** 31);
 const MAX_INTEGER = 2 ** 31 - 1;
@@ -898,6 +898,8 @@ const SUBSET_CONSTRUCTED = [
     build: (): Array<TCall> => [
       subsetCall("client", fn("accentContains", ref("name"), val("cafe"))),
       subsetCall("client", fn("not", fn("accentContains", ref("name"), val("CAFÉ")))),
+      subsetCall("client", fn("accentContains", ref("name"), val("%"))),
+      subsetCall("client", fn("accentContains", ref("name"), val("_"))),
       subsetCall("client", fn("accentContains", ref("name"), val(null))),
       subsetCall("client", fn("not", fn("accentContains", ref("name"), val(undefined)))),
       subsetCall("client", fn("accentContains", ref("name"), val(1))),

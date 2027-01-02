@@ -419,11 +419,10 @@ table, and from then on every subset is answered from memory.
   and `initdb` flags: no code point differs in or out of ASCII. On the benchmark data (13,022 Pedidos) the vowel-only
   `ilike` of master let `er` through 4,468 Pedidos for 12 real matches, and the every-letter `ilike` let all 13,022
   through, which is why it is not used.
-- `ilike` is translated to `ILIKE … ESCAPE ''` only on a text column with a printable ASCII pattern, which the accent
-  insensitive prefilters (`getAccentInsensitiveLikePattern`) are. Those are read on the server only, by `part-copy` through
-  Drizzle. A text filter that only runs in JavaScript (`fn.where`, such as the Pedido client reference) has no prefilter
-  at all, so the subset holds every row the other filters keep. Without a prefilter, a Pedido filter on the production history
-  loaded every Pedido and then every Línea de pedido, more than `MAX_SUBSET_ROWS`. Checked on the
+- `ilike` is translated to `ILIKE … ESCAPE ''` only on a text column with a printable ASCII pattern. A text
+  filter that only runs in JavaScript (`fn.where`, such as the Pedido client reference) has no prefilter at all, so the
+  subset holds every row the other filters keep. Without a prefilter, a Pedido filter on the production history loaded
+  every Pedido and then every Línea de pedido, more than `MAX_SUBSET_ROWS`. Checked on the
   production data (2026-12-11): 15,484 patterns over every text column, `ilike` and `not ilike`, kept the same rows in
   Postgres as in TanStack DB. Filtered production history reloads showed their rows in 0.12–0.19 s instead of 0.9–2.4 s.
 - **The production orders table waits for PowerSync** (`usePowerSynced`, `src/lib/use-power-synced.ts`), unless a

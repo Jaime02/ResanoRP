@@ -71,14 +71,15 @@ client, even with no filter that reads either.
 
 - `readsJoinedTables(filters)` is true when a status or a client name filter is present. When it is false the query is the
   collection plus its own filters (`id`, `receptionDate`, `partId`), with no join at all. This is the default view.
-- A client name filter alone joins only the client.
-- With statuses, the joins are the same as before, in the same order: pending lines first, then the client. The order
-  matters: the first variant joined the client first and made the status views slower.
+- A client name filter inner-joins the Clientes that match it (`matchingClients`) before anything else, so only their sell
+  orders go through the other joins. Alone, it joins nothing more.
+- With statuses, the joins are the same as before, in the same order: pending lines first, then the client whose deletion
+  the status reads. The order matters: the first variant joined the client first and made the status views slower.
 - Sorting by client name used to order by the client joined for the filters, which forces that join for every sell
   order. The sort now left-joins its own `sortClient`, and when a filter also reads joined tables, the filtered query is
   wrapped as a subquery (`q.from({ sellOrder: filtered.select(...) })`) so the sort only joins the clients of the rows
   that survived.
-- The filter's client alias stays `statusClient`, apart from the `client` include of the projection, for the same
+- The status filter's client alias stays `statusClient`, apart from the `client` include of the projection, for the same
   alias-leak reason as above.
 
 ## 4. Parts: one candidate row per part (powersync-lite, 2026-11-15)

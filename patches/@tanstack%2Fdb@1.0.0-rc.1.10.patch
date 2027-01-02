@@ -220,18 +220,6 @@ index 9ac7d9056221becca1aacfa883de447a50cd2f15..e562dd43ccd34cd4001b5efe375bacb7
  	upper: unary((value) => typeof value === `string` ? value.toUpperCase() : value),
  	lower: unary((value) => typeof value === `string` ? value.toLowerCase() : value),
  	length: unary((value) => typeof value === `string` || Array.isArray(value) ? value.length : 0),
-diff --git a/dist/esm/query/expression-helpers.js b/dist/esm/query/expression-helpers.js
-index 64a5c1d68ac9954d146ef7fc650279964e3e9fa3..25333b731308064c409ddaa3842ad7e7c4efdc92 100644
---- a/dist/esm/query/expression-helpers.js	
-+++ b/dist/esm/query/expression-helpers.js
-@@ -96,6 +96,7 @@ function extractSimpleComparisons(expr) {
- 				`or`,
- 				`like`,
- 				`ilike`,
-+				`accentContains`,
- 				`upper`,
- 				`lower`,
- 				`length`,
 diff --git a/dist/esm/query/index.d.ts b/dist/esm/query/index.d.ts
 index c8b5fe28b7ca23ab1f180897aaaf33c9524325eb..f313d57aec48f4261da807f867c47ddf13aa17be 100644
 --- a/dist/esm/query/index.d.ts	

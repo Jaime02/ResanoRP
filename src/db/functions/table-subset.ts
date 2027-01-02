@@ -126,8 +126,8 @@ export async function loadTableSubset(request: TSubsetRequest, isAdmin: boolean,
       // A null is in no list and not out of one either, not even an empty one
       return items.length === 0 ? sql`(${column} <> ${column})` : inArray(column, items);
     }
-    // TanStack DB lowercases with JavaScript and has no escape character. With an ASCII pattern, which the accent
-    // insensitive patterns are, only letters JavaScript and Postgres lowercase differently could tell the two apart
+    // TanStack DB lowercases with JavaScript and has no escape character. With an ASCII pattern, only letters JavaScript
+    // and Postgres lowercase differently could tell the two apart
     if (name === "ilike") {
       const { column, reversed, value } = operands(args);
       if (value === null || value === undefined) return sql`NULL`;
