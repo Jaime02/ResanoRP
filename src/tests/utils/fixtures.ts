@@ -21,6 +21,7 @@ import {
 import { getToasts } from "@/tests/utils/components/toast";
 import { seedDatabase } from "@/tests/utils/db";
 import { getRowsWithWrongTotals } from "@/tests/utils/db-readers";
+import { savePowerSyncState } from "@/tests/utils/powersync-state";
 import type { BaseMachine } from "@/types/machine";
 
 export const TestAnnotations: Record<string, TestAnnotation> = {
@@ -177,6 +178,11 @@ export const test = base.extend<TestFixture>({
     const assertNoUnexpectedErrors = await preparePage(page);
 
     await use(page);
+
+    // Before the waits below, and while the page is open, as any later write moves the position of PowerSync on
+    if (testInfo.errors.length > 0) {
+      await savePowerSyncState(testInfo);
+    }
 
     if (expectedErrorsLogEvents.length > 0) {
       // Errors reported by the client are logged by a request sent after the UI has already reacted. Polling here,

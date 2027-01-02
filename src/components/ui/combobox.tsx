@@ -102,6 +102,7 @@ export function Combobox<TItem extends TBaseModel>({
         onOpenChange?.(open);
       }}
       disabled={loading || isPending}
+      autoHighlight
       readOnly={readOnly}
     >
       <div

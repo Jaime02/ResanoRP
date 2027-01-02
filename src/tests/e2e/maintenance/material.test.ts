@@ -42,7 +42,6 @@ import { closeDialog, openAndConfirmAlertDialog } from "@/tests/utils/components
 import {
   assertComboboxOptionsCount,
   assertComboboxValue,
-  closeCombobox,
   getClearComboboxButton,
   openCombobox,
   selectComboboxOption,
@@ -136,7 +135,8 @@ test("manage the Materiales", async ({ page, db }) => {
     await inputFilter.fill(mockRawMaterials[0].name);
     await assertComboboxOptionsCount(page, 1);
     await expect(inputFilter).toBeEditable();
-    await closeCombobox(page);
+    await inputFilter.press("Enter");
+    await assertComboboxValue(comboboxRawMaterial, String(mockRawMaterials[0].id));
 
     await openCombobox(comboboxShape);
     await assertComboboxOptionsCount(page, mockShapes.length);
