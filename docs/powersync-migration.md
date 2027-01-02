@@ -85,7 +85,8 @@ mutation ──► optimistic row ──► tRPC ──► Drizzle tx ──► 
   - `powersync-compact`: the same image running `compact` every 10 minutes. The service never compacts on its own: every
     change keeps the operations it replaced, and a page load downloads all of them. Measured 2026-11-13: the test store
     held 63,308 operations for 184 rows (218 after compacting, 10 s); see §10 for the legacy data.
-  - `db`: `wal_writer_delay=10ms`. `awaitSynced` waits for a write checkpoint, which the service asks for with a
+  - `db`: `wal_writer_delay=10ms`, set by `init.sql`. `awaitSynced` waits for a write checkpoint, which the service asks
+    for with a
     non-transactional `pg_logical_emit_message` (`KEEPALIVE_STATEMENT`, `createReplicationHead`). Logical replication
     only sends flushed WAL, and nothing flushes that message but the WAL writer, so with the default 200 ms a save
     waited up to 200 ms for it. The commit of the write itself is flushed at once (`synchronous_commit` stays on, so
