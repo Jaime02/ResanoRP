@@ -16,6 +16,11 @@ jobs:
     steps:
       - uses: actions/checkout@v7
 
+      # The default containerd store compresses the image after building it, which takes longer than the build of the app
+      - run: |
+          echo '{"features":{"containerd-snapshotter":false}}' | sudo tee /etc/docker/daemon.json
+          sudo systemctl restart docker
+
       - uses: oven-sh/setup-bun@v2
         with:
           bun-version: 1.4.5
