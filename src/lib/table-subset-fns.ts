@@ -1,4 +1,5 @@
-import type { IR, LoadSubsetOptions } from "@tanstack/react-db";
+import { IR, Query } from "@tanstack/react-db";
+import type { BaseQueryBuilder, InitialQueryBuilder, LoadSubsetOptions } from "@tanstack/react-db";
 import { createServerFn, createServerOnlyFn } from "@tanstack/react-start";
 import { getCookie } from "@tanstack/react-start/server";
 import { z } from "zod";
@@ -42,6 +43,10 @@ const subsetRequestSchema = z.object({
 
 export type TSubsetRequest = z.infer<typeof subsetRequestSchema>;
 
+const countRequestSchema = z.object({ table: z.string(), where: expressionSchema.optional() });
+
+export type TCountRequest = z.infer<typeof countRequestSchema>;
+
 export function toPlainExpression(expression: IR.BasicExpression): TPlainExpression {
   if (expression.type === "func") {
     return { args: expression.args.map(toPlainExpression), name: expression.name, type: "func" };
@@ -72,6 +77,58 @@ export function toSubsetRequest(
   };
 }
 
+// A count may read its table through a subquery, the only level that may be distinct
+const COUNT_QUERY_CLAUSES = new Set(["from", "select", "where"]);
+const COUNTED_SUBQUERY_CLAUSES = new Set([...COUNT_QUERY_CLAUSES, "distinct"]);
+// The primary key of the counted tables: never null, and a distinct that keeps it keeps every row
+const KEY_COLUMN = "id";
+const TABLE_OF_COLLECTION_ID = /^"([^"]+)"$/;
+
+const withoutAlias = (expression: TPlainExpression): TPlainExpression => {
+  if (expression.type === "ref") return { path: expression.path.slice(1), type: "ref" };
+  if (expression.type === "func") return { ...expression, args: expression.args.map(withoutAlias) };
+  return expression;
+};
+
+const hasOnlyClauses = (query: IR.QueryIR, clauses: Set<string>) =>
+  Object.entries(query).every(([clause, value]) => value === undefined || clauses.has(clause));
+
+// The column of its one source that an expression reads as it is
+const columnOf = (expression: unknown) =>
+  expression instanceof IR.PropRef && expression.path.length === 2 ? expression.path[1] : undefined;
+
+// The query whose rows a count query counts, or undefined when its number is not one per row that query keeps
+function countedRows(query: IR.QueryIR) {
+  if (!hasOnlyClauses(query, COUNT_QUERY_CLAUSES)) return undefined;
+  const [total, ...others] = Object.values(query.select ?? {});
+  if (others.length > 0 || !(total instanceof IR.Aggregate) || total.name !== "count") return undefined;
+  const column = columnOf(total.args[0]);
+  if (column === undefined) return undefined;
+  if (query.from.type !== "queryRef") return column === KEY_COLUMN ? query : undefined;
+  const { query: rows } = query.from;
+  if (query.where !== undefined || !hasOnlyClauses(rows, COUNTED_SUBQUERY_CLAUSES)) return undefined;
+  const counted = rows.select === undefined ? column : columnOf(rows.select[column]);
+  return counted === KEY_COLUMN ? rows : undefined;
+}
+
+/**
+ * The table and the filter of a count query over a single table, as its subset would be asked for, or undefined when
+ * the query is anything else than a count of the rows of that table its filter keeps: a join, a functional filter or a
+ * limit change what is counted, and so does counting another column, which may be null or repeated
+ */
+export function toCountRequest(countQuery: (q: InitialQueryBuilder) => unknown): TCountRequest | undefined {
+  const rows = countedRows((countQuery(new Query()) as BaseQueryBuilder)._getQuery());
+  if (rows === undefined) return undefined;
+  const { from, where = [] } = rows;
+  if (from.type !== "descriptorRef") return undefined;
+  const table = TABLE_OF_COLLECTION_ID.exec(from.descriptor.id)?.[1];
+  if (table === undefined) return undefined;
+  const filters = where.map((filter) =>
+    withoutAlias(toPlainExpression("expression" in filter ? filter.expression : filter)),
+  );
+  return { table, where: filters.length === 0 ? undefined : { args: filters, name: "and", type: "func" } };
+}
+
 // The rows of a collection's loadSubset from Postgres, or null when the collection must wait for PowerSync instead
 export const loadTableSubsetFn = createServerFn({ method: "POST" })
   .validator((data: unknown) => subsetRequestSchema.parse(data))
@@ -87,3 +144,12 @@ export const loadTableSubsetOnServer = createServerOnlyFn(async (request: TSubse
   const data = subsetRequestSchema.parse(request);
   return loadTableSubset(data, isAdminSession(getCookie(ADMIN_SESSION_COOKIE_NAME)), MAX_SUBSET_ROWS);
 });
+
+// How many rows a count query over one table keeps, or null when Postgres would not keep exactly the rows the
+// collection's own filter keeps
+export const countTableSubsetFn = createServerFn({ method: "POST" })
+  .validator((data: unknown) => countRequestSchema.parse(data))
+  .handler(async ({ data }) => {
+    const { countTableSubset } = await import("@/db/functions/table-subset");
+    return countTableSubset(data, isAdminSession(getCookie(ADMIN_SESSION_COOKIE_NAME)));
+  });

@@ -111,7 +111,14 @@ import {
   httpRequestFailedEvent,
   holdRequestAndExpectRejection,
 } from "@/tests/utils/errors-log";
-import { TestAnnotations, expectErrorsLog, inAnotherTab, setUserMode, test } from "@/tests/utils/fixtures";
+import {
+  SERVER_FUNCTIONS_URL,
+  TestAnnotations,
+  expectErrorsLog,
+  inAnotherTab,
+  setUserMode,
+  test,
+} from "@/tests/utils/fixtures";
 import {
   getMockClientById,
   getMockDeliveryNoteById,
@@ -128,8 +135,6 @@ import { ToastType } from "@/types/toast";
 
 const activeMachines = mockMachines.filter((machine) => machine.deletedAt === null);
 
-// The default base of the server functions of TanStack Start, which the app keeps
-const SERVER_FUNCTIONS_URL = "**/_serverFn/**";
 // What fetch rejects with in Chromium when the request gets no response, like when the server is unreachable
 const FAILED_FETCH_MESSAGE = "Failed to fetch";
 

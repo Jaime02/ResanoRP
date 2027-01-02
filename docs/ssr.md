@@ -17,7 +17,7 @@ does. The machine page preloads its machine. The
 pending prices of the price calculator and the table of the shown tab of the maintenance page arrive with rows too, and
 so does the production orders list (`productionOrderTableQueries` through `loadLiveQueryRows`; until PowerSync
 has its tables it cannot delete, `docs/query-performance.md` §10).
-Each loader calls `preloadLiveQueries` with a builder that the hook of the component builds its query from too:
+Each loader calls `preloadLiveQueries`, or `preloadTableQueries` for a list with a count (below), with a builder that the hook of the component builds its query from too:
 `partTableQueries`, `sellOrderTableQueries`, `deliveryNoteTableQueries`, `invoiceTableQueries`, `partFormQuery`,
 `deliveryNoteByIdQuery`, `sellOrderByIdQuery`, `pendingSellOrderLinesQuery`, `clientByIdQuery`, `machineByIdQuery`,
 `machineActiveProductionOrderQuery`, `machineProductionOrderQueueQuery`, `machinesQuery`, `pendingPartPricesQuery`, and the maintenance tables' `clientsQuery`, `deliveryMethodsQuery`,
@@ -36,6 +36,14 @@ loader once columns kept by triggers let Postgres return only the rows they show
 The production orders list now takes about 0.1 s of CPU per warm render. Treatment loads its pending production
 orders, the shipments still out (`treatmentPendingProductionOrdersQuery`, `treatmentBatchesQuery`) and the history of
 the server's day (`preloadTreatmentHistory`, below), and no longer waits for PowerSync.
+
+The count of those lists is not a live query until PowerSync has brought the table. As one, it loaded and counted the
+whole table on the server, and the browser then downloaded it again (sell orders 3.9 MB). `preloadTableQueries` has Postgres
+count it for the server render (`countTableSubset`), and `useRowCount` shows that count and asks for a new one when the
+filters change. A query over more than one table, a functional filter or a filter Postgres cannot translate (statuses,
+client name, part, accents) keeps the count as a live query. Until PowerSync has brought the table the count does not
+follow the user's own changes or other users', and a table over `MAX_SUBSET_ROWS` still arrives with its rows. The gaps
+warning still loads every delivery note by itself, on the delivery notes and invoicing pages.
 
 A virtualized table renders the rows of a 1080 px viewport on the server and in the first browser render, as there is
 nothing to measure yet (`initialRect` in `src/components/table/virtualized-rows.tsx`).

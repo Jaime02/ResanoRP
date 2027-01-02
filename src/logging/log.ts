@@ -21,6 +21,7 @@ const log = createIsomorphicFn()
   .server(async (level: LoggerLevels, message: string, meta?: Record<string, unknown>) => {
     logger.log(level, message, meta);
   })
-  .client(async (level, message, meta) => logFromClientFn({ data: { level, message, meta } }));
+  // A log that cannot reach the server is lost, rather than failing what logs it
+  .client(async (level, message, meta) => logFromClientFn({ data: { level, message, meta } }).catch(() => undefined));
 
 export default log;

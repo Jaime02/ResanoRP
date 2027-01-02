@@ -3,7 +3,7 @@ import { z } from "zod";
 
 import TableSellOrder from "@/components/table/sell-order";
 import { UserMode } from "@/contexts/app-context";
-import { preloadLiveQueries } from "@/lib/preload-live-queries";
+import { preloadTableQueries } from "@/lib/preload-live-queries";
 import { TABLE_SELL_ORDER_TEST_ID } from "@/lib/test-ids";
 import { SELL_ORDERS_LABEL } from "@/messages/sell-order";
 import { sellOrderTableQueries } from "@/queries/sell-order";
@@ -20,7 +20,7 @@ export const Route = createFileRoute("/sell-order/")({
   loaderDeps: ({ search }) => ({ tableSellOrderState: search[TABLE_SELL_ORDER_TEST_ID] }),
   loader: async ({ context, deps }) => {
     const { count, sellOrders } = sellOrderTableQueries(deps.tableSellOrderState);
-    await preloadLiveQueries(context.dbClient, [count, sellOrders]);
+    return { preloadedRowCount: await preloadTableQueries(context.dbClient, count, sellOrders) };
   },
   component: RouteComponent,
   staticData: { userModes: [UserMode.Admin] },
