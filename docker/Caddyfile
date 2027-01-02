@@ -26,6 +26,8 @@
 		}
 	}
 	handle {
+		# Not on /powersync/sync/*, the service compresses its own stream
+		encode zstd gzip
 		reverse_proxy {$APP_UPSTREAM:app:5173} {
 			transport http {
 				# Bun closes idle connections after about 9 s and a POST is not retried on a connection it closed

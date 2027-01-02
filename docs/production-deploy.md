@@ -18,7 +18,7 @@ is unzipped on the server. The server needs no internet and no source code.
 1. waits up to 2 minutes for PostgreSQL,
 2. creates the `POSTGRES_DB` database if it is missing (`initdb` only creates `postgres`),
 3. runs `powersync/init.sql`, which is idempotent: the `powersync_storage` database, the `powersync` publication, the
-   `powersync_role` role with the PostgreSQL password, and its grants,
+   `powersync_role` role with the PostgreSQL password, its grants, and `wal_writer_delay = 10ms`,
 4. applies the pending database migrations (`migrate.js`, section 8). If one fails, the supervisor exits and nothing
    starts,
 5. starts PowerSync, the app and Caddy, and restarts any of them 3 s after it exits,

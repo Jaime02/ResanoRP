@@ -4,6 +4,11 @@ on:
   push:
   pull_request:
 
+# A newer push to the same branch replaces the run in progress
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   e2e:
     runs-on: ubuntu-26.04
@@ -15,6 +20,11 @@ jobs:
         shard: [1, 2, 3]
     steps:
       - uses: actions/checkout@v7
+
+      # The default containerd store compresses the image after building it, which takes longer than the build of the app
+      - run: |
+          echo '{"features":{"containerd-snapshotter":false}}' | sudo tee /etc/docker/daemon.json
+          sudo systemctl restart docker
 
       - uses: oven-sh/setup-bun@v2
         with:

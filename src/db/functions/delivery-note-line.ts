@@ -1,5 +1,5 @@
 import { TRPCError } from "@trpc/server";
-import { and, eq, ne, sql } from "drizzle-orm";
+import { eq, inArray, sql } from "drizzle-orm";
 
 import type { TDatabase } from "@/db";
 import db from "@/db";
@@ -7,7 +7,6 @@ import { getSellOrderLineForUpdate } from "@/db/functions/sell-order-line";
 import { dbTableDeliveryNote, dbTableDeliveryNoteLine, dbTableSellOrderLine } from "@/db/schema";
 import { getPendingQuantity } from "@/lib/sell-order-line";
 import {
-  CLIENT_SPLITS_SELL_ORDERS_MESSAGE,
   PENDING_QUANTITY_EXCEEDED_MESSAGE,
   SELL_ORDER_LINE_ALREADY_DELIVERED_MESSAGE,
   SELL_ORDER_LINE_DELETED_NOT_DELIVERABLE_MESSAGE,
@@ -92,29 +91,14 @@ export function assertSellOrderLineNotDelivered(sellOrderLine: { id: number; pen
   }
 }
 
-// The caller must hold lockDeliveryNote, or two Pedidos added at the same time both pass against the old lines
-export async function assertDeliveryNoteHasNoOtherSellOrder(
-  deliveryNoteId: number,
-  sellOrderId: number,
-  tx: TDatabase,
-) {
-  const lineOfOtherSellOrder = await tx
-    .select({ id: dbTableDeliveryNoteLine.id })
+// A caller that checks them must hold lockDeliveryNote, or two Pedidos added at the same time would both pass
+export async function getDeliveryNoteSellOrderIds(deliveryNoteId: number, tx: TDatabase): Promise<Set<number>> {
+  const lines = await tx
+    .select({ sellOrderId: dbTableSellOrderLine.sellOrderId })
     .from(dbTableDeliveryNoteLine)
     .innerJoin(dbTableSellOrderLine, eq(dbTableDeliveryNoteLine.sellOrderLineId, dbTableSellOrderLine.id))
-    .where(
-      and(
-        eq(dbTableDeliveryNoteLine.deliveryNoteId, deliveryNoteId),
-        ne(dbTableSellOrderLine.sellOrderId, sellOrderId),
-      ),
-    )
-    .limit(1);
-  if (lineOfOtherSellOrder.length > 0) {
-    throw new TRPCError({
-      code: "BAD_REQUEST",
-      message: CLIENT_SPLITS_SELL_ORDERS_MESSAGE,
-    });
-  }
+    .where(eq(dbTableDeliveryNoteLine.deliveryNoteId, deliveryNoteId));
+  return new Set(lines.map((line) => line.sellOrderId));
 }
 
 // Locked until the transaction ends. Taken before any Línea de pedido is locked, so transactions lock in one order.
@@ -131,26 +115,54 @@ export async function lockDeliveryNote(
   ).at(0);
 }
 
+// A Línea nobody delivered has no entry
+export async function getSellOrderLinesDeliveredQuantities(
+  sellOrderLineIds: Array<number>,
+  dbConnection: TDatabase = db,
+): Promise<Map<number, number>> {
+  const result: { rows: Array<{ id: number; deliveredQuantity: number }> } = await dbConnection.execute(
+    sql`select ${dbTableDeliveryNoteLine.sellOrderLineId} as id, sum(${dbTableDeliveryNoteLine.quantity})::integer as "deliveredQuantity" from ${dbTableDeliveryNoteLine} where ${inArray(dbTableDeliveryNoteLine.sellOrderLineId, sellOrderLineIds)} group by 1`,
+  );
+  return new Map(result.rows.map((row) => [row.id, row.deliveredQuantity]));
+}
+
 export async function getSellOrderLineDeliveredQuantity(
   sellOrderLineId: number,
   dbConnection: TDatabase = db,
 ): Promise<number> {
-  const result: { rows: Array<{ deliveredQuantity: number }> } = await dbConnection.execute(
-    sql`select coalesce(sum(${dbTableDeliveryNoteLine.quantity}), 0)::integer as "deliveredQuantity" from ${dbTableDeliveryNoteLine} where ${dbTableDeliveryNoteLine.sellOrderLineId} = ${sellOrderLineId}`,
-  );
-  return result.rows[0].deliveredQuantity;
+  return (await getSellOrderLinesDeliveredQuantities([sellOrderLineId], dbConnection)).get(sellOrderLineId) ?? 0;
 }
 
-// The delivered quantity must include the Albarán lines just written. The Línea de pedido must come from
-// getSellOrderLineForUpdate, so changes made at the same time are written one after the other
+// The delivered quantities must include the Albarán lines just written. The Líneas de pedido must come from
+// getSellOrderLineForUpdate or lockSellOrderLines, so changes made at the same time are written one after the other
+export async function updateSellOrderLinesPendingQuantity(
+  sellOrderLines: Array<{ id: number; pendingQuantity: number; quantity: number }>,
+  deliveredQuantities: Map<number, number>,
+  tx: TDatabase,
+): Promise<void> {
+  const changes = sellOrderLines.flatMap(({ id, pendingQuantity, quantity }) => {
+    const newPendingQuantity = getPendingQuantity(quantity, deliveredQuantities.get(id) ?? 0);
+    return newPendingQuantity === pendingQuantity ? [] : [{ id, pendingQuantity: newPendingQuantity }];
+  });
+  if (changes.length === 0) return;
+  await tx
+    .update(dbTableSellOrderLine)
+    .set({ pendingQuantity: sql`changes.pending_quantity` })
+    .from(
+      sql`(values ${sql.join(
+        changes.map((change) => sql`(${change.id}::integer, ${change.pendingQuantity}::integer)`),
+        sql`, `,
+      )}) as changes(id, pending_quantity)`,
+    )
+    .where(sql`${dbTableSellOrderLine.id} = changes.id`);
+}
+
 export async function updateSellOrderLinePendingQuantity(
   sellOrderLine: { id: number; pendingQuantity: number; quantity: number },
   deliveredQuantity: number,
   tx: TDatabase,
 ): Promise<void> {
-  const pendingQuantity = getPendingQuantity(sellOrderLine.quantity, deliveredQuantity);
-  if (pendingQuantity === sellOrderLine.pendingQuantity) return;
-  await tx.update(dbTableSellOrderLine).set({ pendingQuantity }).where(eq(dbTableSellOrderLine.id, sellOrderLine.id));
+  await updateSellOrderLinesPendingQuantity([sellOrderLine], new Map([[sellOrderLine.id, deliveredQuantity]]), tx);
 }
 
 interface GetDeliveryNoteLineProps {
